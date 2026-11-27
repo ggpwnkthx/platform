@@ -7,8 +7,9 @@ import { join, relative } from 'node:path'
  * that nears it says one thing too many, and is not to be met by cutting it in two.
  */
 export const maxLines = 200
-const SKIP = ['node_modules', '.dist', '.dist-published', 'test-results', '.git']
+const SKIP = ['node_modules', '.dist', '.dist-published', 'test-results', '.git', '.spikes']
 const SOURCE = /\.(ts|tsx)$/
+const STYLE = /\.css$/
 
 export function sourceFiles(root: string, pattern = SOURCE): string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
@@ -23,32 +24,90 @@ export const overlong = (root: string, limit = maxLines) =>
     .map((file) => ({ file: relative(root, file), lines: lines(file) }))
     .filter((one) => one.lines > limit)
 
+/** An area of the repository, and the files of it that count towards its own count. */
+export interface Area {
+  name: string
+  dir: string
+  pattern: RegExp
+  only?: RegExp
+  /**
+   * The count it may not pass: the count the remake ends at, or the count it holds now,
+   * whichever is the larger — the work lowers them as it lands. Raising one is an edit a
+   * review sees, and is the point.
+   */
+  ceiling: number
+}
+
+/**
+ * The areas the repository is counted by. The interface, the core, the deployment CLI and the
+ * relay are the platform's own source; the site build, the example and the scripts with them.
+ * The CSS is its own row, because a style is a file and not a line of TypeScript. The tests and
+ * the SQL are their own rows too: they are the evidence, not the product.
+ */
+export const areas: Area[] = [
+  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 8050 },
+  { name: 'core', dir: 'packages/core/src', pattern: SOURCE, ceiling: 3053 },
+  { name: 'deployment CLI', dir: 'packages/cli/src', pattern: SOURCE, ceiling: 483 },
+  { name: 'relay', dir: 'packages/relay/src', pattern: SOURCE, ceiling: 278 },
+  {
+    name: 'site build, example, scripts',
+    dir: '.',
+    pattern: SOURCE,
+    only: /^(packages\/ui\/vite\.ts|examples\/.*\.tsx?|scripts\/.*\.ts|playwright\.config\.ts)$/,
+    ceiling: 450,
+  },
+  { name: 'CSS', dir: '.', pattern: STYLE, ceiling: 1250 },
+  {
+    name: 'tests',
+    dir: '.',
+    pattern: SOURCE,
+    only: /^(packages\/[^/]+\/test\/|e2e\/)/,
+    ceiling: 4350,
+  },
+  { name: 'SQL', dir: '.', pattern: /\.sql$/, ceiling: 2300 },
+]
+
+/** The areas that are the platform's own source, and are counted as one total. */
+export const own = ['interface', 'core', 'deployment CLI', 'relay', 'site build, example, scripts']
+
+/** The ceiling of each area, by name. */
+export const ceilings: Record<string, number> = Object.fromEntries(
+  areas.map((area) => [area.name, area.ceiling])
+)
+
+/** The count of each area: the lines it holds, and the files that hold them. */
+export function counts(root: string) {
+  return areas.map((area) => {
+    const files = sourceFiles(join(root, area.dir), area.pattern).filter(
+      (file) => !area.only || area.only.test(relative(root, file))
+    )
+    return {
+      name: area.name,
+      lines: files.reduce((sum, file) => sum + lines(file), 0),
+      files: files.length,
+      ceiling: area.ceiling,
+    }
+  })
+}
+
 if (import.meta.main) {
   const root = process.argv[2] ?? process.cwd()
-  const areas: [string, string, RegExp?][] = [
-    ['interface', 'packages/ui/src'],
-    ['core', 'packages/core/src'],
-    ['deployment CLI', 'packages/cli/src'],
-    ['relay', 'packages/relay/src'],
-    [
-      'site build, example, scripts',
-      '.',
-      /^(packages\/ui\/vite\.ts|examples\/.*\.tsx?|scripts\/.*\.ts|playwright\.config\.ts)$/,
-    ],
-    ['tests', '.', /^(packages\/[^/]+\/test\/|e2e\/)/],
-    ['SQL', '.', /\.sql$/],
-  ]
-  for (const [area, dir, only] of areas) {
-    const files = sourceFiles(join(root, dir), only && area === 'SQL' ? /\.sql$/ : SOURCE).filter(
-      (file) => !only || only.test(relative(root, file))
-    )
+  const counted = counts(root)
+  for (const area of counted)
     console.log(
-      `${String(files.reduce((sum, file) => sum + lines(file), 0)).padStart(6)}  ${area} (${files.length} files)`
+      `${String(area.lines).padStart(6)}  ${area.name} (${area.files} files)` +
+        `${area.lines > area.ceiling ? `  over the ${area.ceiling} it may hold` : ''}`
     )
-  }
-  const over = overlong(root)
-  for (const { file, lines } of over)
+  const total = counted
+    .filter((area) => own.includes(area.name))
+    .reduce((sum, area) => sum + area.lines, 0)
+  console.log(`${String(total).padStart(6)}  own source`)
+  const over = counted.filter((area) => area.lines > area.ceiling)
+  const long = overlong(root)
+  for (const { file, lines } of long)
     console.error(`${file}: ${lines} lines, over the ${maxLines} a file should hold`)
-  if (over.length) process.exit(1)
-  console.log(`Every file holds ${maxLines} lines or less.`)
+  for (const area of over)
+    console.error(`${area.name}: ${area.lines} lines, over the ${area.ceiling} it may hold`)
+  if (long.length || over.length) process.exit(1)
+  console.log(`Every file holds ${maxLines} lines or less, and every area its ceiling.`)
 }
