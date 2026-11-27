@@ -1,7 +1,7 @@
 import { labelColumn } from '../catalog/labels.ts'
 import type { Catalog } from '../catalog/types.ts'
 import type { Db } from '../db.ts'
-import { k } from '../sql/kit.ts'
+import { k } from './k.ts'
 import { asText, run } from './query.ts'
 
 /**

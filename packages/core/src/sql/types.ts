@@ -1,15 +1,11 @@
 import { id, InvalidName, list, lit, sql, stmt } from './kit.ts'
+import { dropOf, named, renameOf } from './kinds.ts'
 
 /**
  * Types a schema makes for its columns: an enum (one of a list of words), a domain (a type
  * with rules of its own), a composite (columns held together) and a range. A column is given one
  * by its qualified name.
  */
-const named = (name: unknown, what: string) => {
-  const text = String(name ?? '').trim()
-  if (!text) throw new InvalidName(`Name the ${what}.`)
-  return text
-}
 const words = (values: readonly string[]) => {
   const out = values.map((v) => v.trim()).filter(Boolean)
   if (!out.length) throw new InvalidName('Give it at least one value.')
@@ -68,6 +64,6 @@ export const enumValueStatement = (
 export const renameEnumValueStatement = (schema: string, name: string, from: string, to: string) =>
   stmt`ALTER TYPE ${id(schema, name)} RENAME VALUE ${lit(from)} TO ${lit(named(to, 'value'))}`
 export const renameTypeStatement = (schema: string, from: string, to: string, kind?: TypeKind) =>
-  stmt`ALTER ${sql.raw(kind === 'domain' ? 'DOMAIN' : 'TYPE')} ${id(schema, from)} RENAME TO ${id(named(to, 'type'))}`
+  renameOf({ kind: kind === 'domain' ? 'domain' : 'type', schema, name: from }, to, 'type')
 export const dropTypeStatement = (schema: string, name: string, kind?: TypeKind) =>
-  stmt`DROP ${sql.raw(kind === 'domain' ? 'DOMAIN' : 'TYPE')} ${id(schema, name)}`
+  dropOf({ kind: kind === 'domain' ? 'domain' : 'type', schema, name })

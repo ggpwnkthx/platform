@@ -1,15 +1,11 @@
 import { id, InvalidName, sql, stmt } from './kit.ts'
+import { dropOf, named } from './kinds.ts'
 
 /**
  * What a schema holds beside its tables: views, functions and procedures, triggers,
  * sequences and extensions. A body, a query or a condition is the owner's own SQL, written as it
  * is; PostgreSQL parses the statement, and runs one statement only, so it is the judge of it.
  */
-const named = (name: unknown, what: string) => {
-  const text = String(name ?? '').trim()
-  if (!text) throw new InvalidName(`Name the ${what}.`)
-  return text
-}
 const body = (text: unknown, what: string) => {
   const out = String(text ?? '')
     .trim()
@@ -95,7 +91,7 @@ export function routineStatement(draft: RoutineDraft) {
 }
 /** A routine named by its signature, as the catalog writes it: `newsroom.word_count(text)`. */
 export const dropRoutineStatement = (signature: string, kind = 'function') =>
-  stmt`DROP ${sql.raw(kind === 'procedure' ? 'PROCEDURE' : 'FUNCTION')} ${sql.raw(body(signature, 'signature'))}`
+  dropOf({ kind: kind === 'procedure' ? 'procedure' : 'function', name: signature })
 
 export const triggerTimings = ['BEFORE', 'AFTER', 'INSTEAD OF'] as const
 export const triggerEvents = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] as const
@@ -126,7 +122,7 @@ export function triggerStatement(draft: TriggerDraft) {
   )} EXECUTE FUNCTION ${sql.raw(fn)}()`
 }
 export const dropTriggerStatement = (schema: string, table: string, name: string) =>
-  stmt`DROP TRIGGER ${id(name)} ON ${id(schema, table)}`
+  dropOf({ kind: 'trigger', schema, table, name })
 export const enableTriggerStatement = (schema: string, table: string, name: string, on: boolean) =>
   stmt`ALTER TABLE ${id(schema, table)} ${sql.raw(on ? 'ENABLE' : 'DISABLE')} TRIGGER ${id(name)}`
 export const renameTriggerStatement = (schema: string, table: string, from: string, to: string) =>
@@ -178,4 +174,4 @@ export function alterSequenceStatement(
   return words ? stmt`ALTER SEQUENCE ${id(schema, name)} ${sql.raw(words)}` : null
 }
 export const dropSequenceStatement = (schema: string, name: string) =>
-  stmt`DROP SEQUENCE ${id(schema, name)}`
+  dropOf({ kind: 'sequence', schema, name })

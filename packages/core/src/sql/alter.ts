@@ -1,8 +1,8 @@
 import type { MetadataRow } from '../metadata.ts'
 import { metadataColumns } from './metadata.ts'
-import { id, InvalidName, lit, sql, stmt } from './kit.ts'
+import { id, InvalidName, list, lit, sql, stmt } from './kit.ts'
+import { dropOf, kindName, named, ownerOf, renameOf } from './kinds.ts'
 import { systemColumns } from './column.ts'
-import { relationWord } from './columns.ts'
 
 /**
  * What changes a thing that is already there: its name, its owner, a column's type and its
@@ -12,44 +12,38 @@ import { relationWord } from './columns.ts'
  */
 
 /** Names the platform holds a meaning for: a table's own six columns, and its schema. */
-function fresh(name: unknown, what: string) {
-  const text = String(name ?? '').trim()
-  if (!text) throw new InvalidName(`Name the ${what}.`)
-  return text
-}
 export const renameSchemaStatement = (from: string, to: string) =>
-  stmt`ALTER SCHEMA ${id(from)} RENAME TO ${id(fresh(to, 'schema'))}`
+  renameOf({ kind: 'schema', name: from }, to, 'schema')
 export const renameTableStatement = (schema: string, from: string, to: string, kind = 'r') =>
-  stmt`ALTER ${relationWord(kind)} ${id(schema, from)} RENAME TO ${id(fresh(to, 'table'))}`
+  renameOf({ kind: kindName(kind), schema, name: from }, to, 'table')
 export function renameColumnStatement(schema: string, table: string, from: string, to: string) {
   if (systemColumns.includes(from))
     throw new InvalidName(`${from} is made with every table, and keeps its name.`)
   if (systemColumns.includes(to.trim()))
     throw new InvalidName(`${to} is a name every table holds already.`)
-  return stmt`ALTER TABLE ${id(schema, table)} RENAME COLUMN ${id(from)} TO ${id(fresh(to, 'column'))}`
+  return renameOf({ kind: 'column', schema, table, name: from }, to, 'column')
 }
 export const renameConstraintStatement = (
   schema: string,
   table: string,
   from: string,
   to: string
-) =>
-  stmt`ALTER TABLE ${id(schema, table)} RENAME CONSTRAINT ${id(from)} TO ${id(fresh(to, 'constraint'))}`
+) => renameOf({ kind: 'constraint', schema, table, name: from }, to, 'constraint')
 export const renameIndexStatement = (schema: string, from: string, to: string) =>
-  stmt`ALTER INDEX ${id(schema, from)} RENAME TO ${id(fresh(to, 'index'))}`
+  renameOf({ kind: 'index', schema, name: from }, to, 'index')
 export const renamePolicyStatement = (schema: string, table: string, from: string, to: string) =>
-  stmt`ALTER POLICY ${id(from)} ON ${id(schema, table)} RENAME TO ${id(fresh(to, 'policy'))}`
+  renameOf({ kind: 'policy', schema, table, name: from }, to, 'policy')
 export const renameRoleStatement = (from: string, to: string) =>
-  stmt`ALTER ROLE ${id(from)} RENAME TO ${id(fresh(to, 'role'))}`
+  renameOf({ kind: 'role', name: from }, to, 'role')
 
 /** Who owns a schema or a table. The owner administers it; a group is the owner to choose. */
 export const schemaOwnerStatement = (schema: string, owner: string) =>
-  stmt`ALTER SCHEMA ${id(schema)} OWNER TO ${id(fresh(owner, 'owner'))}`
+  ownerOf({ kind: 'schema', name: schema }, owner)
 export const tableOwnerStatement = (schema: string, table: string, owner: string, kind = 'r') =>
-  stmt`ALTER ${relationWord(kind)} ${id(schema, table)} OWNER TO ${id(fresh(owner, 'owner'))}`
+  ownerOf({ kind: kindName(kind), schema, name: table }, owner)
 
 /** A schema that goes. PostgreSQL refuses while anything is left in it (RESTRICT). */
-export const dropSchemaStatement = (schema: string) => stmt`DROP SCHEMA ${id(schema)}`
+export const dropSchemaStatement = (schema: string) => dropOf({ kind: 'schema', name: schema })
 
 /**
  * A column's new type. Without a conversion PostgreSQL converts each value as an assignment
@@ -65,7 +59,7 @@ export function columnTypeStatement(
   if (systemColumns.includes(column))
     throw new InvalidName(`${column} is made with every table, and keeps its type.`)
   const conversion = using?.trim()
-  return stmt`ALTER TABLE ${id(schema, table)} ALTER COLUMN ${id(column)} TYPE ${sql.raw(fresh(type, 'type'))}${sql.raw(
+  return stmt`ALTER TABLE ${id(schema, table)} ALTER COLUMN ${id(column)} TYPE ${sql.raw(named(type, 'type'))}${sql.raw(
     conversion ? ` USING (${conversion})` : ''
   )}`
 }
@@ -112,10 +106,10 @@ export function metadataMove(rows: readonly MetadataRow[], from: Place, to: Plac
     )}, ${lit(row.key)}, ${lit(JSON.stringify(row.value ?? null))}::jsonb)`
   })
   return {
-    before: [stmt`DELETE FROM platform.item_metadata WHERE ${sql.join(where, sql.raw(' AND '))}`],
+    before: [stmt`DELETE FROM platform.item_metadata WHERE ${list(where, ' AND ')}`],
     after: [
       stmt`INSERT INTO platform.item_metadata (${sql.raw(metadataColumns)})
-VALUES ${sql.join(moved, sql.raw(',\n       '))}`,
+VALUES ${list(moved, ',\n       ')}`,
     ],
   }
 }

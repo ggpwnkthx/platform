@@ -23,6 +23,7 @@ export {
   run,
 } from './rows/query.ts'
 export * from './sql/kit.ts'
+export { k } from './rows/k.ts'
 export * from './sql/constraints.ts'
 export * from './sql/privileges.ts'
 export * from './sql/policies.ts'

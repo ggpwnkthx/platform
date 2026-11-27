@@ -1,4 +1,5 @@
-import { grantee, id, InvalidName, list, sql, stmt } from './kit.ts'
+import { grantee, id, InvalidName, list, raw, sql, stmt } from './kit.ts'
+import { catalogPlace, grantKinds, kinds } from './kinds.ts'
 
 /**
  * Grants beyond a schema and its tables: the rights new objects start with (default
@@ -12,11 +13,11 @@ export const defaultObjects = {
 } as const
 export type DefaultObjects = keyof typeof defaultObjects
 export const objectPrivileges = {
-  SEQUENCE: defaultObjects.SEQUENCES,
-  FUNCTION: defaultObjects.FUNCTIONS,
-  PROCEDURE: defaultObjects.FUNCTIONS,
-  TYPE: defaultObjects.TYPES,
-  DOMAIN: defaultObjects.TYPES,
+  SEQUENCE: kinds.sequence.privileges,
+  FUNCTION: kinds.function.privileges,
+  PROCEDURE: kinds.procedure.privileges,
+  TYPE: kinds.type.privileges,
+  DOMAIN: kinds.domain.privileges,
 } as const
 export type ObjectKind = keyof typeof objectPrivileges
 export const databasePrivileges = ['CONNECT', 'CREATE', 'TEMPORARY'] as const
@@ -62,17 +63,17 @@ export interface ObjectGrantDraft {
   grantee: string | string[]
   grantable?: boolean
 }
-/** A name as the catalog writes one: quoted where it must be, a signature for a function. */
-const catalogName = (name: string) => {
-  const text = name.trim()
-  if (!text || /;|--|\/\*/.test(text)) throw new InvalidName('Choose one of the schema’s objects')
-  return sql.raw(text)
-}
+/**
+ * A name as the catalog writes one: a sequence or a type is named by its schema and its own
+ * name, and the platform quotes both of them; a routine is named by its signature, which is
+ * the catalog's own.
+ */
 export function objectGrantStatement(draft: ObjectGrantDraft, revoke = false) {
   const known = objectPrivileges[draft.objects]
   if (!known) throw new InvalidName(`${draft.objects} is not an object that is granted`)
+  const kind = grantKinds[draft.objects]
   const what = privilegesOf(draft.privileges, known)
-  const on = sql`${sql.raw(draft.objects)} ${catalogName(draft.name)}`
+  const on = sql`${raw(kinds[kind].word)} ${catalogPlace(kind, draft.name)}`
   return revoke
     ? stmt`REVOKE ${what} ON ${on} FROM ${who(draft.grantee)}`
     : stmt`GRANT ${what} ON ${on} TO ${who(draft.grantee)}${option(draft.grantable)}`

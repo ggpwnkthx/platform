@@ -1,5 +1,4 @@
-import { type RawBuilder, sql } from 'kysely'
-import { InvalidName, lit, stmt } from './kit.ts'
+import { InvalidName, list, lit, type Sql, sql, stmt } from './kit.ts'
 
 export type MetadataScope = 'schema' | 'table' | 'column'
 export interface MetadataTarget {
@@ -41,9 +40,9 @@ const metadataConflict =
 
 const targetRow = (t: MetadataTarget, key: string, value: unknown) =>
   sql`(${lit(t.scope)}, ${lit(t.schema)}, ${lit(t.table)}, ${lit(t.column)}, ${lit(key)}, ${lit(JSON.stringify(value ?? null))}::jsonb)`
-const upsert = (rows: RawBuilder<unknown>[]) =>
+const upsert = (rows: Sql[]) =>
   stmt`INSERT INTO platform.item_metadata (${sql.raw(metadataColumns)})
-VALUES ${sql.join(rows, sql.raw(',\n       '))}
+VALUES ${list(rows, ',\n       ')}
 ON CONFLICT ${sql.raw(metadataConflict)}
 DO UPDATE SET value = EXCLUDED.value`
 export const metadataStatement = (target: MetadataTarget, key: string, value: unknown) =>

@@ -1,4 +1,5 @@
 import { grantee, id, InvalidName, list, sql, stmt } from './kit.ts'
+import { dropOf } from './kinds.ts'
 
 export const policyCommands = ['ALL', 'SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const
 export type PolicyCommand = (typeof policyCommands)[number]
@@ -37,7 +38,7 @@ export function policyStatement(draft: PolicyDraft): string {
   )}`
 }
 export const dropPolicyStatement = (schema: string, table: string, name: string) =>
-  stmt`DROP POLICY IF EXISTS ${id(name)} ON ${id(schema, table)}`
+  dropOf({ kind: 'policy', schema, table, name }, { ifExists: true })
 /** A table's row security: on, off, and whether the owner is held to it as well. */
 export const rowSecurityStatement = (schema: string, table: string, enable: boolean) =>
   stmt`ALTER TABLE ${id(schema, table)} ${sql.raw(enable ? 'ENABLE' : 'DISABLE')} ROW LEVEL SECURITY`

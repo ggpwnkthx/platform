@@ -1,7 +1,8 @@
+import { sql } from 'kysely'
 import { columnsOf, labelColumn } from '../catalog/labels.ts'
 import type { Catalog } from '../catalog/types.ts'
 import { type Db, inTransaction } from '../db.ts'
-import { id, k, list, sql } from '../sql/kit.ts'
+import { k } from './k.ts'
 import { asText, run } from './query.ts'
 import type { RelationPath } from './query.ts'
 
@@ -128,16 +129,16 @@ export async function setLinks(
   const added = wanted.filter((one) => !current.includes(one))
   const removed = current.filter((one) => !wanted.includes(one))
   for (const one of added) {
-    const statement = sql`INSERT INTO ${id(path.schema, path.table)} (${id(path.fk)}, ${id(
+    const statement = sql`INSERT INTO ${sql.id(path.schema, path.table)} (${sql.id(path.fk)}, ${sql.id(
       path.target
     )}) VALUES (${sql.val(baseId)}, ${sql.val(one)}) ON CONFLICT DO NOTHING`
     const { sql: text, parameters } = statement.compile(k)
     await db.query(text, [...parameters])
   }
   for (const one of removed) {
-    const statement = sql`DELETE FROM ${id(path.schema, path.table)} WHERE ${id(
+    const statement = sql`DELETE FROM ${sql.id(path.schema, path.table)} WHERE ${sql.id(
       path.fk
-    )} = ${sql.val(baseId)} AND ${id(path.target)} = ${sql.val(one)}`
+    )} = ${sql.val(baseId)} AND ${sql.id(path.target)} = ${sql.val(one)}`
     const { sql: text, parameters } = statement.compile(k)
     await db.query(text, [...parameters])
   }
@@ -163,10 +164,12 @@ export async function insertRowWithLinks(
     return (await run(db, query)).rowCount ?? 0
   }
   if (!links.length) return plain()
-  const insert = sql`INSERT INTO ${id(schema, table)} (${list(
-    columns.map((column) => id(column))
-  )}) VALUES (${list(
-    columns.map((column) => sql.val((values as Record<string, unknown>)[column]))
+  const insert = sql`INSERT INTO ${sql.id(schema, table)} (${sql.join(
+    columns.map((column) => sql.id(column)),
+    sql.raw(', ')
+  )}) VALUES (${sql.join(
+    columns.map((column) => sql.val((values as Record<string, unknown>)[column])),
+    sql.raw(', ')
   )}) RETURNING id`
   const ctes = [sql`new_row AS (${insert})`]
   let at = 0
@@ -174,9 +177,12 @@ export async function insertRowWithLinks(
     for (const one of link.ids.filter((held) => held !== '')) {
       at += 1
       ctes.push(
-        sql`${sql.id(`link_${at}`)} AS (INSERT INTO ${id(link.path.schema, link.path.table)} (${id(
-          link.path.fk
-        )}, ${id(link.path.target)}) SELECT new_row.id, ${sql.val(one)} FROM new_row ON CONFLICT DO NOTHING)`
+        sql`${sql.id(`link_${at}`)} AS (INSERT INTO ${sql.id(
+          link.path.schema,
+          link.path.table
+        )} (${sql.id(link.path.fk)}, ${sql.id(
+          link.path.target
+        )}) SELECT new_row.id, ${sql.val(one)} FROM new_row ON CONFLICT DO NOTHING)`
       )
     }
   if (at === 0) return plain()

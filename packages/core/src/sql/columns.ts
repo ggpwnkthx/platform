@@ -1,5 +1,6 @@
-import { id, list, lit, pgName, sql, stmt } from './kit.ts'
+import { id, list, lit, pgName, raw, sql, stmt } from './kit.ts'
 import { columnSql, type ColumnSpec, type OnDelete, onDeleteActions } from './column.ts'
+import { commentOn, dropOf, kindName, kinds } from './kinds.ts'
 import { columnTarget, columnViewsStatement, metadataStatement, renderersKey } from './metadata.ts'
 export * from './column.ts'
 
@@ -84,14 +85,14 @@ export function tableStatements(
   return out
 }
 export const dropColumnStatement = (schema: string, table: string, column: string) =>
-  stmt`ALTER TABLE ${id(schema, table)} DROP COLUMN ${id(column)}` /** The columns that are unique together: an index PostgreSQL holds, or a pair a join needs. */
+  dropOf({ kind: 'column', schema, table, name: column })
+/** The columns that are unique together: an index PostgreSQL holds, or a pair a join needs. */
 export const uniqueIndexStatement = (schema: string, table: string, columns: string[]) =>
   stmt`CREATE UNIQUE INDEX ON ${id(schema, table)} (${list(columns.map((column) => id(column)))})`
 
 /** What PostgreSQL calls a relation in a statement about it, by the letter its catalog keeps. */
-export const relationWord = (kind = 'r') =>
-  sql.raw(kind === 'v' ? 'VIEW' : kind === 'm' ? 'MATERIALIZED VIEW' : 'TABLE')
+export const relationWord = (kind = 'r') => raw(kinds[kindName(kind)].word)
 export const dropTableStatement = (schema: string, table: string, kind = 'r') =>
-  stmt`DROP ${relationWord(kind)} ${id(schema, table)}`
+  dropOf({ kind: kindName(kind), schema, name: table })
 export const commentTableStatement = (schema: string, table: string, note: string, kind = 'r') =>
-  stmt`COMMENT ON ${relationWord(kind)} ${id(schema, table)} IS ${lit(note.trim() || null)}`
+  commentOn({ kind: kindName(kind), schema, name: table }, note)

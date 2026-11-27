@@ -1,5 +1,6 @@
 import { id, InvalidName, list, pgName, sql, stmt } from './kit.ts'
 import { type OnDelete, onDeleteActions } from './columns.ts'
+import { dropOf } from './kinds.ts'
 
 /**
  * The constraints a table holds, and the statements that make and take them away.
@@ -118,7 +119,7 @@ export const dropNotNullStatement = (schema: string, table: string, column: stri
 
 /** A constraint taken away: the rows are left, and the rule with them. */
 export const dropConstraintStatement = (schema: string, table: string, name: string) =>
-  stmt`ALTER TABLE ${id(schema, table)} DROP CONSTRAINT ${id(name)}`
+  dropOf({ kind: 'constraint', schema, table, name })
 
 /** An index over one or more columns: the rows that hold them are found without a scan. */
 export const indexStatement = (

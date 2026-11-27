@@ -1,5 +1,6 @@
+import { sql } from 'kysely'
 import type { Db } from './db.ts'
-import { k, sql } from './sql/kit.ts'
+import { k } from './rows/k.ts'
 import { run } from './rows/query.ts'
 import { predicate } from './rows/conditions.ts'
 import type { Filter, RelationReach } from './rows/query.ts'

@@ -110,6 +110,6 @@ export function columnSql(column: ColumnSpec) {
     parts.push(sql`CHECK (${name} IN (${list(column.choices.map((choice) => lit(choice)))}))`)
   if (column.min !== undefined) parts.push(sql`CHECK (${name} >= ${number(column.min)})`)
   if (column.max !== undefined) parts.push(sql`CHECK (${name} <= ${number(column.max)})`)
-  return sql.join(parts, sql.raw(' '))
+  return list(parts, ' ')
 }
 /** A real foreign key to another table of the same schema, named by PostgreSQL. */
