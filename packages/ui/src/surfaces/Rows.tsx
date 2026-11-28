@@ -6,12 +6,13 @@ import { placeOf } from '../columns/resolve.ts'
 import { useColumns, useRows } from '../data/rows.ts'
 import { run } from '../data/run.ts'
 import { type Staged, kindOf, overlay, parse, stage, statements } from '../data/staging.ts'
-import { heard, initialView, said, toWidths } from '../data/view.ts'
+import { heard, initialView, toWidths } from '../data/view.ts'
 import { Button } from '../kit/controls.tsx'
 import { Grid } from '../kit/Grid.tsx'
 import { Menu } from '../kit/menu.tsx'
 import { Actions, Page } from '../kit/Page.tsx'
 import { Note } from '../kit/text.tsx'
+import { SaveLayout } from './SaveLayout.tsx'
 import { Statement } from '../kit/Statement.tsx'
 import { session } from '../session/session.ts'
 
@@ -32,10 +33,11 @@ export function Rows() {
       initialView((columns.data ?? []).flatMap((column) => (column.column ? [column.column] : []))),
     [search.view, columns.data]
   )
-  const filter = search.filter ? JSON.parse(search.filter) : {}
+  const filter = search.filter ?? {}
   const page = search.page ?? 1
   const rows = useRows({ schema, table, filter, sort: view.sort, page, perPage: 25 })
   const [staged, setStaged] = useState<Staged>(new Map())
+  const [saving, setSaving] = useState(false)
   const held = overlay((rows.data?.rows ?? []) as never[], staged) as never[]
   const shown = view.columns
     .filter((one) => !one.hidden)
@@ -60,7 +62,7 @@ export function Rows() {
     void navigate({
       to: '/$resource',
       params: { resource },
-      search: (old: Record<string, unknown>) => ({ ...old, view: said({ ...view, ...change }) }),
+      search: (old: Record<string, unknown>) => ({ ...old, view: { ...view, ...change } }),
       replace: true,
     })
   const counts = useQuery({
@@ -78,6 +80,7 @@ export function Rows() {
       title={table}
       actions={
         <>
+          <Button onClick={() => setSaving(true)}>Save this layout</Button>
           <Menu
             label={view.groupBy ? `Grouped by ${view.groupBy}` : 'Group by'}
             items={view.columns.map((one) => ({
@@ -148,6 +151,9 @@ export function Rows() {
       <Note>
         {rows.data ? `${rows.data.total} rows` : 'Reading…'} · page {page}
       </Note>
+      {saving ? (
+        <SaveLayout relation={resource ?? ''} view={view} onClose={() => setSaving(false)} />
+      ) : null}
       {changes.length ? (
         <Statement
           sql={changes.map((one) => one.sql)}

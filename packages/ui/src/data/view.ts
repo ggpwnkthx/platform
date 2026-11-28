@@ -76,15 +76,13 @@ export function resized(view: View, widths: ColumnWidths): View {
   }
 }
 
-/** The view as it is said in the address, and as it is read back. */
-export const said = (view: View) => JSON.stringify(view)
-export const heard = (text: string | undefined): View | null => {
-  if (!text) return null
-  try {
-    const view = JSON.parse(text) as View
-    if (!Array.isArray(view.columns)) return null
-    return view
-  } catch {
-    return null
-  }
+/**
+ * The view as the address holds it: a value, not a text. The router says it in JSON, and
+ * reads it back the same way.
+ */
+export const heard = (view: unknown): View | null => {
+  if (!view || typeof view !== 'object') return null
+  const one = view as View
+  if (!Array.isArray(one.columns)) return null
+  return one
 }

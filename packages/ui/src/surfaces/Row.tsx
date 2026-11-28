@@ -29,11 +29,18 @@ export function Row() {
   })
   // The form starts with what the row holds, and is reset once for it.
   const loaded = useRef<string | null>(null)
+  // What the reader has said is not lost when the row arrives late.
+  const said = useRef(false)
   useEffect(() => {
-    if (!row.data || loaded.current === row.data.id) return
-    loaded.current = String(row.data.id)
-    store.reset({ ...row.data })
-  }, [row.data, store.reset])
+    if (!row.data) return
+    const id = String(row.data.id)
+    if (loaded.current === id) return
+    const another = loaded.current !== null
+    loaded.current = id
+    if (another || !said.current) store.reset({ ...row.data })
+    else store.merge(row.data)
+    said.current = false
+  }, [row.data, store.reset, store.merge])
   const change = useMemo(() => {
     if (!row.data) return null
     const { values } = written(columns.data ?? [], store.values, row.data)
@@ -68,7 +75,10 @@ export function Row() {
                 column,
                 label: column.label,
                 value: store.values[column.name] ?? row.data?.[column.name] ?? null,
-                set: (value) => store.set(column.name, value),
+                set: (value) => {
+                  said.current = true
+                  store.set(column.name, value)
+                },
               }),
             }))}
           />

@@ -6,6 +6,7 @@ import { useSession } from '../session/session.ts'
 import { iconSize } from './icons.tsx'
 import { ItemMark } from './marks.tsx'
 import { Menu } from './menu.tsx'
+import { Button } from './controls.tsx'
 
 /**
  * The frame every page is drawn in: the module bar, the navigation pane, the header, and the
@@ -36,6 +37,14 @@ export interface PaneItem {
   icon?: string
   /** The colour of its mark, if the owner gave it one. */
   color?: string
+  /** The layouts saved under it, and who may see them. */
+  layouts?: {
+    id: string
+    name: string
+    to: string
+    search?: Record<string, unknown>
+    scope: string
+  }[]
 }
 
 export function Shell(props: {
@@ -43,6 +52,8 @@ export function Shell(props: {
   pane?: PaneItem[]
   children: ReactNode
   onSignOut(): void
+  /** Asked for when a reader wants to share a layout, or to take it back. */
+  onShareLayout?(id: string): void
 }) {
   const { identity } = useSession()
   return (
@@ -71,15 +82,25 @@ export function Shell(props: {
       {props.pane ? (
         <nav className="kit-pane" aria-label="Schema">
           {props.pane.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className="kit-pane__item"
-              aria-current={item.here ? 'page' : undefined}
-            >
-              <ItemMark icon={item.icon} color={item.color} table />
-              {item.label}
-            </Link>
+            <div key={item.to} className="kit-pane__group">
+              <Link
+                to={item.to}
+                className="kit-pane__item"
+                aria-current={item.here ? 'page' : undefined}
+              >
+                <ItemMark icon={item.icon} color={item.color} table />
+                {item.label}
+              </Link>
+              {item.layouts?.map((layout) => (
+                <div key={layout.id} className="kit-pane__layoutrow">
+                  <a href={`#${layout.to}`} className="kit-pane__layout">
+                    {layout.name}
+                    <span className="kit-pane__scope">{layout.scope}</span>
+                  </a>
+                  <Button onClick={() => props.onShareLayout?.(layout.id)}>Share</Button>
+                </div>
+              ))}
+            </div>
           ))}
         </nav>
       ) : null}

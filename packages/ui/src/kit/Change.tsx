@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { useMutation } from '@tanstack/react-query'
 import { type ReactNode, useMemo } from 'react'
-import { run } from '../data/run.ts'
+import { run, type Statement as Run } from '../data/run.ts'
 import type { Field } from '../definitions/fields.ts'
 import { Button } from './controls.tsx'
 import { Drawer } from './dialog.tsx'
@@ -22,8 +22,11 @@ export interface ChangeProps {
   defaults?: Record<string, unknown>
   /** The fields the form asks for, as data. */
   fields: Field[]
-  /** The statements the form asks for; throwing says why there are none yet. */
-  statements(form: Record<string, unknown>): string[]
+  /**
+   * The statements the form asks for; throwing says why there are none yet. A statement is
+   * its text, or its text with the values it holds.
+   */
+  statements(form: Record<string, unknown>): readonly (string | Run)[]
   /** What the form's fields are drawn by: the generator of the kinds. */
   input(field: Field, value: unknown, set: (value: unknown) => void): ReactNode
   label?: string
@@ -50,7 +53,7 @@ export function Change(props: ChangeProps) {
     }
   }, [props.statements, store.values])
   const applied = useMutation({
-    mutationFn: (sql: string[]) => run(sql, props.atomic !== false),
+    mutationFn: (sql: readonly (string | Run)[]) => run(sql, props.atomic !== false),
     onSuccess: () => props.onRan?.(store.values),
   })
   const standing: Standing = applied.isPending
@@ -67,7 +70,12 @@ export function Change(props: ChangeProps) {
           props.input(field, store.values[field.name], (value) => store.set(field.name, value))
         )}
         {change.problem ? <p className="kit-note">{change.problem}</p> : null}
-        <Statement sql={change.sql} standing={standing} caption="Runs as you, in one transaction" />
+        <Statement
+          sql={change.sql.map((one) => (typeof one === 'string' ? one : one.sql))}
+          values={change.sql.map((one) => (typeof one === 'string' ? [] : one.parameters))}
+          standing={standing}
+          caption="Runs as you, in one transaction"
+        />
         <Refusal error={applied.error} />
         <div className="kit-actions">
           <Button onClick={props.onClose}>Cancel</Button>

@@ -7,3 +7,5 @@ playwright-report
 .impeccable/
 .fallow/
 .spikes/
+# A local browser choice, when the branded Chrome is not installed.
+playwright.local.config.ts

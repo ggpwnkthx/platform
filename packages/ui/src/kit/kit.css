@@ -119,6 +119,32 @@ ol {
   background: var(--color-paper);
   color: var(--color-studio-black);
 }
+.kit-pane__layoutrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline-start: var(--space-md);
+}
+.kit-pane__layout {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  color: var(--color-soft-text);
+  font: var(--type-body-small);
+  text-decoration: none;
+}
+.kit-pane__layout:hover {
+  background: var(--color-paper);
+  color: var(--color-studio-black);
+}
+.kit-pane__scope {
+  color: var(--color-faint-text);
+  font: var(--type-label);
+}
 .kit-main {
   flex: 1;
   min-width: 0;

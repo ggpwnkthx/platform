@@ -10,7 +10,9 @@ export function useStore<T extends Record<string, unknown>>(initial: T) {
     setValues((was) => ({ ...was, [name]: value }))
   }, [])
   const reset = useCallback((next: T) => setValues(next), [])
-  return useMemo(() => ({ values, set, reset }), [values, set, reset])
+  // What is held stays held; the rest is filled in from what arrives.
+  const merge = useCallback((next: Partial<T>) => setValues((was) => ({ ...next, ...was })), [])
+  return useMemo(() => ({ values, set, reset, merge }), [values, set, reset, merge])
 }
 
 /** The value a field holds, as the form's own words: nothing said is nothing held. */

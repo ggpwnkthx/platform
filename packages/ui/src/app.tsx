@@ -7,14 +7,17 @@ import {
   redirect,
   useParams,
 } from '@tanstack/react-router'
-import { presentationOf } from '@platform/core'
+import { type LayoutRow, presentationOf } from '@platform/core'
 import { Rows3 } from 'lucide-react'
+import { useState } from 'react'
 import * as v from 'valibot'
 import { Shell } from './kit/Shell.tsx'
 import { Roles } from './surfaces/Access.tsx'
 import { Model } from './surfaces/Model.tsx'
+import { useLayouts, scopeOf } from './data/layouts.ts'
 import { Rows } from './surfaces/Rows.tsx'
 import { Row } from './surfaces/Row.tsx'
+import { ShareLayout } from './surfaces/ShareLayout.tsx'
 import { SignIn } from './surfaces/SignIn.tsx'
 import { session, signOut, useSigned } from './session/session.ts'
 
@@ -23,9 +26,12 @@ import { session, signOut, useSigned } from './session/session.ts'
  * shown. It is said in the hash, in the address's own words, and nowhere else.
  */
 export const listSearch = v.object({
-  filter: v.optional(v.string()),
+  /** What the rows are filtered by. */
+  filter: v.optional(v.record(v.string(), v.unknown())),
   sort: v.optional(v.string()),
   page: v.optional(v.number()),
+  /** What the reader arranged: the columns, the sort, the filter, the grouping. */
+  view: v.optional(v.record(v.string(), v.unknown())),
 })
 
 const top = createRootRoute({ component: Frame })
@@ -66,6 +72,8 @@ function Frame() {
     resource?: string
     schema?: string
   }
+  const layouts = useLayouts(resource ?? '')
+  const [sharing, setSharing] = useState<LayoutRow | null>(null)
   if (!signed) return <SignIn />
   const { catalog, presentations } = signed
   // One schema at a time: the schema in the address is the one in view.
@@ -80,16 +88,30 @@ function Frame() {
       modules={[{ label: 'Data', to: '/$resource', icon: <Rows3 size={20} /> }]}
       pane={tables.map((table) => {
         const said = presentationOf(presentations, table.schema, table.name)
+        const place = `${table.schema}.${table.name}`
         return {
           label: said.displayName ?? table.name,
-          to: `/${table.schema}.${table.name}`,
+          to: `/${place}`,
           icon: said.icon ?? undefined,
           color: said.color ?? undefined,
+          layouts: (layouts.data ?? [])
+            .filter((layout) => layout.relation === place)
+            .map((layout) => ({
+              id: layout.id,
+              name: layout.name,
+              scope: scopeOf(layout),
+              to: `/${place}?view=${encodeURIComponent(JSON.stringify(layout.definition))}`,
+            })),
         }
       })}
       onSignOut={signOut}
+      onShareLayout={(id) => {
+        const found = (layouts.data ?? []).find((one) => one.id === id)
+        if (found) setSharing(found)
+      }}
     >
       <Outlet />
+      {sharing ? <ShareLayout layout={sharing} onClose={() => setSharing(null)} /> : null}
     </Shell>
   )
 }
