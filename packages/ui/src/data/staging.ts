@@ -1,0 +1,99 @@
+import {
+  type ColumnInfo,
+  type Db,
+  id,
+  list,
+  lit,
+  sql,
+  stmt,
+  systemColumns,
+  transaction,
+} from '@platform/core'
+
+/** A row of a table, as the grid holds it while it is being read. */
+export interface Row {
+  id: string
+  version: number | string
+  [column: string]: unknown
+  /** The staged values of this row, when it has any: what marks a cell as changed. */
+  __staged?: Readonly<Record<string, unknown>>
+}
+
+/** What PostgreSQL lets this person do with a column, as the catalog answers it. */
+export type Kind = 'editable' | 'read-only' | 'write-only' | 'withheld'
+export const kindOf = (column: ColumnInfo): Kind =>
+  !column.can_select
+    ? column.can_update
+      ? 'write-only'
+      : 'withheld'
+    : column.can_update && !systemColumns.includes(column.name) && !column.generated
+      ? 'editable'
+      : 'read-only'
+
+/** A value as the grid writes it: PostgreSQL's own text, and nothing for NULL. */
+export const text = (value: unknown): string | null =>
+  value === null || value === undefined
+    ? null
+    : typeof value === 'object'
+      ? JSON.stringify(value)
+      : String(value)
+
+/** What was typed, as the value to write: an empty entry is NULL unless the column is text and not null. */
+export const parse = (column: ColumnInfo, typed: unknown): unknown =>
+  typed === '' && !(/^(text|character)/.test(column.type) && column.required) ? null : typed
+
+/** The edits not yet written: per row, the version the reader saw and the columns they changed. */
+export type Staged = ReadonlyMap<
+  string,
+  { version: Row['version']; values: Readonly<Record<string, unknown>> }
+>
+
+export interface Edit {
+  /** The row as it was read. */
+  row: Row
+  column: string
+  value: unknown
+}
+
+/** The edits, as they are made: a cell that is put back as it was is no longer staged. */
+export function stage(staged: Staged, edits: Edit[]): Staged {
+  const next = new Map(staged)
+  for (const { row, column, value } of edits) {
+    const values = { ...next.get(row.id)?.values }
+    if (column in row && text(row[column]) === text(value)) delete values[column]
+    else values[column] = value
+    if (Object.keys(values).length) next.set(row.id, { version: row.version, values })
+    else next.delete(row.id)
+  }
+  return next
+}
+
+/** The rows as read, under what is staged over them. */
+export const overlay = (rows: Row[], staged: Staged): Row[] =>
+  staged.size
+    ? rows.map((row) => {
+        const held = staged.get(row.id)
+        return held ? { ...row, ...held.values, __staged: held.values } : row
+      })
+    : rows
+
+/** One version-guarded UPDATE per changed row: the changed columns only, and no RETURNING. */
+export const statements = (schema: string, table: string, staged: Staged): string[] =>
+  [...staged].map(([rowId, { version, values }]) => {
+    const sets = Object.entries(values).map(([column, value]) => sql`${id(column)} = ${lit(value)}`)
+    return stmt`UPDATE ${id(schema, table)} SET ${list(sets)} WHERE ${id('id')} = ${lit(
+      rowId
+    )} AND ${id('version')} = ${lit(version)}`
+  })
+
+export class Stale extends Error {}
+
+/** All of them or none: a row that is no longer the one that was read undoes the rest. */
+export const runAll = async (db: Db, texts: string[]) => {
+  await transaction(db, async () => {
+    for (const text of texts) {
+      const result = await db.query(text)
+      if (!result.rowCount) throw new Stale(text)
+    }
+  })
+}
