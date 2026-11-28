@@ -27,7 +27,7 @@ export function Button(
 }
 
 /** A field: a label and what it holds. The label is the field's name, for every tool. */
-export function Field(
+export function Input(
   props: Sealed & {
     label: string
     value: string

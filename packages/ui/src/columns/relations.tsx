@@ -1,6 +1,6 @@
 import type { Operator } from '@platform/core'
 import { useQuery } from '@tanstack/react-query'
-import { Field } from '../kit/controls.tsx'
+import { Input } from '../kit/controls.tsx'
 import { Chooser } from '../kit/chooser.tsx'
 import { registerColumnType } from './registry.ts'
 import type { CellProps, Column, ColumnType, InputProps } from './types.ts'
@@ -33,7 +33,7 @@ function Related(props: {
   const held = props.many ? (Array.isArray(props.value) ? props.value : []) : [props.value ?? '']
   if (!reads(props.column))
     return (
-      <Field
+      <Input
         label={props.label}
         value={textOf(props.value)}
         onChange={(value) => props.set(value)}

@@ -1,6 +1,6 @@
 import type { Kind, Operator } from '@platform/core'
 import { Check, Minus } from 'lucide-react'
-import { Check as CheckField, Field, Text } from '../kit/controls.tsx'
+import { Check as CheckField, Input, Text } from '../kit/controls.tsx'
 import { iconSize } from '../kit/marks.tsx'
 import { registerColumnType } from './registry.ts'
 import type { Column, ColumnType } from './types.ts'
@@ -29,7 +29,7 @@ const written = (kind: Kind, label: string): ColumnType => {
       <Mono>{situation === 'list' ? minute(value) : textOf(value)}</Mono>
     ),
     input: (props) => (
-      <Field
+      <Input
         label={props.label}
         value={textOf(props.value)}
         type={writtenAs[props.column.kind] ?? 'text'}
@@ -49,7 +49,7 @@ const number = (kind: 'integer' | 'number', label: string): ColumnType => ({
     <Mono>{situation === 'list' ? textOf(value) : grouped(value)}</Mono>
   ),
   input: (props) => (
-    <Field
+    <Input
       label={props.label}
       value={props.value === null || props.value === undefined ? '' : String(props.value)}
       type="number"
@@ -68,7 +68,7 @@ const types: ColumnType[] = [
       <Mono>{situation === 'list' ? <Clipped text={textOf(value)} /> : textOf(value)}</Mono>
     ),
     input: (props) => (
-      <Field
+      <Input
         label={props.label}
         value={textOf(props.value)}
         onChange={(value) => props.set(blankIsNull(value))}
@@ -91,7 +91,7 @@ const types: ColumnType[] = [
           onChange={(value) => props.set(blankIsNull(value))}
         />
       ) : (
-        <Field
+        <Input
           label={props.label}
           value={textOf(props.value)}
           onChange={(value) => props.set(blankIsNull(value))}

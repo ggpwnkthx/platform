@@ -11,6 +11,7 @@ import { presentationOf } from '@platform/core'
 import { Rows3 } from 'lucide-react'
 import * as v from 'valibot'
 import { Shell } from './kit/Shell.tsx'
+import { Model } from './surfaces/Model.tsx'
 import { Rows } from './surfaces/Rows.tsx'
 import { Row } from './surfaces/Row.tsx'
 import { SignIn } from './surfaces/SignIn.tsx'
@@ -41,6 +42,8 @@ const routes = top.addChildren([
   }),
   createRoute({ ...at('/$resource'), validateSearch: listSearch, component: Rows }),
   createRoute({ ...at('/$resource/$key'), validateSearch: listSearch, component: Row }),
+  createRoute({ ...at('/schemas/$schema'), component: Model }),
+  createRoute({ ...at('/schemas/$schema/$table'), component: Model }),
 ])
 /**
  * The address after the # is the whole address here. The stock hash history reads the
@@ -56,13 +59,16 @@ const router = createRouter({ routeTree: routes, history })
 /** The frame: the modules, the pane of the schema in view, and the page. */
 function Frame() {
   const signed = useSigned()
-  const { resource } = useParams({ strict: false }) as { resource?: string }
+  const { resource, schema: said } = useParams({ strict: false }) as {
+    resource?: string
+    schema?: string
+  }
   if (!signed) return <SignIn />
   const { catalog, presentations } = signed
   // One schema at a time: the schema in the address is the one in view.
-  const said = resource?.includes('.') ? resource.split('.')[0]! : ''
+  const named = resource?.includes('.') ? resource.split('.')[0]! : (said ?? '')
   const schema =
-    catalog.schemas.find((one) => one.name === said) ??
+    catalog.schemas.find((one) => one.name === named) ??
     catalog.schemas.find((one) => one.kind === 'user') ??
     catalog.schemas[0]
   const tables = catalog.tables.filter((table) => table.schema === schema?.name)
