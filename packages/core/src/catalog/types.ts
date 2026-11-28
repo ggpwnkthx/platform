@@ -1,3 +1,4 @@
+import type { DefaultGrantInfo, ObjectGrantInfo } from './grants.ts'
 export interface SchemaInfo {
   name: string
   owner: string
@@ -180,6 +181,8 @@ export interface Catalog {
   routines: RoutineInfo[]
   sequences: SequenceInfo[]
   triggers: TriggerInfo[]
+  defaultGrants: DefaultGrantInfo[]
+  objectGrants: ObjectGrantInfo[]
 }
 export interface Identity {
   username: string

@@ -33,3 +33,15 @@ test('a privilege is granted, and the statement is shown before it runs', async 
   await app.getByRole('button', { name: 'Run' }).click()
   await expect(app.locator('[data-standing="ran"]')).toBeVisible({ timeout: 20_000 })
 })
+
+test('the grants that are not on a table are held as PostgreSQL holds them', async ({ app }) => {
+  await go(app, '/roles/newsroom_reader')
+  await signInAs(app, 'admin@example.com')
+  // What a role is given on the things made later.
+  await app.getByText('Default grants', { exact: true }).first().click()
+  await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
+  await go(app, '/schemas/newsroom')
+  // What is granted on the things that are not tables.
+  await app.getByText('Object grants', { exact: true }).first().click()
+  await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
+})

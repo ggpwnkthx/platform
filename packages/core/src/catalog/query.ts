@@ -15,6 +15,7 @@ import type {
   TypeInfo,
   ViewInfo,
 } from './types.ts'
+import type { DefaultGrantInfo, ObjectGrantInfo } from './grants.ts'
 
 /** Who the session is, and what PostgreSQL says they may do with the database itself. */
 export async function identity(db: Db): Promise<Identity> {
@@ -65,5 +66,11 @@ export async function catalog(db: Db): Promise<Catalog> {
     routines: await rows<RoutineInfo>('SELECT * FROM platform.catalog_routines ORDER BY 1, 2'),
     sequences: await rows<SequenceInfo>('SELECT * FROM platform.catalog_sequences ORDER BY 1, 2'),
     triggers: await rows<TriggerInfo>('SELECT * FROM platform.catalog_triggers ORDER BY 1, 2'),
+    defaultGrants: await rows<DefaultGrantInfo>(
+      'SELECT * FROM platform.access_default_grants ORDER BY 1, 2, 4'
+    ),
+    objectGrants: await rows<ObjectGrantInfo>(
+      'SELECT * FROM platform.access_object_grants ORDER BY 1, 3, 4'
+    ),
   }
 }

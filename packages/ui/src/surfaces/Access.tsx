@@ -1,5 +1,7 @@
 import { useParams } from '@tanstack/react-router'
 import { Page } from '../kit/Page.tsx'
+import { Tabs } from '../kit/tabs.tsx'
+import { defaultGrants } from '../definitions/grants.ts'
 import { memberships, roles } from '../definitions/roles.ts'
 import { KindTable } from './Kind.tsx'
 
@@ -9,7 +11,26 @@ export function Roles() {
   if (role)
     return (
       <Page title={role}>
-        <KindTable kind={memberships} where={{ schema: '', name: role }} title="Members" />
+        <Tabs
+          tabs={[
+            {
+              said: 'Members',
+              body: (
+                <KindTable kind={memberships} where={{ schema: '', name: role }} title="Members" />
+              ),
+            },
+            {
+              said: 'Default grants',
+              body: (
+                <KindTable
+                  kind={defaultGrants}
+                  where={{ schema: '', name: role }}
+                  title="Default grants"
+                />
+              ),
+            },
+          ]}
+        />
       </Page>
     )
   return (

@@ -5,6 +5,7 @@ import { grants, policies } from '../definitions/access.ts'
 import { columns } from '../definitions/columns.ts'
 import { constraints } from '../definitions/constraints.ts'
 import { tables, types } from '../definitions/kinds.ts'
+import { objectGrants } from '../definitions/grants.ts'
 import { routines, sequences, triggers, views } from '../definitions/objects.ts'
 import { KindTable } from './Kind.tsx'
 
@@ -36,6 +37,10 @@ export function Model() {
             {
               said: 'Triggers',
               body: <KindTable kind={triggers} where={where} title="Triggers" />,
+            },
+            {
+              said: 'Object grants',
+              body: <KindTable kind={objectGrants} where={where} title="Object grants" />,
             },
           ]}
         />
