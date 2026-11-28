@@ -45,7 +45,12 @@ function Related(props: {
         label={props.label}
         value={held.join(',')}
         choices={choices}
-        onChange={(value) => props.set(value ? value.split(',') : [])}
+        onChange={(value) => {
+          // A chooser holds one row at a time: the links the row already has are kept,
+          // and the one chosen is added to them.
+          const chosen = value ? value.split(',') : []
+          props.set([...new Set([...held, ...chosen])])
+        }}
       />
     )
   return (
