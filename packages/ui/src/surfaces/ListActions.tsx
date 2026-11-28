@@ -1,0 +1,50 @@
+import { Button } from '../kit/controls.tsx'
+import { Menu } from '../kit/menu.tsx'
+import type { View } from '../data/view.ts'
+
+/**
+ * What the reader may do to the list itself: save it, group it, and choose which of its
+ * columns are in view. Each of them is said in the address, never saved by itself.
+ */
+export function ListActions(props: {
+  view: View
+  /** The kind of view the rows are shown in. */
+  kind: string
+  onSave(): void
+  onChange(change: Partial<View>): void
+  onKind(kind: string): void
+}) {
+  const { view } = props
+  const hidden = view.columns.filter((one) => one.hidden).length
+  return (
+    <>
+      <Button onClick={props.onSave}>Save this layout</Button>
+      <Menu
+        label={`As ${props.kind}`}
+        items={['grid', 'gallery', 'kanban', 'form'].map((one) => ({
+          said: one,
+          onClick: () => props.onKind(one),
+        }))}
+      />
+      <Menu
+        label={view.groupBy ? `Grouped by ${view.groupBy}` : 'Group by'}
+        items={view.columns.map((one) => ({
+          said: one.name,
+          onClick: () => props.onChange({ groupBy: view.groupBy === one.name ? null : one.name }),
+        }))}
+      />
+      <Menu
+        label={`Columns ${view.columns.length - hidden}/${view.columns.length}`}
+        items={view.columns.map((one) => ({
+          said: one.hidden ? `Show ${one.name}` : `Hide ${one.name}`,
+          onClick: () =>
+            props.onChange({
+              columns: view.columns.map((column) =>
+                column.name === one.name ? { ...column, hidden: !column.hidden } : column
+              ),
+            }),
+        }))}
+      />
+    </>
+  )
+}

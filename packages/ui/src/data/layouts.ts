@@ -1,4 +1,4 @@
-import { type LayoutRow } from '@platform/core'
+import type { LayoutRow } from '@platform/core'
 import { useQuery } from '@tanstack/react-query'
 import { session } from '../session/session.ts'
 

@@ -7,14 +7,15 @@ import { useColumns, useRows } from '../data/rows.ts'
 import { run } from '../data/run.ts'
 import { type Staged, kindOf, overlay, parse, stage, statements } from '../data/staging.ts'
 import { heard, initialView, toWidths } from '../data/view.ts'
+import { useListMoves } from '../data/list.ts'
 import { Button } from '../kit/controls.tsx'
-import { Grid } from '../kit/Grid.tsx'
-import { Menu } from '../kit/menu.tsx'
 import { Actions, Page } from '../kit/Page.tsx'
 import { Note } from '../kit/text.tsx'
+import { ListActions } from './ListActions.tsx'
 import { SaveLayout } from './SaveLayout.tsx'
 import { Statement } from '../kit/Statement.tsx'
 import { session } from '../session/session.ts'
+import { Views } from './Views.tsx'
 
 /**
  * The rows of any table: what the catalog says it holds, in the order the reader arranged,
@@ -35,6 +36,7 @@ export function Rows() {
   )
   const filter = search.filter ?? {}
   const page = search.page ?? 1
+  const kind = search.kind ?? 'grid'
   const rows = useRows({ schema, table, filter, sort: view.sort, page, perPage: 25 })
   const [staged, setStaged] = useState<Staged>(new Map())
   const [saving, setSaving] = useState(false)
@@ -50,6 +52,7 @@ export function Rows() {
     name: column.label,
     width,
     editable: kindOf(column.column!) === 'editable',
+    text: (row: Record<string, unknown>) => String(row[column.name] ?? ''),
     cell: (row: Record<string, unknown>) =>
       column.type.cell({
         value: row[column.name],
@@ -74,48 +77,34 @@ export function Rows() {
     enabled: !!view.groupBy,
   })
   const changes = statements(schema, table, staged)
-  const hidden = view.columns.filter((one) => one.hidden).length
+  const moves = useListMoves({
+    rows: (rows.data?.rows ?? []) as never[],
+    columns: (columns.data ?? []).flatMap((one) => (one.column ? [one.column] : [])),
+    groupBy: view.groupBy ?? null,
+    staged,
+    setStaged,
+  })
   return (
     <Page
       title={table}
       actions={
-        <>
-          <Button onClick={() => setSaving(true)}>Save this layout</Button>
-          <Menu
-            label={view.groupBy ? `Grouped by ${view.groupBy}` : 'Group by'}
-            items={view.columns.map((one) => ({
-              said: one.name,
-              onClick: () => say({ groupBy: view.groupBy === one.name ? null : one.name }),
-            }))}
-          />
-          <Menu
-            label={`Columns ${view.columns.length - hidden}/${view.columns.length}`}
-            items={view.columns.map((one) => ({
-              said: one.hidden ? `Show ${one.name}` : `Hide ${one.name}`,
-              onClick: () =>
-                say({
-                  columns: view.columns.map((column) =>
-                    column.name === one.name ? { ...column, hidden: !column.hidden } : column
-                  ),
-                }),
-            }))}
-          />
-        </>
+        <ListActions
+          view={view}
+          kind={kind}
+          onSave={() => setSaving(true)}
+          onChange={say}
+          onKind={moves.showKind}
+        />
       }
     >
-      <Grid
+      <Views
+        kind={kind}
         columns={grid}
         rows={held}
         groupBy={view.groupBy ?? undefined}
         counts={counts.data}
-        getKey={(row) => String((row as Record<string, unknown>).id ?? '')}
-        gutter
-        onOpen={(row) =>
-          void navigate({
-            to: '/$resource/$key',
-            params: { resource, key: String((row as Record<string, unknown>).id ?? '') },
-          })
-        }
+        getKey={moves.keyOf}
+        onOpen={moves.open}
         onEdit={(row, column, typed) => {
           // The change is measured against the row as it was read, and what was typed is
           // what PostgreSQL would take: an empty entry is nothing, not an empty word.
@@ -147,12 +136,20 @@ export function Rows() {
           columns.splice(to, 0, ...columns.splice(from, 1))
           say({ columns })
         }}
+        at={search.at ?? 0}
+        onStep={moves.step}
+        onMove={moves.move}
       />
       <Note>
         {rows.data ? `${rows.data.total} rows` : 'Reading…'} · page {page}
       </Note>
       {saving ? (
-        <SaveLayout relation={resource ?? ''} view={view} onClose={() => setSaving(false)} />
+        <SaveLayout
+          relation={resource ?? ''}
+          view={view}
+          kind={kind}
+          onClose={() => setSaving(false)}
+        />
       ) : null}
       {changes.length ? (
         <Statement

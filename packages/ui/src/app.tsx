@@ -30,6 +30,10 @@ export const listSearch = v.object({
   filter: v.optional(v.record(v.string(), v.unknown())),
   sort: v.optional(v.string()),
   page: v.optional(v.number()),
+  /** Which row of the page a form holds. */
+  at: v.optional(v.number()),
+  /** The kind of view the rows are shown in: a grid, a gallery, a kanban, a form. */
+  kind: v.optional(v.string()),
   /** What the reader arranged: the columns, the sort, the filter, the grouping. */
   view: v.optional(v.record(v.string(), v.unknown())),
 })
@@ -100,7 +104,7 @@ function Frame() {
               id: layout.id,
               name: layout.name,
               scope: scopeOf(layout),
-              to: `/${place}?view=${encodeURIComponent(JSON.stringify(layout.definition))}`,
+              to: `/${place}?view=${encodeURIComponent(JSON.stringify(layout.definition))}&kind=${layout.kind}`,
             })),
         }
       })}

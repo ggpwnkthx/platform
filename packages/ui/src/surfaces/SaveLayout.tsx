@@ -8,13 +8,19 @@ import { session } from '../session/session.ts'
  * Saving a layout: a name, a kind, and who may see it. Nothing is autosaved — the
  * statement is shown, and what runs is what is shown.
  */
-export function SaveLayout(props: { relation: string; view: View; onClose(): void }) {
+export function SaveLayout(props: {
+  relation: string
+  view: View
+  /** The kind of view the rows are shown in now. */
+  kind?: string
+  onClose(): void
+}) {
   return (
     <Change
       title="Save this layout"
       open
       onClose={props.onClose}
-      defaults={{ name: '', kind: 'grid', shared_with: '' }}
+      defaults={{ name: '', kind: props.kind ?? 'grid', shared_with: '' }}
       fields={[
         { name: 'name', label: 'Name', kind: 'text' },
         {

@@ -1,5 +1,5 @@
 import { type Catalog, type Db, type Where, dropTableStatement } from '@platform/core'
-import { resolveColumns } from '../columns/resolve.ts'
+import type { resolveColumns } from '../columns/resolve.ts'
 import type { Field } from './fields.ts'
 
 /**

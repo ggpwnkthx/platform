@@ -682,3 +682,115 @@ ol {
   color: var(--color-studio-black);
   font: var(--type-body-small);
 }
+.kit-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-md);
+}
+.kit-gallery__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border: var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-rest);
+}
+.kit-gallery__name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-studio-black);
+  font: var(--type-title);
+  text-align: start;
+  cursor: pointer;
+}
+.kit-gallery__field {
+  display: flex;
+  gap: var(--space-sm);
+  margin: 0;
+  font: var(--type-body-small);
+}
+.kit-gallery__label {
+  color: var(--color-faint-text);
+  font: var(--type-label);
+}
+.kit-formview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.kit-formview__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border: var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+}
+.kit-formview__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+}
+.kit-formview__label {
+  color: var(--color-faint-text);
+  font: var(--type-label);
+}
+.kit-kanban {
+  display: flex;
+  align-items: start;
+  gap: var(--space-md);
+  overflow-x: auto;
+}
+.kit-kanban__column {
+  display: flex;
+  min-width: var(--layout-cell);
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-subdued-grey);
+}
+.kit-kanban__column[data-over] {
+  outline: var(--layout-ring) solid var(--color-studio-orange);
+  outline-offset: var(--layout-rise);
+}
+.kit-kanban__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--color-studio-black);
+  font: var(--type-body-small);
+}
+.kit-kanban__count {
+  color: var(--color-faint-text);
+  font: var(--type-label);
+}
+.kit-kanban__card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border: var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-rest);
+}
+.kit-kanban__name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-studio-black);
+  font: var(--type-body-small);
+  text-align: start;
+  cursor: grab;
+}

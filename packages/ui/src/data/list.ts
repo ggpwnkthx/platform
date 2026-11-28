@@ -1,0 +1,55 @@
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import type { ColumnInfo } from '@platform/core'
+import { type Row, type Staged, parse, stage } from './staging.ts'
+
+/**
+ * The list's own moves: the row a reader opens, the card they move, the record they step
+ * to, and the kind of view they ask for. Each of them is said in the address; a change to
+ * a row is staged, and nothing is written until the statement is run.
+ */
+export function useListMoves(props: {
+  /** The rows as they were read, without what is staged over them. */
+  rows: Row[]
+  columns: ColumnInfo[]
+  /** The column the rows are grouped by, if any. */
+  groupBy: string | null
+  staged: Staged
+  setStaged(staged: Staged): void
+}) {
+  const navigate = useNavigate()
+  const { resource } = useParams({ from: '/$resource' })
+  const search = useSearch({ from: '/$resource' })
+  const keyOf = (row: Record<string, unknown>) => String(row.id ?? '')
+  const open = (row: Record<string, unknown>) =>
+    void navigate({
+      to: '/$resource/$key',
+      params: { resource, key: String(row.id ?? '') },
+    })
+  const move = (row: Record<string, unknown>, to: string) => {
+    // A move is an edit of the grouped column, staged as one, under the row's version.
+    const column = props.groupBy ?? ''
+    const said = props.columns.find((one) => one.name === column)
+    const was = props.rows.find((one) => one.id === row.id) ?? row
+    props.setStaged(
+      stage(props.staged, [{ row: was as never, column, value: said ? parse(said, to) : to }])
+    )
+  }
+  const step = (delta: number) =>
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({
+        ...old,
+        at: Math.min(Math.max((search.at ?? 0) + delta, 0), Math.max(props.rows.length - 1, 0)),
+      }),
+      replace: true,
+    })
+  const showKind = (kind: string) =>
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({ ...old, kind }),
+      replace: true,
+    })
+  return { keyOf, open, move, step, showKind }
+}

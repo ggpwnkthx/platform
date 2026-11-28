@@ -20,6 +20,8 @@ export interface Column<Row> {
   name: string
   width?: number
   cell(row: Row): ReactNode
+  /** The column's own text, for a card that names itself by it. */
+  text?(row: Row): string
   /** Whether the cell may be edited: what PostgreSQL lets this person do with the column. */
   editable?: boolean
 }
