@@ -27,7 +27,7 @@ export default defineConfig({
   projects: [
     {
       name: 'dev',
-      testMatch: /(model|rows|reader|access|grid|layouts|relations|views|surfaces)\.spec\.ts/,
+      testMatch: /(model|rows|reader|access|grid|layouts|links|relations|views|surfaces)\.spec\.ts/,
       use: { baseURL: 'http://localhost:5179' },
     },
     {
