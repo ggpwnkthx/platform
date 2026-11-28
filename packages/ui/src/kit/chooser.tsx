@@ -15,15 +15,29 @@ export function Chooser(
     choices: readonly (readonly [value: string, said: string])[]
     onChange(value: string): void
     locked?: boolean
+    /**
+     * When the chooser holds several rows at once: the value is the list of them, joined
+     * by commas, and a choice is added to the list or taken from it. The list stays open,
+     * for the reader may take several.
+     */
+    many?: boolean
   }
 ) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const { anchor, popover, open, setOpen, openIt, closeIt } = usePopover()
-  const said = props.choices.find(([value]) => value === props.value)?.[1] ?? props.value
+  const held = props.many ? (props.value ? props.value.split(',') : []) : []
+  const said = props.many
+    ? held.map((one) => props.choices.find(([value]) => value === one)?.[1] ?? one).join(', ')
+    : (props.choices.find(([value]) => value === props.value)?.[1] ?? props.value)
   const list = props.choices.filter(([, one]) => one.toLowerCase().includes(query.toLowerCase()))
   const walk = (by: number) => setActive((at) => Math.max(0, Math.min(list.length - 1, at + by)))
   const take = (value: string) => {
+    if (props.many) {
+      const next = held.includes(value) ? held.filter((one) => one !== value) : [...held, value]
+      props.onChange(next.join(','))
+      return
+    }
     props.onChange(value)
     closeIt()
     setQuery('')
@@ -68,7 +82,7 @@ export function Chooser(
             <li
               key={value}
               role="option"
-              aria-selected={at === active}
+              aria-selected={props.many ? held.includes(value) : at === active}
               className={at === active ? 'kit-list__item kit-list__item--active' : 'kit-list__item'}
               onClick={() => take(value)}
               onMouseEnter={() => setActive(at)}
