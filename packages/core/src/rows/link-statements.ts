@@ -1,10 +1,10 @@
-import { sql } from 'kysely'
-import { k } from './k.ts'
 import type { RelationPath } from './query.ts'
+import { ident } from '../sql/kit.ts'
 
 /**
  * The statements that write the links of a row, and the values they hold: the rows to add,
- * and the rows to take away. The difference from what the reader saw is what is shown.
+ * and the rows to take away. The difference from what the reader saw is what is shown,
+ * and what is shown is what runs.
  */
 export function linkStatements(
   path: RelationPath,
@@ -14,18 +14,18 @@ export function linkStatements(
 ): { sql: string; parameters: readonly unknown[] }[] {
   const out: { sql: string; parameters: readonly unknown[] }[] = []
   for (const value of added) {
-    const compiled = sql`INSERT INTO ${sql.id(path.schema, path.table)} (${sql.id(
-      path.fk
-    )}, ${sql.id(path.target)}) VALUES (${sql.val(id)}, ${sql.val(
-      value
-    )}) ON CONFLICT DO NOTHING`.compile(k)
-    out.push({ sql: compiled.sql, parameters: compiled.parameters })
+    out.push({
+      sql: `INSERT INTO ${ident(path.schema, path.table)} (${ident(path.fk)}, ${ident(path.target)})
+            VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+      parameters: [id, value],
+    })
   }
   for (const value of removed) {
-    const compiled = sql`DELETE FROM ${sql.id(path.schema, path.table)} WHERE ${sql.id(
-      path.fk
-    )} = ${sql.val(id)} AND ${sql.id(path.target)} = ${sql.val(value)}`.compile(k)
-    out.push({ sql: compiled.sql, parameters: compiled.parameters })
+    out.push({
+      sql: `DELETE FROM ${ident(path.schema, path.table)}
+            WHERE ${ident(path.fk)} = $1 AND ${ident(path.target)} = $2`,
+      parameters: [id, value],
+    })
   }
   return out
 }

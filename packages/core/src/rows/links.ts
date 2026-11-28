@@ -3,6 +3,7 @@ import { columnsOf, labelColumn } from '../catalog/labels.ts'
 import type { Catalog } from '../catalog/types.ts'
 import { type Db, inTransaction } from '../db.ts'
 import { k } from './k.ts'
+import { linkStatements } from './link-statements.ts'
 import { asText, run } from './query.ts'
 import type { RelationPath } from './query.ts'
 
@@ -128,19 +129,9 @@ export async function setLinks(
   const wanted = [...new Set(ids.filter((one) => one !== ''))]
   const added = wanted.filter((one) => !current.includes(one))
   const removed = current.filter((one) => !wanted.includes(one))
-  for (const one of added) {
-    const statement = sql`INSERT INTO ${sql.id(path.schema, path.table)} (${sql.id(path.fk)}, ${sql.id(
-      path.target
-    )}) VALUES (${sql.val(baseId)}, ${sql.val(one)}) ON CONFLICT DO NOTHING`
-    const { sql: text, parameters } = statement.compile(k)
-    await db.query(text, [...parameters])
-  }
-  for (const one of removed) {
-    const statement = sql`DELETE FROM ${sql.id(path.schema, path.table)} WHERE ${sql.id(
-      path.fk
-    )} = ${sql.val(baseId)} AND ${sql.id(path.target)} = ${sql.val(one)}`
-    const { sql: text, parameters } = statement.compile(k)
-    await db.query(text, [...parameters])
+  // The statements that write the links are ours, and are the ones that are shown.
+  for (const statement of linkStatements(path, baseId, added, removed)) {
+    await db.query(statement.sql, [...statement.parameters])
   }
   return { added: added.length, removed: removed.length }
 }
