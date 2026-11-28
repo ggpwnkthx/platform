@@ -108,3 +108,30 @@ The earlier validation of 2.2.0, against PostgreSQL 18.7 with pg_oidc_validator 
 the database and the deployment files. This remake changed the migration (the views of the
 catalog), the Compose file (no installer container; a static `site` image) and the Kubernetes
 manifest's placeholders, so that validation does not cover them.
+
+## The style census, on the remake's interface
+
+The census that measured today's interface — every rendered element of every page, with its
+computed style, against the tokens in DESIGN.md — was run on the remake's interface, over
+twenty-four pages: the administrator, alice and bob, at 1440, 900 and 390. No page failed.
+
+| Value off a token | today's interface | the remake |
+| ----------------- | ----------------- | ---------- |
+| font family       | 1                 | 0          |
+| font size         | 1                 | 0          |
+| line height       | 4                 | 1          |
+| colour            | 1                 | 0          |
+| background        | 2                 | 0          |
+| radius            | 1                 | 0          |
+| height            | 18                | 5          |
+| padding           | 14                | 0          |
+
+The run found three things, and they are fixed: the dialog's title took the browser's black
+rather than the studio's, the gutter's button kept the browser's own padding and was a
+pixel short of the row's height, and there was no token for the line height of a type.
+
+Five findings are left, and they are not the interface's to fix: Blink does not let an
+author set the line height of a `<select>`, not even with `!important`; and the heights of a
+pane item, a tab and a gallery card's name are their text's own heights rather than a
+token's. The census reads a height as a number and asks whether it is a token's; a height
+that is a text's height is not.

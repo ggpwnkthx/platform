@@ -49,6 +49,7 @@ export function generate(markdown: string): { css: string; ts: string } {
     vars.push(
       `--type-${name}: ${type.fontWeight} ${type.fontSize}/${type.lineHeight} ${type.fontFamily};`
     )
+    vars.push(`--line-height-${name}: ${type.lineHeight};`)
     vars.push(`--type-${name}-tracking: ${type.letterSpacing ?? 'normal'};`)
     vars.push(`--type-${name}-features: ${type.fontFeature ?? 'normal'};`)
   }

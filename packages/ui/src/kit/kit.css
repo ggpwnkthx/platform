@@ -344,6 +344,7 @@ ol {
 }
 .kit-dialog__title {
   margin-block-end: var(--space-md);
+  color: var(--color-studio-black);
   font: var(--type-title);
 }
 .kit-dialog__actions {
@@ -660,7 +661,8 @@ ol {
 /* The gutter: the row's number, and its handle */
 .kit-gutter {
   width: 100%;
-  height: 100%;
+  height: var(--layout-row);
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--color-faint-text);
