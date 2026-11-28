@@ -11,6 +11,7 @@ import { presentationOf } from '@platform/core'
 import { Rows3 } from 'lucide-react'
 import * as v from 'valibot'
 import { Shell } from './kit/Shell.tsx'
+import { Roles } from './surfaces/Access.tsx'
 import { Model } from './surfaces/Model.tsx'
 import { Rows } from './surfaces/Rows.tsx'
 import { Row } from './surfaces/Row.tsx'
@@ -43,6 +44,8 @@ const routes = top.addChildren([
   createRoute({ ...at('/$resource'), validateSearch: listSearch, component: Rows }),
   createRoute({ ...at('/$resource/$key'), validateSearch: listSearch, component: Row }),
   createRoute({ ...at('/schemas/$schema'), component: Model }),
+  createRoute({ ...at('/roles'), component: Roles }),
+  createRoute({ ...at('/roles/$role'), component: Roles }),
   createRoute({ ...at('/schemas/$schema/$table'), component: Model }),
 ])
 /**

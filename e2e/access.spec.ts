@@ -1,0 +1,35 @@
+/** Access, as the administrator: the roles, and what is held on a table. */
+import { expect, go, rows, signInAs, statement, test } from './support.ts'
+
+test.describe.configure({ mode: 'serial' })
+
+test('the roles are listed, as PostgreSQL holds them', async ({ app }) => {
+  await go(app, '/roles')
+  await signInAs(app, 'admin@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  await expect(app.getByRole('gridcell', { name: 'newsroom_writer', exact: true })).toBeVisible()
+})
+
+test('the privileges of a table are marked, in PostgreSQL’s own words', async ({ app }) => {
+  await go(app, '/schemas/newsroom/articles')
+  await signInAs(app, 'admin@example.com')
+  await app.getByRole('tab', { name: 'Privileges' }).click()
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  // The mark is the privilege's own: a full disc for the whole of the table.
+  await expect(app.getByText('SELECT', { exact: true }).first()).toBeVisible()
+  await expect(app.locator('.kit-privilege[data-held="all"]').first()).toBeVisible()
+})
+
+test('a privilege is granted, and the statement is shown before it runs', async ({ app }) => {
+  await go(app, '/schemas/newsroom/articles')
+  await signInAs(app, 'admin@example.com')
+  await app.getByRole('tab', { name: 'Privileges' }).click()
+  await app.getByRole('button', { name: 'Add a privilege' }).click()
+  const drawer = app.getByRole('dialog')
+  await drawer.getByLabel('Privilege').fill('TRIGGER')
+  await drawer.getByLabel('Role').fill('newsroom_writer')
+  await expect.poll(() => statement(app)).toContain('GRANT TRIGGER')
+  await expect.poll(() => statement(app)).toContain('"newsroom_writer"')
+  await app.getByRole('button', { name: 'Run' }).click()
+  await expect(app.locator('[data-standing="ran"]')).toBeVisible({ timeout: 20_000 })
+})

@@ -26,8 +26,11 @@ export interface Kind<Row = Record<string, unknown>> {
   read(db: Db, where: Where, ctx: Ctx): Promise<Row[]>
   /** What tells one row from another. */
   key(row: Row): string
-  /** The columns the table of them shows. */
-  columns: { source: string; label: string }[]
+  /**
+   * The columns the table of them shows. A column may carry a mark: what is held, said as
+   * the whole of it, some of it, or none of it.
+   */
+  columns: { source: string; label: string; mark?: (row: Row) => 'all' | 'some' | 'none' }[]
   /** The fields the form asks for, as data. */
   fields: Field[]
   /**
