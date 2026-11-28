@@ -4,7 +4,7 @@ import { Tabs } from '../kit/tabs.tsx'
 import { grants, policies } from '../definitions/access.ts'
 import { columns } from '../definitions/columns.ts'
 import { constraints } from '../definitions/constraints.ts'
-import { tables } from '../definitions/kinds.ts'
+import { tables, types } from '../definitions/kinds.ts'
 import { KindTable } from './Kind.tsx'
 
 /**
@@ -19,7 +19,12 @@ export function Model() {
   if (!table)
     return (
       <Page title={schema}>
-        <KindTable kind={tables} where={where} title="Tables" />
+        <Tabs
+          tabs={[
+            { said: 'Tables', body: <KindTable kind={tables} where={where} title="Tables" /> },
+            { said: 'Types', body: <KindTable kind={types} where={where} title="Types" /> },
+          ]}
+        />
       </Page>
     )
   return (

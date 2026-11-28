@@ -25,3 +25,11 @@ test('a column is added, and the statement is shown before it runs', async ({ ap
   await go(app, '/schemas/newsroom/articles')
   await expect(rows(app).getByRole('gridcell', { name: 'reading_time' })).toHaveCount(1)
 })
+
+test('the schema holds a table of its types', async ({ app }) => {
+  await go(app, '/schemas/newsroom')
+  await signInAs(app, 'admin@example.com')
+  // The types of the schema are read from the catalog and drawn as any other kind.
+  await app.getByText('Types', { exact: true }).first().click()
+  await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
+})

@@ -1,4 +1,11 @@
-import { type Catalog, type Db, type Where, dropTableStatement } from '@platform/core'
+import {
+  type Catalog,
+  type Db,
+  type Where,
+  dropOf,
+  dropTableStatement,
+  renameOf,
+} from '@platform/core'
 import type { resolveColumns } from '../columns/resolve.ts'
 import type { Field } from './fields.ts'
 
@@ -87,4 +94,39 @@ export const tables: Kind<TableRow> = {
   ],
   fields: [],
   remove: (row, where) => [dropTableStatement(where.schema, row.name)],
+}
+
+/** A type of the schema: what it is, and the name PostgreSQL calls it by. */
+export interface TypeRow {
+  name: string
+  kind: string
+  label: string
+}
+
+export const types: Kind<TypeRow> = {
+  name: 'types',
+  noun: 'type',
+  title: 'Types',
+  note: 'The types this schema holds. Each is read the same way: the rows of a type, and a row of its own.',
+  empty: 'This schema holds no type that you may see.',
+  async read(_db, where, ctx) {
+    return ctx.catalog.types
+      .filter((type) => type.schema === where.schema)
+      .map((type) => ({ name: type.bare, kind: type.kind, label: type.label }))
+  },
+  key: (row) => row.name,
+  columns: [
+    { source: 'name', label: 'Type' },
+    { source: 'kind', label: 'Kind' },
+  ],
+  fields: [{ name: 'name', label: 'Name', kind: 'text' }],
+  update: (form, where, row) => {
+    const name = String(form.name ?? '').trim()
+    if (!name) throw new Error('Name it.')
+    if (name === row.name) return []
+    return [renameOf({ kind: 'type', schema: where.schema, name: row.name }, name)]
+  },
+  remove: (row, where) => [
+    dropOf({ kind: 'type', schema: where.schema, name: row.name }, { ifExists: true }),
+  ],
 }

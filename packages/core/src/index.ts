@@ -24,6 +24,7 @@ export {
   run,
 } from './rows/query.ts'
 export * from './sql/kit.ts'
+export { dropOf, renameOf, type Ref } from './sql/kinds.ts'
 export * from './sql/layouts.ts'
 export * from './sql/changes.ts'
 export { k } from './rows/k.ts'
