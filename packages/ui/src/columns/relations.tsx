@@ -74,9 +74,9 @@ const types: ColumnType[] = [
     name: 'relation',
     label: 'Relation',
     claims: (column) => (column.relation ? 30 : 0),
-    cell: ({ column, value, related }: CellProps) =>
+    cell: ({ column, value }: CellProps) =>
       reads(column) ? (
-        <RelatedName column={column} id={related?.(textOf(value)) ?? textOf(value)} />
+        <RelatedName column={column} id={textOf(value)} />
       ) : (
         <Mono>{textOf(value)}</Mono>
       ),
@@ -96,9 +96,10 @@ const types: ColumnType[] = [
     name: 'links',
     label: 'Links',
     claims: (column) => (column.link ? 30 : 0),
-    cell: ({ column, related }: CellProps) => {
+    cell: ({ column }: CellProps) => {
+      // The links of a row live in another table; the cell says which.
       const to = target(column)
-      return <Mono>{related ? `${to.target_table}` : ''}</Mono>
+      return <Mono>{`${to.target_table}`}</Mono>
     },
     input: (props: InputProps) => (
       <Related column={props.column} label={props.label} many value={props.value} set={props.set} />

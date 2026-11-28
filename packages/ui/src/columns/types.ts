@@ -40,8 +40,6 @@ export interface CellProps {
   column: Column
   situation: Situation
   options: Record<string, unknown>
-  /** The name of the row a relation points at, where the reader may read it. */
-  related?(id: string): string | undefined
 }
 /** An input of the row form or of a condition: a kit field, bound by its value. */
 export interface InputProps {
