@@ -1,4 +1,3 @@
-/** @jsxImportSource react */
 import { useParams } from '@tanstack/react-router'
 import { Page } from '../kit/Page.tsx'
 import { memberships, roles } from '../definitions/roles.ts'
