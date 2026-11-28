@@ -155,7 +155,7 @@ layout:
 components:
   button-primary:
     backgroundColor: "{colors.studio-orange}"
-    textColor: "{colors.paper}"
+    textColor: "{colors.studio-black}"
     rounded: "{rounded.sm}"
     padding: "0 12px"
     height: "36px"
