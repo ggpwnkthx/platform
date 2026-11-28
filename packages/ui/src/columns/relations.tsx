@@ -58,6 +58,17 @@ function Related(props: {
   )
 }
 
+/** The name of the row a relation points at: the rows of that table are read once. */
+function RelatedName(props: { column: Column; id: string }) {
+  const to = target(props.column)
+  const rows = useQuery({
+    queryKey: ['related', to.target_schema, to.target_table],
+    queryFn: () => rowsOf(to.target_schema, to.target_table),
+  })
+  const found = (rows.data ?? []).find((row) => row.id === props.id)
+  return <Mono>{found?.label ?? props.id.slice(0, 8)}</Mono>
+}
+
 const types: ColumnType[] = [
   {
     name: 'relation',
@@ -65,7 +76,7 @@ const types: ColumnType[] = [
     claims: (column) => (column.relation ? 30 : 0),
     cell: ({ column, value, related }: CellProps) =>
       reads(column) ? (
-        <Mono>{related?.(textOf(value)) ?? textOf(value).slice(0, 8)}</Mono>
+        <RelatedName column={column} id={related?.(textOf(value)) ?? textOf(value)} />
       ) : (
         <Mono>{textOf(value)}</Mono>
       ),
