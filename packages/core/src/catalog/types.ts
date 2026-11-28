@@ -120,6 +120,53 @@ export interface TypeInfo {
   label: string
   kind: string
 }
+/** A view of a schema: what it is, and how it is written. */
+export interface ViewInfo {
+  schema: string
+  name: string
+  kind: string
+  definition: string
+  security_invoker: boolean
+}
+
+/** A routine of a schema: a function or a procedure, and the arguments that name it. */
+export interface RoutineInfo {
+  schema: string
+  name: string
+  signature: string
+  arguments: string
+  returns: string | null
+  kind: string | null
+  language: string
+  owner: string
+  comment: string | null
+  body: string | null
+  can_execute: boolean
+  can_alter: boolean
+}
+
+/** A sequence of a schema: what it counts, and by how much. */
+export interface SequenceInfo {
+  schema: string
+  name: string
+  type: string
+  start: string
+  increment: string
+  owner: string
+  can_use: boolean
+  can_alter: boolean
+}
+
+/** A trigger of a table: the function it calls, and whether it fires. */
+export interface TriggerInfo {
+  schema: string
+  table: string
+  name: string
+  definition: string
+  function: string
+  enabled: boolean
+}
+
 export interface Catalog {
   schemas: SchemaInfo[]
   tables: TableInfo[]
@@ -129,6 +176,10 @@ export interface Catalog {
   types: TypeInfo[]
   indexes: IndexInfo[]
   joins: JoinInfo[]
+  views: ViewInfo[]
+  routines: RoutineInfo[]
+  sequences: SequenceInfo[]
+  triggers: TriggerInfo[]
 }
 export interface Identity {
   username: string

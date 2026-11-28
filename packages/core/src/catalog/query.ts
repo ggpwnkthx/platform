@@ -7,9 +7,13 @@ import type {
   Identity,
   IndexInfo,
   RelationInfo,
+  RoutineInfo,
   SchemaInfo,
+  SequenceInfo,
   TableInfo,
+  TriggerInfo,
   TypeInfo,
+  ViewInfo,
 } from './types.ts'
 
 /** Who the session is, and what PostgreSQL says they may do with the database itself. */
@@ -57,5 +61,9 @@ export async function catalog(db: Db): Promise<Catalog> {
     types: await rows<TypeInfo>('SELECT * FROM platform.catalog_types ORDER BY 1, 2'),
     indexes,
     joins: joinsOf(relations, indexes, columns),
+    views: await rows<ViewInfo>('SELECT * FROM platform.catalog_views ORDER BY 1, 2'),
+    routines: await rows<RoutineInfo>('SELECT * FROM platform.catalog_routines ORDER BY 1, 2'),
+    sequences: await rows<SequenceInfo>('SELECT * FROM platform.catalog_sequences ORDER BY 1, 2'),
+    triggers: await rows<TriggerInfo>('SELECT * FROM platform.catalog_triggers ORDER BY 1, 2'),
   }
 }

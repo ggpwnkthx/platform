@@ -33,3 +33,13 @@ test('the schema holds a table of its types', async ({ app }) => {
   await app.getByText('Types', { exact: true }).first().click()
   await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
 })
+
+test('the schema holds a table of its views and its routines', async ({ app }) => {
+  await go(app, '/schemas/newsroom')
+  await signInAs(app, 'admin@example.com')
+  // Each kind of thing the schema holds is read from the catalog and drawn as any other.
+  for (const said of ['Views', 'Routines', 'Sequences', 'Triggers']) {
+    await app.getByText(said, { exact: true }).first().click()
+    await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
+  }
+})

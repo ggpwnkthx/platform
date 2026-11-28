@@ -5,6 +5,7 @@ import { grants, policies } from '../definitions/access.ts'
 import { columns } from '../definitions/columns.ts'
 import { constraints } from '../definitions/constraints.ts'
 import { tables, types } from '../definitions/kinds.ts'
+import { routines, sequences, triggers, views } from '../definitions/objects.ts'
 import { KindTable } from './Kind.tsx'
 
 /**
@@ -23,6 +24,19 @@ export function Model() {
           tabs={[
             { said: 'Tables', body: <KindTable kind={tables} where={where} title="Tables" /> },
             { said: 'Types', body: <KindTable kind={types} where={where} title="Types" /> },
+            { said: 'Views', body: <KindTable kind={views} where={where} title="Views" /> },
+            {
+              said: 'Routines',
+              body: <KindTable kind={routines} where={where} title="Routines" />,
+            },
+            {
+              said: 'Sequences',
+              body: <KindTable kind={sequences} where={where} title="Sequences" />,
+            },
+            {
+              said: 'Triggers',
+              body: <KindTable kind={triggers} where={where} title="Triggers" />,
+            },
           ]}
         />
       </Page>
