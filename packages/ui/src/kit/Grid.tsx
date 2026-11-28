@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import {
   type CalculatedColumn,
+  type CellMouseArgs,
   type Column as GridColumn,
   type ColumnWidths,
   DataGrid,
@@ -38,6 +39,8 @@ export function Grid<Row>(props: {
   onWidths?(widths: ColumnWidths): void
   /** The reader has dragged a column to another place. */
   onReorder?(source: string, target: string): void
+  /** A row is opened in place: its own panel stands under the grid. */
+  onExpand?(row: Row): void
   /** The column the rows are grouped by, and how many rows each group holds. */
   groupBy?: string
   counts?: Record<string, number>
@@ -120,6 +123,11 @@ export function Grid<Row>(props: {
       props.onWidths?.(widths)
     },
     onColumnsReorder: (source: string, target: string) => props.onReorder?.(source, target),
+    onCellClick: (args: CellMouseArgs<Row>) => {
+      // A cell that cannot be edited opens the row in place; one that can is edited.
+      if (args.column.key === '#' || args.column.editable) return
+      props.onExpand?.(args.row)
+    },
     onRowsChange: (rows: Row[], data: RowsChangeData<Row>) => {
       const column = data.column.key
       for (const index of data.indexes) {

@@ -44,6 +44,27 @@ export function useListMoves(props: {
       }),
       replace: true,
     })
+  const expand = (row: Record<string, unknown>) =>
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({ ...old, expanded: String(row.id ?? '') }),
+      replace: true,
+    })
+  const collapse = () =>
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({ ...old, expanded: undefined }),
+      replace: true,
+    })
+  const stepExpanded = (delta: number) => {
+    // The reader steps through the rows of the page, and the expanded row follows.
+    const at = props.rows.findIndex((one) => one.id === search.expanded)
+    const next = props.rows[at + delta]
+    if (!next) return
+    expand(next)
+  }
   const showKind = (kind: string) =>
     void navigate({
       to: '/$resource',
@@ -51,5 +72,5 @@ export function useListMoves(props: {
       search: (old: Record<string, unknown>) => ({ ...old, kind }),
       replace: true,
     })
-  return { keyOf, open, move, step, showKind }
+  return { keyOf, open, move, step, expand, collapse, stepExpanded, showKind }
 }

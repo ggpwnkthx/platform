@@ -794,3 +794,29 @@ ol {
   text-align: start;
   cursor: grab;
 }
+.kit-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin-block-start: var(--space-md);
+  padding: var(--space-md);
+  border: var(--border-hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-rest);
+}
+.kit-expanded__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-md);
+}
+.kit-expanded__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+}
+.kit-expanded__label {
+  color: var(--color-faint-text);
+  font: var(--type-label);
+}

@@ -1,5 +1,5 @@
 /** The grid: a cell is edited, the change is staged, and the statement is shown before it runs. */
-import { expect, go, rows, signInAs, statement, test, values } from './support.ts'
+import { cell, expect, go, rows, signInAs, statement, test, values } from './support.ts'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -59,4 +59,16 @@ test('the rows are grouped, and each group says how many it holds', async ({ app
   await expect(app.locator('.kit-group__count').first()).toBeVisible({ timeout: 20_000 })
   // The arrangement is said in the address, so it is the reader's.
   expect(decodeURIComponent(app.url())).toContain('groupBy')
+})
+
+test('a row is opened in place, and the reader steps through the page', async ({ app }) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'admin@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  // A cell that cannot be edited opens the row in place.
+  await (await cell(app, 0, 'version')).click()
+  await expect(app.locator('.kit-expanded')).toBeVisible({ timeout: 20_000 })
+  await expect(app.locator('.kit-expanded')).toContainText('1 of')
+  await app.getByRole('button', { name: 'Next' }).click()
+  await expect(app.locator('.kit-expanded')).toContainText('2 of')
 })

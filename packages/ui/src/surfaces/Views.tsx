@@ -27,6 +27,8 @@ export function Views<Row>(props: {
   onStep(step: number): void
   /** A card is moved to another column: the change is staged, as an edit is. */
   onMove(row: Row, to: string): void
+  /** A row is opened in place. */
+  onExpand?(row: Row): void
 }) {
   const { kind, rows } = props
   if (kind === 'gallery') {
@@ -60,6 +62,7 @@ export function Views<Row>(props: {
       gutter
       onOpen={props.onOpen}
       onEdit={props.onEdit}
+      onExpand={props.onExpand}
       widths={props.widths}
       onWidths={props.onWidths}
       onReorder={props.onReorder}

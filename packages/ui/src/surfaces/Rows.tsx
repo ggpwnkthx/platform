@@ -11,6 +11,7 @@ import { useListMoves } from '../data/list.ts'
 import { Button } from '../kit/controls.tsx'
 import { Actions, Page } from '../kit/Page.tsx'
 import { Note } from '../kit/text.tsx'
+import { Expanded } from '../kit/Expanded.tsx'
 import { ListActions } from './ListActions.tsx'
 import { SaveLayout } from './SaveLayout.tsx'
 import { Statement } from '../kit/Statement.tsx'
@@ -77,6 +78,11 @@ export function Rows() {
     enabled: !!view.groupBy,
   })
   const changes = statements(schema, table, staged)
+  // The row opened in place: it is one of the rows the page holds.
+  const expandedAt = held.findIndex(
+    (row) => String((row as Record<string, unknown>).id ?? '') === (search.expanded ?? '')
+  )
+  const expanded = expandedAt < 0 ? null : { row: held[expandedAt]!, at: expandedAt }
   const moves = useListMoves({
     rows: (rows.data?.rows ?? []) as never[],
     columns: (columns.data ?? []).flatMap((one) => (one.column ? [one.column] : [])),
@@ -139,7 +145,18 @@ export function Rows() {
         at={search.at ?? 0}
         onStep={moves.step}
         onMove={moves.move}
+        onExpand={moves.expand}
       />
+      {expanded ? (
+        <Expanded
+          columns={grid}
+          row={expanded.row}
+          at={expanded.at}
+          total={held.length}
+          onStep={moves.stepExpanded}
+          onClose={moves.collapse}
+        />
+      ) : null}
       <Note>
         {rows.data ? `${rows.data.total} rows` : 'Reading…'} · page {page}
       </Note>

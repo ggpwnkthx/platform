@@ -32,6 +32,8 @@ export const listSearch = v.object({
   page: v.optional(v.number()),
   /** Which row of the page a form holds. */
   at: v.optional(v.number()),
+  /** The row opened in place, by its key. */
+  expanded: v.optional(v.string()),
   /** The kind of view the rows are shown in: a grid, a gallery, a kanban, a form. */
   kind: v.optional(v.string()),
   /** What the reader arranged: the columns, the sort, the filter, the grouping. */
