@@ -1,0 +1,103 @@
+import { updateStatement } from '@platform/core'
+import { useNavigate, useParams } from '@tanstack/react-router'
+import { useMutation } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef } from 'react'
+import { placeOf } from '../columns/resolve.ts'
+import { useColumns, useRow, written } from '../data/rows.ts'
+import { run } from '../data/run.ts'
+import { Button } from '../kit/controls.tsx'
+import { Actions, Aside, Form, Page, Split } from '../kit/Page.tsx'
+import { Refusal } from '../kit/said.tsx'
+import { Statement, type Standing } from '../kit/Statement.tsx'
+import { useStore } from '../kit/store.ts'
+import { Inputs, Note } from '../kit/text.tsx'
+
+/**
+ * One row: the fields of its table, and the statement that writes it. Nothing is written
+ * until the statement is run, and what runs is exactly what is shown.
+ */
+export function Row() {
+  const { resource, key } = useParams({ from: '/$resource/$key' })
+  const { schema, table } = placeOf(resource ?? '')
+  const columns = useColumns(resource ?? '')
+  const row = useRow(schema, table, key ?? '')
+  const store = useStore<Record<string, unknown>>({})
+  const navigate = useNavigate()
+  // The change runs as the reader, and the statement says where it stands.
+  const applied = useMutation({
+    mutationFn: (statement: { sql: string; parameters: readonly unknown[] }) => run([statement]),
+  })
+  // The form starts with what the row holds, and is reset once for it.
+  const loaded = useRef<string | null>(null)
+  useEffect(() => {
+    if (!row.data || loaded.current === row.data.id) return
+    loaded.current = String(row.data.id)
+    store.reset({ ...row.data })
+  }, [row.data, store])
+  const change = useMemo(() => {
+    if (!row.data) return null
+    const { values } = written(columns.data ?? [], store.values, row.data)
+    if (!Object.keys(values).length) return null
+    const statement = updateStatement(schema, table, key ?? '', values, row.data.version as number)
+    return { ...statement, values }
+  }, [columns.data, row.data, schema, table, key, store.values])
+  // The statement that ran stays in view for a moment, so the reader sees what ran.
+  const shown = change ?? (applied.isSuccess ? applied.variables : null)
+  const standing: Standing = applied.isPending
+    ? 'running'
+    : applied.isSuccess
+      ? 'ran'
+      : applied.isError
+        ? 'refused'
+        : 'shown'
+  const fields = (columns.data ?? []).filter((column) => !column.system && !column.computed)
+  return (
+    <Page title={`${table} · ${String(row.data?.id ?? '')}`}>
+      <Split>
+        <Form>
+          <Inputs
+            fields={fields.map((column) => ({
+              key: column.name,
+              input: column.type.input({
+                column,
+                label: column.label,
+                value: store.values[column.name] ?? row.data?.[column.name] ?? null,
+                set: (value) => store.set(column.name, value),
+              }),
+            }))}
+          />
+        </Form>
+        <Aside label="The row">
+          <Note>id {String(row.data?.id ?? '')}</Note>
+          <Note>version {String(row.data?.version ?? '')}</Note>
+          <Note>made by {String(row.data?.created_by ?? '')}</Note>
+        </Aside>
+      </Split>
+      {applied.isError ? <Refusal error={applied.error} /> : null}
+      {shown ? (
+        <Statement
+          sql={[shown.sql]}
+          values={shown.parameters}
+          standing={standing}
+          caption="Runs as you, in one transaction"
+        />
+      ) : null}
+      <Actions>
+        <Button onClick={() => void navigate({ to: '/$resource', params: { resource } })}>
+          Discard
+        </Button>
+        <Button
+          kind="primary"
+          disabled={!change || applied.isPending || applied.isSuccess}
+          onClick={() => {
+            // Exactly the statement that is shown is the one that runs.
+            if (!change) return
+            applied.mutate({ sql: change.sql, parameters: change.parameters })
+          }}
+        >
+          Update
+        </Button>
+      </Actions>
+    </Page>
+  )
+}

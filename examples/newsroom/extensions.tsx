@@ -1,13 +1,14 @@
-import { Box, Chip } from '@mui/material'
+/** @jsxImportSource react */
 import {
   grouped,
+  Inline,
   isIcon,
   ItemIcon,
+  Mark,
   Mono,
   numberOf,
   registerRenderer,
   textOf,
-  tone,
 } from '@platform/ui/extensions'
 
 /**
@@ -16,7 +17,6 @@ import {
  * `extensions` in its platform.json, and every build of the folder carries it.
  */
 const defaultPace = 230
-const beside = { display: 'inline-flex', alignItems: 'center', gap: 1.5 }
 
 registerRenderer({
   name: 'reading-time',
@@ -35,9 +35,9 @@ registerRenderer({
     if (words === null) return <Mono>{String(value)}</Mono>
     const pace = numberOf(options.pace) || defaultPace
     return (
-      <span title={`${grouped(value)} words`}>
+      <Inline title={`${grouped(value)} words`}>
         {Math.max(1, Math.round(words / pace))} min read
-      </span>
+      </Inline>
     )
   },
 })
@@ -50,10 +50,10 @@ registerRenderer({
     const name = textOf(value).trim()
     if (!isIcon(name)) return name
     return (
-      <Box component="span" sx={beside} title={name}>
+      <Inline>
         <ItemIcon name={name} />
-        {situation !== 'list' && name}
-      </Box>
+        {situation !== 'list' ? name : null}
+      </Inline>
     )
   },
 })
@@ -63,17 +63,12 @@ registerRenderer({
   label: 'As the colour it names',
   kinds: ['text'],
   render: ({ value }) => {
-    const drawn = tone(value)
-    if (!drawn) return textOf(value)
+    const name = textOf(value)
+    if (!name) return name
     return (
-      <Box component="span" sx={beside}>
-        <Box
-          component="span"
-          aria-hidden
-          sx={{ width: '1em', height: '1em', borderRadius: 1, bgcolor: drawn.fill }}
-        />
-        {textOf(value)}
-      </Box>
+      <Inline>
+        <Mark color={name}>{name}</Mark>
+      </Inline>
     )
   },
 })
@@ -86,18 +81,10 @@ registerRenderer({
     { name: 'icon', label: 'The icon beside the value', type: 'icon' },
     { name: 'colour', label: 'The colour it is drawn in', type: 'colour' },
   ],
-  render: ({ value, options }) => {
-    const drawn = tone(options.colour)
-    return (
-      <Chip
-        label={textOf(value)}
-        icon={isIcon(options.icon) ? <ItemIcon name={options.icon} /> : undefined}
-        sx={
-          drawn
-            ? { bgcolor: drawn.fill, color: drawn.ink, '& .MuiChip-icon': { color: 'inherit' } }
-            : undefined
-        }
-      />
-    )
-  },
+  render: ({ value, options }) => (
+    <Inline>
+      {isIcon(options.icon) ? <ItemIcon name={options.icon} /> : null}
+      <Mark color={String(options.colour ?? '')}>{textOf(value)}</Mark>
+    </Inline>
+  ),
 })

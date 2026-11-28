@@ -12,7 +12,6 @@ import {
   VERSION,
   versionMismatch,
 } from '@platform/core'
-import type { AuthProvider } from 'react-admin'
 import { useSyncExternalStore } from 'react'
 import { startInPage } from 'virtual:platform-site'
 import { loadConfig, type RuntimeConfig } from '../config.ts'
@@ -34,6 +33,7 @@ let config: RuntimeConfig | null = null
 let signed: Signed | null = null
 let notice: string | null = startInPage?.notice ?? null
 let expiry: ReturnType<typeof setTimeout> | undefined
+let age = 0
 const listeners = new Set<() => void>()
 const tell = () => listeners.forEach((listener) => void listener())
 const read = async (db: Session) => {
@@ -102,8 +102,14 @@ export const session = {
   async refresh() {
     if (!signed) return
     signed = await read(signed.db)
+    age += 1
     tell()
   },
+  /**
+   * How old the catalog is. Every query's key carries it, so a list is read again after a
+   * change, and not read with the columns of the catalog as it was.
+   */
+  age: () => age,
   subscribe(listener: () => void) {
     listeners.add(listener)
     return () => void listeners.delete(listener)
@@ -113,26 +119,26 @@ export const useSigned = () => useSyncExternalStore(session.subscribe, session.g
 /** The sign-in a page inside the frame works with: there is one, or the page is not drawn. */
 export const useSession = () => useSigned()!
 
-/**
- * What react-admin asks about the sign-in. It reflects PostgreSQL's answers and holds none of
- * its own: there is no `canAccess` here, and a login PostgreSQL refuses signs the reader out.
- */
-export const authProvider: AuthProvider = {
-  async login({ role, returnTo }: { role?: string; returnTo: string }) {
-    if (!startInPage) return signIn(config!, returnTo)
-    await enter(role!, null).catch((error) => {
-      throw new Error(describe(error).title)
-    })
-    sessionStorage.setItem(chosenKey, role!)
-  },
-  async logout() {
-    leave()
-  },
-  checkAuth: () => (signed ? Promise.resolve() : Promise.reject({ message: false })),
-  async checkError(error) {
-    if (!sqlState(error)?.startsWith('28')) return
-    leave(`The database refused the sign-in: ${describe(error).title}`)
-    throw error
-  },
-  getIdentity: async () => ({ id: signed!.identity.username, fullName: signed!.identity.username }),
+/** Signs in: to the issuer, or to the person the dev mode offers. */
+export async function signInAs(role: string, returnTo = where()) {
+  if (!startInPage) return signIn(config!, returnTo)
+  await enter(role, null).catch((error) => {
+    throw new Error(describe(error).title)
+  })
+  sessionStorage.setItem(chosenKey, role)
+}
+
+/** The address the reader was on: the sign-in brings them back to it. */
+const where = () => (location.hash ? location.hash.slice(1) || '/' : '/')
+
+/** Ends the sign-in. */
+export function signOut() {
+  leave()
+}
+
+/** What the database says about the sign-in, when it refuses one. */
+export function refused(error: unknown): boolean {
+  if (!sqlState(error)?.startsWith('28')) return false
+  leave(`The database refused the sign-in: ${describe(error).title}`)
+  return true
 }

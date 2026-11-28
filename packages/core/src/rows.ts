@@ -99,3 +99,44 @@ export async function deleteRow(
   if (version !== undefined) query = query.where('version', '=', version)
   return (await run(db, query)).rowCount ?? 0
 }
+
+/**
+ * The statement that writes a row, and the values it holds. What is shown before it runs is
+ * what runs: the statement with its placeholders, and the values listed under it.
+ */
+export interface Statement {
+  sql: string
+  parameters: readonly unknown[]
+}
+
+export function insertStatement(schema: string, table: string, values: object): Statement {
+  const into = k.withSchema(schema).insertInto(table)
+  const query = Object.keys(values).length ? into.values(values) : into.defaultValues()
+  const compiled = query.compile()
+  return { sql: compiled.sql, parameters: compiled.parameters }
+}
+
+export function updateStatement(
+  schema: string,
+  table: string,
+  id: string,
+  values: object,
+  version?: number | string
+): Statement {
+  let query = k.withSchema(schema).updateTable(table).set(values).where('id', '=', id)
+  if (version !== undefined) query = query.where('version', '=', version)
+  const compiled = query.compile()
+  return { sql: compiled.sql, parameters: compiled.parameters }
+}
+
+export function deleteStatement(
+  schema: string,
+  table: string,
+  id: string,
+  version?: number | string
+): Statement {
+  let query = k.withSchema(schema).deleteFrom(table).where('id', '=', id)
+  if (version !== undefined) query = query.where('version', '=', version)
+  const compiled = query.compile()
+  return { sql: compiled.sql, parameters: compiled.parameters }
+}

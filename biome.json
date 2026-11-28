@@ -5,11 +5,13 @@
       "**",
       "!**/node_modules",
       "!DESIGN.md",
+      "!**/.spikes",
       "!**/.dist",
       "!**/.dist-published",
-      "!**/.spikes",
       "!test-results",
-      "!deploy/dex/password.html"
+      "!deploy/dex/password.html",
+      "!packages/ui/src/tokens/tokens.css",
+      "!packages/ui/src/tokens/tokens.ts"
     ]
   },
   "linter": {
@@ -26,7 +28,58 @@
       "style": {
         "useConst": "error",
         "noNonNullAssertion": "off",
-        "useTemplate": "off"
+        "useTemplate": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "react": {
+                "allowImportNames": [
+                  "useState",
+                  "useEffect",
+                  "useMemo",
+                  "useCallback",
+                  "useId",
+                  "useRef",
+                  "useSyncExternalStore",
+                  "createContext",
+                  "useContext",
+                  "ReactNode",
+                  "ReactElement",
+                  "Key",
+                  "StrictMode"
+                ],
+                "message": "Outside the kit only React's hooks may be imported from 'react'; elements come from the kit."
+              },
+              "react-dom": {
+                "message": "Outside the kit nothing is mounted by hand: the kit draws."
+              }
+            },
+            "patterns": [
+              {
+                "group": [
+                  "react-dom",
+                  "react-dom/**",
+                  "@mui/**",
+                  "@emotion/**",
+                  "react-admin/**",
+                  "react-hook-form/**"
+                ],
+                "message": "Outside the kit the only door to drawing is the kit."
+              }
+            ]
+          }
+        },
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "document": "Outside the kit nothing touches the document: the kit draws.",
+              "window": "Outside the kit nothing touches the window: the kit draws.",
+              "CSSStyleSheet": "Outside the kit nothing makes a stylesheet."
+            }
+          }
+        }
       }
     }
   },
@@ -66,6 +119,77 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/ui/src/kit/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off",
+            "noRestrictedGlobals": "off"
+          },
+          "a11y": {
+            "noNoninteractiveElementToInteractiveRole": "off",
+            "useFocusableInteractive": "off",
+            "useSemanticElements": "off",
+            "useKeyWithClickEvents": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui/src/app.tsx", "packages/ui/src/session/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui/src/main.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    }
+  ],
+  "plugins": [
+    {
+      "path": "./packages/ui/rules/no-styling-props.grit",
+      "includes": ["packages/ui/src/**", "!packages/ui/src/kit/**"]
+    },
+    {
+      "path": "./packages/ui/rules/no-intrinsic-elements.grit",
+      "includes": ["packages/ui/src/**", "!packages/ui/src/kit/**"]
+    },
+    {
+      "path": "./packages/ui/rules/no-create-element.grit",
+      "includes": ["packages/ui/src/**", "!packages/ui/src/kit/**"]
+    },
+    {
+      "path": "./packages/ui/rules/no-literal-values.grit",
+      "includes": [
+        "packages/ui/src/**",
+        "!packages/ui/src/tokens/**",
+        "!packages/ui/src/kit/popover.ts"
+      ]
+    },
+    {
+      "path": "./packages/ui/rules/css-only-in-kit.grit",
+      "includes": [
+        "packages/ui/src/**/*.css",
+        "!packages/ui/src/kit/**",
+        "!packages/ui/src/tokens/**"
+      ]
+    },
+    {
+      "path": "./packages/ui/rules/css-tokens-only.grit",
+      "includes": ["packages/ui/src/**/*.css", "!packages/ui/src/tokens/**"]
     }
   ]
 }

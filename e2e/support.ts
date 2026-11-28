@@ -2,8 +2,8 @@ import { expect, type Page, test as base } from '@playwright/test'
 
 /**
  * One page for each file, in order: a file starts with the example as it is installed, and
- * the database in its page remembers what the tests before did. Anything the page reports as an error — the Content-Security-Policy's
- * refusals among them — fails the test it happened in.
+ * the database in its page remembers what the tests before did. Anything the page reports as an error — the
+ * Content-Security-Policy's refusals among them — fails the test it happened in.
  */
 const pages = new Map<string, Page>()
 const errors: string[] = []
@@ -29,29 +29,26 @@ export const go = async (page: Page, path: string) => {
   await page.goto(`/#${path}`)
 }
 export const address = (page: Page) => decodeURIComponent(page.url())
-/** The change surface, and the statements it shows before they run. */
-export const change = (page: Page) => page.locator('[data-change]')
+/** The statement a change shows before it runs. */
 export const statement = async (page: Page) =>
-  (await page.locator('[data-change] [data-statement] pre').textContent({ timeout: 10_000 })) ?? ''
-export const run = async (page: Page) => {
-  await change(page)
-    .getByRole('button', { name: /^(Run|Delete|Drop|Revoke)$/ })
-    .click()
-  await expect(change(page)).toBeHidden()
-}
-/** Chooses one of a select's options, by the label of the select. */
-export const choose = async (
-  page: Page,
-  label: string | RegExp,
-  option: string | RegExp,
-  within = change(page)
-) => {
-  await within.getByLabel(label).first().click()
-  await page.getByRole('option', { name: option }).first().click()
-}
+  (await page.locator('[data-statement] pre').textContent({ timeout: 10_000 })) ?? ''
+/** The values the statement holds, listed under it. */
+export const values = async (page: Page) =>
+  (await page.locator('.kit-statement__values').textContent({ timeout: 10_000 })) ?? ''
 /** The dev mode's sign-in: the page is the identity provider, and a person is chosen. */
 export const signInAs = async (page: Page, who: string) => {
-  await page.getByRole('button', { name: who }).click()
-  await expect(page.getByRole('navigation', { name: 'Modules' })).toBeVisible({ timeout: 90_000 })
+  const person = page.getByRole('button', { name: who })
+  const modules = page.getByRole('navigation', { name: 'Modules' })
+  // The page keeps the person it was given, so a second sign-in may find none to make.
+  await expect(person.or(modules).first()).toBeVisible({ timeout: 90_000 })
+  if (await person.count()) await person.click()
+  await expect(modules).toBeVisible({ timeout: 90_000 })
 }
-export const rows = (page: Page) => page.locator('main tbody tr')
+/** The rows of the grid. */
+export const rows = (page: Page) => page.locator('.rdg-row')
+/** A cell of a row, by its column's name: the name is the column's, the cell is the value. */
+export const cell = async (page: Page, row: number, name: string) => {
+  const names = await page.getByRole('columnheader').allTextContents()
+  const at = names.indexOf(name)
+  return page.locator('.rdg-row').nth(row).getByRole('gridcell').nth(at)
+}

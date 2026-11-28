@@ -1,0 +1,17 @@
+language js
+
+// Outside kit/: no element made without JSX, and no style written by hand.
+or {
+  `createElement($args)`,
+  `$object.createElement($args)`,
+  `cloneElement($args)`,
+  `$object.cloneElement($args)`,
+  `jsx($args)`,
+  `jsxs($args)`,
+  `jsxDEV($args)`,
+  `$object.insertAdjacentHTML($args)`,
+  `$object.innerHTML = $html`,
+  `$object.style.$property = $value`
+} as $call where {
+  register_diagnostic(span=$call, message="An element or a style made by hand, without the kit.", severity="error")
+}

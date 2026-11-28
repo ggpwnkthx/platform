@@ -1,0 +1,83 @@
+/** @jsxImportSource react */
+import { useState } from 'react'
+import { popoverState, usePopover } from './popover.ts'
+import type { Sealed } from './sealed.ts'
+
+/**
+ * A chooser: a button that says what is chosen, and a popover that lists the choices.
+ * The list is a listbox: the arrow keys walk it, Enter takes what is walked to, and
+ * Escape closes it and gives the focus back to the button.
+ */
+export function Chooser(
+  props: Sealed & {
+    label: string
+    value: string
+    choices: readonly (readonly [value: string, said: string])[]
+    onChange(value: string): void
+    locked?: boolean
+  }
+) {
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const { anchor, popover, open, setOpen, openIt, closeIt } = usePopover()
+  const said = props.choices.find(([value]) => value === props.value)?.[1] ?? props.value
+  const list = props.choices.filter(([, one]) => one.toLowerCase().includes(query.toLowerCase()))
+  const walk = (by: number) => setActive((at) => Math.max(0, Math.min(list.length - 1, at + by)))
+  const take = (value: string) => {
+    props.onChange(value)
+    closeIt()
+    setQuery('')
+  }
+  return (
+    <div className="kit-field">
+      <span className="kit-field__label">{props.label}</span>
+      <button
+        type="button"
+        ref={anchor}
+        className="kit-input kit-chooser"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={props.locked}
+        onClick={() => (open ? closeIt() : openIt())}
+      >
+        {said}
+      </button>
+      <div
+        ref={popover}
+        popover="auto"
+        className="kit-popover"
+        onToggle={(event) => setOpen(popoverState(event))}
+      >
+        <input
+          className="kit-input"
+          value={query}
+          placeholder="Find"
+          aria-label="Find"
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setActive(0)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown') walk(1)
+            if (event.key === 'ArrowUp') walk(-1)
+            if (event.key === 'Enter' && list[active]) take(list[active]![0])
+          }}
+        />
+        <ul className="kit-list" role="listbox" aria-label={props.label}>
+          {list.map(([value, one], at) => (
+            <li
+              key={value}
+              role="option"
+              aria-selected={at === active}
+              className={at === active ? 'kit-list__item kit-list__item--active' : 'kit-list__item'}
+              onClick={() => take(value)}
+              onMouseEnter={() => setActive(at)}
+            >
+              {one}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}

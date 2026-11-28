@@ -1,34 +1,53 @@
-import { Box, Chip, Tooltip } from '@mui/material'
+/** @jsxImportSource react */
 import type { Hold } from '@platform/core'
 import { Globe, User, Users } from 'lucide-react'
-import type { ReactNode } from 'react'
-import tokens from 'virtual:design-tokens'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { ItemIcon, iconSize } from './icons.tsx'
-import { tone } from './palette.ts'
+import { familyOf } from './palette.ts'
 
 export { ItemIcon, iconSize, isIcon, itemIcons } from './icons.tsx'
 
-/** The signatures of the studio, drawn one way everywhere: marks, statements, refusals. */
-const { colors, layout, rounded } = tokens
-const px = (value: string) => Number.parseFloat(value)
+/**
+ * The signatures of the studio, drawn one way everywhere: the mark of an item, the mark of
+ * a privilege, the name of a role. A colour is never written here: the family a colour
+ * belongs to is named, and the kit's stylesheet draws it.
+ */
+
+/**
+ * A colour of its own: the family the colour belongs to, and the two steps of that family.
+ * The kit is the one place that may write a style, and a colour is always a token's value.
+ */
+function useFamily(family: string | null) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (!family) return
+    el.style.setProperty('--mark-fill', `var(--family-${family})`)
+    el.style.setProperty('--mark-ink', `var(--family-${family}-ink)`)
+  }, [family])
+  return ref
+}
+
 /** An item's mark: a rounded tile of its own colour carrying its own icon, and nothing more. */
 export function ItemMark(props: { icon?: string | null; color?: string | null; table?: boolean }) {
-  const drawn = tone(props.color)
+  const family = familyOf(props.color)
+  const ref = useFamily(family)
   return (
-    <Box
-      sx={{
-        width: layout['item-mark'],
-        height: layout['item-mark'],
-        flex: 'none',
-        display: 'grid',
-        placeItems: 'center',
-        borderRadius: rounded.sm,
-        bgcolor: drawn?.fill ?? colors['subdued-grey'],
-        color: drawn?.ink ?? colors['soft-text'],
-      }}
-    >
-      <ItemIcon name={props.icon} size={px(layout['item-mark']!) / 2} table={props.table} />
-    </Box>
+    <span ref={ref} className="kit-mark" data-family={family ?? undefined}>
+      <ItemIcon name={props.icon} size={iconSize} table={props.table} />
+    </span>
+  )
+}
+
+/** A thing in a colour of its own: the family it belongs to, and the words on it. */
+export function Mark(props: { children: ReactNode; color?: string | null }) {
+  const family = familyOf(props.color)
+  const ref = useFamily(family)
+  return (
+    <span ref={ref} className="kit-tag kit-mark" data-family={family ?? undefined}>
+      {props.children}
+    </span>
   )
 }
 
@@ -43,75 +62,64 @@ const tipOf = (name: string, hold: Hold, count?: string) => {
   const held = hold === 'some' && some ? `held on ${some} of ${of} columns` : holds[hold]
   return `${name}: ${held}`
 }
-/** A privilege: PostgreSQL's own name beside a full, half or empty mark. It describes; it does not edit. */
+
+/**
+ * A privilege: PostgreSQL's own name beside a full, half or empty mark. It describes; it
+ * does not edit.
+ */
 export function Privilege(props: { name: string; held: Hold | boolean; count?: string }) {
   const hold = props.held === true ? 'all' : props.held === false ? 'none' : props.held
-  const orange = colors['studio-orange']
-  const disc = {
-    all: { bgcolor: orange },
-    some: {
-      background: `linear-gradient(90deg, ${orange} 50%, ${colors['orange-wash-deep']} 50%)`,
-    },
-    none: { border: `${layout.ring} solid ${colors['palette-grey']}` },
-  }[hold]
   return (
-    <Tooltip title={tipOf(props.name, hold, props.count)} disableInteractive describeChild>
-      <Box
-        component="span"
-        data-held={hold}
-        sx={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 1.5,
-          mr: 3,
-          ...tokens.typography.privilege,
-          color: hold === 'none' ? 'text.disabled' : 'text.primary',
-        }}
-      >
-        <Box
-          component="i"
-          sx={{
-            width: layout['privilege-mark'],
-            height: layout['privilege-mark'],
-            borderRadius: rounded.round,
-            flex: 'none',
-            ...disc,
-          }}
-        />
-        {props.name}
-        {props.count && hold === 'some' ? ` ${props.count}` : ''}
-      </Box>
-    </Tooltip>
+    <span className="kit-privilege" data-held={hold} title={tipOf(props.name, hold, props.count)}>
+      <i className="kit-privilege__mark" aria-hidden />
+      {props.name}
+      {props.count && hold === 'some' ? ` ${props.count}` : null}
+    </span>
   )
 }
+
 export const PrivilegeLegend = () => (
-  <Box>
+  <span className="kit-privileges">
     <Privilege name="whole table" held="all" />
     <Privilege name="some columns" held="some" />
     <Privilege name="not held" held="none" />
-  </Box>
+  </span>
 )
+
 /** A role, drawn the same wherever access is read: a person, a group or everyone, and its name. */
 export function RoleName({ name, group }: { name: string; group?: boolean }) {
   const Icon = name.toLowerCase() === 'public' ? Globe : group ? Users : User
   return (
-    <Box
-      component="span"
-      className="mono"
-      sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.5 }}
-    >
+    <span className="kit-role">
       <Icon size={iconSize} />
       {name}
-    </Box>
+    </span>
   )
 }
+
+/** Words the database owns, in the database's own face. */
 export const Mono = ({ children, title }: { children: ReactNode; title?: string }) => (
-  <span className="mono" title={title}>
+  <span className="kit-mono" title={title}>
     {children}
   </span>
 )
+
 /** A small pill that says one thing about a row. */
-export const Tag = (props: {
+export function Tag(props: {
   children: ReactNode
-  color?: 'primary' | 'info' | 'success' | 'warning' | 'error'
-}) => <Chip label={props.children} color={props.color ?? 'default'} />
+  color?: 'primary' | 'info' | 'success' | 'warning' | 'error' | 'default'
+}) {
+  const tone = {
+    primary: 'orange',
+    info: 'blue',
+    success: 'green',
+    warning: 'amber',
+    error: 'red',
+    default: 'plain',
+  }[props.color ?? 'default']
+  return (
+    <span className="kit-tag" data-tone={props.color === 'default' ? 'plain' : tone}>
+      {props.children}
+    </span>
+  )
+}

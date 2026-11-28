@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 import { Database, type LucideIcon, Table2 } from 'lucide-react'
 import tokens from 'virtual:design-tokens'
 import * as offered from './offered.ts'

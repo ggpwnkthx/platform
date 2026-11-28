@@ -1,0 +1,6 @@
+language css
+
+// A stylesheet outside the kit's and the tokens': there is one stylesheet, and it is the kit's.
+CssQualifiedRule() as $rule where {
+  register_diagnostic(span=$rule, message="A style rule outside the kit's stylesheet.", severity="error")
+}

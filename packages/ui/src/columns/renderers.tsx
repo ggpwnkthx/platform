@@ -1,142 +1,50 @@
-import { LinearProgress, Link } from '@mui/material'
-import type { Kind } from '@platform/core'
-import { useRecordContext } from 'react-admin'
 import type { ReactNode } from 'react'
-import tokens from 'virtual:design-tokens'
-import type { DrawProps, Column, Situation } from './types.ts'
-import { Choice, Clipped, Document, grouped, Mono, numberOf, Paragraph, textOf } from './values.tsx'
+import type { CellProps, Column } from './types.ts'
 
 /**
- * A renderer draws a value its own way, in one situation, where a column's owner asks for it.
- * A site registers its own beside these, through `@platform/ui/extensions`.
+ * A renderer of a site's own: how a column is drawn, when its owner says so. The platform
+ * offers the drawing of every kind of column, and a site may add its own beside them.
  */
 export interface RendererOption {
   name: string
   label: string
-  type: 'text' | 'number' | 'icon' | 'colour'
+  type: 'text' | 'number' | 'boolean' | 'icon' | 'colour'
   placeholder?: string
 }
+
 export interface Renderer {
+  /** The name the owner chooses it by. */
   name: string
+  /** What it is called, in the menu that chooses it. */
   label: string
-  /** The kinds of column it draws; none means any. */
-  kinds: Kind[]
+  /** The kinds of column it may draw; none means any. */
+  kinds?: string[]
+  /** What it asks for, beside the column. */
   options?: RendererOption[]
-  render(props: DrawProps): ReactNode
+  render(props: {
+    value: unknown
+    situation: 'list' | 'row'
+    options: Record<string, unknown>
+  }): ReactNode
 }
-const renderers = new Map<string, Renderer>()
-export const registerRenderer = (renderer: Renderer) => void renderers.set(renderer.name, renderer)
-export const renderersFor = (column: Column) =>
-  [...renderers.values()].filter((r) => !r.kinds.length || r.kinds.includes(column.kind))
-const filled = (template: unknown, value: unknown, fallback: string) =>
-  (typeof template === 'string' && template ? template : fallback).replaceAll(
-    '{value}',
-    textOf(value)
-  )
-const numbers: Kind[] = ['integer', 'number']
-const any: Kind[] = []
 
-const platformRenderers: Renderer[] = [
-  {
-    name: 'text',
-    label: 'The text, in full',
-    kinds: ['text'],
-    render: ({ value }) => textOf(value),
-  },
-  {
-    name: 'truncate',
-    label: 'The text, shortened',
-    kinds: ['text'],
-    options: [{ name: 'length', label: 'Characters to keep', type: 'number', placeholder: '20' }],
-    render: ({ value, options }) => (
-      <Clipped text={textOf(value)} length={numberOf(options.length) ?? 20} />
-    ),
-  },
-  { name: 'paragraph', label: 'The text, as it was typed', kinds: ['text'], render: Paragraph },
-  {
-    name: 'number',
-    label: 'The number, with its thousands marked',
-    kinds: numbers,
-    render: ({ value }) => <Mono>{grouped(value)}</Mono>,
-  },
-  {
-    name: 'boolean',
-    label: 'Yes or no, in words',
-    kinds: ['boolean'],
-    render: ({ value }) => (value ? 'Yes' : 'No'),
-  },
-  { name: 'json', label: 'The document, as a document', kinds: ['json'], render: Document },
-  { name: 'choice', label: 'The value, as the choice it is', kinds: ['text'], render: Choice },
-  {
-    name: 'link',
-    label: 'The text, as a link',
-    kinds: ['text'],
-    options: [
-      {
-        name: 'href',
-        label: 'The address, with {value} in it',
-        type: 'text',
-        placeholder: 'https://example.com/{value}',
-      },
-    ],
-    render({ value, options }) {
-      const href = filled(options.href, value, '{value}')
-      if (!/^(https?:|mailto:)/i.test(href)) return textOf(value)
-      return (
-        <Link href={href} target="_blank" rel="noreferrer">
-          {textOf(value)}
-        </Link>
-      )
-    },
-  },
-  {
-    name: 'template',
-    label: 'The value, in a text of your own',
-    kinds: any,
-    options: [
-      {
-        name: 'template',
-        label: 'The text, with {value} in it',
-        type: 'text',
-        placeholder: '» {value}',
-      },
-    ],
-    render: ({ value, options }) => filled(options.template, value, '{value}'),
-  },
-  {
-    name: 'bar',
-    label: 'The number, as a bar of a whole',
-    kinds: numbers,
-    options: [{ name: 'max', label: 'The whole', type: 'number', placeholder: '100' }],
-    render: ({ value, options }) => (
-      <LinearProgress
-        variant="determinate"
-        title={textOf(value)}
-        value={Math.min(100, ((numberOf(value) ?? 0) / (numberOf(options.max) || 100)) * 100)}
-        sx={{ minWidth: tokens.layout['module-bar'] }}
-      />
-    ),
-  },
-  {
-    name: 'raw',
-    label: 'The value, as PostgreSQL wrote it',
-    kinds: any,
-    render: ({ value }) => <Mono>{textOf(value)}</Mono>,
-  },
-]
-for (const renderer of platformRenderers) registerRenderer(renderer)
+const renderers: Renderer[] = []
 
-/** A value as its column draws it in a situation: its renderer where one is said, its type otherwise. */
-export function Value({ column, situation }: { column: Column; situation: Situation }) {
-  const value = useRecordContext()?.[column.name]
-  if ((value === null || value === undefined) && !column.virtual)
-    return (
-      <Mono>
-        <span data-null>null</span>
-      </Mono>
-    )
-  const choice = column.renderers[situation]
-  const renderer = choice && renderersFor(column).find((r) => r.name === choice.renderer)
-  const props: DrawProps = { value, column: column, situation, options: choice?.options ?? {} }
-  return <>{renderer ? renderer.render(props) : column.type.draw(props)}</>
+/** Adds a renderer; one that takes the name of a renderer already held replaces it. */
+export function registerRenderer(renderer: Renderer) {
+  const held = renderers.findIndex((one) => one.name === renderer.name)
+  if (held >= 0) renderers.splice(held, 1)
+  renderers.push(renderer)
+}
+
+/** The renderers that may draw a column of that kind. */
+export const renderersFor = (kind: string) =>
+  renderers.filter((one) => !one.kinds || one.kinds.includes(kind))
+
+/** How a value is drawn: by the owner's renderer, or by the kind of the column. */
+export function Value(props: CellProps & { column: Column }) {
+  const options = props.options ?? {}
+  const chosen = renderersFor(props.column.kind).find((one) => one.name === options.renderer)
+  if (!chosen) return props.column.type.cell(props)
+  return chosen.render({ value: props.value, situation: props.situation, options })
 }

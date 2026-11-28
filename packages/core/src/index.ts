@@ -6,6 +6,7 @@ export { identity, catalog } from './catalog/query.ts'
 export * from './db.ts'
 export * from './metadata.ts'
 export * from './rows.ts'
+export { linkStatements } from './rows/link-statements.ts'
 export type { LinkedRow } from './rows/links.ts'
 export {
   operators,

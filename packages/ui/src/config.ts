@@ -52,8 +52,8 @@ export function headersFile(config: RuntimeConfig, inPage = false): string {
       "default-src 'self'",
       // The in-page PostgreSQL of the dev mode is WebAssembly; the published interface has none.
       `script-src 'self'${inPage ? " 'wasm-unsafe-eval'" : ''}`,
-      // The component library writes its styles into the document as it draws.
-      "style-src 'self' 'unsafe-inline'",
+      // The styles are files: the kit writes none at the point of use.
+      "style-src 'self'",
       "font-src 'self'",
       "img-src 'self'",
       `connect-src 'self' ${origin(config.issuer)} ${origin(config.relay)}`.trim(),

@@ -1,0 +1,13 @@
+language js
+
+// Outside kit/: no styling at the point of use, on any element or component.
+JsxAttribute(name=$name) as $attribute where {
+  $name <: or {
+    `className`,
+    `style`,
+    `sx`,
+    `css`,
+    `dangerouslySetInnerHTML`
+  },
+  register_diagnostic(span=$attribute, message="Styling at the point of use. Only the kit draws: use a kit component and its token props.", severity="error")
+}

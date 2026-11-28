@@ -1,0 +1,10 @@
+language js
+
+// Outside kit/: no element drawn by hand — <div>, <svg>, <my-element>.
+or {
+  JsxOpeningElement(name=$name),
+  JsxSelfClosingElement(name=$name)
+} where {
+  $name <: r"^[a-z].*",
+  register_diagnostic(span=$name, message="An element drawn by hand. Outside the kit a page is made of kit components only.", severity="error")
+}

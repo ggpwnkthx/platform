@@ -10,10 +10,10 @@ import type {
 import type { ReactNode } from 'react'
 
 /**
- * A column PostgreSQL holds, met in three situations: a cell in the grid,
- * a value or an input in the row form, a condition in the filters. A column type owns all
- * of it; a renderer may take over the drawing of one situation. Both draw and read —
- * PostgreSQL has already decided who may read a value and who may write it.
+ * A column PostgreSQL holds, met in three situations: a cell in the grid, a value or an
+ * input in the row form, a condition in the filters. A column type owns all of it; a
+ * renderer may take over the drawing of one situation. Both draw and read — PostgreSQL has
+ * already decided who may read a value and who may write it.
  */
 export interface Column {
   name: string
@@ -35,17 +35,20 @@ export interface Column {
   type: ColumnType
 }
 export type Situation = 'list' | 'row'
-export interface DrawProps {
+export interface CellProps {
   value: unknown
   column: Column
   situation: Situation
   options: Record<string, unknown>
+  /** The name of the row a relation points at, where the reader may read it. */
+  related?(id: string): string | undefined
 }
-/** An input of the row form or of a condition: a react-admin input, bound by its source. */
+/** An input of the row form or of a condition: a kit field, bound by its value. */
 export interface InputProps {
   column: Column
-  source: string
-  label: string | false
+  label: string
+  value: unknown
+  set(value: unknown): void
   /** The condition the input gives a value to, when it is in a filter. */
   op?: Operator
 }
@@ -54,9 +57,11 @@ export interface ColumnType {
   label: string
   /** How strongly the type claims a column; the greatest wins, the last added breaks a tie. */
   claims(column: Omit<Column, 'type'>): number
-  draw(props: DrawProps): ReactNode
+  /** How the value is drawn: in the grid, and in the row. */
+  cell(props: CellProps): ReactNode
   numeric?: boolean
-  Input(props: InputProps): ReactNode
+  /** How the value is offered: in the row form, and in a filter. */
+  input(props: InputProps): ReactNode
   /** The value a column receives from what the form holds. */
   toColumn?(held: unknown): unknown
   operators: Operator[]

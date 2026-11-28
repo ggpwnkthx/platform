@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import type { Plugin, UserConfig } from 'vite'
 import { parse } from 'yaml'
 import { headersFile, runtimeConfigFrom } from './src/config.ts'
+import { write as writeTokens } from './src/tokens/generate.ts'
 
 /**
  * The interface is never built on its own: a site — a folder with a platform.json — builds
@@ -52,6 +53,11 @@ function platformSite(dir: string, inPage: boolean): Plugin {
   }
   return {
     name: 'platform-site',
+    // The tokens follow the document: they are written from DESIGN.md before the build, and
+    // again when the document changes.
+    buildStart() {
+      writeTokens(join(repository, 'DESIGN.md'))
+    },
     resolveId: (source) => (source in modules ? `\0${source}` : undefined),
     load(id) {
       // The tokens follow the document: an edit to DESIGN.md reloads the page with the new ones.
@@ -59,6 +65,11 @@ function platformSite(dir: string, inPage: boolean): Plugin {
       return modules[id.slice(1)]?.()
     },
     configureServer(server) {
+      // The tokens follow the document, in the dev server as in the build.
+      server.watcher.add(join(repository, 'DESIGN.md'))
+      server.watcher.on('change', (file) => {
+        if (file === join(repository, 'DESIGN.md')) writeTokens(file)
+      })
       server.middlewares.use('/config.json', (_request, response) => {
         response.setHeader('content-type', 'application/json')
         response.end(JSON.stringify(runtime))
@@ -77,7 +88,10 @@ export const site =
   (dir: string) =>
   ({ mode }: { mode: string }): UserConfig => ({
     root,
-    plugins: [react(), platformSite(dir, mode !== 'production')],
+    plugins: [
+      react({ jsxImportSource: '@platform/ui/kit' }),
+      platformSite(dir, mode !== 'production'),
+    ],
     cacheDir: join(repository, 'node_modules/.vite'),
     // PGlite finds its own WebAssembly beside itself; pre-bundling would move it away.
     optimizeDeps: { exclude: ['@electric-sql/pglite'] },

@@ -22,6 +22,7 @@ import {
   tableOf,
 } from '@platform/core'
 import './basic.tsx'
+import './documents.tsx'
 import './relations.tsx'
 import { columnTypeFor } from './registry.ts'
 import type { Column } from './types.ts'
