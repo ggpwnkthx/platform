@@ -18,8 +18,8 @@ const said: Record<Exclude<Standing, 'shown'>, string> = {
  */
 export function Statement(props: {
   sql: string[]
-  /** The values the statement holds, listed under it: $1 = 'Live: …'. */
-  values?: readonly unknown[]
+  /** The values each statement holds, listed under it: $1 = 'Live: …'. */
+  values?: readonly (readonly unknown[])[]
   caption?: string
   standing?: Standing
   fault?: Fault | null
@@ -69,30 +69,39 @@ export function Statement(props: {
             : said[standing]}
         </span>
       </figcaption>
-      <pre className="kit-statement__code" ref={pre}>
-        {drawn.map((piece, at) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: a run's place is its identity.
-            key={at}
-            data-fresh={piece.fresh || undefined}
-            data-fault={piece.fault || undefined}
-            data-refused={(piece.refused && !piece.fault) || undefined}
-          >
-            {piece.text}
-          </span>
-        ))}
-      </pre>
-      {props.values?.length ? (
-        <ol className="kit-statement__values">
-          {props.values.map((value, at) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a value's place is its identity.
-            <li key={`${at}:${String(value)}`}>
-              <span className="kit-statement__placeholder">${at + 1}</span>
-              <span className="kit-statement__value">{shown(value)}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
+      {sql.map((_, at) => {
+        const own = drawn.filter((piece) => piece.statement === at)
+        const values = props.values?.[at] ?? []
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a statement's place is its identity.
+          <div key={`${at}:${String(sql[at])}`} className="kit-statement__one">
+            <pre className="kit-statement__code" ref={at === 0 ? pre : undefined}>
+              {own.map((piece, i) => (
+                <span
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a run's place is its identity.
+                  key={i}
+                  data-fresh={piece.fresh || undefined}
+                  data-fault={piece.fault || undefined}
+                  data-refused={(piece.refused && !piece.fault) || undefined}
+                >
+                  {piece.text}
+                </span>
+              ))}
+            </pre>
+            {values.length ? (
+              <ol className="kit-statement__values">
+                {values.map((value, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a value's place is its identity.
+                  <li key={`${i}:${String(value)}`}>
+                    <span className="kit-statement__placeholder">${i + 1}</span>
+                    <span className="kit-statement__value">{shown(value)}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+          </div>
+        )
+      })}
     </figure>
   )
 }

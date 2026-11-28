@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { placeOf } from '../columns/resolve.ts'
 import { useColumns, useRows } from '../data/rows.ts'
 import { run } from '../data/run.ts'
-import { type Staged, kindOf, overlay, stage, statements } from '../data/staging.ts'
+import { type Staged, kindOf, overlay, parse, stage, statements } from '../data/staging.ts'
 import { heard, initialView, said, toWidths } from '../data/view.ts'
 import { Button } from '../kit/controls.tsx'
 import { Grid } from '../kit/Grid.tsx'
@@ -85,23 +85,28 @@ export function Rows() {
         columns={grid}
         rows={held}
         getKey={(row) => String((row as Record<string, unknown>).id ?? '')}
+        gutter
         onOpen={(row) =>
           void navigate({
             to: '/$resource/$key',
             params: { resource, key: String((row as Record<string, unknown>).id ?? '') },
           })
         }
-        onEdit={(row, column, value) =>
+        onEdit={(row, column, typed) => {
+          // The change is measured against the row as it was read, and what was typed is
+          // what PostgreSQL would take: an empty entry is nothing, not an empty word.
+          const was = (rows.data?.rows ?? []).find((one) => one.id === row.id) ?? row
+          const said = columns.data?.find((one) => one.name === column)
           setStaged(
             stage(staged, [
               {
-                row: row as never,
+                row: was as never,
                 column,
-                value,
+                value: said?.column ? parse(said.column, typed) : typed,
               },
             ])
           )
-        }
+        }}
         widths={toWidths(view)}
         onWidths={(widths) => {
           const changed = view.columns.map((one) => ({
@@ -123,7 +128,11 @@ export function Rows() {
         {rows.data ? `${rows.data.total} rows` : 'Reading…'} · page {page}
       </Note>
       {changes.length ? (
-        <Statement sql={changes} caption="Runs as you, in one transaction" />
+        <Statement
+          sql={changes.map((one) => one.sql)}
+          values={changes.map((one) => one.parameters)}
+          caption="Runs as you, in one transaction"
+        />
       ) : null}
       <Actions>
         {staged.size ? (

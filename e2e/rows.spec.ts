@@ -14,7 +14,7 @@ test('the rows of a table are read, in pages', async ({ app }) => {
 test("a row is opened, and its fields are the table's own", async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
-  await (await cell(app, 0, 'Headline')).click()
+  await rows(app).first().getByRole('button', { name: 'Open the row' }).click()
   await expect(app.getByLabel('Headline')).toBeVisible({ timeout: 30_000 })
   await expect(app.getByLabel('status')).toBeVisible()
   // The row says of itself: its key, its version, and who made it.
@@ -24,13 +24,13 @@ test("a row is opened, and its fields are the table's own", async ({ app }) => {
 test('a change is shown before it runs, with the values it holds', async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
-  await (await cell(app, 0, 'Headline')).click()
+  await rows(app).first().getByRole('button', { name: 'Open the row' }).click()
   const headline = app.getByLabel('Headline')
   await expect(headline).toBeVisible({ timeout: 30_000 })
   const said = await headline.inputValue()
   await headline.fill(`${said}, at last`)
   // The statement is what runs: it holds the value, and says where it goes.
-  await expect.poll(() => statement(app)).toContain('update')
+  await expect.poll(() => statement(app)).toContain('UPDATE')
   await expect.poll(() => statement(app)).toContain('$1')
   await expect.poll(() => values(app)).toContain('at last')
   // Nothing is written until the statement is run.
@@ -40,7 +40,7 @@ test('a change is shown before it runs, with the values it holds', async ({ app 
 test('the row is written when the statement is run', async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
-  await (await cell(app, 0, 'Headline')).click()
+  await rows(app).first().getByRole('button', { name: 'Open the row' }).click()
   const headline = app.getByLabel('Headline')
   await expect(headline).toBeVisible({ timeout: 30_000 })
   const said = await headline.inputValue()

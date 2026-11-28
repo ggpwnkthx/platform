@@ -34,7 +34,7 @@ export const statement = async (page: Page) =>
   (await page.locator('[data-statement] pre').textContent({ timeout: 10_000 })) ?? ''
 /** The values the statement holds, listed under it. */
 export const values = async (page: Page) =>
-  (await page.locator('.kit-statement__values').textContent({ timeout: 10_000 })) ?? ''
+  (await page.locator('.kit-statement__values').first().textContent({ timeout: 10_000 })) ?? ''
 /** The dev mode's sign-in: the page is the identity provider, and a person is chosen. */
 export const signInAs = async (page: Page, who: string) => {
   const person = page.getByRole('button', { name: who })

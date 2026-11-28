@@ -1,3 +1,4 @@
+import { ident } from './sql/kit.ts'
 import { sql } from 'kysely'
 import type { Db } from './db.ts'
 import { k } from './rows/k.ts'
@@ -103,6 +104,8 @@ export async function deleteRow(
 /**
  * The statement that writes a row, and the values it holds. What is shown before it runs is
  * what runs: the statement with its placeholders, and the values listed under it.
+ *
+ * The statement is in the platform's own voice, not the builder's: a keyword is a keyword.
  */
 export interface Statement {
   sql: string
@@ -110,33 +113,48 @@ export interface Statement {
 }
 
 export function insertStatement(schema: string, table: string, values: object): Statement {
-  const into = k.withSchema(schema).insertInto(table)
-  const query = Object.keys(values).length ? into.values(values) : into.defaultValues()
-  const compiled = query.compile()
-  return { sql: compiled.sql, parameters: compiled.parameters }
+  const held = Object.entries(values)
+  const columns = held.map(([column]) => ident(column))
+  const places = held.map((_, at) => `$${at + 1}`)
+  return {
+    sql: `INSERT INTO ${ident(schema, table)} (${columns.join(', ')}) VALUES (${places.join(', ')})`,
+    parameters: held.map(([, value]) => value),
+  }
 }
 
 export function updateStatement(
   schema: string,
   table: string,
-  id: string,
+  key: string,
   values: object,
   version?: number | string
 ): Statement {
-  let query = k.withSchema(schema).updateTable(table).set(values).where('id', '=', id)
-  if (version !== undefined) query = query.where('version', '=', version)
-  const compiled = query.compile()
-  return { sql: compiled.sql, parameters: compiled.parameters }
+  const held = Object.entries(values)
+  const parameters: unknown[] = held.map(([, value]) => value)
+  const sets = held.map(([column], at) => `${ident(column)} = $${at + 1}`)
+  const where = [`${ident('id')} = $${parameters.length + 1}`]
+  parameters.push(key)
+  if (version !== undefined) {
+    where.push(`${ident('version')} = $${parameters.length + 1}`)
+    parameters.push(version)
+  }
+  return {
+    sql: `UPDATE ${ident(schema, table)} SET ${sets.join(', ')} WHERE ${where.join(' AND ')}`,
+    parameters,
+  }
 }
 
 export function deleteStatement(
   schema: string,
   table: string,
-  id: string,
+  key: string,
   version?: number | string
 ): Statement {
-  let query = k.withSchema(schema).deleteFrom(table).where('id', '=', id)
-  if (version !== undefined) query = query.where('version', '=', version)
-  const compiled = query.compile()
-  return { sql: compiled.sql, parameters: compiled.parameters }
+  const parameters: unknown[] = [key]
+  const where = [`${ident('id')} = $1`]
+  if (version !== undefined) {
+    where.push(`${ident('version')} = $2`)
+    parameters.push(version)
+  }
+  return { sql: `DELETE FROM ${ident(schema, table)} WHERE ${where.join(' AND ')}`, parameters }
 }

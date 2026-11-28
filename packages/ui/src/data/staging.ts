@@ -1,13 +1,9 @@
 import {
   type ColumnInfo,
   type Db,
-  id,
-  list,
-  lit,
-  sql,
-  stmt,
   systemColumns,
   transaction,
+  updateStatement,
 } from '@platform/core'
 
 /** A row of a table, as the grid holds it while it is being read. */
@@ -77,13 +73,19 @@ export const overlay = (rows: Row[], staged: Staged): Row[] =>
       })
     : rows
 
-/** One version-guarded UPDATE per changed row: the changed columns only, and no RETURNING. */
-export const statements = (schema: string, table: string, staged: Staged): string[] =>
+/**
+ * One version-guarded UPDATE per changed row: the changed columns only, and no RETURNING.
+ * The statement holds its values as placeholders, and the values are listed under it: what
+ * is shown is what runs.
+ */
+export const statements = (
+  schema: string,
+  table: string,
+  staged: Staged
+): { sql: string; parameters: readonly unknown[] }[] =>
   [...staged].map(([rowId, { version, values }]) => {
-    const sets = Object.entries(values).map(([column, value]) => sql`${id(column)} = ${lit(value)}`)
-    return stmt`UPDATE ${id(schema, table)} SET ${list(sets)} WHERE ${id('id')} = ${lit(
-      rowId
-    )} AND ${id('version')} = ${lit(version)}`
+    const statement = updateStatement(schema, table, rowId, values, version)
+    return { sql: statement.sql, parameters: statement.parameters }
   })
 
 export class Stale extends Error {}

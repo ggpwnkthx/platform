@@ -21,8 +21,6 @@ export interface Column<Row> {
   cell(row: Row): ReactNode
   /** Whether the cell may be edited: what PostgreSQL lets this person do with the column. */
   editable?: boolean
-  /** What a cell of a row that is read-only, or not readable at all, says. */
-  masked?(row: Row): ReactNode
 }
 
 export function Grid<Row>(props: {
@@ -37,10 +35,31 @@ export function Grid<Row>(props: {
   onWidths?(widths: ColumnWidths): void
   /** The reader has dragged a column to another place. */
   onReorder?(source: string, target: string): void
-  /** The row's number, in the gutter at its left. */
+  /**
+   * The row's number, in the gutter at its left. The gutter is the row's handle: it is
+   * frozen, and the button in it opens the row.
+   */
   gutter?: boolean
   rowHeight?: number
 }) {
+  const gutter: GridColumn<Row> = {
+    key: '#',
+    name: '#',
+    width: 56,
+    frozen: true,
+    resizable: false,
+    renderCell: ({ row, rowIdx }) => (
+      <button
+        type="button"
+        className="kit-gutter"
+        aria-label="Open the row"
+        tabIndex={-1}
+        onClick={() => props.onOpen?.(row)}
+      >
+        {rowIdx + 1}
+      </button>
+    ),
+  }
   const columns: GridColumn<Row>[] = props.columns.map((column) => ({
     key: column.key,
     name: column.name,
@@ -48,26 +67,21 @@ export function Grid<Row>(props: {
     resizable: true,
     sortable: false,
     editable: !!column.editable,
+    // The row is read again while the cell is edited: the edit is kept, not thrown away.
+    editorOptions: { closeOnExternalRowChange: false },
     renderCell: ({ row }) => column.cell(row),
-    renderEditCellContent: column.editable
-      ? ({ row, column: key, onRowChange, onClose }: RenderEditCellContentProps<Row>) => (
-          <Editor
-            label={String(key.name)}
-            value={(row as Record<string, unknown>)[key.key]}
-            onChange={(value) => onRowChange({ ...row, [key.key]: value } as Row, false)}
-            onClose={onClose}
-          />
-        )
-      : undefined,
+    renderEditCell: column.editable ? Editor : undefined,
   }))
   return (
     <div className="kit-grid">
       <DataGrid
-        columns={columns}
+        columns={props.gutter ? [gutter, ...columns] : columns}
         rows={props.rows}
         getRowKey={props.getKey}
         rowHeight={props.rowHeight ?? 40}
         headerRowHeight={props.rowHeight ?? 40}
+        defaultColumnOptions={{ resizable: true, sortable: true, draggable: true }}
+        aria-label="Rows"
         columnWidths={props.widths}
         onColumnWidthsChange={(widths) => props.onWidths?.(widths)}
         onColumnResize={(column: CalculatedColumn<Row>, width: number) => {
@@ -76,7 +90,6 @@ export function Grid<Row>(props: {
           props.onWidths?.(widths)
         }}
         onColumnsReorder={(source, target) => props.onReorder?.(source, target)}
-        onCellClick={({ row }) => props.onOpen?.(row)}
         onRowsChange={(rows: Row[], data: RowsChangeData<Row>) => {
           const column = data.column.key
           for (const index of data.indexes) {
@@ -91,27 +104,30 @@ export function Grid<Row>(props: {
 }
 
 /** The one editor: the value as PostgreSQL's own text, and what was typed. */
-function Editor(props: {
-  label: string
-  value: unknown
-  onChange(value: unknown): void
-  onClose(commitChanges?: boolean, shouldFocus?: boolean): void
-}) {
+function Editor<Row>({ row, column, onRowChange, onClose }: RenderEditCellContentProps<Row>) {
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
     ref.current?.focus()
     ref.current?.select()
   }, [])
+  const held = (row as Record<string, unknown>)[column.key]
   return (
     <input
       ref={ref}
       className="kit-cell-editor"
-      aria-label={props.label}
-      value={props.value === null || props.value === undefined ? '' : String(props.value)}
-      onChange={(event) => props.onChange(event.target.value)}
+      aria-label={String(column.key)}
+      value={held === null || held === undefined ? '' : String(held)}
+      onChange={(event) => onRowChange({ ...row, [column.key]: event.target.value } as Row, false)}
+      onBlur={() => onClose(true, false)}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') props.onClose(true, false)
-        if (event.key === 'Escape') props.onClose(false, false)
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          onClose(true, false)
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          onClose(false, false)
+        }
       }}
     />
   )

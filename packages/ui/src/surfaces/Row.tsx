@@ -33,14 +33,20 @@ export function Row() {
     if (!row.data || loaded.current === row.data.id) return
     loaded.current = String(row.data.id)
     store.reset({ ...row.data })
-  }, [row.data, store])
+  }, [row.data, store.reset])
   const change = useMemo(() => {
     if (!row.data) return null
     const { values } = written(columns.data ?? [], store.values, row.data)
     if (!Object.keys(values).length) return null
-    const statement = updateStatement(schema, table, key ?? '', values, row.data.version as number)
+    const statement = updateStatement(
+      schema,
+      table,
+      String(row.data.id ?? ''),
+      values,
+      row.data.version as number
+    )
     return { ...statement, values }
-  }, [columns.data, row.data, schema, table, key, store.values])
+  }, [columns.data, row.data, schema, table, store.values])
   // The statement that ran stays in view for a moment, so the reader sees what ran.
   const shown = change ?? (applied.isSuccess ? applied.variables : null)
   const standing: Standing = applied.isPending
@@ -77,7 +83,7 @@ export function Row() {
       {shown ? (
         <Statement
           sql={[shown.sql]}
-          values={shown.parameters}
+          values={[shown.parameters]}
           standing={standing}
           caption="Runs as you, in one transaction"
         />
