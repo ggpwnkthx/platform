@@ -11,6 +11,7 @@ DECLARE
   rule record;
   open_rules int := 0;
   names text;
+  orphan int;
 BEGIN
   RETURN QUERY SELECT 'ok', format('%s on PostgreSQL %s, platform %s, as %s', current_database(),
     current_setting('server_version'), (SELECT version FROM platform.installation), session_user);
@@ -64,5 +65,17 @@ BEGIN
   IF names IS NOT NULL THEN
     RETURN QUERY SELECT 'note', 'No enabled audit trigger, so writes leave no revision: ' || names || '. Tables made by platform.create_table carry one.';
   END IF;
+  -- The layouts of a table that is gone: nobody may see them, and a dump would write their
+  -- table as a bare number, which a restore reads back as some other table.
+  BEGIN
+    SELECT count(*)::int INTO orphan
+      FROM platform.layouts l
+     WHERE NOT EXISTS (SELECT FROM pg_class c WHERE c.oid = l.relation);
+    IF orphan > 0 THEN
+      RETURN QUERY SELECT 'problem', format('%s layouts are of a table that is gone: they are nobody''s to see, and a dump would write their table as a bare number. deploy/sql/guard.sql clears them when a table is dropped.', orphan);
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN
+    RETURN QUERY SELECT 'skipped', 'Layouts of a table that is gone: reading the layouts needs a right on them.';
+  END;
 END $$;
 SELECT * FROM pg_temp.doctor();

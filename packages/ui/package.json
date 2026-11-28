@@ -1,6 +1,6 @@
 {
   "name": "@platform/ui",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "description": "The interface: a static site whose pages speak the database's protocol themselves.",

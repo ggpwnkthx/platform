@@ -43,6 +43,7 @@ describe('the example, applied', () => {
       'activity',
       'installation',
       'item_metadata',
+      'layouts',
       'revisions',
     ])
   })
@@ -51,7 +52,7 @@ describe('the example, applied', () => {
     const me = await identity(await w.as('alice@example.com'))
     expect(me).toMatchObject({
       username: 'alice@example.com',
-      platform_version: '3.0.0',
+      platform_version: '4.0.0',
       is_operator: false,
     })
     expect((await identity(await w.as(admin))).is_operator).toBe(true)

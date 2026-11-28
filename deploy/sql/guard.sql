@@ -152,3 +152,18 @@ DROP EVENT TRIGGER IF EXISTS platform_guard_start;
 DROP EVENT TRIGGER IF EXISTS platform_guard_end;
 CREATE EVENT TRIGGER platform_guard_start ON ddl_command_start EXECUTE FUNCTION platform.guard_start();
 CREATE EVENT TRIGGER platform_guard_end ON ddl_command_end EXECUTE FUNCTION platform.guard_end();
+
+-- A table that is dropped takes its layouts with it. Nobody the policies bind can: the rows
+-- of a table that is gone are nobody's to see, and the maker's own layout of it is nobody's
+-- either. Without this they stay, unseen, until a superuser purges them, and pg_dump would
+-- write their table as a bare number. The function runs with the superuser's own rights, so
+-- it clears every maker's layouts and not only the ones of the one who dropped the table.
+CREATE OR REPLACE FUNCTION platform.layouts_dropped() RETURNS event_trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  DELETE FROM platform.layouts l USING pg_event_trigger_dropped_objects() d
+   WHERE d.classid = 'pg_class'::regclass AND d.objsubid = 0 AND l.relation = d.objid;
+END $$;
+REVOKE ALL ON FUNCTION platform.layouts_dropped() FROM PUBLIC;
+DROP EVENT TRIGGER IF EXISTS platform_layouts_dropped;
+CREATE EVENT TRIGGER platform_layouts_dropped ON sql_drop EXECUTE FUNCTION platform.layouts_dropped();

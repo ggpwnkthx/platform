@@ -66,7 +66,8 @@ export const areas: Area[] = [
     only: /^(packages\/[^/]+\/test\/|e2e\/)/,
     ceiling: 4350,
   },
-  { name: 'SQL', dir: '.', pattern: /\.sql$/, ceiling: 2300 },
+  // The SQL holds the layouts and the guard that clears them: the count the remake ends at.
+  { name: 'SQL', dir: '.', pattern: /\.sql$/, ceiling: 2350 },
 ]
 
 /** The areas that are the platform's own source, and are counted as one total. */

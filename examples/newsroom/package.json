@@ -1,6 +1,6 @@
 {
   "name": "@platform/example-newsroom",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "description": "The newsroom example: a site folder, with PostgreSQL in the page while it is worked on.",

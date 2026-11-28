@@ -1,5 +1,5 @@
 /** Public package/database version. Keep aligned with package.json and the installation SQL. */
-export const VERSION = '3.0.0'
+export const VERSION = '4.0.0'
 
 export interface Field {
   name: string

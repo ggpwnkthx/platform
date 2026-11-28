@@ -1,5 +1,5 @@
 -- PostgreSQL 18+. Run once, as the database administrator, in a NEW database.
--- Installs Platform 3.0.0 in a dedicated empty database.
+-- Installs Platform 4.0.0 in a dedicated empty database.
 --
 -- Everything the platform keeps in a database is made here, in the order it depends on
 -- itself: the reserved roles; the platform's own schema, with its marker, its revisions and
@@ -48,10 +48,10 @@ ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 -- The marker: the one version this database holds. The interface and the operator's tools
 -- are built for one version, and refuse an installation of another.
 CREATE TABLE platform.installation (
-  version text PRIMARY KEY CONSTRAINT installation_version_check CHECK (version = '3.0.0'),
+  version text PRIMARY KEY CONSTRAINT installation_version_check CHECK (version = '4.0.0'),
   installed_at timestamptz NOT NULL DEFAULT now()
 );
-INSERT INTO platform.installation VALUES ('3.0.0', now());
+INSERT INTO platform.installation VALUES ('4.0.0', now());
 GRANT SELECT ON platform.installation TO platform_users;
 
 CREATE TABLE platform.activity (
@@ -227,42 +227,6 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp STABLE AS $$
    WHERE platform.is_operator()
       OR m.member = (SELECT oid FROM pg_roles WHERE rolname = session_user)
    ORDER BY 1, 2
-$$;
-
--- The attributes of a role. An operator reads the truth; anyone else reads only their own.
--- The connection limit is PostgreSQL's own: how many sessions the role may hold at once on
--- this server, through every relay together, and -1 where there is none.
-CREATE FUNCTION platform.role_attributes(role_name text) RETURNS TABLE(
-  name text, login boolean, create_role boolean, connection_limit integer)
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp STABLE AS $$
-  SELECT r.rolname::text, r.rolcanlogin, r.rolcreaterole, r.rolconnlimit
-    FROM pg_roles r
-   WHERE r.rolname = role_name
-     AND (platform.is_operator() OR r.rolname = session_user)
-$$;
-
--- Whether a role is a direct member of a group. An operator reads the truth; anyone else may
--- only ask about themselves, so that the answer about other people is always "no".
-CREATE FUNCTION platform.is_member(member_name text, group_name text) RETURNS boolean
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp STABLE AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM pg_auth_members m
-      JOIN pg_roles g ON g.oid = m.roleid
-      JOIN pg_roles r ON r.oid = m.member
-     WHERE g.rolname = group_name AND r.rolname = member_name
-       AND (platform.is_operator() OR r.rolname = session_user)
-  )
-$$;
-
--- Whether a role may admit others to the platform: the administrator's own right.
-CREATE FUNCTION platform.has_admin_option(member_name text) RETURNS boolean
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp STABLE AS $$
-  SELECT CASE WHEN platform.is_operator() THEN EXISTS (
-    SELECT 1 FROM pg_auth_members m
-      JOIN pg_roles g ON g.oid = m.roleid
-      JOIN pg_roles r ON r.oid = m.member
-     WHERE g.rolname = 'platform_users' AND m.admin_option AND r.rolname = member_name
-  ) ELSE false END
 $$;
 
 
@@ -451,6 +415,218 @@ REVOKE ALL ON FUNCTION platform.metadata_relation(text,text), platform.metadata_
 GRANT EXECUTE ON FUNCTION platform.metadata_relation(text,text), platform.metadata_item(text,text,text),
   platform.has_item_right(oid), platform.can_read_column(text,text,text),
   platform.can_read_metadata(text,text,text,text), platform.owns_metadata(text,text,text,text) TO platform_users;
+
+-- ---------------------------------------------------------------------------------------
+-- Layouts: the named ways a table is read.
+--
+-- A layout is a named arrangement of one table's rows: its kind (a grid, a gallery, a
+-- kanban, a form), the columns in their order and width, its filter, its sorts and its
+-- grouping. PostgreSQL has a word "view" and the platform lists them; a layout is not one.
+--
+-- Its access rules are PostgreSQL's own, asked of PostgreSQL's own privilege functions:
+--
+--   * a layout is its maker's (created_by, stamped from session_user, never changed);
+--   * a reader sees layouts only of a table they hold a right on: their own; the ones
+--     shared with PUBLIC or with a role they are a member of, where they may SELECT every
+--     column the layout names; and every shared one of a table they own;
+--   * a layout is changed and dropped by its maker; a shared one also by the table's owner;
+--   * sharing with a role needs membership of it, or the table; sharing with PUBLIC, with
+--     one of the platform's own groups, and publishing a table's default, need the table.
+--
+-- A definition names a column only as the value of a key called "column", at any depth, so
+-- the columns it names are read from it by one rule and cannot disagree with it. A node
+-- that names a column of another table says which table it is, and the reader's right on it
+-- is asked of that table: a condition through a link table is a condition on that table's
+-- columns. A column that is gone or renamed is read by nobody: a layout that names one is
+-- its maker's and the table owner's alone until it is mended.
+--
+-- The table is named by its oid (regclass), as platform.activity names it: a renamed table
+-- keeps its layouts, pg_dump writes the name, and nobody else has to carry rows they may not
+-- see. Roles are named by name, as every stamp is: a role's name is who it is here.
+--
+-- Row security is forced, and the table carries no audit trigger, for item_metadata's reason:
+-- a revision is read by the schema's owners, and a personal layout is nobody's but its maker's.
+
+-- The columns a definition names: every value of a key "column", wherever it is.
+CREATE FUNCTION platform.layout_columns(p_definition jsonb) RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT coalesce(array_agg(DISTINCT named #>> '{}'), '{}')
+    FROM jsonb_path_query(p_definition, '$.**.column') named
+$$;
+
+-- The columns a definition names in the table it is of: every value of a key "column",
+-- except where the node says which other table that column is of.
+CREATE FUNCTION platform.layout_own_columns(p_definition jsonb) RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT coalesce(array_agg(DISTINCT n #>> '{column}'), '{}')
+    FROM jsonb_path_query(p_definition, '$.** ? (@.keyvalue().key == "column")') n
+   WHERE NOT (n ? 'table')
+$$;
+
+-- The columns a definition names in another table: a node that says which table it is.
+CREATE FUNCTION platform.layout_foreign_columns(p_definition jsonb)
+RETURNS TABLE(table_name text, column_name text)
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT DISTINCT n #>> '{table}', n #>> '{column}'
+    FROM jsonb_path_query(p_definition, '$.** ? (@.keyvalue().key == "column")') n
+   WHERE n ? 'table'
+$$;
+
+-- May the caller SELECT every column a definition names? A name that is no column of the
+-- table is read by nobody, so a rename or a drop closes the layout rather than opening it.
+-- A column of another table is asked of that table, and a table that is gone closes it too.
+-- And a second look, for a definition that was not written by the rule: no other word or key
+-- in it is the name of a column the caller may not read.
+CREATE FUNCTION platform.reads_layout(p_relation oid, p_definition jsonb) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT NOT EXISTS (
+    SELECT FROM unnest(platform.layout_own_columns(p_definition)) AS named(name)
+      LEFT JOIN pg_attribute a ON a.attrelid = p_relation AND a.attname = named.name
+           AND a.attnum > 0 AND NOT a.attisdropped
+     WHERE NOT coalesce(has_column_privilege(p_relation, a.attnum, 'SELECT'), false))
+  AND NOT EXISTS (
+    SELECT FROM platform.layout_foreign_columns(p_definition) f
+      LEFT JOIN pg_class c ON c.oid = to_regclass(f.table_name)
+      LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = f.column_name
+           AND a.attnum > 0 AND NOT a.attisdropped
+     WHERE c.oid IS NULL OR a.attnum IS NULL
+        OR NOT coalesce(has_column_privilege(c.oid, a.attnum, 'SELECT'), false))
+  AND NOT EXISTS (
+    SELECT FROM pg_attribute a
+     WHERE a.attrelid = p_relation AND a.attnum > 0 AND NOT a.attisdropped
+       AND NOT has_column_privilege(p_relation, a.attnum, 'SELECT')
+       AND jsonb_path_exists(p_definition, '$.** ? (@ == $name || @.keyvalue().key == $name)',
+                             jsonb_build_object('name', a.attname)))
+$$;
+
+-- Does the caller own the table, themself or through a group? A table that is gone is nobody's.
+CREATE FUNCTION platform.owns_relation(p_relation oid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT coalesce(pg_has_role(current_user,
+    (SELECT relowner FROM pg_class WHERE oid = p_relation), 'USAGE'), false)
+$$;
+
+-- Is the caller one of those a layout is shared with? PUBLIC is everyone, a role is its
+-- members, and a role that is gone is nobody: PostgreSQL is asked for the role, no catalog is read.
+CREATE FUNCTION platform.layout_shared(p_shared_with text) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT p_shared_with IS NOT NULL AND (p_shared_with = 'public' OR coalesce(
+    pg_has_role(session_user, to_regrole(quote_ident(p_shared_with))::oid, 'MEMBER'), false))
+$$;
+
+-- May the caller share a layout so? With nobody: always. With a role: its members, and the
+-- table's owner. With PUBLIC, with one of the platform's own groups, or as the table's
+-- default: the table's owner. The platform's own groups are everybody's, so sharing with
+-- one of them is sharing with the world.
+CREATE FUNCTION platform.may_share_layout(p_relation oid, p_shared_with text, p_default boolean)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT p_shared_with IS NULL AND NOT p_default
+      OR platform.owns_relation(p_relation)
+      OR (NOT p_default AND p_shared_with <> 'public'
+          AND p_shared_with NOT IN ('platform_core', 'platform_users', 'platform_admins')
+          AND platform.layout_shared(p_shared_with))
+$$;
+
+-- A definition with one column called by another name: what RENAME COLUMN carries across.
+-- jsonb is written one way, and a quote inside a value is escaped, so only keys are matched.
+CREATE FUNCTION platform.layout_renamed(p_definition jsonb, p_from text, p_to text) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT replace(p_definition::text, '"column": ' || to_jsonb(p_from)::text,
+                 '"column": ' || to_jsonb(p_to)::text)::jsonb
+$$;
+
+CREATE TABLE platform.layouts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  relation regclass NOT NULL,
+  name text NOT NULL,
+  kind text NOT NULL DEFAULT 'grid',
+  -- Nobody (NULL), PUBLIC ('public', as pg_policies writes it) or a role, by name.
+  shared_with text,
+  is_default boolean NOT NULL DEFAULT false,
+  definition jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  updated_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  created_by text NOT NULL DEFAULT session_user,
+  updated_by text NOT NULL DEFAULT session_user,
+  version bigint NOT NULL DEFAULT 1,
+  CONSTRAINT layouts_name_check CHECK (octet_length(name) BETWEEN 1 AND 128),
+  CONSTRAINT layouts_kind_check CHECK (kind ~ '^[a-z][a-z0-9_]{0,31}$'),
+  CONSTRAINT layouts_shared_check CHECK (octet_length(shared_with) BETWEEN 1 AND 63),
+  CONSTRAINT layouts_definition_check CHECK (
+    jsonb_typeof(definition) = 'object' AND octet_length(definition::text) <= 65536),
+  -- A default nobody else sees is no default.
+  CONSTRAINT layouts_default_check CHECK (NOT is_default OR shared_with IS NOT NULL),
+  -- A maker's names for one table are their own: no name of theirs meets anybody else's.
+  CONSTRAINT layouts_name_key UNIQUE (relation, created_by, name)
+);
+-- One default for each of those a table's layouts are shared with.
+CREATE UNIQUE INDEX layouts_default ON platform.layouts (relation, shared_with) WHERE is_default;
+
+-- The default layout of a table, for the reader: the one shared with a role they are in, or
+-- the one shared with everyone. A role's comes before the table's, and between two of a
+-- reader's roles the name that sorts first wins. A default is for a role or for everyone,
+-- never for one person: the table says so, and the index above says it once.
+CREATE FUNCTION platform.default_layout(p_relation oid) RETURNS platform.layouts
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT l.* FROM platform.layouts l
+   WHERE l.relation = p_relation AND l.is_default
+     AND platform.layout_shared(l.shared_with)
+   ORDER BY (l.shared_with = 'public'), l.shared_with
+   LIMIT 1
+$$;
+COMMENT ON TABLE platform.layouts IS
+  'The named ways a table is read: a grid, a gallery, a kanban, a form, a calendar.';
+CREATE TRIGGER platform_stamp BEFORE INSERT OR UPDATE ON platform.layouts
+  FOR EACH ROW EXECUTE FUNCTION platform.stamp();
+ALTER TABLE platform.layouts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE platform.layouts FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY layouts_read ON platform.layouts FOR SELECT TO platform_users
+  USING (platform.has_item_right(relation) AND (
+    created_by = session_user
+    OR (shared_with IS NOT NULL AND platform.owns_relation(relation))
+    OR (platform.layout_shared(shared_with) AND platform.reads_layout(relation, definition))));
+-- The stamp has already said who made the row when this is asked.
+CREATE POLICY layouts_insert ON platform.layouts FOR INSERT TO platform_users
+  WITH CHECK (created_by = session_user AND platform.has_item_right(relation)
+    AND platform.may_share_layout(relation, shared_with, is_default));
+-- The check runs on the new row too: a layout cannot be moved to a table, or shared with a
+-- role, its writer could not have made it for, nor taken out of the table owner's sight.
+CREATE POLICY layouts_update ON platform.layouts FOR UPDATE TO platform_users
+  USING (created_by = session_user OR (shared_with IS NOT NULL AND platform.owns_relation(relation)))
+  WITH CHECK ((created_by = session_user OR (shared_with IS NOT NULL AND platform.owns_relation(relation)))
+    AND platform.has_item_right(relation)
+    AND platform.may_share_layout(relation, shared_with, is_default));
+CREATE POLICY layouts_delete ON platform.layouts FOR DELETE TO platform_users
+  USING (created_by = session_user OR (shared_with IS NOT NULL AND platform.owns_relation(relation)));
+
+-- Fifty layouts of one maker for one table: enough for a table read many ways, and few
+-- enough that a table is not crowded with them. The count is the maker's own rows, which
+-- are the only ones the maker may read.
+CREATE FUNCTION platform.layout_limit() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF (SELECT count(*) FROM platform.layouts
+       WHERE relation = NEW.relation AND created_by = session_user) >= 50 THEN
+    RAISE EXCEPTION 'A table may hold fifty layouts of one maker, and no more.'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER platform_layout_limit BEFORE INSERT ON platform.layouts
+  FOR EACH ROW EXECUTE FUNCTION platform.layout_limit();
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON platform.layouts TO platform_users;
+REVOKE ALL ON FUNCTION platform.layout_columns(jsonb), platform.layout_own_columns(jsonb),
+  platform.layout_foreign_columns(jsonb),
+  platform.reads_layout(oid, jsonb), platform.owns_relation(oid), platform.layout_shared(text),
+  platform.may_share_layout(oid, text, boolean), platform.default_layout(oid),
+  platform.layout_renamed(jsonb, text, text), platform.layout_limit() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION platform.layout_columns(jsonb), platform.layout_own_columns(jsonb),
+  platform.layout_foreign_columns(jsonb),
+  platform.reads_layout(oid, jsonb), platform.owns_relation(oid), platform.layout_shared(text),
+  platform.may_share_layout(oid, text, boolean), platform.default_layout(oid),
+  platform.layout_renamed(jsonb, text, text), platform.layout_limit() TO platform_users;
 
 -- ---------------------------------------------------------------------------------------
 -- The catalog and the access rules, as the caller may see them.
@@ -816,7 +992,6 @@ RESET ROLE;
 
 -- Only these functions read the catalogs for a caller. Each one answers about the caller alone,
 -- so anyone who may connect the database may ask; the schema itself stays out of PUBLIC's reach.
-GRANT EXECUTE ON FUNCTION platform.is_operator(), platform.visible_roles(), platform.visible_memberships(),
-  platform.role_attributes(text), platform.is_member(text, text), platform.has_admin_option(text)
+GRANT EXECUTE ON FUNCTION platform.is_operator(), platform.visible_roles(), platform.visible_memberships()
   TO PUBLIC, platform_users, platform_admins;
 GRANT USAGE ON SCHEMA platform TO platform_admins;
