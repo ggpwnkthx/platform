@@ -158,3 +158,25 @@ export function deleteStatement(
   }
   return { sql: `DELETE FROM ${ident(schema, table)} WHERE ${where.join(' AND ')}`, parameters }
 }
+
+/**
+ * The rows of a table counted by the value of a column: the groups, and how many rows each
+ * holds. PostgreSQL counts them under the reader's own rights, so a group they may not read
+ * is not counted at all.
+ */
+export async function groupCounts(
+  db: Db,
+  schema: string,
+  table: string,
+  column: string
+): Promise<Record<string, number>> {
+  const found = await db.query<{ key: string; total: number }>(
+    `SELECT ${ident(column)}::text AS key, count(*)::int AS total
+       FROM ${ident(schema, table)}
+      WHERE ${ident(column)} IS NOT NULL
+      GROUP BY ${ident(column)}
+      ORDER BY 1`,
+    []
+  )
+  return Object.fromEntries(found.rows.map((row) => [row.key, row.total]))
+}

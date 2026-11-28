@@ -48,3 +48,15 @@ test('the gutter opens the row', async ({ app }) => {
   await rows(app).first().getByRole('button', { name: 'Open the row' }).click()
   await expect(app.getByLabel('Headline')).toBeVisible({ timeout: 10_000 })
 })
+
+test('the rows are grouped, and each group says how many it holds', async ({ app }) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'admin@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  await app.getByRole('button', { name: 'Group by' }).click()
+  await app.getByRole('menuitem', { name: 'status', exact: true }).click()
+  // The group is a group: it says what it is, and how many rows PostgreSQL counted in it.
+  await expect(app.locator('.kit-group__count').first()).toBeVisible({ timeout: 20_000 })
+  // The arrangement is said in the address, so it is the reader's.
+  expect(decodeURIComponent(app.url())).toContain('groupBy')
+})

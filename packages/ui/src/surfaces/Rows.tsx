@@ -1,5 +1,7 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { groupCounts } from '@platform/core'
 import { placeOf } from '../columns/resolve.ts'
 import { useColumns, useRows } from '../data/rows.ts'
 import { run } from '../data/run.ts'
@@ -61,29 +63,48 @@ export function Rows() {
       search: (old: Record<string, unknown>) => ({ ...old, view: said({ ...view, ...change }) }),
       replace: true,
     })
+  const counts = useQuery({
+    queryKey: ['groups', session.age(), schema, table, view.groupBy],
+    queryFn: () =>
+      view.groupBy
+        ? groupCounts(session.get()!.db, schema, table, view.groupBy)
+        : Promise.resolve({}),
+    enabled: !!view.groupBy,
+  })
   const changes = statements(schema, table, staged)
   const hidden = view.columns.filter((one) => one.hidden).length
   return (
     <Page
       title={table}
       actions={
-        <Menu
-          label={`Columns ${view.columns.length - hidden}/${view.columns.length}`}
-          items={view.columns.map((one) => ({
-            said: one.hidden ? `Show ${one.name}` : `Hide ${one.name}`,
-            onClick: () =>
-              say({
-                columns: view.columns.map((column) =>
-                  column.name === one.name ? { ...column, hidden: !column.hidden } : column
-                ),
-              }),
-          }))}
-        />
+        <>
+          <Menu
+            label={view.groupBy ? `Grouped by ${view.groupBy}` : 'Group by'}
+            items={view.columns.map((one) => ({
+              said: one.name,
+              onClick: () => say({ groupBy: view.groupBy === one.name ? null : one.name }),
+            }))}
+          />
+          <Menu
+            label={`Columns ${view.columns.length - hidden}/${view.columns.length}`}
+            items={view.columns.map((one) => ({
+              said: one.hidden ? `Show ${one.name}` : `Hide ${one.name}`,
+              onClick: () =>
+                say({
+                  columns: view.columns.map((column) =>
+                    column.name === one.name ? { ...column, hidden: !column.hidden } : column
+                  ),
+                }),
+            }))}
+          />
+        </>
       }
     >
       <Grid
         columns={grid}
         rows={held}
+        groupBy={view.groupBy ?? undefined}
+        counts={counts.data}
         getKey={(row) => String((row as Record<string, unknown>).id ?? '')}
         gutter
         onOpen={(row) =>

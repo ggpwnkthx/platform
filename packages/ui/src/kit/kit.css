@@ -617,3 +617,42 @@ ol {
 .kit-paragraph {
   white-space: pre-wrap;
 }
+
+/* A group of rows, and how many it holds */
+.kit-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.kit-group__count {
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-subdued-grey);
+  color: var(--color-muted-text);
+  font: var(--type-badge);
+}
+/* The gutter: the row's number, and its handle */
+.kit-gutter {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--color-faint-text);
+  font: var(--type-body-small);
+  text-align: start;
+  cursor: pointer;
+}
+.kit-gutter:hover {
+  color: var(--color-studio-orange-ink);
+  background: var(--color-orange-wash);
+}
+/* The editor in a cell */
+.kit-cell-editor {
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-xs);
+  border: var(--layout-ring) solid var(--color-studio-orange);
+  background: var(--color-paper);
+  color: var(--color-studio-black);
+  font: var(--type-body-small);
+}
