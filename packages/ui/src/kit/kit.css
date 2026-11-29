@@ -182,6 +182,45 @@ ol {
   gap: var(--space-sm);
   margin-inline-start: auto;
 }
+/* The list's own controls, under the header of the page. */
+.kit-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+/* A search field: the words beside it are the label. */
+.kit-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: var(--layout-cell);
+  color: var(--color-faint-text);
+}
+/* A pill that may be taken away. */
+.kit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  height: var(--badge-height);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-subdued-grey);
+  color: var(--color-soft-text);
+  font: var(--type-badge);
+}
+.kit-pill__remove {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted-text);
+  font: var(--type-badge);
+  cursor: pointer;
+}
+.kit-pill__remove:hover {
+  color: var(--color-studio-orange-ink);
+}
 .kit-title {
   font: var(--type-display);
 }

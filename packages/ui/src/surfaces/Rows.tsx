@@ -6,7 +6,7 @@ import { useGroups } from '../data/groups.ts'
 import { useStacks } from '../data/stacks.ts'
 import { useColumns, readable, useRows } from '../data/rows.ts'
 import { run } from '../data/run.ts'
-import { type Staged, overlay, parse, stage, statements } from '../data/staging.ts'
+import { type Staged, changed, overlay, statements } from '../data/staging.ts'
 import { heard, initialView, moved, resized, toWidths } from '../data/view.ts'
 import { useListMoves } from '../data/list.ts'
 import { Page } from '../kit/Page.tsx'
@@ -14,6 +14,7 @@ import { Expanded } from '../kit/Expanded.tsx'
 import { ListActions } from './ListActions.tsx'
 import { ListDialogs } from './ListDialogs.tsx'
 import { ListNote } from './ListNote.tsx'
+import { ListTools } from './ListTools.tsx'
 import { StagedChanges } from './StagedChanges.tsx'
 import { WithRelated } from './WithRelated.tsx'
 import { session } from '../session/session.ts'
@@ -37,6 +38,7 @@ export function Rows() {
     [search.view, columns.data]
   )
   const filter = { ...view.filter, ...search.filter }
+  const asked = search.search ?? ''
   // The sort of the address is the reader's own: it is said beside the arrangement.
   const sort = search.sort ? [search.sort] : view.sort
   const page = search.page ?? 1
@@ -50,13 +52,14 @@ export function Rows() {
     schema,
     table,
     filter,
+    search: asked,
     sort,
     page: grouped && open ? (open.page ?? 1) : page,
     perPage: 25,
     group: grouped && open ? { column: groupBy!, key: open.key } : undefined,
     enabled: !grouped || !!open,
   })
-  const groups = useGroups({ schema, table, column: groupBy, filter })
+  const groups = useGroups({ schema, table, column: groupBy, filter, search: asked })
   // A kanban's stacks read their own rows: a stack holds the rows of its group.
   const stacks = useStacks({
     schema,
@@ -64,6 +67,7 @@ export function Rows() {
     column: groupBy,
     groups: groups.data ?? [],
     filter,
+    search: asked,
     sort,
     perPage: 25,
   })
@@ -73,7 +77,6 @@ export function Rows() {
   const read = kind === 'kanban' ? Object.values(stacks.data ?? {}).flat() : (rows.data?.rows ?? [])
   const held = overlay(read as never[], staged) as never[]
   const known = (columns.data ?? []).flatMap((one) => (one.column ? [one.column] : []))
-  const may = readable(columns.data ?? [])
   const grid = gridColumns(
     columns.data ?? [],
     view.columns.filter((one) => !one.hidden)
@@ -86,22 +89,12 @@ export function Rows() {
       replace: true,
     })
   const changes = statements(schema, table, staged)
-  // A cell is edited: the change is measured against the row as it was read, and what was
-  // typed is what PostgreSQL would take: an empty entry is nothing, not an empty word.
-  const edit = (row: Record<string, unknown>, column: string, typed: unknown) => {
-    const was = (rows.data?.rows ?? []).find((one) => one.id === row.id) ?? row
-    const said = columns.data?.find((one) => one.name === column)
-    setStaged(
-      stage(staged, [
-        { row: was as never, column, value: said?.column ? parse(said.column, typed) : typed },
-      ])
-    )
-  }
-  // The row opened in place: it is one of the rows the page holds.
+  // A cell is edited: the change is measured against the row as it was read.
+  const edit = (row: Record<string, unknown>, column: string, typed: unknown) =>
+    setStaged(changed(rows.data?.rows ?? [], known, staged, row, column, typed)) // The row opened in place: it is one of the rows the page holds.
   const expandedAt = held.findIndex(
     (row) => String((row as Record<string, unknown>).id ?? '') === (search.expanded ?? '')
   )
-
   const expanded = expandedAt < 0 ? null : { row: held[expandedAt]!, at: expandedAt }
   const moves = useListMoves({
     rows: (rows.data?.rows ?? []) as never[],
@@ -119,15 +112,22 @@ export function Rows() {
         title={table}
         actions={
           <ListActions
-            view={view}
             kind={kind}
-            groupable={may}
             onSave={() => setDialog('saving')}
             onChange={say}
             onKind={moves.showKind}
             onExport={() => setDialog('exporting')}
             onImport={() => setDialog('importing')}
             onAdd={() => void navigate({ to: '/$resource/$key', params: { resource, key: 'new' } })}
+          />
+        }
+        tools={
+          <ListTools
+            view={view}
+            columns={columns.data ?? []}
+            filter={filter}
+            search={asked}
+            onChange={say}
           />
         }
       >
@@ -177,7 +177,7 @@ export function Rows() {
           view={view}
           kind={kind}
           columns={known}
-          readable={may}
+          readable={readable(columns.data ?? [])}
           filter={filter}
           sort={sort}
           dialog={dialog}

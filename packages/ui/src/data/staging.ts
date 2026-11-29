@@ -88,6 +88,23 @@ export const statements = (
     return { sql: statement.sql, parameters: statement.parameters }
   })
 
+/**
+ * The change a cell makes: the row as it was read, and the value as it was typed. What
+ * PostgreSQL would take is what was typed: an empty entry is nothing, not an empty word.
+ */
+export const changed = (
+  rows: Record<string, unknown>[],
+  columns: ColumnInfo[],
+  staged: Staged,
+  row: Record<string, unknown>,
+  column: string,
+  typed: unknown
+): Staged => {
+  const was = rows.find((one) => one.id === row.id) ?? row
+  const said = columns.find((one) => one.name === column)
+  return stage(staged, [{ row: was as never, column, value: said ? parse(said, typed) : typed }])
+}
+
 export class Stale extends Error {}
 
 /** All of them or none: a row that is no longer the one that was read undoes the rest. */

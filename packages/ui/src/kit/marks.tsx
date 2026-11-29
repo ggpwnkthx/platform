@@ -104,6 +104,34 @@ export const Mono = ({ children, title }: { children: ReactNode; title?: string 
   </span>
 )
 
+/**
+ * A pill that says one thing and may be taken away: a condition of a filter, a group that
+ * is open. The button is the pill's own, and says what it does.
+ */
+export function Pill(props: {
+  children: ReactNode
+  /** What the pill says about itself. */
+  title?: string
+  /** Takes the pill away. */
+  onRemove?(): void
+}) {
+  return (
+    <span className="kit-pill" title={props.title}>
+      {props.children}
+      {props.onRemove ? (
+        <button
+          type="button"
+          className="kit-pill__remove"
+          aria-label="Take it away"
+          onClick={props.onRemove}
+        >
+          ×
+        </button>
+      ) : null}
+    </span>
+  )
+}
+
 /** A small pill that says one thing about a row. */
 export function Tag(props: {
   children: ReactNode

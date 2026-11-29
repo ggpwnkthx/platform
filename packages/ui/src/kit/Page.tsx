@@ -9,6 +9,8 @@ export function Page(props: {
   title: string
   /** What the page is for doing, at the right of the header. */
   actions?: ReactNode
+  /** The controls of the list itself, under the header. */
+  tools?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -17,6 +19,7 @@ export function Page(props: {
         <h1 className="kit-title">{props.title}</h1>
         {props.actions ? <div className="kit-heading__actions">{props.actions}</div> : null}
       </div>
+      {props.tools ? <div className="kit-tools">{props.tools}</div> : null}
       {props.children}
     </>
   )

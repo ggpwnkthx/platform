@@ -32,6 +32,8 @@ import { session, signOut, useSigned } from './session/session.ts'
 export const listSearch = v.object({
   /** What the rows are filtered by. */
   filter: v.optional(v.record(v.string(), v.unknown())),
+  /** What the reader is looking for, across the columns they may read. */
+  search: v.optional(v.string()),
   sort: v.optional(v.string()),
   page: v.optional(v.number()),
   /** Which row of the page a form holds. */

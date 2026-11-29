@@ -26,6 +26,8 @@ export interface RowsQuery {
   schema: string
   table: string
   filter?: Filter
+  /** What the reader is looking for, across the columns they may read. */
+  search?: string
   sort?: string[]
   page: number
   perPage: number
@@ -59,6 +61,7 @@ export function useRows(query: RowsQuery) {
       query.schema,
       query.table,
       query.filter,
+      query.search,
       query.sort,
       query.page,
       query.perPage,
@@ -75,6 +78,7 @@ export function useRows(query: RowsQuery) {
         columns: readable(held),
         searchable: readable(held),
         filter: query.filter ?? {},
+        search: query.search ?? '',
         reaches: reachesOf(catalog, held),
         group: query.group,
         sort: query.sort ?? [],

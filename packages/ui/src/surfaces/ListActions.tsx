@@ -7,11 +7,8 @@ import type { View } from '../data/view.ts'
  * columns are in view. Each of them is said in the address, never saved by itself.
  */
 export function ListActions(props: {
-  view: View
   /** The kind of view the rows are shown in. */
   kind: string
-  /** The columns the reader may read: only those may be grouped by. */
-  groupable: string[]
   onSave(): void
   onChange(change: Partial<View>): void
   onKind(kind: string): void
@@ -21,8 +18,6 @@ export function ListActions(props: {
   /** A new row is written: the page of the form of one. */
   onAdd?(): void
 }) {
-  const { view } = props
-  const hidden = view.columns.filter((one) => one.hidden).length
   return (
     <>
       <Button onClick={props.onSave}>Save this layout</Button>
@@ -35,38 +30,6 @@ export function ListActions(props: {
           said: one,
           onClick: () => props.onKind(one),
         }))}
-      />
-      <Menu
-        label={view.groupBy ? `Grouped by ${view.groupBy}` : 'Group by'}
-        items={view.columns
-          .filter((one) => props.groupable.includes(one.name))
-          .map((one) => ({
-            said: one.name,
-            onClick: () => props.onChange({ groupBy: view.groupBy === one.name ? null : one.name }),
-          }))}
-      />
-      <Menu
-        label={`Columns ${view.columns.length - hidden}/${view.columns.length}`}
-        items={view.columns.flatMap((one) => [
-          {
-            said: one.hidden ? `Show ${one.name}` : `Hide ${one.name}`,
-            onClick: () =>
-              props.onChange({
-                columns: view.columns.map((column) =>
-                  column.name === one.name ? { ...column, hidden: !column.hidden } : column
-                ),
-              }),
-          },
-          {
-            said: one.pinned ? `Unpin ${one.name}` : `Pin ${one.name}`,
-            onClick: () =>
-              props.onChange({
-                columns: view.columns.map((column) =>
-                  column.name === one.name ? { ...column, pinned: !column.pinned } : column
-                ),
-              }),
-          },
-        ])}
       />
     </>
   )

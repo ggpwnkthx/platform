@@ -18,6 +18,8 @@ export function useStacks(query: {
   /** The groups, as PostgreSQL counted them. */
   groups: { key: string; count: number }[]
   filter?: Filter
+  /** What the reader is looking for, across the columns they may read. */
+  search?: string
   sort?: string[]
   perPage: number
 }) {
@@ -32,6 +34,7 @@ export function useStacks(query: {
       query.column,
       query.groups.map((one) => one.key),
       query.filter,
+      query.search,
       query.sort,
     ],
     enabled: !!columns.data && !!query.column && query.groups.length > 0,
@@ -45,6 +48,7 @@ export function useStacks(query: {
             table: query.table,
             columns: readable(held),
             filter: query.filter ?? {},
+            search: query.search ?? '',
             reaches: reachesOf(catalog, held),
             group: { column: query.column!, key: group.key },
             sort: query.sort ?? [],

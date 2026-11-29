@@ -15,11 +15,21 @@ export function useGroups(query: {
   /** The column the rows are grouped by, if they are. */
   column: string | null
   filter?: Filter
+  /** What the reader is looking for, across the columns they may read. */
+  search?: string
 }) {
   const { db, catalog } = session.get()!
   const columns = useColumns(`${query.schema}.${query.table}`)
   return useQuery({
-    queryKey: ['groups', session.age(), query.schema, query.table, query.column, query.filter],
+    queryKey: [
+      'groups',
+      session.age(),
+      query.schema,
+      query.table,
+      query.column,
+      query.filter,
+      query.search,
+    ],
     enabled: !!columns.data && !!query.column,
     queryFn: async () => {
       const held = columns.data ?? []
@@ -28,6 +38,7 @@ export function useGroups(query: {
         table: query.table,
         column: query.column!,
         filter: query.filter ?? {},
+        search: query.search ?? '',
         searchable: readable(held),
         reaches: reachesOf(catalog, held),
       })
