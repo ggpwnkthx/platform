@@ -29,7 +29,8 @@ export function useRowLinks(schema: string, table: string, id: string, columns: 
 /**
  * The rows of a page, with the names of the rows they are linked to: the grid says who a
  * row is linked to, as it did before the remake. One read for the page, not one for each
- * row of it.
+ * row of it. The ids of the links are kept beside them: the difference from what the
+ * reader saw is what a change of a link is.
  */
 export function useLinkedRows(query: {
   schema: string
@@ -39,18 +40,43 @@ export function useLinkedRows(query: {
   rows: Record<string, unknown>[]
 }) {
   const { db, catalog } = session.get()!
-  const column = query.columns.find((one) => one.link?.kind === 'links')
-  const path = column?.link?.path
+  const links = query.columns.filter((one) => one.link?.kind === 'links')
   const ids = query.rows.map((row) => String(row.id ?? '')).filter(Boolean)
   const found = useQuery({
-    queryKey: ['page-links', session.age(), query.schema, query.table, path?.table, ids],
-    enabled: !!path && ids.length > 0,
-    queryFn: async () => await linkedRowsOf(db, catalog, path!, ids),
+    queryKey: ['page-links', session.age(), query.schema, query.table, ids],
+    enabled: !!links.length && ids.length > 0,
+    queryFn: async () => {
+      const held: Record<string, Record<string, { id: string; label: string }[]>> = {}
+      for (const column of links) {
+        const path = column.link!.path
+        held[column.name] = await linkedRowsOf(db, catalog, path, ids)
+      }
+      return held
+    },
   })
-  const name = column?.name
-  if (!name) return query.rows
-  return query.rows.map((row) => {
-    const linked = found.data?.[String(row.id ?? '')] ?? []
-    return { ...row, [name]: linked.map((one) => one.label).join(', ') }
+  const current: Record<string, Record<string, string[]>> = {}
+  for (const [rowId, forColumn] of Object.entries(found.data ?? {})) {
+    for (const [column, rows] of Object.entries(forColumn))
+      current[rowId] = { ...current[rowId], [column]: rows.map((one) => one.id) }
+  }
+  const names = new Map(links.map((one) => [one.name, one.name]))
+  if (!links.length) return { rows: query.rows, current }
+  const rows = query.rows.map((row) => {
+    const id = String(row.id ?? '')
+    const linked = links.map((column) => ({
+      name: column.name,
+      labels: (found.data?.[column.name]?.[id] ?? []).map((one) => one.label),
+    }))
+    return {
+      ...row,
+      // The ids of the links, beside the names: the cell chooses the rows it is linked to.
+      __links: Object.fromEntries(
+        linked.map((one) => [one.name, (found.data?.[one.name]?.[id] ?? []).map((each) => each.id)])
+      ),
+      ...Object.fromEntries(
+        linked.map((one) => [one.name, one.labels.join(', ') || names.get(one.name)])
+      ),
+    }
   })
+  return { rows, current }
 }

@@ -1,4 +1,4 @@
-import { type ColumnInfo, type Filter, systemColumns } from '@platform/core'
+import { type Filter, systemColumns } from '@platform/core'
 import type { ColumnWidths, SortColumn } from 'react-data-grid'
 
 /**
@@ -17,11 +17,15 @@ export interface View {
   rowHeight: number
 }
 
-const widthOf = (column: ColumnInfo) => (/^(text|character|json)/.test(column.type) ? 240 : 150)
-const own = (column: ColumnInfo) => Number(systemColumns.includes(column.name))
+const widthOf = (column: { type: string }) =>
+  /^(text|character|json)/.test(column.type) ? 240 : 150
+const own = (column: { name: string }) => Number(systemColumns.includes(column.name))
 
-/** The table's own columns first, the platform's stamps after them. */
-export const initialView = (columns: ColumnInfo[], rowHeight = 40): View => ({
+/**
+ * The table's own columns first, the platform's stamps after them. The columns of the
+ * links are among them: the rows a row is linked to are a column of the grid.
+ */
+export const initialView = (columns: { name: string; type: string }[], rowHeight = 40): View => ({
   columns: columns
     .toSorted((a, b) => own(a) - own(b))
     .map((column) => ({ name: column.name, width: widthOf(column), hidden: false, pinned: false })),

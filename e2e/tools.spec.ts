@@ -17,7 +17,7 @@ test('the rows are filtered by, and the condition is said in the address', async
   expect(decodeURIComponent(app.url())).toContain('"op":"eq"')
   // Every row that is left is the one the condition asks for.
   await expect(app.locator('.rdg-row').first()).toContainText('published')
-  await app.getByRole('button', { name: 'Cancel' }).click()
+  // The filter is closed of itself: the condition is added, and the rows are read again.
 })
 
 test('a condition is taken away, and the rows come back', async ({ app }) => {
@@ -29,7 +29,6 @@ test('a condition is taken away, and the rows come back', async ({ app }) => {
   await app.getByLabel('Value', { exact: true }).fill('published')
   await app.getByRole('button', { name: 'Add the condition' }).click()
   await expect(app.locator('.kit-pill')).toHaveCount(1)
-  await app.getByRole('button', { name: 'Cancel' }).click()
   await app.getByRole('button', { name: 'Take it away' }).click()
   await expect(app.locator('.kit-pill')).toHaveCount(0)
   expect(decodeURIComponent(app.url())).not.toContain('filter')

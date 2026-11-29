@@ -1,18 +1,59 @@
+import { type RelationPath, linkStatements } from '@platform/core'
 import { useState } from 'react'
 import { run } from './run.ts'
 import { session } from '../session/session.ts'
 import type { ColumnInfo } from '@platform/core'
-import { type Removed, type Staged, changed, removals, statements } from './staging.ts'
+import { type Linked, type Removed, type Staged, changed, removals, statements } from './staging.ts'
 
 /**
- * The changes that are staged and not written: the cells that were edited, the rows that
- * were chosen to be taken away, and the statements that would write them. Nothing is
- * written until the statements are shown and run.
+ * The links of the table: where a link is written, and what each row is linked to now.
+ */
+export interface Links {
+  /** The link columns of the table, by name. */
+  paths: Record<string, RelationPath>
+  /** The rows each row is linked to, by row and by column. */
+  current: Record<string, Record<string, string[]>>
+}
+
+/**
+ * The statements that write the links of the rows: what is added to a join table, and
+ * what is taken away from it. The difference from what the reader saw is what is shown,
+ * and what is shown is what runs.
+ */
+export const linkChanges = (
+  paths: Record<string, RelationPath>,
+  current: Record<string, Record<string, string[]>>,
+  linked: Linked
+) => {
+  const out: { sql: string; parameters: readonly unknown[] }[] = []
+  for (const [rowId, forRow] of linked) {
+    for (const [column, wanted] of forRow) {
+      const path = paths[column]
+      if (!path) continue
+      const held = current[rowId]?.[column] ?? []
+      out.push(
+        ...linkStatements(
+          path,
+          rowId,
+          wanted.filter((one) => !held.includes(one)),
+          held.filter((one) => !wanted.includes(one))
+        )
+      )
+    }
+  }
+  return out
+}
+
+/**
+ * The changes that are staged and not written: the cells that were edited, the links that
+ * were chosen, the rows that were chosen to be taken away, and the statements that would
+ * write them. Nothing is written until the statements are shown and run.
  */
 export function useStaged(schema: string, table: string) {
   const [staged, setStaged] = useState<Staged>(new Map())
   const [removed, setRemoved] = useState<Removed>(new Map())
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
+  const [linked, setLinked] = useState<Linked>(new Map())
   /** The statements that would run: the edits, and the taking away of the rows chosen. */
   const changes = [...statements(schema, table, staged), ...removals(schema, table, removed)]
   /** Everything is forgotten: nothing is staged, and nothing is chosen. */
@@ -20,12 +61,13 @@ export function useStaged(schema: string, table: string) {
     setStaged(new Map())
     setRemoved(new Map())
     setChosen(new Set())
+    setLinked(new Map())
   }
   /** The staged changes are run as the reader, and the catalog is read again. */
   const [error, setError] = useState<unknown>(null)
-  const runIt = () => {
+  const runIt = (all: { sql: string; parameters: readonly unknown[] }[] = changes) => {
     setError(null)
-    void run(changes)
+    void run(all)
       .then(() => {
         clear()
         void session.refresh()
@@ -40,6 +82,14 @@ export function useStaged(schema: string, table: string) {
     column: string,
     typed: unknown
   ) => setStaged(changed(rows, columns, staged, row, column, typed))
+  /** The links of a row are chosen: the rows it is linked to, and the ones it is not. */
+  const link = (rowId: string, column: string, ids: string[]) => {
+    const next = new Map(linked)
+    const forRow = new Map(next.get(rowId) ?? [])
+    forRow.set(column, ids)
+    next.set(rowId, forRow)
+    setLinked(next)
+  }
   /**
    * The rows chosen are taken away, each under the version the reader saw: the statements
    * are shown, and nothing is written until they are run.
@@ -53,5 +103,19 @@ export function useStaged(schema: string, table: string) {
     setRemoved(next)
     setChosen(new Set())
   }
-  return { staged, setStaged, removed, chosen, setChosen, changes, runIt, edit, take, clear, error }
+  return {
+    staged,
+    setStaged,
+    removed,
+    chosen,
+    setChosen,
+    linked,
+    changes,
+    runIt,
+    edit,
+    link,
+    take,
+    clear,
+    error,
+  }
 }

@@ -23,6 +23,8 @@ export function ListTools(props: {
   filter: Filter
   /** The search of the address. */
   search: string
+  /** The column the reader asks to filter by: the filter opens on it. */
+  filterBy?: string | null
   onChange(change: Partial<View>): void
 }) {
   const { view } = props
@@ -43,6 +45,13 @@ export function ListTools(props: {
   // when the reader stops.
   const [asked, setAsked] = useState(props.search)
   const [filtering, setFiltering] = useState(false)
+  const [filterColumn, setFilterColumn] = useState<string | null>(null)
+  // The reader asks to filter by a column from its own menu: the filter opens on it.
+  useEffect(() => {
+    if (!props.filterBy) return
+    setFilterColumn(props.filterBy)
+    setFiltering(true)
+  }, [props.filterBy])
   useEffect(() => {
     if (asked === props.search) return
     const wait = setTimeout(() => say({ search: asked || undefined }), 300)
@@ -128,7 +137,9 @@ export function ListTools(props: {
         <Filters
           columns={props.columns.filter((one) => one.column && !one.relation)}
           filter={props.filter}
+          start={filterColumn ?? undefined}
           onChange={(next) => say({ filter: next })}
+          onClose={() => setFiltering(false)}
         />
       </Dialog>
     </>

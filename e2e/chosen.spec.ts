@@ -8,7 +8,10 @@ test('the rows chosen are taken away, and the statement is shown first', async (
   await signInAs(app, 'admin@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
   // A row is chosen: the bar of what may be done to the chosen rows appears.
-  await app.getByRole('checkbox', { name: /^Choose the row/ }).first().check()
+  await app
+    .getByRole('checkbox', { name: /^Choose the row/ })
+    .first()
+    .check()
   await expect(app.getByRole('group', { name: 'The chosen rows' })).toBeVisible({ timeout: 10_000 })
   await expect(app.getByRole('group', { name: 'The chosen rows' })).toContainText('1 chosen')
   // The taking away is staged: the statement is shown, and nothing is written.

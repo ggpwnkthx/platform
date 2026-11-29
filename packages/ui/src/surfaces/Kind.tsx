@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Where } from '@platform/core'
 import { Change } from '../kit/Change.tsx'
 import { Button } from '../kit/controls.tsx'
@@ -21,7 +21,12 @@ const said = (value: unknown) =>
  * A table of one kind: the rows it holds, and the change that may be made to them. Every
  * kind is drawn this way, so a column and a role are the same page with other words.
  */
-export function KindTable<Row>(props: { kind: Kind<Row>; where: Where }) {
+export function KindTable<Row>(props: {
+  kind: Kind<Row>
+  where: Where
+  /** The row to open, by its key: the model opens on it when the reader asked for it. */
+  open?: string
+}) {
   const { db, catalog, presentations, identity } = useSession()
   const { kind, where } = props
   const ctx = { catalog, presentations, identity, where, changing: false }
@@ -30,6 +35,15 @@ export function KindTable<Row>(props: { kind: Kind<Row>; where: Where }) {
     queryFn: () => kind.read(db, where, ctx),
   })
   const [change, setChange] = useState<{ row?: Row } | null>(null)
+  const opened = useRef<string | null>(null)
+  // The reader asked for a row of this kind: it opens when it is read.
+  useEffect(() => {
+    if (!props.open || !rows.data || opened.current === props.open) return
+    const found = rows.data.find((row) => kind.key(row) === props.open)
+    if (!found) return
+    opened.current = props.open
+    setChange({ row: found })
+  }, [rows.data, props.open, kind])
   const changing = change?.row !== undefined
   const fields = typeof kind.fields === 'function' ? kind.fields({ ...ctx, changing }) : kind.fields
   const may = kind.may?.(where, ctx) !== false

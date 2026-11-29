@@ -8,7 +8,6 @@ import {
   DataGrid,
   type RowsChangeData,
 } from 'react-data-grid'
-import type { ReactNode } from 'react'
 import 'react-data-grid/lib/styles.css'
 import { Editor } from './Editor.tsx'
 import { Locked } from './icons.tsx'
@@ -16,33 +15,11 @@ import { GroupHead } from './GroupHead.tsx'
 import { pickerColumn } from './Picker.tsx'
 import type { Group, Slot } from './slot.ts'
 
+export type { Column } from './column.ts'
 export type { Group, Slot } from './slot.ts'
+import type { Column } from './column.ts'
 import { Gutter } from './Gutter.tsx'
 import { Head } from './Head.tsx'
-
-/**
- * The table of anything: a grid of rows and columns, drawn by the library and held by us.
- * The columns say what a cell says; the grid says nothing of its own.
- */
-export interface Column<Row> {
-  key: string
-  name: string
-  width?: number
-  cell(row: Row): ReactNode
-  /** The column's own text, for a card that names itself by it. */
-  text?(row: Row): string
-  /** Whether the cell may be edited: what PostgreSQL lets this person do with the column. */
-  editable?: boolean
-  /** Whether the column may be read and not written: the cell carries a lock. */
-  locked?: boolean
-  /** Whether the reader pinned the column: it stays at the left, whatever is scrolled. */
-  pinned?: boolean
-  /**
-   * What the column's own menu may do: hide it, pin it, or sort by it. The menu is in
-   * the column's head, where the reader looks for it.
-   */
-  menu?: { said: string; onClick(): void }[]
-}
 
 export function Grid<Row>(props: {
   columns: Column<Row>[]
@@ -119,7 +96,15 @@ export function Grid<Row>(props: {
     editorOptions: { closeOnExternalRowChange: false },
     // The head of a group says what it is, and holds the width of the row beneath it.
     colSpan: (args: ColSpanArgs<Slot<Row>, unknown>) =>
-      index === first && args.type === 'ROW' && 'group' in args.row ? props.columns.length : undefined,
+      index === first && args.type === 'ROW' && 'group' in args.row
+        ? props.columns.length
+        : undefined,
+    // A cell that is changed and not written is marked: the reader sees what is held.
+    cellClass: (slot) => {
+      const row = (slot as { row?: Record<string, unknown> }).row
+      const staged = row?.__staged as Record<string, unknown> | undefined
+      return staged && column.key in staged ? 'kit-cell--staged' : undefined
+    },
     renderCell: ({ row }) => {
       if (!('group' in row))
         return (
@@ -140,23 +125,33 @@ export function Grid<Row>(props: {
     },
     renderHeaderCell: column.menu?.length ? () => <Head column={column} /> : undefined,
     renderEditCell: column.editable
-      ? (args) =>
-          'group' in args.row ? null : (
-            <Editor
-              row={args.row.row}
-              column={args.column}
-              onChange={(row) => args.onRowChange({ ...args.row, row }, false)}
-              onClose={args.onClose}
-            />
-          )
+      ? (args) => {
+          if ('group' in args.row) return null
+          const slot = args.row
+          const close = () => args.onClose(true, false)
+          if (!column.edit)
+            return (
+              <Editor
+                row={slot.row}
+                column={args.column}
+                onChange={(row) => args.onRowChange({ ...slot, row }, false)}
+                onClose={args.onClose}
+              />
+            )
+          return column.edit({
+            row: slot.row as Record<string, unknown>,
+            value: (slot.row as Record<string, unknown>)[column.key],
+            // The value is committed as soon as it is set: the change is staged, and the
+            // cell is closed.
+            set: (value: unknown) =>
+              args.onRowChange({ ...slot, row: { ...slot.row, [column.key]: value } }, true),
+            close,
+          })
+        }
       : undefined,
   }))
   const shared = {
-    columns: [
-      ...(props.gutter ? [gutter] : []),
-      ...(props.onSelect ? [picker] : []),
-      ...columns,
-    ],
+    columns: [...(props.gutter ? [gutter] : []), ...(props.onSelect ? [picker] : []), ...columns],
     rows: slots,
     getRowKey: (row: Slot<Row>) =>
       'group' in row ? `group:${row.group.key}` : props.getKey(row.row),

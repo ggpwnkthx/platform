@@ -21,6 +21,11 @@ export function Chooser(
      * for the reader may take several.
      */
     many?: boolean
+    /**
+     * When the chooser stands in a cell of the grid: the label is the name of the button
+     * itself, and the field is the cell's own height.
+     */
+    bare?: boolean
   }
 ) {
   const [query, setQuery] = useState('')
@@ -44,16 +49,19 @@ export function Chooser(
     setQuery('')
   }
   return (
-    <div className="kit-field">
-      <span className="kit-field__label" id={`${id}-label`}>
-        {props.label}
-      </span>
+    <div className={props.bare ? 'kit-field kit-field--bare' : 'kit-field'}>
+      {props.bare ? null : (
+        <span className="kit-field__label" id={`${id}-label`}>
+          {props.label}
+        </span>
+      )}
       <button
         type="button"
         ref={anchor}
         className="kit-input kit-chooser"
         aria-haspopup="listbox"
-        aria-labelledby={`${id}-label ${id}-value`}
+        aria-labelledby={props.bare ? undefined : `${id}-label ${id}-value`}
+        aria-label={props.bare ? props.label : undefined}
         aria-expanded={open}
         disabled={props.locked}
         onClick={() => (open ? closeIt() : openIt())}

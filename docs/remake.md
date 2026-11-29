@@ -18,23 +18,25 @@ counted apart).
 
 |                                      | Today (3.0.0) |    The plan said | What it came to | Against the plan |
 | ------------------------------------ | ------------: | ---------------: | --------------: | ---------------: |
-| Interface                            |         7,906 |      about 8,050 |           8,911 |             +11% |
+| Interface                            |         7,906 |      about 8,050 |          10,021 |             +25% |
 | Core                                 |         3,053 |      about 2,975 |           3,972 |             +34% |
 | Deployment CLI                       |           483 |              483 |             483 |                — |
 | Relay                                |           278 |        about 265 |             278 |              +5% |
-| Site build, example, scripts         |           322 |        about 450 |             439 |              −2% |
-| **Own source**                       |    **12,042** | **about 12,250** |      **14,083** |         **+15%** |
-| CSS, which `lines.ts` does not count |             0 |      about 1,250 |           1,155 |              −8% |
-| **Own source with CSS**              |    **12,042** | **about 13,500** |      **15,238** |         **+13%** |
-| Tests                                |         3,241 |      about 4,350 |           5,910 |             +36% |
+| Site build, example, scripts         |           322 |        about 450 |             444 |              −1% |
+| **Own source**                       |    **12,042** | **about 12,250** |      **15,198** |         **+24%** |
+| CSS, which `lines.ts` does not count |             0 |      about 1,250 |           1,185 |              −5% |
+| **Own source with CSS**              |    **12,042** | **about 13,500** |      **16,383** |         **+21%** |
+| Tests                                |         3,241 |      about 4,350 |           6,219 |             +43% |
 | SQL                                  |         2,136 |      about 2,300 |           2,358 |              +3% |
 
 Stated plainly: **the remake is larger than the plan said, and larger than today.** It came to
-15,238 lines of own source with its CSS, which is 13% above the plan's estimate and 27% above
-the 12,042 of the interface it replaced. It is inside the plan's own uncertainty (11,500 to
-15,500 for the same measure), at the top of it. The core is the largest miss: the plan
-expected the kinds to be paid back as data, and the kinds of the model, the access and the
-row's links cost more than the plan's estimate of them.
+16,383 lines of own source with its CSS, which is 21% above the plan's estimate and 36% above
+the 12,042 of the interface it replaced. It is outside the plan's own uncertainty (11,500 to
+15,500 for the same measure). The core is the largest miss: the plan expected the kinds to be
+paid back as data, and the kinds of the model, the access and the row's links cost more than
+the plan's estimate of them. The last two slices — the guard, the chosen rows, the column's
+own menu and the links of a row in the grid — cost about 1,100 lines of the interface and
+about 300 of the tests, which the plan had priced at about 240 and about 60.
 
 What the remake buys is not lines, and the plan said so: one mechanism instead of two, a page
 that cannot be drawn by hand, a stricter Content-Security-Policy, a kind of object that costs
@@ -44,20 +46,21 @@ about 80 interface lines where it cost about 123, and the grid the reference ask
 
 Everything the brief named, and nothing it did not:
 
-| From the reference | Shipped                                                                                                                                                                                                                                                                                                                                                                          | Not shipped                                                                                                                                                                                                                                                                       |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NocoDB             | Editing in the cell, staged and shown; the gutter with the row's number; the row expanded in a panel beside the grid; group by with counts; resize, reorder, hide and pin; the Columns menu with its count; a column's own menu (hide it, sort by it); the gallery, the kanban and the form                                                                                      | Range selection and paste; rows read in windows; a filter with AND and OR groups; linking rows from the grid (the links are chosen in the row's form); a new row as a staged line in the grid (Insert opens the row's form); the fill handle; the per-column footer; the calendar |
-| Directus           | The module bar, the pane, the header and the aside; the count of the rows in the header; the saved layouts of a table under the table in the pane, each with its own kind (grid, gallery, kanban, form)                                                                                                                                                                          | A column's label menu (raw value, copy, clear to null, undo); the revision comparison; the layout's scope in the product's own words (it is PostgreSQL's own)                                                                                                                     |
-| Keystone           | One contract for a field type, used by the rows and by the catalog's objects alike; every list and item generated from it; the working state of the list in the address; the item page's aside of stamps; the statement bar as the sticky save bar; only the changed fields are sent; the relation chooser, and a row made in place; the delete confirmation that names the item | The bar of bulk actions over the chosen rows; "Set to null" told apart from empty; the unsaved-changes guard                                                                                                                                                                      |
+| From the reference | Shipped                                                                                                                                                                                                                                                                                                                                                                                                     | Not shipped                                                                                                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| NocoDB             | Editing in the cell, staged and shown; the gutter with the row's number; the row expanded in a panel beside the grid; group by with counts; resize, reorder, hide and pin; the Columns menu with its count; a column's own menu (hide it, sort by it, filter by it, alter it, drop it); the links of a row chosen in the grid; the gallery, the kanban and the form                                         | Range selection and paste; rows read in windows; a filter with AND and OR groups; a new row as a staged line in the grid (Insert opens the row's form); the fill handle; the per-column footer; the calendar |
+| Directus           | The module bar, the pane, the header and the aside; the count of the rows in the header; the saved layouts of a table under the table in the pane, each with its own kind (grid, gallery, kanban, form)                                                                                                                                                                                                     | A column's label menu (raw value, copy, clear to null, undo); the revision comparison; the layout's scope in the product's own words (it is PostgreSQL's own)                                                |
+| Keystone           | One contract for a field type, used by the rows and by the catalog's objects alike; every list and item generated from it; the working state of the list in the address; the item page's aside of stamps; the statement bar as the sticky save bar; only the changed fields are sent; the relation chooser, and a row made in place; the delete confirmation that names the item; the unsaved-changes guard | The bar of bulk actions over the chosen rows, beside the taking away of them; "Set to null" told apart from empty                                                                                            |
 
 The reference's _code_ is not here: Directus is source-available with licence keys, NocoDB
 moved to the Sustainable Use License in January, and Keystone's admin needs Keystone's server.
 Their patterns are taken; their code is not.
 
-Two of the features the brief named did not ship whole: the links of a row are chosen in the
-row's form and not in the grid (about 120 of the plan's lines), and a column's own menu hides
-and sorts by a column rather than carrying the whole of NocoDB's menu (about 120). Everything
-else the brief named is here.
+Everything the brief named is here, and the two that had been left out are here now: the
+links of a row are chosen in the grid as well as in the row's form, and a column's own menu
+carries what NocoDB's carries — hide it, sort by it, filter by it, alter it, drop it. The
+link of a row is written in the join table, as a difference from what the reader saw, and it
+is shown before it runs like any other change.
 
 ### What stayed ours, and why
 
@@ -128,6 +131,20 @@ the reader's and is nowhere else.
 - **Every write shows its statement first**, including an insert, a delete, and every row
   added from a CSV file. A write that changes no row — a row that is gone, or held by a
   policy — is a refusal and is said as one.
+- **Leaving a page with a change that is not written asks first.** A cell that is edited and
+  not run, a row that is chosen to be taken away, a link that is chosen: the page says what
+  would be lost, and the reader may stay. The address's own state — the sort, the filter, the
+  page — is not leaving, and is never held up.
+- **The rows may be chosen, and taken away together.** The grid holds a picker at its left;
+  the chosen rows are said in a bar; and their taking away is staged as one version-guarded
+  DELETE for each row, shown before it runs, and a row that is gone or held by a policy
+  refuses the whole of it.
+- **A column has a menu of its own, in its head.** It hides the column, sorts by it, filters
+  by it, opens its change in the model, and takes it away — the last of them with its
+  statement shown first, as any other change of the model is.
+- **The links of a row are chosen in the grid.** The column of the links is a column of the
+  grid, and the cell offers the rows it may be linked to; what is added and what is taken
+  away is the difference from what the reader saw, and it is shown before it runs.
 - **The layout of a table is a row of `platform.layouts`**, under row security: its maker's
   alone, or shared with a role its maker is a member of, or, by the table's owner, with
   everyone who may read the table.

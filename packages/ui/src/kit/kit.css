@@ -204,6 +204,10 @@ ol {
   gap: var(--space-sm);
   margin-bottom: var(--space-md);
 }
+/* A cell that is changed and not written. */
+.kit-cell--staged {
+  background: var(--color-orange-wash);
+}
 /* The bar of the chosen rows, above the grid. */
 .kit-selection {
   display: flex;
@@ -310,6 +314,11 @@ ol {
   display: grid;
   gap: var(--space-xs);
   margin-block-end: var(--space-md);
+}
+/* A field that stands in a cell of the grid: the control is the cell's own height. */
+.kit-field--bare {
+  display: block;
+  margin-block-end: 0;
 }
 .kit-field__label {
   color: var(--color-muted-text);

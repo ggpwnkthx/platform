@@ -48,6 +48,9 @@ export type Staged = ReadonlyMap<
 /** The rows chosen to be taken away, and the version the reader saw of each. */
 export type Removed = ReadonlyMap<string, Row['version']>
 
+/** The links a row is to have, and the rows they are of: per row, per column. */
+export type Linked = ReadonlyMap<string, ReadonlyMap<string, string[]>>
+
 /**
  * One version-guarded DELETE for every row chosen: what is shown is what runs, and a row
  * that is gone, or held by a policy, refuses the whole of it.
@@ -78,12 +81,28 @@ export function stage(staged: Staged, edits: Edit[]): Staged {
   return next
 }
 
-/** The rows as read, under what is staged over them. */
-export const overlay = (rows: Row[], staged: Staged): Row[] =>
-  staged.size
+/**
+ * The rows as read, under what is staged over them. The rows of the cells that are
+ * changed carry what is staged; the links that are chosen are marked, and their names are
+ * left as they are read.
+ */
+export const overlay = (rows: Row[], staged: Staged, linked?: Linked): Row[] =>
+  staged.size || linked?.size
     ? rows.map((row) => {
         const held = staged.get(row.id)
-        return held ? { ...row, ...held.values, __staged: held.values } : row
+        const links = linked?.get(row.id)
+        const names = new Set([...Object.keys(held?.values ?? {}), ...(links?.keys() ?? [])])
+        if (!names.size) return row
+        const values = held?.values ?? {}
+        const marked = Object.fromEntries(
+          [...names].map((name) => [
+            name,
+            // A link that is staged holds the rows it is to be linked to: the cell offers
+            // them again, and the difference from what the reader saw is what is written.
+            links?.has(name) ? (links.get(name) ?? []) : (values[name] ?? row[name]),
+          ])
+        )
+        return { ...row, ...values, __staged: marked }
       })
     : rows
 

@@ -7,14 +7,19 @@ import { heard, initialView } from './view.ts'
  * search beside it, the sort, the page that is shown, the kind of view, and the group that
  * is open. It is all in the address, and nowhere else.
  */
-export function useListView(
-  search: Record<string, unknown>,
-  columns: Column[]
-) {
+export function useListView(search: Record<string, unknown>, columns: Column[]) {
   const view = useMemo(
     () =>
       heard(search.view) ??
-      initialView(columns.flatMap((column) => (column.column ? [column.column] : []))),
+      initialView(
+        columns.flatMap((column) =>
+          column.column
+            ? [column.column]
+            : column.link?.kind === 'links'
+              ? [{ name: column.name, type: 'uuid' }]
+              : []
+        )
+      ),
     [search.view, columns]
   )
   const filter = { ...view.filter, ...(search.filter as typeof view.filter) }

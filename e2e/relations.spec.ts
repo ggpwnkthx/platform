@@ -10,7 +10,9 @@ test('a relation says the name of the row it points at', async ({ app }) => {
   // The section column points at a row of another table; the cell says its name.
   const section = await cell(app, 0, 'section')
   await expect(section).not.toBeEmpty({ timeout: 20_000 })
-  await expect(section).toContainText(/Politics|City|Business|Culture|Sport|Science|Opinion|Weather/)
+  await expect(section).toContainText(
+    /Politics|City|Business|Culture|Sport|Science|Opinion|Weather/
+  )
 })
 
 test('the row it points at opens in a drawer over the page', async ({ app }) => {

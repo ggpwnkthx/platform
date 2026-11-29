@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Filter, Operator } from '@platform/core'
 import type { Column } from '../columns/types.ts'
 import { Button, Input, Select } from '../kit/controls.tsx'
@@ -32,10 +32,20 @@ export function Filters(props: {
   filter: Filter
   /** The conditions are changed: the address is written again. */
   onChange(filter: Filter): void
+  /** The column the filter opens on, when the reader named one. */
+  start?: string
+  /** The condition is added: the filter is closed. */
+  onClose?(): void
 }) {
-  const [column, setColumn] = useState(props.columns[0]?.name ?? '')
+  const [column, setColumn] = useState(props.start ?? props.columns[0]?.name ?? '')
   const [op, setOp] = useState<string>('eq')
   const [value, setValue] = useState('')
+  // The reader named a column: the filter opens on it.
+  useEffect(() => {
+    if (!props.start) return
+    setColumn(props.start)
+    setOp(props.columns.find((one) => one.name === props.start)?.type.operators[0] ?? 'eq')
+  }, [props.start, props.columns])
   const held = props.columns.find((one) => one.name === column)
   const operators = (held?.type.operators ?? ['eq']).filter(
     (one) => !['in', 'not_in', 'has_any', 'has_none', 'has_all'].includes(one)
@@ -51,6 +61,7 @@ export function Filters(props: {
       },
     })
     setValue('')
+    props.onClose?.()
   }
   return (
     <>

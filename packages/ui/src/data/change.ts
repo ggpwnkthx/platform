@@ -43,13 +43,7 @@ export function useChange(props: {
       values = written(columns, held, row).values
       if (Object.keys(values).length)
         statements.push({
-          ...updateStatement(
-            schema,
-            table,
-            String(row.id ?? ''),
-            values,
-            row.version as number
-          ),
+          ...updateStatement(schema, table, String(row.id ?? ''), values, row.version as number),
           // The row must change: a row that is gone, or held by a policy, is a refusal.
           expect: 1,
         })

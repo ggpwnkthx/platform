@@ -55,6 +55,18 @@ export interface InputProps {
   /** The condition the input gives a value to, when it is in a filter. */
   op?: Operator
 }
+export interface EditProps {
+  /** The column the cell is of. */
+  column: Column
+  /** The row the cell is of, as it was read. */
+  row: Record<string, unknown>
+  /** The value the cell holds now. */
+  value: unknown
+  /** The value is changed: the change is staged, and nothing is written. */
+  set(value: unknown): void
+  /** The edit is over. */
+  close(): void
+}
 export interface ColumnType {
   name: string
   label: string
@@ -65,6 +77,8 @@ export interface ColumnType {
   numeric?: boolean
   /** How the value is offered: in the row form, and in a filter. */
   input(props: InputProps): ReactNode
+  /** How the value is edited in the cell: a type whose value is not a word edits it itself. */
+  edit?(props: EditProps): ReactNode
   /** The value a column receives from what the form holds. */
   toColumn?(held: unknown): unknown
   operators: Operator[]

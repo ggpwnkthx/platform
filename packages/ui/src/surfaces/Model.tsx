@@ -1,4 +1,4 @@
-import { useParams } from '@tanstack/react-router'
+import { useParams, useSearch } from '@tanstack/react-router'
 import { Page } from '../kit/Page.tsx'
 import { Tabs } from '../kit/tabs.tsx'
 import { grants } from '../definitions/access.ts'
@@ -21,6 +21,8 @@ import { KindTable } from './Kind.tsx'
  */
 export function Model() {
   const params = useParams({ strict: false }) as { schema?: string; table?: string }
+  // The column the reader asked for, from the column's own menu in the grid.
+  const search = useSearch({ strict: false }) as { column?: string }
   const schema = params.schema ?? ''
   const table = params.table
   const where = { schema, table }
@@ -68,7 +70,10 @@ export function Model() {
     <Page title={table}>
       <Tabs
         tabs={[
-          { said: 'Columns', body: <KindTable kind={columns} where={where} /> },
+          {
+            said: 'Columns',
+            body: <KindTable kind={columns} where={where} open={search.column} />,
+          },
           {
             said: 'Constraints and indexes',
             body: <KindTable kind={constraints} where={where} />,

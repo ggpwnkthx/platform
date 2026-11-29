@@ -6,7 +6,8 @@ import { Chooser } from '../kit/chooser.tsx'
 import { useColumns } from '../data/rows.ts'
 import { registerColumnType } from './registry.ts'
 import { useRelated } from './drawer.tsx'
-import type { CellProps, Column, ColumnType, InputProps } from './types.ts'
+import { LinkChooser } from './LinkChooser.tsx'
+import type { CellProps, Column, ColumnType, EditProps, InputProps } from './types.ts'
 import { textOf } from './values.ts'
 import { Mono } from '../kit/values.tsx'
 import { rowsOf } from './related.ts'
@@ -171,6 +172,9 @@ const types: ColumnType[] = [
         set={props.set}
         parent={props.parent}
       />
+    ),
+    edit: (props: EditProps) => (
+      <LinkChooser column={props.column} row={props.row} set={props.set} close={props.close} />
     ),
     operators: ['has_any', 'has_none', 'has_all'],
   },
