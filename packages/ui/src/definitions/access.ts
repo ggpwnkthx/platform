@@ -2,11 +2,10 @@ import {
   type Db,
   type GrantChange,
   type GrantInfo,
-  dropPolicyStatement,
   grantChangeStatements,
   grantStatement,
-  policyStatement,
 } from '@platform/core'
+import { choices } from './fields.tsx'
 import type { Kind } from './kinds.ts'
 
 /**
@@ -22,30 +21,10 @@ export interface GrantRow {
   grantable: boolean
 }
 
-/** The row policies of a table: the rules that hold its rows to the reader. */
-export interface PolicyRow {
-  name: string
-  permissive: string
-  roles: string[]
-  command: string
-  using: string | null
-  check: string | null
-  applies: boolean
-}
-
 /** The grants of every kind, as the ACLs hold them. */
 export async function readGrants(db: Db, schema: string, table: string): Promise<GrantInfo[]> {
   const found = await db.query<GrantInfo>(
     `SELECT * FROM platform.access_grants WHERE schema = $1 AND "table" = $2`,
-    [schema, table]
-  )
-  return found.rows
-}
-
-/** The policies of a table, as the reader may see them. */
-export async function readPolicies(db: Db, schema: string, table: string): Promise<PolicyRow[]> {
-  const found = await db.query<PolicyRow>(
-    `SELECT * FROM platform.access_policies WHERE schema = $1 AND "table" = $2 ORDER BY 3, 2`,
     [schema, table]
   )
   return found.rows
@@ -57,6 +36,13 @@ export const holdOf = (row: GrantRow): 'all' | 'some' | 'none' => {
   return row.columns.length ? 'some' : 'none'
 }
 
+/** The columns a chooser holds, several at a time, joined by commas. */
+const columnsOf = (value: unknown) =>
+  String(value ?? '')
+    .split(',')
+    .map((one) => one.trim())
+    .filter(Boolean)
+
 export const grants: Kind<GrantRow> = {
   name: 'grants',
   noun: 'privilege',
@@ -65,12 +51,20 @@ export const grants: Kind<GrantRow> = {
   empty: 'No role holds anything on this table that you may see.',
   async read(db, where) {
     const held = await readGrants(db, where.schema, where.table ?? '')
-    return held.map((grant) => ({
-      grantee: grant.grantee,
-      privilege: grant.privilege,
-      columns: grant.column ? [grant.column] : [],
-      grantable: grant.grantable,
-    }))
+    // A privilege held on columns is a row for each column: they are one privilege here.
+    const rows = new Map<string, GrantRow>()
+    for (const grant of held) {
+      const key = `${grant.grantee}\0${grant.privilege}`
+      const row = rows.get(key) ?? {
+        grantee: grant.grantee,
+        privilege: grant.privilege,
+        columns: [],
+        grantable: grant.grantable,
+      }
+      if (grant.column) row.columns.push(grant.column)
+      rows.set(key, row)
+    }
+    return [...rows.values()]
   },
   key: (row) => `${row.grantee}\0${row.privilege}`,
   columns: [
@@ -78,27 +72,79 @@ export const grants: Kind<GrantRow> = {
     { source: 'privilege', label: 'Privilege', mark: holdOf },
     { source: 'grantable', label: 'With grant option' },
   ],
-  fields: [
-    { name: 'privilege', label: 'Privilege', kind: 'text' },
-    { name: 'grantee', label: 'Role', kind: 'text' },
-  ],
-  defaults: () => ({ privilege: 'SELECT', grantee: '' }),
-  create: (form, where) => [
-    grantStatement({
-      schema: where.schema,
-      table: where.table ?? null,
-      privileges: [String(form.privilege ?? 'SELECT')],
-      grantee: String(form.grantee ?? ''),
-    }),
-  ],
+  fields: (ctx) => {
+    const columns = ctx.catalog.columns
+      .filter(
+        (one) => one.schema === ctx.where.schema && one.table === ctx.where.table && one.can_select
+      )
+      .map((one) => [one.name, one.name] as const)
+    const roles = [
+      ['PUBLIC', 'PUBLIC'] as const,
+      ...ctx.catalog.roles.map((role) => [role.name, role.name] as const),
+    ]
+    return [
+      { name: 'grantee', label: 'Role', kind: 'chooser', choices: roles, locked: ctx.changing },
+      {
+        name: 'privilege',
+        label: 'Privilege',
+        kind: 'choice',
+        choices: choices(
+          'SELECT',
+          'INSERT',
+          'UPDATE',
+          'DELETE',
+          'TRUNCATE',
+          'REFERENCES',
+          'TRIGGER'
+        ),
+        locked: ctx.changing,
+      },
+      {
+        name: 'held',
+        label: 'What it holds',
+        kind: 'choice',
+        choices: choices('none', 'all', 'columns'),
+      },
+      {
+        name: 'columns',
+        label: 'The columns it is limited to',
+        kind: 'chooser',
+        choices: columns,
+        many: true,
+      },
+    ]
+  },
+  defaults: (_where, row) => ({
+    grantee: row?.grantee ?? '',
+    privilege: row?.privilege ?? 'SELECT',
+    held: row ? (row.columns.length ? 'columns' : 'all') : 'all',
+    columns: (row?.columns ?? []).join(','),
+  }),
+  create: (form, where) => {
+    const grantee = String(form.grantee ?? '').trim()
+    if (!grantee) throw new Error('Choose the role.')
+    const held = String(form.held ?? 'all')
+    const columns = columnsOf(form.columns)
+    if (held === 'none') throw new Error('Choose what it holds.')
+    return [
+      grantStatement({
+        schema: where.schema,
+        table: where.table ?? null,
+        privileges: [String(form.privilege ?? 'SELECT')],
+        grantee,
+        columns: held === 'columns' ? columns : undefined,
+      }),
+    ]
+  },
   update: (form, where, row) => {
-    const wanted = String(form.privilege ?? row.privilege)
+    const held = String(form.held ?? 'all')
+    const wanted = held === 'none' ? 'none' : held === 'columns' ? columnsOf(form.columns) : 'all'
     const change: GrantChange = {
       schema: where.schema,
       table: where.table ?? '',
       grantee: row.grantee,
       held: { [row.privilege]: { whole: !row.columns.length, columns: row.columns } },
-      wanted: { [row.privilege]: wanted === 'none' ? 'none' : 'all' },
+      wanted: { [row.privilege]: wanted },
     }
     return grantChangeStatements(change)
   },
@@ -113,65 +159,4 @@ export const grants: Kind<GrantRow> = {
       true
     ),
   ],
-}
-
-export const policies: Kind<PolicyRow> = {
-  name: 'policies',
-  noun: 'policy',
-  title: 'Row policies',
-  note: 'The rules that hold a table’s rows to the reader. PostgreSQL judges the expression, and the page does not parse it.',
-  empty: 'This table holds no policy that you may see.',
-  async read(db, where) {
-    return await readPolicies(db, where.schema, where.table ?? '')
-  },
-  key: (row) => row.name,
-  columns: [
-    { source: 'name', label: 'Policy' },
-    { source: 'command', label: 'Command' },
-    { source: 'permissive', label: 'Permissive' },
-    { source: 'roles', label: 'Roles' },
-  ],
-  fields: [
-    { name: 'name', label: 'Name', kind: 'text' },
-    {
-      name: 'command',
-      label: 'Command',
-      kind: 'choice',
-      choices: ['ALL', 'SELECT', 'INSERT', 'UPDATE', 'DELETE'],
-    },
-    {
-      name: 'permissive',
-      label: 'Permissive',
-      kind: 'choice',
-      choices: ['PERMISSIVE', 'RESTRICTIVE'],
-    },
-    { name: 'roles', label: 'Roles', kind: 'text' },
-    { name: 'using', label: 'USING', kind: 'long' },
-    { name: 'check', label: 'WITH CHECK', kind: 'long' },
-  ],
-  defaults: () => ({
-    name: '',
-    command: 'ALL',
-    permissive: 'PERMISSIVE',
-    roles: 'public',
-    using: 'true',
-    check: 'true',
-  }),
-  create: (form, where) => [
-    policyStatement({
-      schema: where.schema,
-      table: where.table ?? '',
-      name: String(form.name ?? ''),
-      permissive: form.permissive !== 'RESTRICTIVE',
-      command: (String(form.command ?? 'ALL') as 'ALL') || 'ALL',
-      roles: String(form.roles ?? '')
-        .split(',')
-        .map((one) => one.trim())
-        .filter(Boolean),
-      using: String(form.using ?? ''),
-      check: String(form.check ?? ''),
-    }),
-  ],
-  // The policy goes; the rows it held stay, and the table's other rules hold them.
-  remove: (row, where) => [dropPolicyStatement(where.schema, where.table ?? '', row.name)],
 }

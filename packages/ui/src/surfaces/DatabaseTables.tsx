@@ -65,7 +65,12 @@ export function DatabaseTables() {
           open
           onClose={() => setKeeping(null)}
           fields={[
-            { name: 'work', label: 'Upkeep', kind: 'choice', choices: [...maintenanceWords] },
+            {
+              name: 'work',
+              label: 'Upkeep',
+              kind: 'choice',
+              choices: maintenanceWords.map((one) => [one, one] as const),
+            },
           ]}
           defaults={{ work: 'ANALYZE' }}
           input={inputOf}

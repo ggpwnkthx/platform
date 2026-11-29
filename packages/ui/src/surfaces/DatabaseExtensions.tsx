@@ -6,7 +6,7 @@ import {
   type ExtensionInfo,
   updateExtensionStatement,
 } from '@platform/core'
-import { inputOf } from '../definitions/fields.tsx'
+import { choices, inputOf } from '../definitions/fields.tsx'
 import { Change } from '../kit/Change.tsx'
 import { Grid } from '../kit/Grid.tsx'
 import { Note } from '../kit/text.tsx'
@@ -67,7 +67,9 @@ export function DatabaseExtensions() {
                     label: 'What to do',
                     kind: 'choice',
                     choices:
-                      acting.installed === acting.available ? ['Remove'] : ['Update', 'Remove'],
+                      acting.installed === acting.available
+                        ? choices('Remove')
+                        : choices('Update', 'Remove'),
                   },
                 ]
               : [{ name: 'schema', label: 'Schema (empty: the extension’s own)', kind: 'text' }]

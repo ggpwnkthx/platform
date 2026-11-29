@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { popoverState, usePopover } from './popover.ts'
 import type { Sealed } from './sealed.ts'
 
@@ -26,6 +26,7 @@ export function Chooser(
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const { anchor, popover, open, setOpen, openIt, closeIt } = usePopover()
+  const id = useId()
   const held = props.many ? (props.value ? props.value.split(',') : []) : []
   const said = props.many
     ? held.map((one) => props.choices.find(([value]) => value === one)?.[1] ?? one).join(', ')
@@ -44,12 +45,15 @@ export function Chooser(
   }
   return (
     <div className="kit-field">
-      <span className="kit-field__label">{props.label}</span>
+      <span className="kit-field__label" id={`${id}-label`}>
+        {props.label}
+      </span>
       <button
         type="button"
         ref={anchor}
         className="kit-input kit-chooser"
         aria-haspopup="listbox"
+        aria-labelledby={`${id}-label`}
         aria-expanded={open}
         disabled={props.locked}
         onClick={() => (open ? closeIt() : openIt())}

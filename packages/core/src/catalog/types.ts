@@ -1,4 +1,6 @@
 import type { DefaultGrantInfo, ObjectGrantInfo } from './grants.ts'
+import type { RoleInfo } from '../access.ts'
+export type { Identity } from './identity.ts'
 export interface SchemaInfo {
   name: string
   owner: string
@@ -168,6 +170,7 @@ export interface TriggerInfo {
   enabled: boolean
 }
 
+/** A role of the database: who it is, and what PostgreSQL says of it. */
 export interface Catalog {
   schemas: SchemaInfo[]
   tables: TableInfo[]
@@ -183,16 +186,7 @@ export interface Catalog {
   triggers: TriggerInfo[]
   defaultGrants: DefaultGrantInfo[]
   objectGrants: ObjectGrantInfo[]
-}
-export interface Identity {
-  username: string
-  effective_role: string
-  database: string
-  platform_version: string | null
-  server_version: string
-  can_create_schema: boolean
-  is_operator: boolean
-  /** The roles the caller may admit members to. */
-  admits: string[]
+  /** The roles the caller may see: the people and the groups. */
+  roles: RoleInfo[]
 }
 export const systemSchema = 'platform'

@@ -1,4 +1,5 @@
 import { Check, Input, Select, Text } from '../kit/controls.tsx'
+import { Chooser } from '../kit/chooser.tsx'
 import { File } from '../kit/File.tsx'
 
 /**
@@ -9,16 +10,23 @@ export interface Field {
   name: string
   label: string
   /** How the field is offered. */
-  kind: 'text' | 'long' | 'number' | 'choice' | 'boolean' | 'file'
-  /** The words it may be, for a choice. */
-  choices?: string[]
+  kind: 'text' | 'long' | 'number' | 'choice' | 'chooser' | 'boolean' | 'file'
+  /** The words it may be: the value, and what it is called. */
+  choices?: readonly (readonly [value: string, said: string])[]
+  /** Whether the chooser holds several at once, joined by commas. */
+  many?: boolean
   /** The kinds of file the picker offers, for a file. */
   accept?: string
   /** Whether it may not be empty. */
   required?: boolean
+  /** Whether it is shown and not changed: the reader may read it, and not write it. */
+  locked?: boolean
   /** What is said under it. */
   note?: string
 }
+
+/** The words a choice may be, each called by its own name. */
+export const choices = (...words: string[]) => words.map((word) => [word, word] as const)
 
 const said = (value: unknown) =>
   value === null || value === undefined
@@ -31,7 +39,7 @@ const said = (value: unknown) =>
 export function inputOf(field: Field, value: unknown, set: (value: unknown) => void) {
   switch (field.kind) {
     case 'long':
-      return <Text label={field.label} value={said(value)} onChange={set} />
+      return <Text label={field.label} value={said(value)} locked={field.locked} onChange={set} />
     case 'number':
       return (
         <Input
@@ -39,6 +47,7 @@ export function inputOf(field: Field, value: unknown, set: (value: unknown) => v
           value={said(value)}
           type="number"
           note={field.note}
+          locked={field.locked}
           onChange={(text) => set(text === '' ? null : Number(text))}
         />
       )
@@ -47,7 +56,19 @@ export function inputOf(field: Field, value: unknown, set: (value: unknown) => v
         <Select
           label={field.label}
           value={said(value)}
-          choices={(field.choices ?? []).map((choice) => [choice, choice] as const)}
+          choices={field.choices ?? []}
+          locked={field.locked}
+          onChange={set}
+        />
+      )
+    case 'chooser':
+      return (
+        <Chooser
+          label={field.label}
+          value={said(value)}
+          choices={field.choices ?? []}
+          many={field.many}
+          locked={field.locked}
           onChange={set}
         />
       )
@@ -56,12 +77,21 @@ export function inputOf(field: Field, value: unknown, set: (value: unknown) => v
         <Check
           label={field.label}
           value={value === null || value === undefined ? null : !!value}
+          locked={field.locked}
           onChange={set}
         />
       )
     case 'file':
       return <File label={field.label} accept={field.accept} onRead={set} />
     default:
-      return <Input label={field.label} value={said(value)} note={field.note} onChange={set} />
+      return (
+        <Input
+          label={field.label}
+          value={said(value)}
+          note={field.note}
+          locked={field.locked}
+          onChange={set}
+        />
+      )
   }
 }

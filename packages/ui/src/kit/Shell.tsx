@@ -38,6 +38,8 @@ export interface PaneItem {
   icon?: string
   /** The colour of its mark, if the owner gave it one. */
   color?: string
+  /** The mark of a link that is a page and not an item. */
+  mark?: ReactNode
   /** The layouts saved under it, and who may see them. */
   layouts?: {
     id: string
@@ -48,9 +50,16 @@ export interface PaneItem {
   }[]
 }
 
+/** A group of the pane's links, under its own name. */
+export interface PaneGroup {
+  /** The name of the group, as the group titles say it. */
+  said: string
+  items: PaneItem[]
+}
+
 export function Shell(props: {
   modules: Module[]
-  pane?: PaneItem[]
+  pane?: PaneGroup[]
   children: ReactNode
   onSignOut(): void
   /** Asked for when a reader wants to share a layout, or to take it back. */
@@ -61,7 +70,40 @@ export function Shell(props: {
   const { identity } = useSession()
   // On a narrow screen the pane is behind the menu button of the module bar.
   const [pane, setPane] = useState(false)
-  const items = props.pane ?? []
+  const groups = props.pane ?? []
+  const items = groups.flatMap((group) => group.items)
+  /** The links of the pane, in their groups. */
+  const links = (
+    <>
+      {groups.map((group) => (
+        <div key={group.said} className="kit-pane__group">
+          <span className="kit-pane__title">{group.said}</span>
+          {group.items.map((item) => (
+            <div key={item.to} className="kit-pane__itemgroup">
+              <Link
+                to={item.to}
+                className="kit-pane__item"
+                aria-current={item.here ? 'page' : undefined}
+              >
+                {item.mark ?? <ItemMark icon={item.icon} color={item.color} table />}
+                {item.label}
+              </Link>
+              {item.layouts?.map((layout) => (
+                <div key={layout.id} className="kit-pane__layoutrow">
+                  <a href={`#${layout.to}`} className="kit-pane__layout">
+                    {layout.name}
+                    <span className="kit-pane__scope">{layout.scope}</span>
+                  </a>
+                  <Button onClick={() => props.onShareLayout?.(layout.id)}>Share</Button>
+                  <Button onClick={() => props.onRemoveLayout?.(layout.id)}>Remove</Button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
+  )
   return (
     <div className="kit-shell">
       <nav className="kit-bar" aria-label="Modules">
@@ -97,28 +139,7 @@ export function Shell(props: {
       </nav>
       {items.length ? (
         <nav className="kit-pane" aria-label="Schema">
-          {items.map((item) => (
-            <div key={item.to} className="kit-pane__group">
-              <Link
-                to={item.to}
-                className="kit-pane__item"
-                aria-current={item.here ? 'page' : undefined}
-              >
-                <ItemMark icon={item.icon} color={item.color} table />
-                {item.label}
-              </Link>
-              {item.layouts?.map((layout) => (
-                <div key={layout.id} className="kit-pane__layoutrow">
-                  <a href={`#${layout.to}`} className="kit-pane__layout">
-                    {layout.name}
-                    <span className="kit-pane__scope">{layout.scope}</span>
-                  </a>
-                  <Button onClick={() => props.onShareLayout?.(layout.id)}>Share</Button>
-                  <Button onClick={() => props.onRemoveLayout?.(layout.id)}>Remove</Button>
-                </div>
-              ))}
-            </div>
-          ))}
+          {links}
         </nav>
       ) : null}
       <main className="kit-main">
@@ -127,18 +148,7 @@ export function Shell(props: {
       {pane ? (
         <Drawer title="The schema" open onClose={() => setPane(false)}>
           <nav className="kit-pane" aria-label="Schema">
-            {items.map((item) => (
-              <div key={item.to} className="kit-pane__group">
-                <Link
-                  to={item.to}
-                  className="kit-pane__item"
-                  aria-current={item.here ? 'page' : undefined}
-                >
-                  <ItemMark icon={item.icon} color={item.color} table />
-                  {item.label}
-                </Link>
-              </div>
-            ))}
+            {links}
           </nav>
         </Drawer>
       ) : null}

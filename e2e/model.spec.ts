@@ -15,8 +15,10 @@ test('a column is added, and the statement is shown before it runs', async ({ ap
   await go(app, '/schemas/newsroom/articles')
   await signInAs(app, 'admin@example.com')
   await app.getByRole('button', { name: 'Add a column' }).click()
-  await app.getByLabel('Name').fill('reading_time')
-  await app.getByLabel('Type').fill('integer')
+  const drawer = app.getByRole('dialog')
+  await drawer.getByLabel('Name', { exact: true }).fill('reading_time')
+  await drawer.getByRole('button', { name: 'Type' }).click()
+  await drawer.getByRole('option', { name: 'integer', exact: true }).click()
   // The statement says what PostgreSQL is told, and nothing has run yet.
   await expect.poll(() => statement(app)).toContain('ADD COLUMN "reading_time" integer')
   await expect(rows(app).getByRole('gridcell', { name: 'reading_time' })).toHaveCount(0)

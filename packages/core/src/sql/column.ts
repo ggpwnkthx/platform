@@ -72,6 +72,12 @@ export interface ColumnSpec {
 /** A relation is stored as the uuid it points at; `string` is the manifests' word for text. */
 export const storageType = (type: string) =>
   type === 'relation' || type === 'm2o' ? 'uuid' : type === 'string' ? 'text' : type
+/** The type as PostgreSQL writes it, whether the form says its own name or PostgreSQL's. */
+export const typeName = (type: string) =>
+  type in columnTypes ? columnTypes[type as keyof typeof columnTypes] : type
+/** The platform's own name for a type PostgreSQL has written out. */
+export const typeNameOf = (name: string) =>
+  Object.entries(columnTypes).find(([, pg]) => pg === name)?.[0] ?? name
 /** One of the platform's own types, or any type the database holds, named with its schema. */
 function typeSql(type: string, modifiers: readonly string[] = []) {
   const parts = type.split('.').map((part) => part.trim())

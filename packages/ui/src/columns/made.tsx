@@ -15,7 +15,7 @@ export const fieldsOf = (columns: Column[]): Field[] =>
         : column.kind === 'integer' || column.kind === 'number'
           ? ('number' as const)
           : ('text' as const),
-      choices: column.choices ?? undefined,
+      choices: column.choices?.map((one) => [one, one] as const),
     }))
 
 /**

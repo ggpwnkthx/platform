@@ -35,6 +35,19 @@ export const uniqueConstraintStatement = (
   )} UNIQUE (${list(columns.map((column) => id(column)))})`
 }
 
+/** The key of the table itself: the row is found by it, and it may not be empty. */
+export const primaryKeyStatement = (
+  schema: string,
+  table: string,
+  columns: string[],
+  name?: string
+) => {
+  if (!columns.length) throw new InvalidName('Choose at least one column.')
+  return stmt`ALTER TABLE ${id(schema, table)} ADD CONSTRAINT ${id(
+    name ?? pgName(`${table}_pkey`)
+  )} PRIMARY KEY (${list(columns.map((column) => id(column)))})`
+}
+
 /**
  * A check: the expression PostgreSQL tests every row by. The expression is the owner's own
  * SQL, as a policy's is, and PostgreSQL is the judge of what it may hold.

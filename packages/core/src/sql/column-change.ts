@@ -18,7 +18,7 @@ import {
   uniqueName,
 } from './constraints.ts'
 import { columnStatements, type ColumnSpec } from './columns.ts'
-import { onDeleteOf, storageType } from './column.ts'
+import { onDeleteOf, storageType, typeName } from './column.ts'
 import type { ColumnDraft, ColumnRow } from './column-draft.ts'
 import {
   columnTarget,
@@ -49,6 +49,9 @@ export function columnChange(where: Where, draft: ColumnDraft, row?: ColumnRow):
     // its key, its index and its note — and the owner says of it after.
     const name = said(draft.name)
     if (!name) throw new InvalidName('Name the column.')
+    // A column that appears everywhere says nothing of where it appears.
+    const views = draft.views ?? {}
+    const saidViews = Object.entries(views).filter(([, mode]) => mode !== 'show')
     const spec: ColumnSpec = {
       name,
       type: type ?? 'text',
@@ -64,7 +67,7 @@ export function columnChange(where: Where, draft: ColumnDraft, row?: ColumnRow):
       min: draft.min,
       max: draft.max,
       maxLength: draft.maxLength,
-      views: draft.views,
+      views: saidViews.length ? views : undefined,
       renderers: draft.renderers,
     }
     out.push(...columnStatements(schema, table, spec))
@@ -77,8 +80,8 @@ export function columnChange(where: Where, draft: ColumnDraft, row?: ColumnRow):
     return out
   }
   // The type: PostgreSQL converts each value as an assignment would.
-  if (type && storageType(type) !== row.type_name)
-    out.push(columnTypeStatement(schema, table, row.name, storageType(type)))
+  if (type && typeName(storageType(type)) !== row.type_name)
+    out.push(columnTypeStatement(schema, table, row.name, typeName(storageType(type))))
   if (!row.system && said(draft.default) !== said(row.default))
     out.push(columnDefaultStatement(schema, table, row.name, said(draft.default)))
   if (said(draft.note) !== said(row.note))

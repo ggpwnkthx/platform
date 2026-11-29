@@ -1,3 +1,4 @@
+import type { RoleInfo } from '../access.ts'
 import type { Db } from '../db.ts'
 import { joinsOf } from './joins.ts'
 import type {
@@ -71,6 +72,12 @@ export async function catalog(db: Db): Promise<Catalog> {
     ),
     objectGrants: await rows<ObjectGrantInfo>(
       'SELECT * FROM platform.access_object_grants ORDER BY 1, 3, 4'
+    ),
+    // The roles the caller may see: the people who sign in, and the groups that hold what
+    // they may do. PostgreSQL says who may see them.
+    roles: await rows<RoleInfo>(
+      `SELECT r.*, pg_has_role(r.name::name, 'MEMBER WITH ADMIN OPTION') AS admits
+         FROM platform.visible_roles() r ORDER BY r.name`
     ),
   }
 }

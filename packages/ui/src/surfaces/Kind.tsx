@@ -24,11 +24,16 @@ const said = (value: unknown) =>
 export function KindTable<Row>(props: { kind: Kind<Row>; where: Where; title: string }) {
   const { db, catalog, presentations, identity } = useSession()
   const { kind, where } = props
+  const ctx = { catalog, presentations, identity, where, changing: false }
   const rows = useQuery({
     queryKey: ['kind', session.age(), kind.name, JSON.stringify(where)],
-    queryFn: () => kind.read(db, where, { catalog, presentations, identity }),
+    queryFn: () => kind.read(db, where, ctx),
   })
   const [change, setChange] = useState<{ row?: Row } | null>(null)
+  const changing = change?.row !== undefined
+  const fields = typeof kind.fields === 'function' ? kind.fields({ ...ctx, changing }) : kind.fields
+  const may = kind.may?.(where, ctx) !== false
+  const mayRow = (row: Row) => may && (kind.mayRow?.(row, where, ctx) ?? true)
   const grid = kind.columns.map((column) => ({
     key: column.source,
     name: column.label,
@@ -52,10 +57,18 @@ export function KindTable<Row>(props: { kind: Kind<Row>; where: Where; title: st
         columns={grid}
         rows={rows.data ?? []}
         getKey={(row) => kind.key(row)}
-        onOpen={(row) => setChange({ row })}
+        onOpen={(row) => {
+          // A row that is a place leads to it; a row that may be changed opens its change.
+          const to = kind.to?.(row, where)
+          if (to) {
+            location.hash = to
+            return
+          }
+          if (mayRow(row)) setChange({ row })
+        }}
       />
       <Actions>
-        {kind.create && kind.may?.(where, { catalog, presentations, identity }) !== false ? (
+        {kind.create && may ? (
           <Button kind="primary" onClick={() => setChange({})}>
             Add a {kind.noun}
           </Button>
@@ -67,12 +80,12 @@ export function KindTable<Row>(props: { kind: Kind<Row>; where: Where; title: st
           open
           onClose={() => setChange(null)}
           defaults={kind.defaults?.(where, change.row) ?? {}}
-          fields={kind.fields}
+          fields={fields}
           input={inputOf}
           statements={(form) =>
             change.row
-              ? (kind.update?.(form, where, change.row) ?? [])
-              : (kind.create?.(form, where) ?? [])
+              ? (kind.update?.(form, where, change.row, ctx) ?? [])
+              : (kind.create?.(form, where, ctx) ?? [])
           }
           onRan={() => void rows.refetch()}
         />

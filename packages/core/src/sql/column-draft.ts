@@ -38,7 +38,7 @@ export interface ColumnRow {
   default?: string | null
   note?: string | null
   choices?: string[] | null
-  views: Record<string, string>
+  views: Record<string, string | undefined>
   renderers: Record<string, unknown>
   /** What the owner has said of it: the metadata rows. */
   said: MetadataRow[]

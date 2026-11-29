@@ -1,6 +1,6 @@
 import { type LayoutRow, layoutChangeStatement } from '@platform/core'
 import { Change } from '../kit/Change.tsx'
-import { inputOf } from '../definitions/fields.tsx'
+import { choices, inputOf } from '../definitions/fields.tsx'
 import { session } from '../session/session.ts'
 
 /**
@@ -25,7 +25,7 @@ export function ShareLayout(props: { layout: LayoutRow; onClose(): void }) {
           name: 'kind',
           label: 'Kind',
           kind: 'choice',
-          choices: ['grid', 'gallery', 'kanban', 'form'],
+          choices: choices('grid', 'gallery', 'kanban', 'form'),
         },
         {
           name: 'shared_with',

@@ -8,9 +8,10 @@ import {
   useParams,
 } from '@tanstack/react-router'
 import { type LayoutRow, presentationOf } from '@platform/core'
-import { Rows3, SquareCode, History, HardDrive } from 'lucide-react'
+import { Rows3, SquareCode, History, HardDrive, Settings2, Users } from 'lucide-react'
 import { useState } from 'react'
 import * as v from 'valibot'
+import { iconSize } from './kit/icons.tsx'
 import { Shell } from './kit/Shell.tsx'
 import { Roles } from './surfaces/Access.tsx'
 import { Model } from './surfaces/Model.tsx'
@@ -104,32 +105,70 @@ function Frame() {
     catalog.schemas.find((one) => one.kind === 'user') ??
     catalog.schemas[0]
   const tables = catalog.tables.filter((table) => table.schema === schema?.name)
+  const here = (path: string) => location.hash.slice(1).startsWith(path)
   return (
     <Shell
       modules={[
-        { label: 'Data', to: '/$resource', icon: <Rows3 size={20} /> },
-        { label: 'SQL', to: '/sql', icon: <SquareCode size={20} /> },
-        { label: 'Activity', to: `/activity/${schema?.name ?? ''}`, icon: <History size={20} /> },
-        { label: 'Database', to: '/database', icon: <HardDrive size={20} /> },
+        {
+          label: 'Data',
+          to: '/$resource',
+          icon: <Rows3 size={20} />,
+          here:
+            here('/') &&
+            !here('/roles') &&
+            !here('/sql') &&
+            !here('/activity') &&
+            !here('/database'),
+        },
+        { label: 'Roles', to: '/roles', icon: <Users size={20} />, here: here('/roles') },
+        { label: 'SQL', to: '/sql', icon: <SquareCode size={20} />, here: here('/sql') },
+        {
+          label: 'Activity',
+          to: `/activity/${schema?.name ?? ''}`,
+          icon: <History size={20} />,
+          here: here('/activity'),
+        },
+        {
+          label: 'Database',
+          to: '/database',
+          icon: <HardDrive size={20} />,
+          here: here('/database'),
+        },
       ]}
-      pane={tables.map((table) => {
-        const said = presentationOf(presentations, table.schema, table.name)
-        const place = `${table.schema}.${table.name}`
-        return {
-          label: said.displayName ?? table.name,
-          to: `/${place}`,
-          icon: said.icon ?? undefined,
-          color: said.color ?? undefined,
-          layouts: (layouts.data ?? [])
-            .filter((layout) => layout.relation === place)
-            .map((layout) => ({
-              id: layout.id,
-              name: layout.name,
-              scope: scopeOf(layout),
-              to: `/${place}?view=${encodeURIComponent(JSON.stringify(layout.definition))}&kind=${layout.kind}`,
-            })),
-        }
-      })}
+      pane={[
+        {
+          said: 'Tables',
+          items: tables.map((table) => {
+            const said = presentationOf(presentations, table.schema, table.name)
+            const place = `${table.schema}.${table.name}`
+            return {
+              label: said.displayName ?? table.name,
+              to: `/${place}`,
+              here: resource === place,
+              icon: said.icon ?? undefined,
+              color: said.color ?? undefined,
+              layouts: (layouts.data ?? [])
+                .filter((layout) => layout.relation === place)
+                .map((layout) => ({
+                  id: layout.id,
+                  name: layout.name,
+                  scope: scopeOf(layout),
+                  to: `/${place}?view=${encodeURIComponent(JSON.stringify(layout.definition))}&kind=${layout.kind}`,
+                })),
+            }
+          }),
+        },
+        {
+          said: 'Schema',
+          items: [
+            {
+              label: 'Definition',
+              to: `/schemas/${schema?.name ?? ''}`,
+              mark: <Settings2 size={iconSize} />,
+            },
+          ],
+        },
+      ]}
       onSignOut={signOut}
       onShareLayout={(id) => {
         const found = (layouts.data ?? []).find((one) => one.id === id)

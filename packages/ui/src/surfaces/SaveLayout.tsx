@@ -1,6 +1,6 @@
 import { layoutStatement } from '@platform/core'
 import { Change } from '../kit/Change.tsx'
-import { inputOf } from '../definitions/fields.tsx'
+import { choices, inputOf } from '../definitions/fields.tsx'
 import type { View } from '../data/view.ts'
 import { session } from '../session/session.ts'
 
@@ -27,7 +27,7 @@ export function SaveLayout(props: {
           name: 'kind',
           label: 'Kind',
           kind: 'choice',
-          choices: ['grid', 'gallery', 'kanban', 'form'],
+          choices: choices('grid', 'gallery', 'kanban', 'form'),
         },
         {
           name: 'shared_with',

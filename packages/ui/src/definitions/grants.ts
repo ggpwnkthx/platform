@@ -4,6 +4,7 @@ import {
   objectGrantStatement,
   type Where,
 } from '@platform/core'
+import { choices } from './fields.tsx'
 import type { Kind } from './kinds.ts'
 
 /**
@@ -53,7 +54,7 @@ export const defaultGrants: Kind<DefaultGrantRow> = {
       name: 'objects',
       label: 'Objects',
       kind: 'choice',
-      choices: ['TABLES', 'SEQUENCES', 'FUNCTIONS', 'TYPES'],
+      choices: choices('TABLES', 'SEQUENCES', 'FUNCTIONS', 'TYPES'),
     },
     { name: 'privilege', label: 'Privilege', kind: 'text' },
     { name: 'grantee', label: 'Grantee', kind: 'text' },
@@ -147,7 +148,7 @@ export const objectGrants: Kind<ObjectGrantRow> = {
       name: 'objects',
       label: 'Kind',
       kind: 'choice',
-      choices: ['SEQUENCE', 'FUNCTION', 'PROCEDURE', 'TYPE', 'DOMAIN'],
+      choices: choices('SEQUENCE', 'FUNCTION', 'PROCEDURE', 'TYPE', 'DOMAIN'),
     },
     { name: 'name', label: 'Object', kind: 'text' },
     { name: 'privilege', label: 'Privilege', kind: 'text' },
