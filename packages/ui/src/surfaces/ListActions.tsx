@@ -15,12 +15,17 @@ export function ListActions(props: {
   onSave(): void
   onChange(change: Partial<View>): void
   onKind(kind: string): void
+  /** The rows are saved as a file, or rows are added from one. */
+  onExport?(): void
+  onImport?(): void
 }) {
   const { view } = props
   const hidden = view.columns.filter((one) => one.hidden).length
   return (
     <>
       <Button onClick={props.onSave}>Save this layout</Button>
+      {props.onExport ? <Button onClick={props.onExport}>Save as CSV</Button> : null}
+      {props.onImport ? <Button onClick={props.onImport}>Rows from a CSV file</Button> : null}
       <Menu
         label={`As ${props.kind}`}
         items={['grid', 'gallery', 'kanban', 'form'].map((one) => ({

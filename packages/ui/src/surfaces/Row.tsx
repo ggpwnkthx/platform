@@ -12,6 +12,7 @@ import { Refusal } from '../kit/said.tsx'
 import { Statement, type Standing } from '../kit/Statement.tsx'
 import { useStore } from '../kit/store.ts'
 import { Inputs, Note } from '../kit/text.tsx'
+import { WithRelated } from './WithRelated.tsx'
 
 /**
  * One row: the fields of its table, and the statement that writes it. Nothing is written
@@ -94,55 +95,57 @@ export function Row() {
         : 'shown'
   const fields = (columns.data ?? []).filter((column) => !column.system && !column.computed)
   return (
-    <Page title={`${table} · ${String(row.data?.id ?? '')}`}>
-      <Split>
-        <Form>
-          <Inputs
-            fields={fields.map((column) => ({
-              key: column.name,
-              input: column.type.input({
-                column,
-                label: column.label,
-                value: store.values[column.name] ?? row.data?.[column.name] ?? null,
-                set: (value) => {
-                  said.current = true
-                  store.set(column.name, value)
-                },
-              }),
-            }))}
+    <WithRelated>
+      <Page title={`${table} · ${String(row.data?.id ?? '')}`}>
+        <Split>
+          <Form>
+            <Inputs
+              fields={fields.map((column) => ({
+                key: column.name,
+                input: column.type.input({
+                  column,
+                  label: column.label,
+                  value: store.values[column.name] ?? row.data?.[column.name] ?? null,
+                  set: (value) => {
+                    said.current = true
+                    store.set(column.name, value)
+                  },
+                }),
+              }))}
+            />
+          </Form>
+          <Aside label="The row">
+            <Note>id {String(row.data?.id ?? '')}</Note>
+            <Note>version {String(row.data?.version ?? '')}</Note>
+            <Note>made by {String(row.data?.created_by ?? '')}</Note>
+          </Aside>
+        </Split>
+        {applied.isError ? <Refusal error={applied.error} /> : null}
+        {shown ? (
+          <Statement
+            sql={shown.statements.map((one) => one.sql)}
+            values={shown.statements.map((one) => one.parameters)}
+            standing={standing}
+            caption="Runs as you, in one transaction"
           />
-        </Form>
-        <Aside label="The row">
-          <Note>id {String(row.data?.id ?? '')}</Note>
-          <Note>version {String(row.data?.version ?? '')}</Note>
-          <Note>made by {String(row.data?.created_by ?? '')}</Note>
-        </Aside>
-      </Split>
-      {applied.isError ? <Refusal error={applied.error} /> : null}
-      {shown ? (
-        <Statement
-          sql={shown.statements.map((one) => one.sql)}
-          values={shown.statements.map((one) => one.parameters)}
-          standing={standing}
-          caption="Runs as you, in one transaction"
-        />
-      ) : null}
-      <Actions>
-        <Button onClick={() => void navigate({ to: '/$resource', params: { resource } })}>
-          Discard
-        </Button>
-        <Button
-          kind="primary"
-          disabled={!change || applied.isPending || applied.isSuccess}
-          onClick={() => {
-            // Exactly the statement that is shown is the one that runs.
-            if (!change) return
-            applied.mutate(change.statements)
-          }}
-        >
-          Update
-        </Button>
-      </Actions>
-    </Page>
+        ) : null}
+        <Actions>
+          <Button onClick={() => void navigate({ to: '/$resource', params: { resource } })}>
+            Discard
+          </Button>
+          <Button
+            kind="primary"
+            disabled={!change || applied.isPending || applied.isSuccess}
+            onClick={() => {
+              // Exactly the statement that is shown is the one that runs.
+              if (!change) return
+              applied.mutate(change.statements)
+            }}
+          >
+            Update
+          </Button>
+        </Actions>
+      </Page>
+    </WithRelated>
   )
 }

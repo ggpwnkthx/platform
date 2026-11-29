@@ -1,8 +1,10 @@
 import type { Operator } from '@platform/core'
 import { useQuery } from '@tanstack/react-query'
 import { Input } from '../kit/controls.tsx'
+import { Button } from '../kit/controls.tsx'
 import { Chooser } from '../kit/chooser.tsx'
 import { registerColumnType } from './registry.ts'
+import { useRelated } from './drawer.tsx'
 import type { CellProps, Column, ColumnType, InputProps } from './types.ts'
 import { textOf } from './values.ts'
 import { Mono } from '../kit/values.tsx'
@@ -62,12 +64,22 @@ function Related(props: {
 /** The name of the row a relation points at: the rows of that table are read once. */
 function RelatedName(props: { column: Column; id: string }) {
   const to = target(props.column)
+  const open = useRelated()
   const rows = useQuery({
     queryKey: ['related', to.target_schema, to.target_table],
     queryFn: () => rowsOf(to.target_schema, to.target_table),
   })
   const found = (rows.data ?? []).find((row) => row.id === props.id)
-  return <Mono>{found?.label ?? props.id.slice(0, 8)}</Mono>
+  // The row it points at is met where this row is: it opens in a drawer over the page.
+  return (
+    <Button
+      kind="ghost"
+      title="Open the row it points at"
+      onClick={() => open({ schema: to.target_schema, table: to.target_table, id: props.id })}
+    >
+      {found?.label ?? props.id.slice(0, 8)}
+    </Button>
+  )
 }
 
 const types: ColumnType[] = [

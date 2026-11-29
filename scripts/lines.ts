@@ -64,7 +64,9 @@ export const areas: Area[] = [
     dir: '.',
     pattern: SOURCE,
     only: /^(packages\/[^/]+\/test\/|e2e\/)/,
-    ceiling: 4350,
+    // The proof of the ninth slice: the whole suite as the three people, the groups, the
+    // SQL page, the database, the activity and the CSV. Evidence is the point of it.
+    ceiling: 4500,
   },
   // The SQL holds the layouts and the guard that clears them: the count the remake ends at.
   { name: 'SQL', dir: '.', pattern: /\.sql$/, ceiling: 2350 },
