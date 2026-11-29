@@ -18,19 +18,19 @@ counted apart).
 
 |                                      | Today (3.0.0) |    The plan said | What it came to | Against the plan |
 | ------------------------------------ | ------------: | ---------------: | --------------: | ---------------: |
-| Interface                            |         7,906 |      about 8,050 |           9,989 |             +24% |
+| Interface                            |         7,906 |      about 8,050 |          10,013 |             +24% |
 | Core                                 |         3,053 |      about 2,975 |           3,972 |             +34% |
 | Deployment CLI                       |           483 |              483 |             483 |                — |
 | Relay                                |           278 |        about 265 |             278 |              +5% |
 | Site build, example, scripts         |           322 |        about 450 |             443 |              −2% |
-| **Own source**                       |    **12,042** | **about 12,250** |      **15,165** |         **+24%** |
+| **Own source**                       |    **12,042** | **about 12,250** |      **15,189** |         **+24%** |
 | CSS, which `lines.ts` does not count |             0 |      about 1,250 |           1,185 |              −5% |
-| **Own source with CSS**              |    **12,042** | **about 13,500** |      **16,350** |         **+21%** |
-| Tests                                |         3,241 |      about 4,350 |           6,229 |             +43% |
+| **Own source with CSS**              |    **12,042** | **about 13,500** |      **16,374** |         **+21%** |
+| Tests                                |         3,241 |      about 4,350 |           6,340 |             +46% |
 | SQL                                  |         2,136 |      about 2,300 |           2,358 |              +3% |
 
 Stated plainly: **the remake is larger than the plan said, and larger than today.** It came to
-16,350 lines of own source with its CSS, which is 21% above the plan's estimate and 36% above
+16,374 lines of own source with its CSS, which is 21% above the plan's estimate and 36% above
 the 12,042 of the interface it replaced. It is outside the plan's own uncertainty (11,500 to
 15,500 for the same measure). The core is the largest miss: the plan expected the kinds to be
 paid back as data, and the kinds of the model, the access and the row's links cost more than
@@ -50,7 +50,7 @@ the kit carries the frame, the grid, the form controls, the change surface, the 
 dialogs besides the controls. The tokens beside it are 127 lines of generator and 230 of CSS,
 which the plan had right to the line.
 
-This is the largest single reason the remake came to 16,350 lines against an estimate of
+This is the largest single reason the remake came to 16,374 lines against an estimate of
 13,500, and it is the cost of a decision taken without evidence, which is what the plan said it
 would be. The kit is one directory behind a lint rule, and every page of the interface is
 made of it, so it is also the part of the remake that every later slice would have had to
@@ -94,8 +94,10 @@ is shown before it runs like any other change.
 
 ### What was not proved
 
-- A token login against PostgreSQL 18, Dex itself, `deploy local up` and a Kubernetes rollout:
-  no container engine was running. The same is true of 3.0.0, and `docs/validation.md` says so.
+- **Dex itself**, `deploy local up` and a Kubernetes rollout: no container engine was running here,
+  so the stack was not started and no manifest was rolled out. The checks build the images and
+  run PostgreSQL 18 with its own token validator, so the token login is proved there; and
+  `docs/validation.md` says what is not.
 - **The crash in Firefox is fixed, and the row of a table is read by axe in both browsers.**
   It was a crash of the browser, not of the page: Firefox's renderer died while axe computed
   the name of a chooser, whose name was `aria-labelledby` over its own descendant. A name

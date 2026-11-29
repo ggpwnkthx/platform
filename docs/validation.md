@@ -8,10 +8,11 @@ database was accessed, and no container engine was running.
 | Check                                        | Result                                                                                                                                                                                                                                                                                               |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bun run check`                              | Passed: the site builds, the source typechecks, lints, is formatted, and every file is within 200 lines                                                                                                                                                                                              |
-| `bun test`                                   | 172 tests passed, 0 failed, 594 assertions, across 29 files, and one skipped: the token login against a real PostgreSQL 18, which is proved in the checks, where such a server is                                                                                                                    |
+| `bun test`                                   | 176 tests passed, 0 failed, 604 assertions, across 31 files, and one skipped: the token login against a real PostgreSQL 18, which the checks run, where such a server is                                                                                                                             |
 | The core's own statements                    | The quoting kit, the table of kinds, the layouts, the groups of a table, the grants and their differences, the row writes and their guards, and the model of a table: its columns, its constraints, its keys, its links, its row security and its metadata                                           |
 | The guard                                    | Every way round a guard that reads the statement: comments, DO blocks, renamed, disabled and replaced triggers, rules, child tables                                                                                                                                                                  |
 | The page's connection and the relay          | An OAUTHBEARER login, statements both ways, one statement per query, the origin, the first packet, the session caps                                                                                                                                                                                  |
+| A token login against PostgreSQL 18          | In the checks, where the server with its own token validator is started and an issuer is stood in for Dex: the token names the role and PostgreSQL logs that role in, and a token that names another role is refused (28000)                                                                         |
 | The operator's SQL files                     | The migration, the example's schema and records, the CRM model, `harden`, `guard`, `restore`, `doctor`                                                                                                                                                                                               |
 | The interface's own rules                    | No element drawn outside the kit, no rule silenced, no colour or size outside the tokens, nothing kept outside memory                                                                                                                                                                                |
 | The interface in Chromium (`test:e2e`)       | 114 scenarios passed, under the site's own Content-Security-Policy, with no error reported by the page                                                                                                                                                                                               |
@@ -43,13 +44,12 @@ PostgreSQL.
 
 Not verified here:
 
-- **A token login against PostgreSQL 18.** The page's OAUTHBEARER exchange was checked against
-  a stand-in that speaks that part of the protocol, not against the server and its validator.
 - **Dex itself.** The sign-in redirect ran against a stand-in issuer, not Dex.
-- **`deploy local up` and a Kubernetes rollout.** No container engine was running: the
-  images, the `site` image among them, were not built, and the stack was not started. The
-  psql steps the stack runs beside the server were not run there; the same SQL files were
-  run on PGlite.
+- **`deploy local up` and a Kubernetes rollout.** No container engine was running here: the
+  stack was not started and no manifest was rolled out. The checks build the images — the
+  server, the relay and the site among them — so that a pruned workspace or a missing
+  dependency is caught there; and the psql steps the stack runs beside the server were not
+  run here, the same SQL files being run on PGlite.
 - **psql's own sign-in through Dex**, and every command of docs/operations.md that needs a
   PostgreSQL 18 server: they were written from PostgreSQL's documentation and the previous
   release's validated commands, not run.
@@ -67,6 +67,26 @@ The chooser says its name in one string now (`aria-label`, the label and the val
 which is the name it had before), and the row of a table is read by axe in both browsers. The
 check is no longer excluded from the Firefox projects; it is marked `@row` and it runs in
 Chromium and in Firefox alike.
+
+### The form that was not filled, and the key that did not say it signed
+
+Two defects were found by the checks and fixed.
+
+**A form that was not filled wrote the row as nothing.** The row's form is drawn from the
+table's columns, and the row's own values arrive after it: a reader who chose something in
+the window between the two had a statement built from an empty form, and it wrote every
+column of the row as NULL. PostgreSQL refused it, as it should — a required column was
+empty — and the reader was told that nothing changed. The statement shown was a lie about
+the row. The change a form holds is built by a function of its own now, and it is not built
+at all until the form holds the row: the flag that said so was declared and never read. Four
+tests hold it, one of them the case that was wrong.
+
+**A published key that did not say what it was for.** The token login against a real
+PostgreSQL 18 had never run in the checks, and when it did, the server refused the token.
+Its own validator reads the `use` of a published key and refuses a key without it, and the
+issuer stood in for Dex published a key that did not say it signs. The key says it signs
+now, and the checks print the server's log, so that a refusal by the validator is readable
+where it happens.
 
 ## The validation of 3.0.0
 
