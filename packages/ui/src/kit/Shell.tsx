@@ -54,6 +54,8 @@ export function Shell(props: {
   onSignOut(): void
   /** Asked for when a reader wants to share a layout, or to take it back. */
   onShareLayout?(id: string): void
+  /** Asked for when a reader wants a saved layout taken away. */
+  onRemoveLayout?(id: string): void
 }) {
   const { identity } = useSession()
   return (
@@ -98,6 +100,7 @@ export function Shell(props: {
                     <span className="kit-pane__scope">{layout.scope}</span>
                   </a>
                   <Button onClick={() => props.onShareLayout?.(layout.id)}>Share</Button>
+                  <Button onClick={() => props.onRemoveLayout?.(layout.id)}>Remove</Button>
                 </div>
               ))}
             </div>

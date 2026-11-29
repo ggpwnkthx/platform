@@ -3,6 +3,14 @@ export * from './catalog/types.ts'
 export * from './catalog/labels.ts'
 export * from './catalog/relations.ts'
 export { identity, catalog } from './catalog/query.ts'
+export {
+  extensions,
+  sessions,
+  tableStats,
+  type ExtensionInfo,
+  type SessionInfo,
+  type TableStatsInfo,
+} from './catalog/database.ts'
 export * from './db.ts'
 export * from './metadata.ts'
 export * from './rows.ts'

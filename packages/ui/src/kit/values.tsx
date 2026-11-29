@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import type { ReactNode } from 'react'
 import { textOf } from '../columns/values.ts'
 import { Mono } from './marks.tsx'
 
@@ -31,6 +32,10 @@ export function Choice({ value }: { value: unknown }) {
 }
 export const Document = ({ value }: { value: unknown }) => (
   <pre className="kit-document">{JSON.stringify(value, null, 2)}</pre>
+)
+/** A block of text as it is written: a statement, a plan, a script. */
+export const Block = ({ children }: { children: ReactNode }) => (
+  <pre className="kit-document">{children}</pre>
 )
 export const Paragraph = ({ value }: { value: unknown }) => (
   <span className="kit-paragraph">{textOf(value)}</span>

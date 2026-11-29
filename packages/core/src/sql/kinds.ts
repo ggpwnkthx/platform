@@ -116,7 +116,6 @@ export const grantKinds = {
   TYPE: 'type',
   DOMAIN: 'domain',
 } as const satisfies Record<string, KindName>
-export type GrantKind = keyof typeof grantKinds
 
 /** A new name for the thing. */
 export const renameOf = (ref: Ref, to: string, what = ref.kind) => {

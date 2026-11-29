@@ -8,7 +8,7 @@ import {
   useParams,
 } from '@tanstack/react-router'
 import { type LayoutRow, presentationOf } from '@platform/core'
-import { Rows3 } from 'lucide-react'
+import { Rows3, SquareCode, History, HardDrive } from 'lucide-react'
 import { useState } from 'react'
 import * as v from 'valibot'
 import { Shell } from './kit/Shell.tsx'
@@ -18,7 +18,11 @@ import { useLayouts, scopeOf } from './data/layouts.ts'
 import { Rows } from './surfaces/Rows.tsx'
 import { Row } from './surfaces/Row.tsx'
 import { ShareLayout } from './surfaces/ShareLayout.tsx'
+import { RemoveLayout } from './surfaces/RemoveLayout.tsx'
 import { SignIn } from './surfaces/SignIn.tsx'
+import { Sql } from './surfaces/Sql.tsx'
+import { Activity } from './surfaces/Activity.tsx'
+import { Database } from './surfaces/Database.tsx'
 import { session, signOut, useSigned } from './session/session.ts'
 
 /**
@@ -64,6 +68,9 @@ const routes = top.addChildren([
   createRoute({ ...at('/roles'), component: Roles }),
   createRoute({ ...at('/roles/$role'), component: Roles }),
   createRoute({ ...at('/schemas/$schema/$table'), component: Model }),
+  createRoute({ ...at('/sql'), component: Sql }),
+  createRoute({ ...at('/activity/$schema'), component: Activity }),
+  createRoute({ ...at('/database'), component: Database }),
 ])
 /**
  * The address after the # is the whole address here. The stock hash history reads the
@@ -85,6 +92,7 @@ function Frame() {
   }
   const layouts = useLayouts(resource ?? '')
   const [sharing, setSharing] = useState<LayoutRow | null>(null)
+  const [removing, setRemoving] = useState<LayoutRow | null>(null)
   if (!signed) return <SignIn />
   const { catalog, presentations } = signed
   // One schema at a time: the schema in the address is the one in view.
@@ -96,7 +104,12 @@ function Frame() {
   const tables = catalog.tables.filter((table) => table.schema === schema?.name)
   return (
     <Shell
-      modules={[{ label: 'Data', to: '/$resource', icon: <Rows3 size={20} /> }]}
+      modules={[
+        { label: 'Data', to: '/$resource', icon: <Rows3 size={20} /> },
+        { label: 'SQL', to: '/sql', icon: <SquareCode size={20} /> },
+        { label: 'Activity', to: `/activity/${schema?.name ?? ''}`, icon: <History size={20} /> },
+        { label: 'Database', to: '/database', icon: <HardDrive size={20} /> },
+      ]}
       pane={tables.map((table) => {
         const said = presentationOf(presentations, table.schema, table.name)
         const place = `${table.schema}.${table.name}`
@@ -120,9 +133,14 @@ function Frame() {
         const found = (layouts.data ?? []).find((one) => one.id === id)
         if (found) setSharing(found)
       }}
+      onRemoveLayout={(id) => {
+        const found = (layouts.data ?? []).find((one) => one.id === id)
+        if (found) setRemoving(found)
+      }}
     >
       <Outlet />
       {sharing ? <ShareLayout layout={sharing} onClose={() => setSharing(null)} /> : null}
+      {removing ? <RemoveLayout layout={removing} onClose={() => setRemoving(null)} /> : null}
     </Shell>
   )
 }

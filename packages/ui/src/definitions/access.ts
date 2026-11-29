@@ -2,6 +2,7 @@ import {
   type Db,
   type GrantChange,
   type GrantInfo,
+  dropPolicyStatement,
   grantChangeStatements,
   grantStatement,
   policyStatement,
@@ -171,4 +172,6 @@ export const policies: Kind<PolicyRow> = {
       check: String(form.check ?? ''),
     }),
   ],
+  // The policy goes; the rows it held stay, and the table's other rules hold them.
+  remove: (row, where) => [dropPolicyStatement(where.schema, where.table ?? '', row.name)],
 }
