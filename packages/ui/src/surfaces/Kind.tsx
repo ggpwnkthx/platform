@@ -22,11 +22,11 @@ const said = (value: unknown) =>
  * kind is drawn this way, so a column and a role are the same page with other words.
  */
 export function KindTable<Row>(props: { kind: Kind<Row>; where: Where; title: string }) {
-  const { db, catalog, presentations } = useSession()
+  const { db, catalog, presentations, identity } = useSession()
   const { kind, where } = props
   const rows = useQuery({
     queryKey: ['kind', session.age(), kind.name, JSON.stringify(where)],
-    queryFn: () => kind.read(db, where, { catalog, presentations }),
+    queryFn: () => kind.read(db, where, { catalog, presentations, identity }),
   })
   const [change, setChange] = useState<{ row?: Row } | null>(null)
   const grid = kind.columns.map((column) => ({
@@ -55,7 +55,7 @@ export function KindTable<Row>(props: { kind: Kind<Row>; where: Where; title: st
         onOpen={(row) => setChange({ row })}
       />
       <Actions>
-        {kind.create && kind.may?.(where, { catalog, presentations }) !== false ? (
+        {kind.create && kind.may?.(where, { catalog, presentations, identity }) !== false ? (
           <Button kind="primary" onClick={() => setChange({})}>
             Add a {kind.noun}
           </Button>

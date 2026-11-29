@@ -31,8 +31,10 @@ A reader reaches a row of a table when all three allow it:
   guard refuses an ordinary owner turning it off, by any wording.
 - **A role's page** lists its members, and the default grants it holds: what each new
   table, sequence, function or type made by that role starts with
-  (`ALTER DEFAULT PRIVILEGES FOR ROLE … IN SCHEMA …`), so it need not be granted one by
-  one.
+  (`ALTER DEFAULT PRIVILEGES FOR ROLE …`), so it need not be granted one by one. The grants
+  are given and taken away there.
+- **The grants on the objects that are not tables** — USAGE on a sequence or a type,
+  EXECUTE on a routine — are on a schema's page, and are given and taken away there.
 - **The roles themselves** are on their own page: they are made, their attributes are
   changed, and they are taken away.
 

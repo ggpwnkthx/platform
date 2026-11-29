@@ -1,6 +1,7 @@
 import {
   type Catalog,
   type Db,
+  type Identity,
   type Where,
   dropOf,
   dropTableStatement,
@@ -17,6 +18,8 @@ import type { Field } from './fields.ts'
 export interface Ctx {
   catalog: Catalog
   presentations: Parameters<typeof resolveColumns>[4]
+  /** Who the reader is, and what PostgreSQL says they may do. */
+  identity: Identity
 }
 
 export interface Kind<Row = Record<string, unknown>> {

@@ -66,7 +66,7 @@ export const areas: Area[] = [
     only: /^(packages\/[^/]+\/test\/|e2e\/)/,
     // The proof of the ninth slice: the whole suite as the three people, the groups, the
     // SQL page, the database, the activity and the CSV. Evidence is the point of it.
-    ceiling: 4500,
+    ceiling: 4600,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.

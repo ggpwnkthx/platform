@@ -1,4 +1,9 @@
-import type { Db, Where } from '@platform/core'
+import {
+  type Db,
+  defaultPrivilegeStatement,
+  objectGrantStatement,
+  type Where,
+} from '@platform/core'
 import type { Kind } from './kinds.ts'
 
 /**
@@ -34,13 +39,71 @@ export const defaultGrants: Kind<DefaultGrantRow> = {
       }))
   },
   key: (row) => `${row.for_role}.${row.objects}.${row.grantee}.${row.privilege}`,
+  // Only a member of the role may say what its new objects start with.
+  may: (where, ctx) =>
+    ctx.identity.admits.includes(where.name ?? '') || ctx.identity.username === where.name,
   columns: [
     { source: 'for_role', label: 'Role' },
     { source: 'objects', label: 'Objects' },
     { source: 'grantee', label: 'Grantee' },
     { source: 'privilege', label: 'Privilege' },
   ],
-  fields: [],
+  fields: [
+    {
+      name: 'objects',
+      label: 'Objects',
+      kind: 'choice',
+      choices: ['TABLES', 'SEQUENCES', 'FUNCTIONS', 'TYPES'],
+    },
+    { name: 'privilege', label: 'Privilege', kind: 'text' },
+    { name: 'grantee', label: 'Grantee', kind: 'text' },
+  ],
+  defaults: (_where, row) => ({
+    objects: row?.objects ?? 'TABLES',
+    privilege: row?.privilege ?? 'SELECT',
+    grantee: row?.grantee ?? '',
+  }),
+  create: (form, where) => [
+    defaultPrivilegeStatement({
+      forRole: where.name ?? '',
+      schema: where.schema || null,
+      objects: String(form.objects ?? 'TABLES') as 'TABLES',
+      privileges: [String(form.privilege ?? 'SELECT')],
+      grantee: String(form.grantee ?? ''),
+    }),
+  ],
+  // The difference: what was held is taken away, and what is asked is given.
+  update: (form, where, row) => [
+    defaultPrivilegeStatement(
+      {
+        forRole: row.for_role,
+        schema: where.schema || null,
+        objects: row.objects as 'TABLES',
+        privileges: [row.privilege],
+        grantee: row.grantee,
+      },
+      true
+    ),
+    defaultPrivilegeStatement({
+      forRole: row.for_role,
+      schema: where.schema || null,
+      objects: String(form.objects ?? row.objects) as 'TABLES',
+      privileges: [String(form.privilege ?? row.privilege)],
+      grantee: String(form.grantee ?? row.grantee),
+    }),
+  ],
+  remove: (row, where) => [
+    defaultPrivilegeStatement(
+      {
+        forRole: row.for_role,
+        schema: where.schema || null,
+        objects: row.objects as 'TABLES',
+        privileges: [row.privilege],
+        grantee: row.grantee,
+      },
+      true
+    ),
+  ],
 }
 
 /** A grant on a thing that is not a table. */
@@ -70,11 +133,67 @@ export const objectGrants: Kind<ObjectGrantRow> = {
       }))
   },
   key: (row) => `${row.objects}.${row.name}.${row.grantee}.${row.privilege}`,
+  // Only the owner of the schema may grant on the objects it holds.
+  may: (where, ctx) =>
+    !!ctx.catalog.schemas.find((schema) => schema.name === where.schema)?.can_alter,
   columns: [
     { source: 'name', label: 'Object' },
     { source: 'objects', label: 'Kind' },
     { source: 'grantee', label: 'Grantee' },
     { source: 'privilege', label: 'Privilege' },
   ],
-  fields: [],
+  fields: [
+    {
+      name: 'objects',
+      label: 'Kind',
+      kind: 'choice',
+      choices: ['SEQUENCE', 'FUNCTION', 'PROCEDURE', 'TYPE', 'DOMAIN'],
+    },
+    { name: 'name', label: 'Object', kind: 'text' },
+    { name: 'privilege', label: 'Privilege', kind: 'text' },
+    { name: 'grantee', label: 'Grantee', kind: 'text' },
+  ],
+  defaults: (_where, row) => ({
+    objects: row?.objects ?? 'SEQUENCE',
+    name: row?.name ?? '',
+    privilege: row?.privilege ?? 'USAGE',
+    grantee: row?.grantee ?? '',
+  }),
+  create: (form) => [
+    objectGrantStatement({
+      objects: String(form.objects ?? 'SEQUENCE') as 'SEQUENCE',
+      name: String(form.name ?? ''),
+      privileges: [String(form.privilege ?? 'USAGE')],
+      grantee: String(form.grantee ?? ''),
+    }),
+  ],
+  // The difference: what was held is taken away, and what is asked is given.
+  update: (form, _where, row) => [
+    objectGrantStatement(
+      {
+        objects: row.objects as 'SEQUENCE',
+        name: row.name,
+        privileges: [row.privilege],
+        grantee: row.grantee,
+      },
+      true
+    ),
+    objectGrantStatement({
+      objects: String(form.objects ?? row.objects) as 'SEQUENCE',
+      name: String(form.name ?? row.name),
+      privileges: [String(form.privilege ?? row.privilege)],
+      grantee: String(form.grantee ?? row.grantee),
+    }),
+  ],
+  remove: (row) => [
+    objectGrantStatement(
+      {
+        objects: row.objects as 'SEQUENCE',
+        name: row.name,
+        privileges: [row.privilege],
+        grantee: row.grantee,
+      },
+      true
+    ),
+  ],
 }

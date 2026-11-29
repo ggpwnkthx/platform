@@ -45,3 +45,35 @@ test('the grants that are not on a table are held as PostgreSQL holds them', asy
   await app.getByText('Object grants', { exact: true }).first().click()
   await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
 })
+
+test('a default grant is given, and the statement is shown before it runs', async ({ app }) => {
+  await go(app, '/roles/newsroom_reader')
+  await signInAs(app, 'admin@example.com')
+  await app.getByText('Default grants', { exact: true }).first().click()
+  await app.getByRole('button', { name: 'Add a default grant' }).click()
+  const drawer = app.getByRole('dialog')
+  await drawer.getByLabel('Objects').selectOption('SEQUENCES')
+  await drawer.getByLabel('Privilege').fill('USAGE')
+  await drawer.getByLabel('Grantee').fill('newsroom_writer')
+  // The statement is ALTER DEFAULT PRIVILEGES, as PostgreSQL writes it.
+  await expect.poll(() => statement(app)).toContain('ALTER DEFAULT PRIVILEGES')
+  await expect.poll(() => statement(app)).toContain('FOR ROLE "newsroom_reader"')
+  await expect.poll(() => statement(app)).toContain('ON SEQUENCES')
+})
+
+test('a grant on an object is given, and the statement is shown before it runs', async ({
+  app,
+}) => {
+  await go(app, '/schemas/newsroom')
+  await signInAs(app, 'admin@example.com')
+  await app.getByText('Object grants', { exact: true }).first().click()
+  await app.getByRole('button', { name: 'Add a grant' }).click()
+  const drawer = app.getByRole('dialog')
+  await drawer.getByLabel('Kind').selectOption('SEQUENCE')
+  await drawer.getByLabel('Object').fill('newsroom.desk_issue')
+  await drawer.getByLabel('Privilege').fill('USAGE')
+  await drawer.getByLabel('Grantee').fill('newsroom_reader')
+  // The statement is a GRANT on the object, with its schema and name quoted.
+  await expect.poll(() => statement(app)).toContain('GRANT USAGE ON SEQUENCE')
+  await expect.poll(() => statement(app)).toContain('"newsroom"."desk_issue"')
+})
