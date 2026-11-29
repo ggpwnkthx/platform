@@ -18,25 +18,43 @@ counted apart).
 
 |                                      | Today (3.0.0) |    The plan said | What it came to | Against the plan |
 | ------------------------------------ | ------------: | ---------------: | --------------: | ---------------: |
-| Interface                            |         7,906 |      about 8,050 |          10,021 |             +25% |
+| Interface                            |         7,906 |      about 8,050 |           9,989 |             +24% |
 | Core                                 |         3,053 |      about 2,975 |           3,972 |             +34% |
 | Deployment CLI                       |           483 |              483 |             483 |                — |
 | Relay                                |           278 |        about 265 |             278 |              +5% |
-| Site build, example, scripts         |           322 |        about 450 |             444 |              −1% |
-| **Own source**                       |    **12,042** | **about 12,250** |      **15,198** |         **+24%** |
+| Site build, example, scripts         |           322 |        about 450 |             443 |              −2% |
+| **Own source**                       |    **12,042** | **about 12,250** |      **15,165** |         **+24%** |
 | CSS, which `lines.ts` does not count |             0 |      about 1,250 |           1,185 |              −5% |
-| **Own source with CSS**              |    **12,042** | **about 13,500** |      **16,383** |         **+21%** |
-| Tests                                |         3,241 |      about 4,350 |           6,219 |             +43% |
+| **Own source with CSS**              |    **12,042** | **about 13,500** |      **16,350** |         **+21%** |
+| Tests                                |         3,241 |      about 4,350 |           6,229 |             +43% |
 | SQL                                  |         2,136 |      about 2,300 |           2,358 |              +3% |
 
 Stated plainly: **the remake is larger than the plan said, and larger than today.** It came to
-16,383 lines of own source with its CSS, which is 21% above the plan's estimate and 36% above
+16,350 lines of own source with its CSS, which is 21% above the plan's estimate and 36% above
 the 12,042 of the interface it replaced. It is outside the plan's own uncertainty (11,500 to
 15,500 for the same measure). The core is the largest miss: the plan expected the kinds to be
 paid back as data, and the kinds of the model, the access and the row's links cost more than
 the plan's estimate of them. The last two slices — the guard, the chosen rows, the column's
 own menu and the links of a row in the grid — cost about 1,100 lines of the interface and
 about 300 of the tests, which the plan had priced at about 240 and about 60.
+
+### The one decision the plan left open, and what it cost
+
+Decision 9 was the component kit: the research for it was stopped, so the plan carried no
+evidence behind it and priced the controls at about 500 lines, with one spike guessing 600 to
+1,000 and another at about 400. It is the one figure in the plan that no measurement supported.
+
+The kit came to **2,300 lines of TypeScript and 955 lines of CSS** (`packages/ui/src/kit`),
+against a guess of 500 to 1,000 for the controls alone: the top of the guess, twice over, and
+the kit carries the frame, the grid, the form controls, the change surface, the marks and the
+dialogs besides the controls. The tokens beside it are 127 lines of generator and 230 of CSS,
+which the plan had right to the line.
+
+This is the largest single reason the remake came to 16,350 lines against an estimate of
+13,500, and it is the cost of a decision taken without evidence, which is what the plan said it
+would be. The kit is one directory behind a lint rule, and every page of the interface is
+made of it, so it is also the part of the remake that every later slice would have had to
+pay for twice if it were ever replaced.
 
 What the remake buys is not lines, and the plan said so: one mechanism instead of two, a page
 that cannot be drawn by hand, a stricter Content-Security-Policy, a kind of object that costs
@@ -78,9 +96,11 @@ is shown before it runs like any other change.
 
 - A token login against PostgreSQL 18, Dex itself, `deploy local up` and a Kubernetes rollout:
   no container engine was running. The same is true of 3.0.0, and `docs/validation.md` says so.
-- **Firefox's renderer crashes while axe reads the row of a table.** The row is read by axe in
-  Chromium, and every other surface is read in both browsers. The one check is excluded from
-  the Firefox projects and is marked `@row`.
+- **The crash in Firefox is fixed, and the row of a table is read by axe in both browsers.**
+  It was a crash of the browser, not of the page: Firefox's renderer died while axe computed
+  the name of a chooser, whose name was `aria-labelledby` over its own descendant. A name
+  computed from a control's own descendant is a recursion. The chooser says its name in one
+  string now, the same name as before, and the check is made in both browsers.
 - The reference's own screens at 900px and 390px were captured for the comparison, but the
   three products are not responsive there: Directus keeps its panel over the page, and
   NocoDB has no model or permissions screen at 390px at all.

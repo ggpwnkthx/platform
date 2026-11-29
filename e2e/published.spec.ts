@@ -56,9 +56,9 @@ test('the published site is served with the strict policy', async ({ request }) 
 })
 
 /**
- * The row of a table, read by axe. The tag is `@row`: Firefox's renderer crashes while axe
- * computes the names of the row's own buttons, so this one check is made in Chromium, and
- * the reason is written down in docs/validation.md.
+ * The row of a table, read by axe. The tag is `@row`: this page is the one whose a name was
+ * computed from a control's own descendant, which crashed Firefox's renderer. The chooser
+ * says its name in one string now, and the check is made in both browsers.
  */
 test('a row is accessible, and the change under it is too @row', async ({ app }) => {
   await go(app, '/newsroom.articles')

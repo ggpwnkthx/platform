@@ -64,9 +64,6 @@ export default defineConfig({
       // table can be read there in both browsers.
       name: 'firefox-published',
       testMatch: 'published.spec.ts',
-      // The row of a table is not read by axe in Firefox: its renderer crashes while the
-      // names of the row's buttons are computed. The reason is in docs/validation.md.
-      grepInvert: /@row/,
       use: {
         baseURL: 'http://localhost:5180',
         browserName: 'firefox',

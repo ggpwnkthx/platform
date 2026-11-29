@@ -14,8 +14,8 @@ database was accessed, and no container engine was running.
 | The page's connection and the relay          | An OAUTHBEARER login, statements both ways, one statement per query, the origin, the first packet, the session caps                                                                                                                                                                                  |
 | The operator's SQL files                     | The migration, the example's schema and records, the CRM model, `harden`, `guard`, `restore`, `doctor`                                                                                                                                                                                               |
 | The interface's own rules                    | No element drawn outside the kit, no rule silenced, no colour or size outside the tokens, nothing kept outside memory                                                                                                                                                                                |
-| The interface in Chromium (`test:e2e`)       | 113 scenarios passed, under the site's own Content-Security-Policy, with no error reported by the page                                                                                                                                                                                               |
-| The same in Firefox                          | 16 scenarios passed: every surface read by axe, the policy checked, and the published site signed in through the issuer                                                                                                                                                                              |
+| The interface in Chromium (`test:e2e`)       | 114 scenarios passed, under the site's own Content-Security-Policy, with no error reported by the page                                                                                                                                                                                               |
+| The same in Firefox                          | 17 scenarios passed: every surface read by axe, the policy checked, and the published site signed in through the issuer                                                                                                                                                                              |
 | The census, as a test                        | 47 pages read by the same script that measured 3.0.0's interface: every colour, font, background, radius and padding off a token: none; the rows of every table 40px; the fields of every form 16px apart                                                                                            |
 | The accessibility of every surface           | axe over the sign-in, the rows, a row, the model of a schema and of a table, the roles, the SQL page, the activity and the database: no violation                                                                                                                                                    |
 | The policy, as the headers and as the events | The published site is served with `script-src 'self'`, `style-src 'self'`, no `'unsafe-inline'`, no `'unsafe-eval'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`; the dev mode adds only `'wasm-unsafe-eval'`; no page raised a `securitypolicyviolation` |
@@ -53,11 +53,20 @@ Not verified here:
 - **psql's own sign-in through Dex**, and every command of docs/operations.md that needs a
   PostgreSQL 18 server: they were written from PostgreSQL's documentation and the previous
   release's validated commands, not run.
-- **The row of a table read by axe in Firefox.** Firefox's renderer crashes while the names
-  of the row's buttons are computed, and the crash is in the browser, not in the page: the
-  same page is read by axe in Chromium, with no violation, and it is stable in Firefox without
-  axe. That one check is excluded from the Firefox projects and is marked `@row`; every other
-  surface is read in both browsers.
+
+### The crash in Firefox, and what it was
+
+The row of a table was read by axe in Chromium only: in Firefox, the renderer died while axe
+computed the name of a button. The button was a chooser, and its name was `aria-labelledby`
+over two elements, one of which was inside the button itself: a name computed from a
+control's own descendant is a recursion, and Firefox 159 did not survive it. The page was not
+at fault — the same page is read by axe in Chromium with no violation, and it is stable in
+Firefox without axe — but a check that cannot be made in one browser is half a check.
+
+The chooser says its name in one string now (`aria-label`, the label and the value it holds,
+which is the name it had before), and the row of a table is read by axe in both browsers. The
+check is no longer excluded from the Firefox projects; it is marked `@row` and it runs in
+Chromium and in Firefox alike.
 
 ## The validation of 3.0.0
 

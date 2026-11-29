@@ -46,13 +46,15 @@ export interface Area {
  */
 export const areas: Area[] = [
   // The interface holds the kit, the surfaces and the data behind them. The thirteenth
-  // slice gave the column its own menu, and the row its links in the grid.
-  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 10021 },
+  // slice gave the column its own menu, and the row its links in the grid. The ceiling is
+  // the count the remake ends at: the kit is 2,300 of these lines, and it is the part a
+  // later slice pays for twice if the kit is ever replaced.
+  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 9989 },
   // Core holds the table of kinds now, and the table is paid back when the kinds become
   // data: the ceiling comes down again when they do. A row made as it is linked is what
   // the ninth slice added to it. The model of a table — its columns, its constraints, its
   // links, its metadata, its row security — is what the tenth slice added.
-  { name: 'core', dir: 'packages/core/src', pattern: SOURCE, ceiling: 3990 },
+  { name: 'core', dir: 'packages/core/src', pattern: SOURCE, ceiling: 3972 },
   { name: 'deployment CLI', dir: 'packages/cli/src', pattern: SOURCE, ceiling: 483 },
   { name: 'relay', dir: 'packages/relay/src', pattern: SOURCE, ceiling: 278 },
   {
@@ -60,9 +62,9 @@ export const areas: Area[] = [
     dir: '.',
     pattern: SOURCE,
     only: /^(packages\/ui\/vite\.ts|examples\/.*\.tsx?|scripts\/.*\.ts|playwright\.config\.ts)$/,
-    ceiling: 450,
+    ceiling: 443,
   },
-  { name: 'CSS', dir: '.', pattern: STYLE, ceiling: 1250 },
+  { name: 'CSS', dir: '.', pattern: STYLE, ceiling: 1185 },
   {
     name: 'tests',
     dir: '.',
@@ -81,7 +83,7 @@ export const areas: Area[] = [
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.
-  { name: 'SQL', dir: '.', pattern: /\.sql$/, ceiling: 2400 },
+  { name: 'SQL', dir: '.', pattern: /\.sql$/, ceiling: 2358 },
 ]
 
 /** The areas that are the platform's own source, and are counted as one total. */

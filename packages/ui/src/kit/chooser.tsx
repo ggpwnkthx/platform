@@ -60,8 +60,11 @@ export function Chooser(
         ref={anchor}
         className="kit-input kit-chooser"
         aria-haspopup="listbox"
-        aria-labelledby={props.bare ? undefined : `${id}-label ${id}-value`}
-        aria-label={props.bare ? props.label : undefined}
+        // The name of the button is its label and what it holds, said in one string. It is not
+        // `aria-labelledby` over the label and the value: the value is inside the button, and
+        // a name computed from a control's own descendant is a recursion Firefox's renderer
+        // does not survive (the row of a table, read by axe in Firefox, crashed the page).
+        aria-label={props.bare ? props.label : `${props.label} ${said}`.trim()}
         aria-expanded={open}
         disabled={props.locked}
         onClick={() => (open ? closeIt() : openIt())}
