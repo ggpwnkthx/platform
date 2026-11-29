@@ -40,7 +40,8 @@ The working state of a list is said in the address, and is never saved by itself
 | How they are sorted           | the arrangement's own `sort`, or `sort=-created_at` beside it     |
 | Which page of them is shown   | `page=2`                                                          |
 | Which view they are shown in  | `kind=grid`, `gallery`, `kanban` or `form`                        |
-| What the reader arranged      | `view={"columns":[…],"sort":[…],"filter":{…},"groupBy":"status"}` |
+| What the reader arranged      | `view={"columns":[…],"sort":[…],"filter":{…],"groupBy":"status"}` |
+| What the reader looks for     | `search=budget`                                                   |
 | The group that is open        | `group={"key":"published","page":1}`                              |
 | The row opened in place       | `expanded=<id>`                                                   |
 
@@ -81,6 +82,23 @@ rules refuse an element drawn anywhere else, and a test refuses the rule being s
 
 A column the reader may read and not write carries a lock, in the grid and in the row's
 form; a column they may write and not read is an empty cell that takes a value.
+
+## The list's own controls
+
+Under the header of the page is a row of the list's own controls: what the reader is
+looking for, which columns are in view, what the rows are filtered by, how they are
+sorted, and what they are grouped by. Each of them is said in the address, with the rest
+of the arrangement.
+
+- **The search** is across the columns the reader may read, and across the names of the
+  rows a relation reaches. It is said in the address, but not on every keystroke: the rows
+  are read again when the reader stops.
+- **The filter** is a condition of a column, an operator and a value. A condition is a
+  pill of its own, and may be taken away. The operators are the column's own.
+- **The sort** is a column and a direction; the count of it is said beside the menu.
+- **The group** is a column, and the groups of it are counted by PostgreSQL under the
+  reader's own rights and the reader's own filter. A group that is open reads its own
+  pages, in its own page of the address, while the other groups stay visible.
 
 ## Kinds
 
