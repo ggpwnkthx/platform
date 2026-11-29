@@ -1,4 +1,4 @@
-import { type Catalog, type Db, type Identity, type Where } from '@platform/core'
+import type { Catalog, Db, Identity, Where } from '@platform/core'
 import type { resolveColumns } from '../columns/resolve.ts'
 import type { Field } from './fields.tsx'
 

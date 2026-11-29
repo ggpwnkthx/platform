@@ -1,4 +1,5 @@
-import { Check, Input, Select, Text } from '../kit/controls.tsx'
+import { Input, Select, Text } from '../kit/controls.tsx'
+import { Check } from '../kit/check.tsx'
 import { Chooser } from '../kit/chooser.tsx'
 import { File } from '../kit/File.tsx'
 

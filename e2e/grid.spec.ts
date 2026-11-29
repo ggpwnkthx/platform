@@ -19,7 +19,7 @@ test('a cell is edited, and the change is staged, not written', async ({ app }) 
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
-  const cell = rows(app).first().getByRole('gridcell').nth(1)
+  const cell = await cellOf(app, 'Headline')
   await cell.dblclick()
   const editor = app.locator('.kit-cell-editor')
   await expect(editor).toBeVisible({ timeout: 10_000 })
@@ -30,7 +30,7 @@ test('a cell is edited, and the change is staged, not written', async ({ app }) 
   await expect.poll(() => statement(app)).toContain('$1')
   await expect.poll(() => values(app)).toContain('Edited in the grid')
   // Nothing has run: the change is held, and the button that runs it is there.
-  await expect(rows(app).first().getByRole('gridcell').nth(1)).toContainText('Edited in the grid')
+  await expect(await cellOf(app, 'Headline')).toContainText('Edited in the grid')
   await expect(app.getByRole('button', { name: 'Run' })).toBeVisible()
 })
 
@@ -38,7 +38,7 @@ test('the staged change is written when it is run', async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
-  const cell = rows(app).first().getByRole('gridcell').nth(1)
+  const cell = await cellOf(app, 'Headline')
   await cell.dblclick()
   const editor = app.locator('.kit-cell-editor')
   await expect(editor).toBeVisible({ timeout: 10_000 })
@@ -47,7 +47,7 @@ test('the staged change is written when it is run', async ({ app }) => {
   await expect.poll(() => statement(app)).toContain('UPDATE')
   await app.getByRole('button', { name: 'Run' }).click()
   await expect
-    .poll(async () => (await rows(app).first().getByRole('gridcell').nth(1).textContent()) ?? '', {
+    .poll(async () => (await cellOf(app, 'Headline')).textContent() ?? '', {
       timeout: 20_000,
     })
     .toContain('Written by the grid')

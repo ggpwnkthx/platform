@@ -25,7 +25,10 @@ export const elements = () => {
     }
     return true
   }
+  // The rendered words, not the text of the node: the census reads what a reader may see,
+  // and a word that is not drawn is not drawn. textContent would count it all the same.
   const words = (el: Element) =>
+    // biome-ignore lint/performance/useDomNodeTextContent: the rendered text is the one asked for
     ((el as HTMLElement).innerText ?? el.textContent ?? '').trim().replace(/\s+/g, ' ')
   const ownWords = (el: Element) =>
     [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim())

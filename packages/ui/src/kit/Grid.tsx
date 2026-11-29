@@ -12,6 +12,12 @@ import type { ReactNode } from 'react'
 import 'react-data-grid/lib/styles.css'
 import { Editor } from './Editor.tsx'
 import { Locked } from './icons.tsx'
+import { GroupHead } from './GroupHead.tsx'
+import { pickerColumn } from './Picker.tsx'
+import type { Group, Slot } from './slot.ts'
+
+export type { Group, Slot } from './slot.ts'
+import { Gutter } from './Gutter.tsx'
 import { Head } from './Head.tsx'
 
 /**
@@ -38,18 +44,6 @@ export interface Column<Row> {
   menu?: { said: string; onClick(): void }[]
 }
 
-/**
- * A group of rows: the value of the grouped column, and how many rows hold it. The count
- * is of the whole group, as PostgreSQL counted it, and never of a page of it.
- */
-export interface Group {
-  key: string
-  count: number
-}
-
-/** A row of the grid: a row of the table, or the head of a group of them. */
-type Slot<Row> = { row: Row; at: number } | { group: Group; at: number }
-
 export function Grid<Row>(props: {
   columns: Column<Row>[]
   rows: Row[]
@@ -75,6 +69,9 @@ export function Grid<Row>(props: {
    * frozen, and the button in it opens the row.
    */
   gutter?: boolean
+  /** The rows that are chosen, and how the choice is changed. */
+  selected?: ReadonlySet<string>
+  onSelect?(ids: ReadonlySet<string>): void
   rowHeight?: number
 }) {
   const groups = props.groups ?? []
@@ -88,6 +85,17 @@ export function Grid<Row>(props: {
     for (const row of props.rows) slots.push({ row, at: ++at })
   }
   if (!groups.length) for (const row of props.rows) slots.push({ row, at: ++at })
+  // The picker: the column that chooses rows, at the left of the grid.
+  const picker = pickerColumn<Row>({
+    rows: slots,
+    keyOf: props.getKey,
+    selected: props.selected,
+    onSelect: props.onSelect,
+  })
+  // The first column that holds a row's own: the head of a group is drawn there. The
+  // gutter and the picker are not a row's own: they hold its number and its choice.
+  const first = (props.gutter ? 1 : 0) + (props.onSelect ? 1 : 0)
+  // The gutter: the row's number, at the left of the grid.
   const gutter: GridColumn<Slot<Row>> = {
     key: '#',
     name: '#',
@@ -96,15 +104,7 @@ export function Grid<Row>(props: {
     resizable: false,
     renderCell: ({ row, rowIdx }) =>
       'group' in row ? null : (
-        <button
-          type="button"
-          className="kit-gutter"
-          aria-label={`Open the row ${slots[rowIdx]?.at ?? 0}`}
-          tabIndex={-1}
-          onClick={() => props.onOpen?.(row.row)}
-        >
-          {slots[rowIdx]?.at ?? 0}
-        </button>
+        <Gutter at={slots[rowIdx]?.at ?? 0} onOpen={() => props.onOpen?.(row.row)} />
       ),
   }
   const columns: GridColumn<Slot<Row>>[] = props.columns.map((column, index) => ({
@@ -119,7 +119,7 @@ export function Grid<Row>(props: {
     editorOptions: { closeOnExternalRowChange: false },
     // The head of a group says what it is, and holds the width of the row beneath it.
     colSpan: (args: ColSpanArgs<Slot<Row>, unknown>) =>
-      index === 0 && args.type === 'ROW' && 'group' in args.row ? props.columns.length : undefined,
+      index === first && args.type === 'ROW' && 'group' in args.row ? props.columns.length : undefined,
     renderCell: ({ row }) => {
       if (!('group' in row))
         return (
@@ -128,17 +128,14 @@ export function Grid<Row>(props: {
             {column.locked ? <Locked /> : null}
           </>
         )
-      if (index !== 0) return null
+      if (index !== first) return null
       return (
-        <button
-          type="button"
-          className="kit-grouphead"
-          aria-expanded={row.group.key === props.openGroup}
-          onClick={() => props.onGroup?.(row.group)}
-        >
-          <span className="kit-grouphead__name">{row.group.key}</span>
-          <span className="kit-group__count">{row.group.count}</span>
-        </button>
+        <GroupHead
+          name={row.group.key}
+          count={row.group.count}
+          open={row.group.key === props.openGroup}
+          onOpen={() => props.onGroup?.(row.group)}
+        />
       )
     },
     renderHeaderCell: column.menu?.length ? () => <Head column={column} /> : undefined,
@@ -155,7 +152,11 @@ export function Grid<Row>(props: {
       : undefined,
   }))
   const shared = {
-    columns: props.gutter ? [gutter, ...columns] : columns,
+    columns: [
+      ...(props.gutter ? [gutter] : []),
+      ...(props.onSelect ? [picker] : []),
+      ...columns,
+    ],
     rows: slots,
     getRowKey: (row: Slot<Row>) =>
       'group' in row ? `group:${row.group.key}` : props.getKey(row.row),
@@ -175,7 +176,7 @@ export function Grid<Row>(props: {
       // The head of a group opens the group, and nothing else.
       if ('group' in args.row) return
       // A cell that cannot be edited opens the row in place; one that can is edited.
-      if (args.column.key === '#' || args.column.editable) return
+      if (args.column.key === '#' || args.column.key === '#pick' || args.column.editable) return
       props.onExpand?.(args.row.row)
     },
     onRowsChange: (rows: Slot<Row>[], data: RowsChangeData<Slot<Row>>) => {

@@ -198,6 +198,7 @@ pane item, a tab, a gallery card's name, a check's own choice, a text area and t
 group are their text's own heights rather than a token's. The census reads a height as a
 number and asks whether it is a token's; a height that is a text's height is not.
 
-The pages of the remake were also captured at 1440, 900 and 390 (`.spikes/remake/shots`).
+The pages of the remake were also captured at 1440, 900 and 390 (`.spikes/remake/shots`, kept
+beside the repository and not part of it).
 None of them scrolls sideways, and none reported an error. Below the design's narrow width the
 navigation pane is behind the menu button of the module bar, as it was in 3.0.0.

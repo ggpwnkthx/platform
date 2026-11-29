@@ -5,7 +5,8 @@ application layer in 3.0.0. The premise did not change either time.
 
 ## The report of the fourth remake
 
-The plan the fourth remake was built from is `.spikes/plan/PLAN.md`. This is what it came to:
+The plan the fourth remake was built from is `.spikes/plan/PLAN.md`, kept beside the repository and
+not part of it. This is what it came to:
 the counts against the plan's own table, what of the reference shipped and what did not, what
 stayed ours and why, and what was not proved.
 

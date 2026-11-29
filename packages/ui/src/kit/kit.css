@@ -204,6 +204,27 @@ ol {
   gap: var(--space-sm);
   margin-bottom: var(--space-md);
 }
+/* The bar of the chosen rows, above the grid. */
+.kit-selection {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-orange-wash);
+}
+.kit-selection__count {
+  color: var(--color-studio-orange-ink);
+  font: var(--type-label);
+}
+/* A box: a thing that is chosen, or not. */
+.kit-box {
+  width: var(--layout-icon);
+  height: var(--layout-icon);
+  accent-color: var(--color-studio-orange);
+  cursor: pointer;
+}
 /* A search field: the words beside it are the label. */
 .kit-search {
   display: flex;

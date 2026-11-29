@@ -1,6 +1,7 @@
 import {
   type ColumnInfo,
   type Db,
+  deleteStatement,
   systemColumns,
   transaction,
   updateStatement,
@@ -43,6 +44,19 @@ export type Staged = ReadonlyMap<
   string,
   { version: Row['version']; values: Readonly<Record<string, unknown>> }
 >
+
+/** The rows chosen to be taken away, and the version the reader saw of each. */
+export type Removed = ReadonlyMap<string, Row['version']>
+
+/**
+ * One version-guarded DELETE for every row chosen: what is shown is what runs, and a row
+ * that is gone, or held by a policy, refuses the whole of it.
+ */
+export const removals = (schema: string, table: string, removed: Removed) =>
+  [...removed].map(([id, version]) => ({
+    ...deleteStatement(schema, table, id, version),
+    expect: 1,
+  }))
 
 export interface Edit {
   /** The row as it was read. */

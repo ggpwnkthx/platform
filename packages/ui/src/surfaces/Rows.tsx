@@ -1,20 +1,25 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { placeOf } from '../columns/resolve.ts'
 import { useListings } from '../data/listings.ts'
 import { useColumns, readable, useRows } from '../data/rows.ts'
 import { useLinkedRows } from '../data/links.ts'
-import { run } from '../data/run.ts'
-import { type Staged, changed, overlay, statements } from '../data/staging.ts'
-import { heard, initialView, moved, resized, toWidths } from '../data/view.ts'
+import { overlay } from '../data/staging.ts'
+import { useStaged } from '../data/staged.ts'
+import { useGuard } from '../data/guard.ts'
+import { Refusal } from '../kit/said.tsx'
+import { moved, resized, toWidths } from '../data/view.ts'
+import { useListView } from '../data/list-view.ts'
 import { useArrangement, useListMoves } from '../data/list.ts'
 import { Page } from '../kit/Page.tsx'
 import { Expanded } from '../kit/Expanded.tsx'
+import { Selection } from './Selection.tsx'
 import { ListActions } from './ListActions.tsx'
 import { ListDialogs } from './ListDialogs.tsx'
 import { ListNote } from './ListNote.tsx'
 import { ListTools } from './ListTools.tsx'
 import { StagedChanges } from './StagedChanges.tsx'
+import { UnsavedChanges } from './UnsavedChanges.tsx'
 import { WithRelated } from './WithRelated.tsx'
 import { session } from '../session/session.ts'
 import { Views } from './Views.tsx'
@@ -29,21 +34,18 @@ export function Rows() {
   const search = useSearch({ from: '/$resource' })
   const navigate = useNavigate()
   const { schema, table } = placeOf(resource ?? '')
+  // The changes that are staged, and the statements that would write them.
+  const { staged, setStaged, removed, chosen, setChosen, changes, runIt, edit, take, clear, error } =
+    useStaged(schema, table)
+  // The guard: leaving the page with a change staged asks first.
+  const guard = useGuard()
+  guard.setStaged(staged.size + removed.size)
   const columns = useColumns(resource ?? '')
-  const view = useMemo(
-    () =>
-      heard(search.view) ??
-      initialView((columns.data ?? []).flatMap((column) => (column.column ? [column.column] : []))),
-    [search.view, columns.data]
+  // What the address says the list is: the arrangement, the filter, the sort, the page.
+  const { view, filter, asked, sort, page, kind, groupBy, open } = useListView(
+    search,
+    columns.data ?? []
   )
-  const filter = { ...view.filter, ...search.filter }
-  const asked = search.search ?? ''
-  // The sort of the address is the reader's own: it is said beside the arrangement.
-  const sort = search.sort ? [search.sort] : view.sort
-  const page = search.page ?? 1
-  const kind = search.kind ?? 'grid'
-  const groupBy = view.groupBy ?? null
-  const open = search.group ?? null
   // The rows of the table, or the rows of the group that is open: a group reads its own
   // pages from PostgreSQL, and the table's own page is its own.
   const grouped = kind === 'grid' && !!groupBy
@@ -67,7 +69,6 @@ export function Rows() {
     search: asked,
     sort,
   })
-  const [staged, setStaged] = useState<Staged>(new Map())
   const [dialog, setDialog] = useState<'saving' | 'exporting' | 'importing' | null>(null)
 
   // The rows of the page, or the cards of the stacks, as the view asks for them.
@@ -81,17 +82,6 @@ export function Rows() {
 
   const known = (columns.data ?? []).flatMap((one) => (one.column ? [one.column] : []))
   const { say, grid } = useArrangement(view, columns.data ?? [])
-  const changes = statements(schema, table, staged)
-  // The staged changes are run as the reader, and the catalog is read again.
-  const runIt = () => {
-    void run(changes).then(() => {
-      setStaged(new Map())
-      void session.refresh()
-    })
-  }
-  // A cell is edited: the change is measured against the row as it was read.
-  const edit = (row: Record<string, unknown>, column: string, typed: unknown) =>
-    setStaged(changed(rows.data?.rows ?? [], known, staged, row, column, typed))
   // The row opened in place: it is one of the rows the page holds.
   const expandedAt = held.findIndex(
     (row) => String((row as Record<string, unknown>).id ?? '') === (search.expanded ?? '')
@@ -134,6 +124,13 @@ export function Rows() {
           />
         }
       >
+        {chosen.size ? (
+          <Selection
+            count={chosen.size}
+            onTake={() => take(rows.data?.rows ?? [])}
+            onClear={() => setChosen(new Set())}
+          />
+        ) : null}
         <Views
           kind={kind}
           columns={grid}
@@ -146,7 +143,9 @@ export function Rows() {
           }
           getKey={moves.keyOf}
           onOpen={moves.open}
-          onEdit={edit}
+          onEdit={(row, column, typed) => edit(rows.data?.rows ?? [], known, row, column, typed)}
+          selected={chosen}
+          onSelect={setChosen}
           widths={toWidths(view)}
           onWidths={(widths) => say({ columns: resized(view, widths).columns })}
           onReorder={(source, target) => say({ columns: moved(view, source, target).columns })}
@@ -186,7 +185,13 @@ export function Rows() {
           onClose={() => setDialog(null)}
           onRan={() => void session.refresh()}
         />
-        <StagedChanges changes={changes} onDiscard={() => setStaged(new Map())} onRun={runIt} />
+        {error ? <Refusal error={error} /> : null}
+        <StagedChanges changes={changes} onDiscard={clear} onRun={runIt} />
+        <UnsavedChanges
+          staged={staged.size + removed.size}
+          said="changes"
+          blocker={guard.blocker}
+        />
       </Page>
     </WithRelated>
   )

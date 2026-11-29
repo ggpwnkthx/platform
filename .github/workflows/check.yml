@@ -22,7 +22,7 @@ jobs:
           --build-arg PLATFORM_ISSUER=https://idp.example.com
           --build-arg PLATFORM_RELAY_URL=wss://api.example.com .
       # PostgreSQL 18 with the token validator, trusting the issuer that
-      # packages/cli/test/login.ci.test.ts runs in process. It has no password: the installer
+      # packages/ui/test/login.ci.test.ts runs in process. It has no password: the installer
       # signs in with a token, like everyone else. Host networking lets the server reach that
       # issuer on the runner's loopback.
       - run: >-

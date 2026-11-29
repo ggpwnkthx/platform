@@ -26,9 +26,21 @@ export const test = base.extend<{ app: Page }>({
 })
 export { expect }
 
+/**
+ * Leaves the page, if it asks first: a change that is staged and not written is lost on
+ * purpose, and the page says so before it goes.
+ */
+export const leave = async (page: Page) => {
+  const dialog = page.getByRole('dialog', { name: 'Changes that are not written' })
+  await dialog.waitFor({ state: 'visible', timeout: 3000 }).catch(() => undefined)
+  if (await dialog.isVisible())
+    await dialog.getByRole('button', { name: 'Leave and lose them' }).click()
+}
+
 /** Goes to a page of the interface. The address is a hash, so one document serves them all. */
 export const go = async (page: Page, path: string) => {
   await page.goto(`/#${path}`)
+  await leave(page)
 }
 export const address = (page: Page) => decodeURIComponent(page.url())
 /** The statements a change shows before it runs: every one of them, in the order they run. */

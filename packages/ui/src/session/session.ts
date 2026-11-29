@@ -47,7 +47,12 @@ const read = async (db: Session) => {
           : 'Publish the matching interface.')
     )
   const catalog = await readCatalog(db)
-  return { db, identity, catalog, presentations: indexPresentations(await readPresentations(db)) }
+  return {
+    db,
+    identity,
+    catalog,
+    presentations: indexPresentations(await readPresentations(db)),
+  }
 }
 async function enter(role: string, token: string | null) {
   const db = startInPage

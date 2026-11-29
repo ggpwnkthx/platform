@@ -45,7 +45,7 @@ export interface Area {
  * the SQL are their own rows too: they are the evidence, not the product.
  */
 export const areas: Area[] = [
-  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 8970 },
+  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 9333 },
   // Core holds the table of kinds now, and the table is paid back when the kinds become
   // data: the ceiling comes down again when they do. A row made as it is linked is what
   // the ninth slice added to it. The model of a table — its columns, its constraints, its
@@ -71,8 +71,10 @@ export const areas: Area[] = [
     // model of a table, and what may be changed of it, is what the tenth slice added. The
     // census, the accessibility suite and the security suite are what the eleventh slice
     // added: the census is a test of the design's own tokens, axe reads every surface, and
-    // the policy is checked as the headers and as the events the page raises.
-    ceiling: 5915,
+    // the policy is checked as the headers and as the events the page raises. The guard
+    // against leaving with a change staged, the choice of rows and the taking away of the
+    // rows chosen are what the twelfth slice added.
+    ceiling: 6119,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.

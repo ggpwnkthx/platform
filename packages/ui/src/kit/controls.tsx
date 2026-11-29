@@ -151,38 +151,24 @@ export function ReadOnly(
 }
 
 /**
- * A boolean that may not be set at all: yes, no, or nothing said. "Nothing said" is not
- * the same as no, and the form tells them apart.
+ * A box: a thing that is chosen, or not. It says what it chooses, and it is the browser's
+ * own box, so the keyboard works with it as it does everywhere else.
  */
-export function Check(
+export function Box(
   props: Sealed & {
+    /** What is chosen, in words: "the row 3". */
     label: string
-    value: boolean | null
-    onChange(value: boolean | null): void
-    locked?: boolean
+    checked: boolean
+    onChange(checked: boolean): void
   }
 ) {
-  const id = useId()
-  const said = props.value === null ? 'not set' : props.value ? 'yes' : 'no'
   return (
-    <div className="kit-field kit-field--check">
-      <span className="kit-field__label" id={`${id}-label`}>
-        {props.label}
-      </span>
-      <div className="kit-check" role="group" aria-labelledby={`${id}-label`}>
-        {(['yes', 'no', 'not set'] as const).map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            className="kit-check__choice"
-            aria-pressed={said === choice}
-            disabled={props.locked}
-            onClick={() => props.onChange(choice === 'not set' ? null : choice === 'yes')}
-          >
-            {choice}
-          </button>
-        ))}
-      </div>
-    </div>
+    <input
+      type="checkbox"
+      className="kit-box"
+      aria-label={props.label}
+      checked={props.checked}
+      onChange={(event) => props.onChange(event.target.checked)}
+    />
   )
 }

@@ -34,6 +34,9 @@ export function Views<Row>(props: {
   onMove(row: Row, to: string): void
   /** A row is opened in place. */
   onExpand?(row: Row): void
+  /** The rows that are chosen, and how the choice is changed. */
+  selected?: ReadonlySet<string>
+  onSelect?(ids: ReadonlySet<string>): void
 }) {
   const { kind, rows } = props
   if (kind === 'gallery') {
@@ -68,6 +71,8 @@ export function Views<Row>(props: {
       onOpen={props.onOpen}
       onEdit={props.onEdit}
       onExpand={props.onExpand}
+      selected={props.selected}
+      onSelect={props.onSelect}
       widths={props.widths}
       onWidths={props.onWidths}
       onReorder={props.onReorder}

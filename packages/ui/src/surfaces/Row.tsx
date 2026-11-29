@@ -1,11 +1,11 @@
-import { insertStatement, linkStatements, updateStatement } from '@platform/core'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useChange } from '../data/change.ts'
 import { placeOf } from '../columns/resolve.ts'
 import { useRowLinks } from '../data/links.ts'
 import type { Column } from '../columns/types.ts'
-import { useColumns, useRow, written } from '../data/rows.ts'
+import { useColumns, useRow } from '../data/rows.ts'
 import { run, type Statement as Run } from '../data/run.ts'
 import { fieldOf } from '../columns/field.tsx'
 import { Button } from '../kit/controls.tsx'
@@ -14,7 +14,9 @@ import { Refusal } from '../kit/said.tsx'
 import { Statement, type Standing } from '../kit/Statement.tsx'
 import { useStore } from '../kit/store.ts'
 import { Inputs, Note } from '../kit/text.tsx'
+import { useGuard } from '../data/guard.ts'
 import { RemoveRow } from './RemoveRow.tsx'
+import { UnsavedChanges } from './UnsavedChanges.tsx'
 import { WithRelated } from './WithRelated.tsx'
 
 /**
@@ -33,12 +35,16 @@ export function Row() {
   const links = useRowLinks(schema, table, key ?? '', columns.data ?? [])
   const store = useStore<Record<string, unknown>>({})
   const navigate = useNavigate()
+  // The guard: leaving the page with a change not written asks first.
+  const guard = useGuard()
   // The change runs as the reader, and the statement says where it stands.
   const applied = useMutation({
     mutationFn: (statements: Run[]) => run(statements),
     // A new row has no key to be read by, so the reader lands on the grid, where the
     // newest row is first.
     onSuccess: () => {
+      // The change is written: the page may be left.
+      guard.allow()
       if (fresh)
         void navigate({ to: '/$resource', params: { resource }, search: { sort: '-created_at' } })
     },
@@ -63,53 +69,17 @@ export function Row() {
     else store.merge(row.data)
     said.current = false
   }, [row.data, links.data, hasLinks, heldLinks, store.reset, store.merge])
-  const change = useMemo(() => {
-    const statements: Run[] = []
-    let values: Record<string, unknown> = {}
-    if (fresh) {
-      // A new row: what is given is written, and what is not keeps its DEFAULT.
-      values = written(columns.data ?? [], store.values).values
-      // An empty input is nothing: the column's DEFAULT applies, as PostgreSQL has it.
-      values = Object.fromEntries(
-        Object.entries(values).filter(([, value]) => value !== '' && value !== null)
-      )
-      if (Object.keys(values).length) statements.push(insertStatement(schema, table, values))
-    } else {
-      if (!row.data) return null
-      // The form is filled before anything is written: until it is, there is no change.
-      if (loaded.current !== String(row.data.id)) return null
-      values = written(columns.data ?? [], store.values, row.data).values
-      if (Object.keys(values).length)
-        statements.push({
-          ...updateStatement(
-            schema,
-            table,
-            String(row.data.id ?? ''),
-            values,
-            row.data.version as number
-          ),
-          // The row must change: a row that is gone, or held by a policy, is a refusal.
-          expect: 1,
-        })
-    }
-    // A link is a row of the join table: what is added and what is taken away is said
-    // before it runs, as any other change of a row is.
-    for (const column of columns.data ?? []) {
-      if (column.link?.kind !== 'links') continue
-      const current = (links.data?.[column.name] ?? []).map(String)
-      const wanted = (store.values[column.name] as string[] | undefined) ?? []
-      statements.push(
-        ...linkStatements(
-          column.link.path,
-          String(row.data?.id ?? ''),
-          wanted.filter((one) => !current.includes(one)),
-          current.filter((one) => !wanted.includes(one))
-        )
-      )
-    }
-    if (!statements.length) return null
-    return { statements, values }
-  }, [columns.data, fresh, links.data, row.data, schema, table, store.values])
+  // The change the form holds, and the statements that would write it.
+  const change = useChange({
+    fresh,
+    columns: columns.data ?? [],
+    row: row.data,
+    links: links.data,
+    values: store.values,
+    filled: loaded.current === String(row.data?.id ?? ''),
+    schema,
+    table,
+  })
   // The statement that ran stays in view for a moment, so the reader sees what ran.
   const shown = change ?? (applied.isSuccess ? { statements: applied.variables } : null)
   const standing: Standing = applied.isPending
@@ -121,6 +91,9 @@ export function Row() {
         : 'shown'
   const fields = (columns.data ?? []).filter((column) => !column.system && !column.computed)
   const [removing, setRemoving] = useState(false)
+  // The reader has changed something: the form holds a change that is not written.
+  const [touched, setTouched] = useState(false)
+  guard.setStaged(touched && change && !applied.isSuccess ? 1 : 0)
   // The field of a column, as the reader may meet it.
   const field = (column: Column) =>
     fieldOf({
@@ -131,6 +104,9 @@ export function Row() {
       value: store.values[column.name] ?? row.data?.[column.name] ?? null,
       set: (value) => {
         said.current = true
+        setTouched(true)
+        // A change made after a write is a change that is not written: the guard holds again.
+        applied.reset()
         store.set(column.name, value)
       },
     })
@@ -158,6 +134,11 @@ export function Row() {
           />
         ) : null}
         {applied.isError ? <Refusal error={applied.error} /> : null}
+        <UnsavedChanges
+          staged={touched && change && !applied.isSuccess ? 1 : 0}
+          said="changes"
+          blocker={guard.blocker}
+        />
         {shown ? (
           <Statement
             sql={shown.statements.map((one) => one.sql)}
@@ -167,7 +148,13 @@ export function Row() {
           />
         ) : null}
         <Actions>
-          <Button onClick={() => void navigate({ to: '/$resource', params: { resource } })}>
+          <Button
+            onClick={() => {
+              // The reader has said that the page may be left: the change is left behind.
+              guard.allow()
+              void navigate({ to: '/$resource', params: { resource } })
+            }}
+          >
             Discard
           </Button>
           {fresh ? null : (

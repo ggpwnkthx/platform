@@ -1,6 +1,7 @@
 import type { Kind, Operator } from '@platform/core'
 import { Check, Minus } from 'lucide-react'
-import { Check as CheckField, Input, Text } from '../kit/controls.tsx'
+import { Input, Text } from '../kit/controls.tsx'
+import { Check as CheckField } from '../kit/check.tsx'
 import { iconSize } from '../kit/marks.tsx'
 import { registerColumnType } from './registry.ts'
 import type { Column, ColumnType } from './types.ts'

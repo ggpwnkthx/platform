@@ -1,5 +1,5 @@
 /** A relation: the cell says the name of the row it points at, not its key. */
-import { expect, go, rows, signInAs, test } from './support.ts'
+import { cell, expect, go, rows, signInAs, test } from './support.ts'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -8,9 +8,9 @@ test('a relation says the name of the row it points at', async ({ app }) => {
   await signInAs(app, 'admin@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
   // The section column points at a row of another table; the cell says its name.
-  const cell = rows(app).first().getByRole('gridcell').nth(3)
-  await expect(cell).not.toBeEmpty({ timeout: 20_000 })
-  await expect(cell).toContainText(/Politics|City|Business|Culture|Sport|Science|Opinion|Weather/)
+  const section = await cell(app, 0, 'section')
+  await expect(section).not.toBeEmpty({ timeout: 20_000 })
+  await expect(section).toContainText(/Politics|City|Business|Culture|Sport|Science|Opinion|Weather/)
 })
 
 test('the row it points at opens in a drawer over the page', async ({ app }) => {
