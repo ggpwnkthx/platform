@@ -716,6 +716,13 @@ ol {
   color: var(--color-studio-black);
   font: var(--type-title);
 }
+/* The head of a column: its name, and the menu of what may be done to it. */
+.kit-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
 /* The lock of a column the reader may read and not write */
 .kit-locked {
   display: inline-flex;

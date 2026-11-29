@@ -7,6 +7,8 @@ import type { Sealed } from './sealed.ts'
 export function Menu(
   props: Sealed & {
     label: string
+    /** What the button says of itself, when the words on it do not. */
+    aria?: string
     items: { said: string; onClick(): void; disabled?: boolean }[]
     kind?: 'primary' | 'secondary' | 'ghost'
   }
@@ -19,6 +21,7 @@ export function Menu(
         type="button"
         ref={anchor}
         className={`kit-button kit-button--${props.kind ?? 'ghost'}`}
+        aria-label={props.aria}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? closeIt() : openIt())}

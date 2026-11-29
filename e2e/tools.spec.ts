@@ -45,6 +45,16 @@ test('the rows are sorted by, and the sort is said in the address', async ({ app
   expect(decodeURIComponent(app.url())).toContain('-title')
 })
 
+test('a column has a menu of its own, in its head', async ({ app }) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'admin@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  await app.getByRole('button', { name: 'More' }).first().click()
+  await app.getByRole('menuitem', { name: 'Sort by this column' }).click()
+  // The column is sorted by, and the sort is said in the address.
+  expect(decodeURIComponent(app.url())).toContain('-title')
+})
+
 test('the rows are searched for, and the search is said in the address', async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')

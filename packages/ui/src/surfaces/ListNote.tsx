@@ -11,8 +11,6 @@ export function ListNote(props: {
   page: number
   /** The group that is open, if one is: it reads its own pages. */
   group?: { key: string; page: number } | null
-  /** How many groups PostgreSQL counted. */
-  groups: number
   /** How many pages the group holds. */
   pages?: number
   onTurn?(delta: number): void

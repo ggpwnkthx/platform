@@ -59,8 +59,7 @@ export function Rows() {
     group: grouped && open ? { column: groupBy!, key: open.key } : undefined,
     enabled: !grouped || !!open,
   })
-  const groups = useGroups({ schema, table, column: groupBy, filter, search: asked })
-  // A kanban's stacks read their own rows: a stack holds the rows of its group.
+  const groups = useGroups({ schema, table, column: groupBy, filter, search: asked }) // A kanban's stacks read their own rows: a stack holds the rows of its group.
   const stacks = useStacks({
     schema,
     table,
@@ -69,18 +68,14 @@ export function Rows() {
     filter,
     search: asked,
     sort,
-    perPage: 25,
   })
   const [staged, setStaged] = useState<Staged>(new Map())
   const [dialog, setDialog] = useState<'saving' | 'exporting' | 'importing' | null>(null)
+
   // The rows of the page, or the cards of the stacks, as the view asks for them.
   const read = kind === 'kanban' ? Object.values(stacks.data ?? {}).flat() : (rows.data?.rows ?? [])
   const held = overlay(read as never[], staged) as never[]
   const known = (columns.data ?? []).flatMap((one) => (one.column ? [one.column] : []))
-  const grid = gridColumns(
-    columns.data ?? [],
-    view.columns.filter((one) => !one.hidden)
-  )
   const say = (change: Partial<typeof view>) =>
     void navigate({
       to: '/$resource',
@@ -88,14 +83,28 @@ export function Rows() {
       search: (old: Record<string, unknown>) => ({ ...old, view: { ...view, ...change } }),
       replace: true,
     })
+  const grid = gridColumns(
+    columns.data ?? [],
+    view.columns.filter((one) => !one.hidden),
+    say
+  )
   const changes = statements(schema, table, staged)
+  // The staged changes are run as the reader, and the catalog is read again.
+  const runIt = () => {
+    void run(changes).then(() => {
+      setStaged(new Map())
+      void session.refresh()
+    })
+  }
   // A cell is edited: the change is measured against the row as it was read.
   const edit = (row: Record<string, unknown>, column: string, typed: unknown) =>
-    setStaged(changed(rows.data?.rows ?? [], known, staged, row, column, typed)) // The row opened in place: it is one of the rows the page holds.
+    setStaged(changed(rows.data?.rows ?? [], known, staged, row, column, typed))
+  // The row opened in place: it is one of the rows the page holds.
   const expandedAt = held.findIndex(
     (row) => String((row as Record<string, unknown>).id ?? '') === (search.expanded ?? '')
   )
   const expanded = expandedAt < 0 ? null : { row: held[expandedAt]!, at: expandedAt }
+
   const moves = useListMoves({
     rows: (rows.data?.rows ?? []) as never[],
     columns: known,
@@ -106,6 +115,7 @@ export function Rows() {
   const total = rows.data?.total ?? 0
   const ofGroup = open?.page ?? 1
   const pages = Math.max(Math.ceil(total / 25), 1)
+
   return (
     <WithRelated>
       <Page
@@ -166,7 +176,6 @@ export function Rows() {
           total={grouped ? (open ? total : null) : (rows.data?.total ?? null)}
           page={page}
           group={grouped && open ? { key: open.key, page: ofGroup } : null}
-          groups={groups.data?.length ?? 0}
           pages={pages}
           onTurn={moves.turnGroup}
         />
@@ -184,16 +193,7 @@ export function Rows() {
           onClose={() => setDialog(null)}
           onRan={() => void session.refresh()}
         />
-        <StagedChanges
-          changes={changes}
-          onDiscard={() => setStaged(new Map())}
-          onRun={() => {
-            void run(changes).then(() => {
-              setStaged(new Map())
-              void session.refresh()
-            })
-          }}
-        />
+        <StagedChanges changes={changes} onDiscard={() => setStaged(new Map())} onRun={runIt} />
       </Page>
     </WithRelated>
   )

@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import 'react-data-grid/lib/styles.css'
 import { Editor } from './Editor.tsx'
 import { Locked } from './icons.tsx'
+import { Head } from './Head.tsx'
 
 /**
  * The table of anything: a grid of rows and columns, drawn by the library and held by us.
@@ -26,13 +27,15 @@ export interface Column<Row> {
   text?(row: Row): string
   /** Whether the cell may be edited: what PostgreSQL lets this person do with the column. */
   editable?: boolean
-  /**
-   * Whether the column may be read and not written: the cell carries a lock, so the reader
-   * knows the column is there and is not theirs to change.
-   */
+  /** Whether the column may be read and not written: the cell carries a lock. */
   locked?: boolean
   /** Whether the reader pinned the column: it stays at the left, whatever is scrolled. */
   pinned?: boolean
+  /**
+   * What the column's own menu may do: hide it, pin it, or sort by it. The menu is in
+   * the column's head, where the reader looks for it.
+   */
+  menu?: { said: string; onClick(): void }[]
 }
 
 /**
@@ -138,6 +141,7 @@ export function Grid<Row>(props: {
         </button>
       )
     },
+    renderHeaderCell: column.menu?.length ? () => <Head column={column} /> : undefined,
     renderEditCell: column.editable
       ? (args) =>
           'group' in args.row ? null : (

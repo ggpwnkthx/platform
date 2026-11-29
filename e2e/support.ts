@@ -49,6 +49,6 @@ export const rows = (page: Page) => page.locator('.rdg-row')
 /** A cell of a row, by its column's name: the name is the column's, the cell is the value. */
 export const cell = async (page: Page, row: number, name: string) => {
   const names = await page.getByRole('columnheader').allTextContents()
-  const at = names.indexOf(name)
+  const at = names.findIndex((said) => said.startsWith(name))
   return page.locator('.rdg-row').nth(row).getByRole('gridcell').nth(at)
 }

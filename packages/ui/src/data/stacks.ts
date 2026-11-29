@@ -21,7 +21,7 @@ export function useStacks(query: {
   /** What the reader is looking for, across the columns they may read. */
   search?: string
   sort?: string[]
-  perPage: number
+  perPage?: number
 }) {
   const { db, catalog } = session.get()!
   const columns = useColumns(`${query.schema}.${query.table}`)
@@ -52,7 +52,7 @@ export function useStacks(query: {
             reaches: reachesOf(catalog, held),
             group: { column: query.column!, key: group.key },
             sort: query.sort ?? [],
-            limit: query.perPage,
+            limit: query.perPage ?? 25,
           })
           out[group.key] = found.rows
         })

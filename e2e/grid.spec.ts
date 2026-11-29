@@ -9,7 +9,8 @@ const data = (page: Page) =>
 /** A cell of the first row of the table, by its column's name. */
 const cellOf = async (page: Page, name: string) => {
   const names = await page.getByRole('columnheader').allTextContents()
-  return data(page).first().getByRole('gridcell').nth(names.indexOf(name))
+  const at = names.findIndex((said) => said.startsWith(name))
+  return data(page).first().getByRole('gridcell').nth(at)
 }
 
 test.describe.configure({ mode: 'serial' })
@@ -80,7 +81,8 @@ test('a column is pinned, and it stays at the left', async ({ app }) => {
   await app.getByRole('menuitem', { name: 'Pin status' }).click()
   // The pinned column is the first of them, and the arrangement is said in the address.
   const names = await app.getByRole('columnheader').allTextContents()
-  expect(names.indexOf('status')).toBeLessThan(names.indexOf('Headline'))
+  const at = (name: string) => names.findIndex((said) => said.startsWith(name))
+  expect(at('status')).toBeLessThan(at('Headline'))
   expect(decodeURIComponent(app.url())).toContain('pinned')
 })
 
