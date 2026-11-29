@@ -23,6 +23,8 @@ export interface RowQuery {
   /** How each relation of the table is reached, for the conditions that cross one. */
   reaches?: Record<string, RelationReach>
   search?: string
+  /** The group whose rows are read: the column, and the key of the group. */
+  group?: { column: string; key: string }
   /** Column names; a leading `-` sorts descending. */
   sort?: string[]
   limit: number
@@ -36,6 +38,7 @@ export async function selectRows(db: Db, q: RowQuery) {
     searchable: q.searchable ?? [],
     base: { schema: q.schema, table: q.table },
     reaches: q.reaches ?? {},
+    group: q.group,
   })
   let page = k.withSchema(q.schema).selectFrom(q.table).select(q.columns).where(where)
   for (const name of q.sort ?? [])
@@ -157,26 +160,4 @@ export function deleteStatement(
     parameters.push(version)
   }
   return { sql: `DELETE FROM ${ident(schema, table)} WHERE ${where.join(' AND ')}`, parameters }
-}
-
-/**
- * The rows of a table counted by the value of a column: the groups, and how many rows each
- * holds. PostgreSQL counts them under the reader's own rights, so a group they may not read
- * is not counted at all.
- */
-export async function groupCounts(
-  db: Db,
-  schema: string,
-  table: string,
-  column: string
-): Promise<Record<string, number>> {
-  const found = await db.query<{ key: string; total: number }>(
-    `SELECT ${ident(column)}::text AS key, count(*)::int AS total
-       FROM ${ident(schema, table)}
-      WHERE ${ident(column)} IS NOT NULL
-      GROUP BY ${ident(column)}
-      ORDER BY 1`,
-    []
-  )
-  return Object.fromEntries(found.rows.map((row) => [row.key, row.total]))
 }

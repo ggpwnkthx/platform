@@ -1,5 +1,4 @@
-import type { Db } from '../db.ts'
-import { columnMetadata, type MetadataRow } from '../metadata.ts'
+import type { MetadataRow } from '../metadata.ts'
 import { id, InvalidName, lit, raw, stmt } from './kit.ts'
 import {
   carried,
@@ -125,9 +124,4 @@ export function columnChange(where: Where, draft: ColumnDraft, row?: ColumnRow):
     else out.push(metadataStatement({ scope: 'column', schema, table, column: column }, key, value))
   }
   return out
-}
-
-/** The metadata of a column, as the owner has said of it. */
-export async function columnSaid(db: Db, schema: string, table: string) {
-  return await columnMetadata(db, schema, table)
 }

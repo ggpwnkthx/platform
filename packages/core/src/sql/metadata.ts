@@ -7,12 +7,6 @@ export interface MetadataTarget {
   table: string | null
   column: string | null
 }
-export const schemaTarget = (schema: string): MetadataTarget => ({
-  scope: 'schema',
-  schema,
-  table: null,
-  column: null,
-})
 export const tableTarget = (schema: string, table: string): MetadataTarget => ({
   scope: 'table',
   schema,

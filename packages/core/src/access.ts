@@ -51,11 +51,6 @@ export interface ReachInfo {
   truncate: boolean
   trigger: boolean
 }
-export interface SchemaReachInfo {
-  role: string
-  usage: boolean
-  create: boolean
-}
 export interface ActivityInfo {
   id: number
   at: string
@@ -113,10 +108,6 @@ export async function reach(
   ])
   return result.rows
 }
-export async function schemaReach(db: Db, schema: string): Promise<SchemaReachInfo[]> {
-  return (await db.query<SchemaReachInfo>('SELECT * FROM platform.schema_reach($1)', [schema])).rows
-}
-
 /** The revisions the caller may read, newest first: rows cut to the columns they may read. */
 export async function activity(
   db: Db,

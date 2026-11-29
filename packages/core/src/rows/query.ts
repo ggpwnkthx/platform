@@ -1,5 +1,6 @@
 import { type Compilable, type Expression, type ExpressionBuilder, sql, type SqlBool } from 'kysely'
 import type { Db } from '../db.ts'
+import { ident } from '../sql/kit.ts'
 
 /** The conditions a column may carry. */
 export const columnOperators = [
@@ -111,6 +112,12 @@ export const run = <Row = Record<string, unknown>>(db: Db, query: Compilable) =>
 // biome-ignore lint/suspicious/noExplicitAny: the columns are the installation's
 export type Eb = ExpressionBuilder<any, any>
 export const asText = (column: string) => sql<string>`cast(${sql.ref(column)} as text)`
+/**
+ * The text of a column, as PostgreSQL writes it: the reader chose the name, so the
+ * platform's own kit quotes it. The key of a group and the condition that finds the rows
+ * of that group are the same text, so the two always agree.
+ */
+export const groupText = (column: string) => sql<string>`cast(${sql.raw(ident(column))} as text)`
 /** `%` and `_` are what the reader typed, not wildcards. */
 const escaped = (value: unknown) => String(value ?? '').replace(/([\\%_])/g, '\\$1')
 /** A pattern that matches the text anywhere, at its start, or at its end. */

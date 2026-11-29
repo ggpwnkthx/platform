@@ -658,6 +658,24 @@ ol {
   color: var(--color-muted-text);
   font: var(--type-badge);
 }
+/* The head of a group: what it is, and the button that opens it */
+.kit-grouphead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-soft-text);
+  font: var(--type-body);
+  text-align: start;
+  cursor: pointer;
+}
+.kit-grouphead__name {
+  color: var(--color-studio-black);
+  font: var(--type-title);
+}
 /* The gutter: the row's number, and its handle */
 .kit-gutter {
   width: 100%;

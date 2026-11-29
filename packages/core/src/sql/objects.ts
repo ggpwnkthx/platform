@@ -39,8 +39,6 @@ export function viewStatement(draft: ViewDraft) {
 }
 export const refreshViewStatement = (schema: string, name: string) =>
   stmt`REFRESH MATERIALIZED VIEW ${id(schema, name)}`
-export const viewInvokerStatement = (schema: string, name: string, invoker: boolean) =>
-  stmt`ALTER VIEW ${id(schema, name)} SET (security_invoker = ${sql.raw(String(invoker))})`
 
 export const routineKinds = ['function', 'procedure'] as const
 export const volatilities = ['volatile', 'stable', 'immutable'] as const
@@ -125,8 +123,6 @@ export const dropTriggerStatement = (schema: string, table: string, name: string
   dropOf({ kind: 'trigger', schema, table, name })
 export const enableTriggerStatement = (schema: string, table: string, name: string, on: boolean) =>
   stmt`ALTER TABLE ${id(schema, table)} ${sql.raw(on ? 'ENABLE' : 'DISABLE')} TRIGGER ${id(name)}`
-export const renameTriggerStatement = (schema: string, table: string, from: string, to: string) =>
-  stmt`ALTER TRIGGER ${id(from)} ON ${id(schema, table)} RENAME TO ${id(named(to, 'trigger'))}`
 
 export interface SequenceDraft {
   schema: string

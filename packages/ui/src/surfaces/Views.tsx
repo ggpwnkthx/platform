@@ -1,7 +1,7 @@
 import type { ColumnWidths } from 'react-data-grid'
 import { FormView } from '../kit/FormView.tsx'
 import { Gallery } from '../kit/Gallery.tsx'
-import { Grid, type Column } from '../kit/Grid.tsx'
+import { Grid, type Column, type Group } from '../kit/Grid.tsx'
 import { Kanban } from '../kit/Kanban.tsx'
 
 /**
@@ -13,9 +13,13 @@ export function Views<Row>(props: {
   kind: string
   columns: Column<Row>[]
   rows: Row[]
-  /** The column the rows are grouped by, and how many rows each group holds. */
+  /** The column the rows are grouped by, and the groups it gathers them into. */
   groupBy?: string
-  counts?: Record<string, number>
+  groups?: Group[]
+  /** The group that is open: its rows are the rows given. */
+  openGroup?: string | null
+  /** A group is opened, or closed again. */
+  onGroup?(group: Group): void
   getKey(row: Row): string
   onOpen(row: Row): void
   onEdit(row: Row, column: string, value: unknown): void
@@ -42,7 +46,7 @@ export function Views<Row>(props: {
         columns={props.columns}
         rows={rows}
         groupBy={props.groupBy ?? ''}
-        groups={props.counts ?? {}}
+        groups={Object.fromEntries((props.groups ?? []).map((one) => [one.key, one.count]))}
         getKey={props.getKey}
         onOpen={props.onOpen}
         onMove={props.onMove}
@@ -56,8 +60,9 @@ export function Views<Row>(props: {
     <Grid
       columns={props.columns}
       rows={rows}
-      groupBy={props.groupBy}
-      counts={props.counts}
+      groups={props.groups}
+      openGroup={props.openGroup}
+      onGroup={props.onGroup}
       getKey={props.getKey}
       gutter
       onOpen={props.onOpen}

@@ -1,5 +1,16 @@
 /** The grid: a cell is edited, the change is staged, and the statement is shown before it runs. */
+import type { Page } from '@playwright/test'
 import { cell, expect, go, rows, signInAs, statement, test, values } from './support.ts'
+
+/** The rows of the grid that are rows of the table, and not the head of a group. */
+const data = (page: Page) =>
+  page.locator('.rdg-row').filter({ hasNot: page.locator('.kit-grouphead') })
+
+/** A cell of the first row of the table, by its column's name. */
+const cellOf = async (page: Page, name: string) => {
+  const names = await page.getByRole('columnheader').allTextContents()
+  return data(page).first().getByRole('gridcell').nth(names.indexOf(name))
+}
 
 test.describe.configure({ mode: 'serial' })
 
@@ -59,6 +70,35 @@ test('the rows are grouped, and each group says how many it holds', async ({ app
   await expect(app.locator('.kit-group__count').first()).toBeVisible({ timeout: 20_000 })
   // The arrangement is said in the address, so it is the reader's.
   expect(decodeURIComponent(app.url())).toContain('groupBy')
+})
+
+test('a group is opened, and it reads its own pages', async ({ app }) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'admin@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  await app.getByRole('button', { name: 'Group by' }).click()
+  await app.getByRole('menuitem', { name: 'status', exact: true }).click()
+  // The groups are PostgreSQL's own: each says what it is, and how many rows it holds.
+  const heads = app.locator('.kit-grouphead')
+  await expect(heads).toHaveCount(3, { timeout: 20_000 })
+  const published = heads.filter({ hasText: 'published' })
+  await expect(published).toContainText('36')
+  // No group is open: the grid holds the heads of the groups, and no rows.
+  await expect(data(app)).toHaveCount(0)
+  // The group is opened: it reads its own rows, from PostgreSQL, and its own page.
+  await published.click()
+  await expect(data(app).first()).toBeVisible({ timeout: 20_000 })
+  // The count is of the whole group, as PostgreSQL counted it, and not of a page of it.
+  await expect(app.locator('.kit-note').first()).toContainText('published: 36 rows')
+  // The rows are the group's own: every one of them is published.
+  await expect(await cellOf(app, 'status')).toContainText('published')
+  // The group is in the address, with the page of it that is shown.
+  expect(decodeURIComponent(app.url())).toContain('"key":"published"')
+  // The group has pages of its own: the table's page is not the group's.
+  const first = await (await cellOf(app, 'id')).textContent()
+  await app.getByRole('button', { name: 'Next page' }).click()
+  await expect(app.locator('.kit-note').first()).toContainText('page 2')
+  await expect.poll(async () => await (await cellOf(app, 'id')).textContent()).not.toBe(first)
 })
 
 test('a row is opened in place, and the reader steps through the page', async ({ app }) => {

@@ -29,6 +29,10 @@ export interface RowsQuery {
   sort?: string[]
   page: number
   perPage: number
+  /** The group whose rows are read: the column, and the key of the group. */
+  group?: { column: string; key: string }
+  /** Whether the rows are read at all: a closed group is read by no query. */
+  enabled?: boolean
 }
 
 /** The columns of a table, as the catalog and their own metadata describe them. */
@@ -58,10 +62,11 @@ export function useRows(query: RowsQuery) {
       query.sort,
       query.page,
       query.perPage,
+      query.group,
     ],
     // The rows are read with the columns the catalog holds: a list read before them would
     // be read with none.
-    enabled: !!columns.data,
+    enabled: query.enabled !== false && !!columns.data,
     queryFn: async () => {
       const held = columns.data ?? []
       const found = await selectRows(db, {
@@ -71,6 +76,7 @@ export function useRows(query: RowsQuery) {
         searchable: readable(held),
         filter: query.filter ?? {},
         reaches: reachesOf(catalog, held),
+        group: query.group,
         sort: query.sort ?? [],
         limit: query.perPage,
         offset: (query.page - 1) * query.perPage,

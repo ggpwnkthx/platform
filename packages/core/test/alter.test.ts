@@ -9,13 +9,13 @@ import {
   foreignKeyStatement,
   indexDraftStatement,
   itemMetadata,
+  ownerOf,
   renameColumnStatement,
   renameConstraintStatement,
   renameRoleStatement,
   renameSchemaStatement,
   renameTableStatement,
   roleAttributesStatement,
-  schemaOwnerStatement,
   transaction,
   validateConstraintStatement,
 } from '../src/index.ts'
@@ -153,7 +153,10 @@ describe('what changes a thing that is there', () => {
     )
     expect(await keys(db, 'press')).toContain('schema:press..:display_name')
     expect(await keys(db, 'newsroom')).toEqual([])
-    await run(db, ['CREATE SCHEMA scratch;', schemaOwnerStatement('scratch', 'newsroom_writer')])
+    await run(db, [
+      'CREATE SCHEMA scratch;',
+      ownerOf({ kind: 'schema', name: 'scratch' }, 'newsroom_writer'),
+    ])
     await run(db, [dropSchemaStatement('scratch')])
     await expect(run(db, [dropSchemaStatement('press')])).rejects.toThrow()
   })

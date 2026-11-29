@@ -36,6 +36,11 @@ export const listSearch = v.object({
   expanded: v.optional(v.string()),
   /** The kind of view the rows are shown in: a grid, a gallery, a kanban, a form. */
   kind: v.optional(v.string()),
+  /**
+   * The group that is open, and the page of it that is shown: the group reads its own
+   * pages, and the table's own page is its own.
+   */
+  group: v.optional(v.object({ key: v.string(), page: v.optional(v.number()) })),
   /** What the reader arranged: the columns, the sort, the filter, the grouping. */
   view: v.optional(v.record(v.string(), v.unknown())),
 })

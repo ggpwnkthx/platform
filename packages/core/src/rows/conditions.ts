@@ -4,6 +4,7 @@ import {
   condition,
   type Eb,
   type Filter,
+  groupText,
   isRelationOperator,
   pattern,
   type RelationReach,
@@ -116,6 +117,8 @@ export const predicate =
     base?: { schema: string; table: string }
     /** How each relation of the table is reached. */
     reaches?: Record<string, RelationReach>
+    /** The group whose rows are read: the column, and the key of the group. */
+    group?: { column: string; key: string }
   }) =>
   (eb: Eb) => {
     const { filter, search, searchable, base } = options
@@ -127,6 +130,10 @@ export const predicate =
           .filter((one): one is Expression<SqlBool> => !!one)
       : []
     return eb.and([
+      // The group is a condition of its own: the rows of that group, and no other.
+      ...(options.group
+        ? [sql<SqlBool>`${groupText(options.group.column)} = ${options.group.key}`]
+        : []),
       ...Object.entries(filter).map(([column, one]) => {
         const reach = paths[column]
         if (isRelationOperator(one.op)) {

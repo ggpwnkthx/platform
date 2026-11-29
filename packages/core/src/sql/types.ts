@@ -1,5 +1,5 @@
 import { id, InvalidName, list, lit, sql, stmt } from './kit.ts'
-import { dropOf, named, renameOf } from './kinds.ts'
+import { named } from './kinds.ts'
 
 /**
  * Types a schema makes for its columns: an enum (one of a list of words), a domain (a type
@@ -61,9 +61,3 @@ export const enumValueStatement = (
   stmt`ALTER TYPE ${id(schema, name)} ADD VALUE IF NOT EXISTS ${lit(named(value, 'value'))}${
     before?.trim() ? sql` BEFORE ${lit(before.trim())}` : sql.raw('')
   }`
-export const renameEnumValueStatement = (schema: string, name: string, from: string, to: string) =>
-  stmt`ALTER TYPE ${id(schema, name)} RENAME VALUE ${lit(from)} TO ${lit(named(to, 'value'))}`
-export const renameTypeStatement = (schema: string, from: string, to: string, kind?: TypeKind) =>
-  renameOf({ kind: kind === 'domain' ? 'domain' : 'type', schema, name: from }, to, 'type')
-export const dropTypeStatement = (schema: string, name: string, kind?: TypeKind) =>
-  dropOf({ kind: kind === 'domain' ? 'domain' : 'type', schema, name })

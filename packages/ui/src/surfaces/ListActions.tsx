@@ -10,6 +10,8 @@ export function ListActions(props: {
   view: View
   /** The kind of view the rows are shown in. */
   kind: string
+  /** The columns the reader may read: only those may be grouped by. */
+  groupable: string[]
   onSave(): void
   onChange(change: Partial<View>): void
   onKind(kind: string): void
@@ -28,10 +30,12 @@ export function ListActions(props: {
       />
       <Menu
         label={view.groupBy ? `Grouped by ${view.groupBy}` : 'Group by'}
-        items={view.columns.map((one) => ({
-          said: one.name,
-          onClick: () => props.onChange({ groupBy: view.groupBy === one.name ? null : one.name }),
-        }))}
+        items={view.columns
+          .filter((one) => props.groupable.includes(one.name))
+          .map((one) => ({
+            said: one.name,
+            onClick: () => props.onChange({ groupBy: view.groupBy === one.name ? null : one.name }),
+          }))}
       />
       <Menu
         label={`Columns ${view.columns.length - hidden}/${view.columns.length}`}

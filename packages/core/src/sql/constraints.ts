@@ -121,20 +121,6 @@ export const dropNotNullStatement = (schema: string, table: string, column: stri
 export const dropConstraintStatement = (schema: string, table: string, name: string) =>
   dropOf({ kind: 'constraint', schema, table, name })
 
-/** An index over one or more columns: the rows that hold them are found without a scan. */
-export const indexStatement = (
-  schema: string,
-  table: string,
-  columns: string[],
-  unique = false,
-  name?: string
-) => {
-  if (!columns.length) throw new InvalidName('Choose at least one column.')
-  return stmt`CREATE ${sql.raw(unique ? 'UNIQUE ' : '')}INDEX ${id(
-    name ?? indexName(table, columns)
-  )} ON ${id(schema, table)} (${list(columns.map((column) => id(column)))})`
-}
-
 /** An index taken away. The rows are left; only the way to them is. */
 export const dropIndexStatement = (schema: string, name: string) =>
   stmt`DROP INDEX ${id(schema, name)}`

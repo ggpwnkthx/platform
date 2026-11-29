@@ -1,7 +1,7 @@
 import type { MetadataRow } from '../metadata.ts'
 import { metadataColumns } from './metadata.ts'
 import { id, InvalidName, list, lit, sql, stmt } from './kit.ts'
-import { dropOf, kindName, named, ownerOf, renameOf } from './kinds.ts'
+import { dropOf, kindName, named, renameOf } from './kinds.ts'
 import { systemColumns } from './column.ts'
 
 /**
@@ -31,16 +31,8 @@ export const renameConstraintStatement = (
 ) => renameOf({ kind: 'constraint', schema, table, name: from }, to, 'constraint')
 export const renameIndexStatement = (schema: string, from: string, to: string) =>
   renameOf({ kind: 'index', schema, name: from }, to, 'index')
-export const renamePolicyStatement = (schema: string, table: string, from: string, to: string) =>
-  renameOf({ kind: 'policy', schema, table, name: from }, to, 'policy')
 export const renameRoleStatement = (from: string, to: string) =>
   renameOf({ kind: 'role', name: from }, to, 'role')
-
-/** Who owns a schema or a table. The owner administers it; a group is the owner to choose. */
-export const schemaOwnerStatement = (schema: string, owner: string) =>
-  ownerOf({ kind: 'schema', name: schema }, owner)
-export const tableOwnerStatement = (schema: string, table: string, owner: string, kind = 'r') =>
-  ownerOf({ kind: kindName(kind), schema, name: table }, owner)
 
 /** A schema that goes. PostgreSQL refuses while anything is left in it (RESTRICT). */
 export const dropSchemaStatement = (schema: string) => dropOf({ kind: 'schema', name: schema })

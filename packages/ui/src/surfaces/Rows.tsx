@@ -1,17 +1,19 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { groupCounts } from '@platform/core'
 import { placeOf } from '../columns/resolve.ts'
+import { gridColumns } from '../columns/grid.ts'
+import { useGroups } from '../data/groups.ts'
 import { useColumns, useRows } from '../data/rows.ts'
+import { readable } from '../data/rows.ts'
 import { run } from '../data/run.ts'
-import { type Staged, kindOf, overlay, parse, stage, statements } from '../data/staging.ts'
-import { heard, initialView, toWidths } from '../data/view.ts'
+import { type Staged, overlay, parse, stage, statements } from '../data/staging.ts'
+import { heard, initialView, moved, resized, toWidths } from '../data/view.ts'
 import { useListMoves } from '../data/list.ts'
 import { Button } from '../kit/controls.tsx'
 import { Actions, Page } from '../kit/Page.tsx'
 import { Note } from '../kit/text.tsx'
 import { Expanded } from '../kit/Expanded.tsx'
+import { GroupPage } from '../kit/GroupPage.tsx'
 import { ListActions } from './ListActions.tsx'
 import { SaveLayout } from './SaveLayout.tsx'
 import { Statement } from '../kit/Statement.tsx'
@@ -35,33 +37,32 @@ export function Rows() {
       initialView((columns.data ?? []).flatMap((column) => (column.column ? [column.column] : []))),
     [search.view, columns.data]
   )
-  const filter = search.filter ?? {}
+  const filter = { ...view.filter, ...search.filter }
   const page = search.page ?? 1
   const kind = search.kind ?? 'grid'
-  const rows = useRows({ schema, table, filter, sort: view.sort, page, perPage: 25 })
+  const groupBy = view.groupBy ?? null
+  const open = search.group ?? null
+  // The rows of the table, or the rows of the group that is open: a group reads its own
+  // pages from PostgreSQL, and the table's own page is its own.
+  const grouped = kind === 'grid' && !!groupBy
+  const rows = useRows({
+    schema,
+    table,
+    filter,
+    sort: view.sort,
+    page: grouped && open ? (open.page ?? 1) : page,
+    perPage: 25,
+    group: grouped && open ? { column: groupBy!, key: open.key } : undefined,
+    enabled: !grouped || !!open,
+  })
+  const groups = useGroups({ schema, table, column: groupBy, filter })
   const [staged, setStaged] = useState<Staged>(new Map())
   const [saving, setSaving] = useState(false)
   const held = overlay((rows.data?.rows ?? []) as never[], staged) as never[]
-  const shown = view.columns
-    .filter((one) => !one.hidden)
-    .flatMap((one) => {
-      const column = (columns.data ?? []).find((candidate) => candidate.name === one.name)
-      return column ? [{ column, width: one.width }] : []
-    })
-  const grid = shown.map(({ column, width }) => ({
-    key: column.name,
-    name: column.label,
-    width,
-    editable: kindOf(column.column!) === 'editable',
-    text: (row: Record<string, unknown>) => String(row[column.name] ?? ''),
-    cell: (row: Record<string, unknown>) =>
-      column.type.cell({
-        value: row[column.name],
-        column,
-        situation: 'list' as const,
-        options: { ...(column.renderers[column.name] ?? {}) },
-      }),
-  }))
+  const grid = gridColumns(
+    columns.data ?? [],
+    view.columns.filter((one) => !one.hidden)
+  )
   const say = (change: Partial<typeof view>) =>
     void navigate({
       to: '/$resource',
@@ -69,14 +70,6 @@ export function Rows() {
       search: (old: Record<string, unknown>) => ({ ...old, view: { ...view, ...change } }),
       replace: true,
     })
-  const counts = useQuery({
-    queryKey: ['groups', session.age(), schema, table, view.groupBy],
-    queryFn: () =>
-      view.groupBy
-        ? groupCounts(session.get()!.db, schema, table, view.groupBy)
-        : Promise.resolve({}),
-    enabled: !!view.groupBy,
-  })
   const changes = statements(schema, table, staged)
   // The row opened in place: it is one of the rows the page holds.
   const expandedAt = held.findIndex(
@@ -90,6 +83,9 @@ export function Rows() {
     staged,
     setStaged,
   })
+  const total = rows.data?.total ?? 0
+  const ofGroup = open?.page ?? 1
+  const pages = Math.max(Math.ceil(total / 25), 1)
   return (
     <Page
       title={table}
@@ -97,6 +93,7 @@ export function Rows() {
         <ListActions
           view={view}
           kind={kind}
+          groupable={readable(columns.data ?? [])}
           onSave={() => setSaving(true)}
           onChange={say}
           onKind={moves.showKind}
@@ -108,7 +105,11 @@ export function Rows() {
         columns={grid}
         rows={held}
         groupBy={view.groupBy ?? undefined}
-        counts={counts.data}
+        groups={groups.data}
+        openGroup={grouped ? (open?.key ?? null) : null}
+        onGroup={(group) =>
+          open?.key === group.key ? moves.closeGroup() : moves.openGroup(group.key)
+        }
         getKey={moves.keyOf}
         onOpen={moves.open}
         onEdit={(row, column, typed) => {
@@ -127,21 +128,8 @@ export function Rows() {
           )
         }}
         widths={toWidths(view)}
-        onWidths={(widths) => {
-          const changed = view.columns.map((one) => ({
-            ...one,
-            width: widths.get(one.name)?.width ?? one.width,
-          }))
-          say({ columns: changed })
-        }}
-        onReorder={(source, target) => {
-          const columns = [...view.columns]
-          const from = columns.findIndex((one) => one.name === source)
-          const to = columns.findIndex((one) => one.name === target)
-          if (from < 0 || to < 0) return
-          columns.splice(to, 0, ...columns.splice(from, 1))
-          say({ columns })
-        }}
+        onWidths={(widths) => say({ columns: resized(view, widths).columns })}
+        onReorder={(source, target) => say({ columns: moved(view, source, target).columns })}
         at={search.at ?? 0}
         onStep={moves.step}
         onMove={moves.move}
@@ -158,8 +146,15 @@ export function Rows() {
         />
       ) : null}
       <Note>
-        {rows.data ? `${rows.data.total} rows` : 'Reading…'} · page {page}
+        {grouped
+          ? open
+            ? `${open.key}: ${total} rows · page ${ofGroup}`
+            : `${groups.data?.length ?? 0} groups`
+          : `${rows.data ? `${rows.data.total} rows` : 'Reading…'} · page ${page}`}
       </Note>
+      {grouped && open ? (
+        <GroupPage group={open.key} page={ofGroup} pages={pages} onTurn={moves.turnGroup} />
+      ) : null}
       {saving ? (
         <SaveLayout
           relation={resource ?? ''}

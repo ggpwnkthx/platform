@@ -72,5 +72,48 @@ export function useListMoves(props: {
       search: (old: Record<string, unknown>) => ({ ...old, kind }),
       replace: true,
     })
-  return { keyOf, open, move, step, expand, collapse, stepExpanded, showKind }
+  /** The group is opened: it reads its own pages, and the rest stay closed. */
+  const openGroup = (group: string) =>
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({
+        ...old,
+        group: { key: group, page: 1 },
+      }),
+      replace: true,
+    })
+  /** The group is closed again: the heads are all there, and no rows. */
+  const closeGroup = () =>
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({ ...old, group: undefined }),
+      replace: true,
+    })
+  /** The open group turns to its own page: the page is the group's, not the table's. */
+  const turnGroup = (delta: number) => {
+    const open = search.group
+    if (!open) return
+    const page = Math.max((open.page ?? 1) + delta, 1)
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({ ...old, group: { ...open, page } }),
+      replace: true,
+    })
+  }
+  return {
+    keyOf,
+    open,
+    move,
+    step,
+    expand,
+    collapse,
+    stepExpanded,
+    showKind,
+    openGroup,
+    closeGroup,
+    turnGroup,
+  }
 }

@@ -21,11 +21,6 @@ export function membershipStatement(
     ? stmt`REVOKE ${id(draft.role)} FROM ${id(draft.member)}`
     : stmt`GRANT ${id(draft.role)} TO ${id(draft.member)}${sql.raw(draft.admin ? ' WITH ADMIN OPTION' : '')}`
 }
-export const schemaStatement = (name: string, owner?: string | null) =>
-  owner
-    ? stmt`CREATE SCHEMA ${id(name)} AUTHORIZATION ${id(owner)}`
-    : stmt`CREATE SCHEMA ${id(name)}`
-
 /**
  * A role's attributes, as an operator changes them: only what differs from what it holds.
  * VALID UNTIL is not among them: it ends a password, and no role here has one.

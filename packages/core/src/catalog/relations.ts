@@ -30,10 +30,3 @@ export const joinSide = (
   if (join.right.target_schema === schema && join.right.target_table === table) return 'right'
   return null
 }
-
-/** The other side of a join: the table it reaches, and the column that reaches it. */
-export const otherSide = (
-  join: JoinInfo,
-  side: 'left' | 'right'
-): { column: string; target_schema: string; target_table: string } =>
-  side === 'left' ? join.right : join.left
