@@ -1,4 +1,4 @@
-# Platform 3.0.0
+# Platform 4.0.0
 
 PostgreSQL is the identity and authorization system. A user is a PostgreSQL `LOGIN` role.
 People prove who they are to [Dex](https://dexidp.io), which fronts whatever sign-in systems you
@@ -17,9 +17,9 @@ tokens, a policy cache or a privileged schema connection. No role has a password
 administrator's included: a token from Dex is the only way in over the network.
 
 Our own code is what no package does: the SQL the platform says, the questions it asks the
-catalog, the token login no driver speaks yet, the relay, and thin glue. The interface is
-[react-admin](https://marmelab.com/react-admin/) on Material UI over a data provider that runs
-on the page's own PostgreSQL connection. See [the remake](docs/remake.md).
+catalog, the token login no driver speaks yet, the relay, and the interface's own kit — the
+grid, the forms, the drawers, the statement bar — which is the only place a page draws an
+element. See [the remake](docs/remake.md).
 
 ## Try it, with no server
 

@@ -58,8 +58,11 @@ forced row security that asks PostgreSQL's own privilege functions.
 
 The questions the interface asks are written once, in the migration, as views with
 `security_invoker`: `platform.session`, `catalog_schemas`, `catalog_tables`,
-`catalog_columns`, `catalog_constraints`, `catalog_indexes`, `catalog_types`,
-`access_grants`, `access_policies`, and the functions `platform.reach` and
+`catalog_columns`, `catalog_constraints`, `catalog_indexes`, `catalog_index_definitions`,
+`catalog_types`, `catalog_user_types`, `catalog_routines`, `catalog_sequences`,
+`catalog_views`, `catalog_triggers`, `catalog_extensions`, `catalog_sessions`,
+`catalog_table_stats`, `access_grants`, `access_object_grants`, `access_default_grants`,
+`access_policies`, `access_database_grants`, and the functions `platform.reach` and
 `platform.schema_reach`. Each asks PostgreSQL's privilege functions
 (`has_table_privilege`, `has_column_privilege`, `has_schema_privilege`, `pg_has_role`), which
 answer for the caller. psql reads the same answers: `SELECT * FROM platform.catalog_tables`.
@@ -67,22 +70,31 @@ Roles and memberships are read through `platform.visible_roles()` and
 `platform.visible_memberships()`, which answer about the caller, so the interface keeps
 working once the role catalogs are hidden.
 
+`platform.layouts` holds the layouts a reader has saved: a row of the platform's own table,
+under row security, with its maker's name, the role it is shared with, and the version that
+guards a change to it. The guard clears the layouts of a table that is dropped, and
+`doctor.sql` reports the ones left behind.
+
 ## Repository
 
 Our own code is what no package does for it.
 
 - `packages/core` — what the platform says to PostgreSQL and reads back, run in the browser
   and in Bun alike. `sql/` is the DDL and DCL it writes — grants and their differences, row
-  policies, roles, tables and columns, metadata — as text, with Kysely doing the quoting,
-  so a statement can be shown before it runs. `catalog/` and `access.ts` read the views.
-  `rows/` is the row browser's query: filters, search across relations, sort, paging,
-  links. `token-client.ts` adds OAUTHBEARER logins to node-postgres and the drivers built on
+  policies, roles, tables and columns, metadata — as text, written by our own quoting kit,
+  so a statement can be shown before it runs, in one voice. `sql/kinds.ts` is the table of
+  the kinds of thing PostgreSQL holds: how each is named in a statement, and what may be
+  done to it, said once for all of them. `catalog/` and `access.ts` read the views. `rows/`
+  is the row browser's query: filters, search across relations, sort, paging, groups, links;
+  Kysely is there and only there, for the reads and the writes that carry bound values.
+  `token-client.ts` adds OAUTHBEARER logins to node-postgres and the drivers built on
   it, and fails loudly if the driver's private hooks move. `pglite.ts` adapts PGlite.
-- `packages/ui` — the interface: react-admin on Material UI. `data/` is the data provider
-  over the reader's login; `kit/` is the building blocks every page is made of; `columns/` is
-  the column types and renderers; `rows/`, `model/`, `access/` and `pages/` are the pages.
-  `session/` is the sign-in (openid-client), the connection (Neon's serverless driver over a
-  WebSocket) and the dev mode's in-page PostgreSQL. `vite.ts` is the site build.
+- `packages/ui` — the interface: our own kit. `kit/` is the building blocks every page is
+  made of, and the only place an element is drawn; `columns/` is the column types and
+  renderers; `definitions/` is the kinds of everything PostgreSQL holds beside rows;
+  `data/` is the reads and the address's own state; `surfaces/` are the pages; `session/` is
+  the sign-in (openid-client), the connection (Neon's serverless driver over a WebSocket) and
+  the dev mode's in-page PostgreSQL. `vite.ts` is the site build.
 - `packages/relay` — the WebSocket in front of PostgreSQL's port. No dependency. It holds no
   credentials and reads nothing but the first packet, which must be a login.
 - `packages/cli` — `bun run deploy`: the local stack and Kubernetes.

@@ -3,6 +3,54 @@
 Platform was rebuilt on other people's packages twice: the plumbing in 2.3.0, and the
 application layer in 3.0.0. The premise did not change either time.
 
+## 4.0.0: the interface, on its own kit
+
+The third remake took the application layer from react-admin and Material UI, and gave the
+interface back its own building blocks. The pages are drawn by our own kit and by nothing
+else; the SQL the platform writes is written by our own quoting kit, so a statement is shown
+in one voice before it runs; and the working state of a list lives in the address, so it is
+the reader's and is nowhere else.
+
+| What the platform wrote itself                                   | What does it now                                                                                                                                     |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A page assembled from react-admin's blocks, over a data provider | Our own kit: a grid, a gallery, a kanban, a form, a drawer, a change surface — and a lint rule that refuses an element drawn anywhere else           |
+| Kysely's quoting for every statement the platform wrote          | Our own quoting kit, and a table of the kinds of thing PostgreSQL holds: rename, owner, comment and drop are one template each                       |
+| A data provider, and the rows of a table read through it         | The reads are ours: `data/rows.ts` reads the rows, their filter, their relations and their groups, and the address says the arrangement              |
+| react-hook-form's form state, and a store of it                  | A store of memory per form, and the address for the list's own state                                                                                 |
+| Material UI's theme, read from DESIGN.md's frontmatter           | The tokens of DESIGN.md, generated into CSS, and no style written into the document: `style-src 'self'` alone                                        |
+| The row's Update, Insert, Delete and CSV import running unseen   | Every write shows its statement first, with its values: an update under the version the reader saw, an insert, a delete, and every row of a CSV file |
+| The rows chosen in the grid, deleted together                    | A row is edited in its cell, staged, and marked; the statements are shown under the grid and run in one transaction                                  |
+| A row's relations chosen from a list of names                    | A row pointed at opens in a drawer over the page, where the row that points at it is                                                                 |
+| react-admin's access-control layer                               | None: what is offered follows the catalog's answers, and PostgreSQL judges every statement                                                           |
+
+### What behaves differently
+
+- **The kit is the only place an element is drawn.** A page outside it fails the build, and
+  the rule cannot be silenced by a comment: a test reads the lint plugins and the comments.
+- **A list's state is in the address.** Its columns, their order, width and hiding, its
+  filter, its sort, its grouping, its view kind, the page it is on, the group that is open
+  and the row opened in place. Saving a layout is an INSERT or an UPDATE the reader is
+  shown.
+- **A group reads its own pages.** The groups of a table are counted by PostgreSQL, under
+  the reader's own rights and the reader's own filter; the count of a group is of the whole
+  group and never of a page of it. Opening one puts it in the address, and it reads its own
+  page, in its own page, while the other groups stay visible.
+- **Every write shows its statement first**, including an insert, a delete, and every row
+  added from a CSV file. A write that changes no row — a row that is gone, or held by a
+  policy — is a refusal and is said as one.
+- **The layout of a table is a row of `platform.layouts`**, under row security: its maker's
+  alone, or shared with a role its maker is a member of, or, by the table's owner, with
+  everyone who may read the table.
+- **`style-src` is `'self'` alone.** No style is written into the document, by the kit or
+  by anything else.
+- **The version is 4.0.0**, and `migrations/0001_platform.sql` changed: it gained
+  `platform.layouts` and the views of the catalog the new pages read, and lost three
+  functions nothing called. Install a new database.
+- **A CSV file of more than a thousand rows is refused**, naming psql's `\copy`.
+- **GRANT on a sequence or a type quotes its schema and name**, where the catalog's text
+  was passed through.
+- **`bun run lines` counts CSS**, and holds each area to a ceiling.
+
 ## 3.0.0: the application layer
 
 The first remake left the application layer hand-written, and it grew back. Every page was

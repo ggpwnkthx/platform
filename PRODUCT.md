@@ -107,15 +107,16 @@ of, and it is honest about refusals rather than hiding them behind a policy laye
   The page opens a WebSocket to the relay in front of PostgreSQL and reads its issuer, client,
   claim, relay and database from `/config.json`. The access token lives in memory only, so a
   page load always starts signed out.
-- **The stack** (the 3.0.0 remake): the interface is react-admin 5 on Material UI 9 and React
-  19, with react-hook-form, TanStack Query, React Router 7, lucide and openid-client, talking
-  to PostgreSQL over Neon's serverless driver; the SQL the platform says lives in
-  `packages/core` on Kysely; the browser suite is Playwright's own runner; the deployment CLI
-  and the relay have no dependency at all. Four things stay the platform's own because nothing
-  else does them: the SQL it says and the questions it asks the catalog, the OAUTHBEARER token
-  login over the drivers' own protocol code (`packages/core/src/token-client.ts`), the relay,
-  and the migration. `migrations/0001_platform.sql` changed in this remake — it gained the
-  views of the catalog — and nothing was in use to migrate.
+- **The stack** (the 4.0.0 remake): the interface is our own kit on React 19, with TanStack
+  Router and Query, react-data-grid, lucide and openid-client, talking to PostgreSQL over
+  Neon's serverless driver; the SQL the platform says is written by our own quoting kit, and
+  Kysely is only in the row reads and writes that carry bound values; the browser suite is
+  Playwright's own runner; the deployment CLI and the relay have no dependency at all. Six
+  things stay the platform's own because nothing else does them: the kit the pages are drawn
+  from, the SQL it says and the questions it asks the catalog, the OAUTHBEARER token login
+  over the drivers' own protocol code (`packages/core/src/token-client.ts`), the relay, and
+  the migration. `migrations/0001_platform.sql` changed in this remake — it gained
+  `platform.layouts` and the views of the catalog — and nothing was in use to migrate.
 - Development: `bun run dev` serves the newsroom example on http://localhost:5173 with
   PostgreSQL 18 running inside the page (PGlite), installed with the real migration and the
   SQL files the example's `platform.json` lists; the data is kept in the browser's IndexedDB
@@ -138,7 +139,7 @@ of, and it is honest about refusals rather than hiding them behind a policy laye
   from the relay's addresses (`PLATFORM_TOKEN_ONLY_FROM`).
 - Deployment is Docker Compose, Podman Compose or Kubernetes (`deploy/compose`, `deploy/k8s`),
   automated by `bun run deploy local` and `bun run deploy k8s`.
-- Version 3.0.0; MIT licensed; free and open-source software.
+- Version 4.0.0; MIT licensed; free and open-source software.
 
 ## Capabilities and Constraints
 
@@ -265,11 +266,13 @@ of, and it is honest about refusals rather than hiding them behind a policy laye
   computed one; an existing constraint is found by its column, whatever its name.
 - A row policy's expression is checked by PostgreSQL alone: the page does not parse it first.
   Every statement is still sent as one prepared statement, so nothing can ride along.
-- The interface keeps nothing outside memory: no localStorage, no cookie, react-admin's store
-  in memory, its telemetry off. sessionStorage holds the PKCE verifier across the redirect, and
-  in the dev mode the person chosen.
-- react-admin's own access-control layer is not used: there is no `canAccess`. What is offered
+- The interface keeps nothing outside memory: no localStorage, no cookie, the store of the
+  form in memory. sessionStorage holds the PKCE verifier across the redirect, and in the dev
+  mode the person chosen.
+- There is no access-control layer of our own: there is no `canAccess`. What is offered
   follows the catalog's answers, and PostgreSQL judges every statement.
+- Every write shows its statement first, with its values, and what is shown is what runs: an
+  update under the version the reader saw, an insert, a delete, and every row of a CSV file.
 - A file is at most 200 lines (`bun run lines`). The cap is a guard on what one file says, not
   a target to be met by splitting.
 - Not carried into the remakes: manifests and `apply`; a token used outside a browser or psql;
@@ -286,9 +289,9 @@ of, and it is honest about refusals rather than hiding them behind a policy laye
 
 One commitment is in force: the interface's visual reference is pinned by the user as "a
 combination of Directus and Keystone" — a headless-CMS data studio at that level of craft, light
-and dense. The pin remains the target that the design work pushes toward. Material UI, under
-react-admin, is the library the interface is built on, not the visual reference: its defaults
-are replaced by a theme read from DESIGN.md.
+and dense. The pin remains the target that the design work pushes toward. The interface's own
+kit is what it is built on, not the visual reference: every colour, size and shadow of it is
+a token of DESIGN.md, and no style is written where it is used.
 
 Beyond that, no name, voice, asset or personality has been declared binding. The product is
 free and open-source software and goes by "Platform"; the interface carries its own title, and

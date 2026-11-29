@@ -69,6 +69,7 @@
   --motion-state: 240ms;
   --motion-settle: 1400ms;
   --motion-hold: 700ms;
+  --border-hairline: 1px solid var(--color-hairline);
   --layout-module-bar: 64px;
   --layout-nav-pane: 264px;
   --layout-aside: 312px;
@@ -226,5 +227,4 @@
   --family-bronze-ink: var(--color-cast-bronze-ink);
   --family-clay: var(--color-terracotta-clay);
   --family-clay-ink: var(--color-terracotta-clay-ink);
-  --border-hairline: 1px solid var(--color-hairline);
 }

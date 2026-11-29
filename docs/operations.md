@@ -214,13 +214,13 @@ are yours to run, and the site is files on a CDN ([deploy/cdn](../deploy/cdn/REA
 
 ```bash
 bun run deploy k8s apply --domain=platform.example.com \
-  --image=registry.example.com/platform-relay:3.0.0 --public-url=https://www.example.com
+  --image=registry.example.com/platform-relay:4.0.0 --public-url=https://www.example.com
 ```
 
 `render` prints the manifests of deploy/k8s/deployment.yaml with the deployment's names in
 them; `validate`, `diff` and `apply` hand them to kubectl; `status`, `logs` and `down` are
 kubectl's own. The site must be https and the image must be one you built:
-`docker build --target relay -t registry.example.com/platform-relay:3.0.0 .`
+`docker build --target relay -t registry.example.com/platform-relay:4.0.0 .`
 deploy/k8s/ingress.yaml is an example of an ingress for the relay, with the session cap.
 
 ## Publishing the site

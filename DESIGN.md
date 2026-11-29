@@ -134,6 +134,8 @@ motion:
   state: "240ms"
   settle: "1400ms"
   hold: "700ms"
+borders:
+  hairline: "1px solid {colors.hairline}"
 layout:
   module-bar: "64px"
   nav-pane: "264px"
@@ -270,11 +272,11 @@ reserved for things that float and for the orange primary action's glow.
 - A pinned palette of sixteen families, eleven of them reserved for an item's own colour.
 
 **What this file is.** The frontmatter above is the system's law, and the build reads it:
-`packages/ui/vite.ts` hands it to the interface as `virtual:design-tokens`, the theme
-(`packages/ui/src/theme.ts`) is made from it, and a test refuses a colour, a size or a shadow
-written anywhere else in the interface. A value changed here changes the interface; a value
-that is not here cannot be drawn. The prose below describes the interface as built on those
-tokens: react-admin on Material UI, themed.
+`packages/ui/vite.ts` hands it to the interface as `virtual:design-tokens`, the tokens are
+generated into `packages/ui/src/tokens/tokens.css`, and a test refuses a colour, a size or a
+shadow written anywhere else in the interface. A value changed here changes the interface; a
+value that is not here cannot be drawn. The prose below describes the interface as built on
+those tokens: the kit's own stylesheet, and no style written at the point of use.
 
 ## Colors
 
@@ -473,8 +475,8 @@ tile is the palette's black or its white.
   darker step and takes the Orange Glow.
 - **Secondary (default):** Paper with a hairline stroke; hover greys the ground.
 - **Ghost (subtle):** no ground, soft text; hover takes the Subdued Grey.
-- **Text:** react-admin's own action in a toolbar — add a filter — is the orange's dark step
-  on no ground.
+- **Text:** a quiet action in a list — a ghost button — is the orange's dark step on no
+  ground.
 - **Where they sit:** what a page is for doing is at the right of its header, its one primary
   button last; what a section adds is a secondary button at the right of its heading.
 - **In the header:** a secondary button is its icon alone, a 36px square, hairline on Paper,

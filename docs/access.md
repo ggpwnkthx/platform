@@ -17,7 +17,8 @@ A reader reaches a row of a table when all three allow it:
 
 ## Where it is read and changed
 
-- **A schema's page** lists who holds USAGE and CREATE on it, and every policy in it.
+- **A schema's page** lists the objects of the schema that are not tables, and the grants
+  on them: USAGE on a sequence or a type, EXECUTE on a function or a procedure.
 - **A table's page** lists, for each role, what it holds — PostgreSQL's own answer from
   `platform.reach`, so a right held through a group or as PUBLIC counts — drawn as privilege
   marks: full for the whole table, half for some columns, empty for none.
@@ -25,17 +26,15 @@ A reader reaches a row of a table when all three allow it:
   columns, and writes the difference between what the ACL rows and what is asked. Narrowing
   from the table to columns revokes on the table and grants the columns by name;
   widening gives the column grants up.
-- **Row security** is turned on and off, and policies are written, on the table. A
-  policy's expression is checked by PostgreSQL alone.
-- **A role's page** lists its memberships and what it holds in the schema in view.
-- **Default privileges** are on a schema's page: what each new table, sequence,
-  function or type made there by a role starts with (`ALTER DEFAULT PRIVILEGES FOR ROLE … IN
-  SCHEMA …`), so it need not be granted one by one. The owner of the schema is the role
-  offered first.
-- **Grants on sequences, functions and types** are on a schema's page too: USAGE on a
-  sequence or a type, EXECUTE on a function or a procedure.
-- **Grants on the database** — CONNECT, CREATE, TEMPORARY — are on Roles, for an
-  operator.
+- **Row policies** are written, and taken away, on the table's page. A policy's expression
+  is checked by PostgreSQL alone. Row security itself is not turned off from here: the
+  guard refuses an ordinary owner turning it off, by any wording.
+- **A role's page** lists its members, and the default grants it holds: what each new
+  table, sequence, function or type made by that role starts with
+  (`ALTER DEFAULT PRIVILEGES FOR ROLE … IN SCHEMA …`), so it need not be granted one by
+  one.
+- **The roles themselves** are on their own page: they are made, their attributes are
+  changed, and they are taken away.
 
 Every one of these is a change shown as SQL first, run as the caller in one transaction. A
 change is offered where PostgreSQL says the caller may make it: the model where they own the

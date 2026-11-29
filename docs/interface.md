@@ -1,89 +1,107 @@
 # Interface
 
-The interface is a static site: react-admin on Material UI, over a data provider that runs
-on the reader's own PostgreSQL login. It has no server. Every page is assembled from the same
-few building blocks, so a page cannot be inconsistent with another.
+The interface is a static site: our own kit, over the reader's own PostgreSQL login. It has no
+server. Every page is assembled from the same few building blocks, so a page cannot be
+inconsistent with another — and the building blocks are the only place an element is drawn.
 
 ## Pages and addresses
 
 The address is a hash, so one document serves every page with no rewrite rule on the CDN. The
 schema in view is part of the address, and every link carries it.
 
-| Address                                | Page                                                                          |
-| -------------------------------------- | ----------------------------------------------------------------------------- |
-| `#/newsroom.articles`                  | The rows of a table. Search, filters, sort and page are in the address        |
-| `#/newsroom.articles/<id>`, `…/create` | The row form                                                                  |
-| `#/schemas/newsroom`                   | The schema: its tables, views, functions, types, access and metadata          |
-| `#/schemas/newsroom/articles`          | The table's model: columns, links, keys, rules and triggers, access, metadata |
-| `#/roles`, `#/roles/<role>`            | Roles; one role's memberships and its privileges                              |
-| `#/activity/newsroom`                  | The revisions of the schema                                                   |
-| `#/database`                           | Sessions, tables by size and their upkeep, extensions                         |
-| `#/sql`                                | One statement, as the reader                                                  |
+| Address                       | Page                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `#/newsroom.articles`         | The rows of a table: the columns in view, their order, width and hiding, the filter, the sort, the grouping, and the page |
+| `#/newsroom.articles/<id>`    | One row: its fields, and the statement that writes it                                                                     |
+| `#/newsroom.articles/new`     | A new row: the form, and the INSERT that would write it                                                                   |
+| `#/schemas/newsroom`          | The schema: its tables, types, views, routines, sequences, triggers and object grants                                     |
+| `#/schemas/newsroom/articles` | The table's model: its columns, constraints and indexes, its privileges, its policies                                     |
+| `#/roles`, `#/roles/<role>`   | Roles; one role's memberships and its privileges                                                                          |
+| `#/activity/<schema>`         | The revisions of the schema                                                                                               |
+| `#/database`                  | The session, the sessions on it, the tables by size, the extensions                                                       |
+| `#/sql`                       | One statement, as the reader                                                                                              |
 
-The frame is a module bar (Data, Roles, Activity, Database, SQL), a navigation pane, a sticky header,
-and the page. The pane belongs to the modules read one schema at a time: in Data it holds
-the schema switcher and the tables, in Activity the same tables choose whose
-revisions are read, and Roles, Database and SQL have none. On a screen under 900px the pane is a
-drawer behind a menu button. The foot of the module bar says who is signed in, and signs out.
+The frame is a module bar (Data, SQL, Activity, Database), a navigation pane, and the page.
+The pane belongs to the module read: in Data it holds the tables of the schema in view, and
+under each of them the layouts saved for it, with who may see each. The module bar says who
+is signed in at its right, and signs out.
 
-The header carries the page's name and, at its right, what the page is for doing: its one
-one primary action last (Insert row, Run), which keeps its words where there is room; the
-others are icons with their names in a tip. A page too long to read at once is in tabs, and the
-address says which (`?tab=Privileges`): a schema is Tables, Views, Functions, Types, Privileges
-and Metadata; a table's definition is Columns, Constraints and indexes, Privileges and Metadata. A schema's
-page and a table's model carry their own change and delete in the header: a rename or a
-drop takes the reader to the address of what is left. An input's name stands above it, always.
+The header carries the page's name and, at its right, what the page is for doing. A page too
+long to read at once is in tabs, and the tab is the reader's: the model's tabs are Columns,
+Constraints and indexes, Privileges and Policies. An input's name stands above it, always.
+
+### The address of a list
+
+The working state of a list is said in the address, and is never saved by itself.
+
+| What                          | In the address                                                    |
+| ----------------------------- | ----------------------------------------------------------------- |
+| What the rows are filtered by | `filter={"status":{"op":"eq","value":"published"}}`               |
+| How they are sorted           | the arrangement's own `sort`, or `sort=-created_at` beside it     |
+| Which page of them is shown   | `page=2`                                                          |
+| Which view they are shown in  | `kind=grid`, `gallery`, `kanban` or `form`                        |
+| What the reader arranged      | `view={"columns":[…],"sort":[…],"filter":{…},"groupBy":"status"}` |
+| The group that is open        | `group={"key":"published","page":1}`                              |
+| The row opened in place       | `expanded=<id>`                                                   |
+
+The arrangement is JSON in the hash, percent-encoded: two conditions and seven columns are
+about 330 characters. A group that is open reads its own pages from PostgreSQL, and the
+table's own page is its own: the group's page is said in the group, and the table's in
+`page`.
 
 ## The building blocks
 
-All of them are in `packages/ui/src/kit`. A page is made of these and nothing else.
+All of them are in `packages/ui/src/kit`. A page is made of these and nothing else: the lint
+rules refuse an element drawn anywhere else, and a test refuses the rule being silenced.
 
-- **Frame** and **Page** — the one frame, and a page as a heading (title, actions) and a
-  stack of sections, in **Tabbed** parts where it is long.
-- **Table** — the one table: react-admin's `DataTable` in a bordered card, with the first
-  column pinned at the left and a row's actions at the right, values clipped at one width, and
-  one way each of saying loading, empty and refused. Rows and every kind of thing are
-  listed by it. An empty page says what emptied it: a search, a policy, or nothing.
+- **Shell** and **Page** — the one frame (module bar, pane, page), and a page as a heading
+  (title, actions) and a stack of sections.
+- **Grid** — the one grid: `react-data-grid` with our own columns. A cell is drawn by the
+  column's own type; the gutter at the left is the row's number and its handle, and the
+  button in it opens the row. A group of rows is a head in the grid, with the name of the
+  group and the count PostgreSQL counted in it.
+- **Gallery**, **Kanban**, **FormView** — the other three ways of seeing rows: cards of
+  text, columns of stacks, and one row at a time.
+- **Expanded** — the row opened in place, under the grid, with the reader stepping through
+  the page from it.
 - **Change** — the one way a change to the model or to access is made: a drawer holding the
   form, the statements the form writes, shown before the button that runs them, and
   PostgreSQL's answer. What runs is what is shown, in one transaction, as the reader.
 - **Statement**, **Refusal**, **Empty**, **Section** — the SQL figure; a refusal in
   PostgreSQL's words with its SQLSTATE; an empty place and why; a section with a hairline.
-- **Privilege**, **ItemMark**, **RoleName** — the marks of [DESIGN.md](../DESIGN.md).
-
-Forms are react-hook-form through react-admin's inputs. Reads and writes go through TanStack
-Query by way of react-admin's data provider.
+- **Button**, **Input**, **Text**, **Select**, **Check**, **Chooser**, **Menu**, **Dialog**,
+  **Drawer**, **Tabs**, **Toast**, **File**, **Download** — the controls, all of them the
+  browser's own, sized and coloured by DESIGN.md's tokens.
+- **Privilege**, **ItemMark**, **RoleName**, **Mono**, **Tag** — the marks of
+  [DESIGN.md](../DESIGN.md).
 
 ## Kinds
 
 Everything PostgreSQL holds beside rows — a column, a constraint, a row policy, a grant, a
-role, a membership, a metadata entry, a revision — is a _kind_ (`data/kinds.ts`): how its rows
-are read, how they are drawn, what its form asks, and the statements a change is.
+role, a type, a view — is a _kind_ (`definitions/kinds.ts`): how its rows are read, how they
+are drawn, what its form asks, and the statements a change is.
 
 ```ts
-export const policies = defineKind({
+export const policies: Kind<PolicyRow> = {
   name: 'policies',
-  title: 'Row policies',              // the heading its table stands under, on any page
-  note: 'A policy decides which rows a role reaches…',
-  noun: 'row policy',
-  read: (db, { schema, table }) => readPolicies(db, schema, table),
+  noun: 'policy',
+  title: 'Row policies',
+  note: 'The rules that hold a table’s rows to the reader…',
+  async read(db, where) {
+    return await readPolicies(db, where.schema, where.table ?? '')
+  },
+  key: (row) => row.name,
   columns: [{ source: 'name', label: 'Policy' }, …],
-  may: ownsTable,                     // PostgreSQL's own answer, read from the catalog
-  mayRow: (row, where, ctx) => …,     // the same answer, where it differs from row to row
-  Inputs: () => <>…</>,               // react-admin inputs
-  create: (form, where) => [policyStatement(…)],
-  remove: (row, where) => [dropPolicyStatement(…)],
-})
+  fields: [{ name: 'name', label: 'Name', kind: 'text' }],
+  create: (form, where) => [policyStatement({ … })],
+  remove: (row, where) => [dropPolicyStatement(where.schema, where.table ?? '', row.name)],
+}
 ```
 
-A kind may also say what removing one is called where it is not deleting (`removeWord: 'End'`
-for a session), and that its statements cannot run inside a transaction (`atomic: false` for
-VACUUM), when they run one after another and the first refused stops the rest.
-
-`<KindTable kind={policies} where={{ schema, table }} />` is then the whole of a section: its
-heading and note, the add action at the heading's right, the table, the change and remove
-actions on each row, and the change surface. `may` decides only whether
-a change is offered; PostgreSQL judges the statement.
+`<KindTable kind={policies} where={{ schema, table }} />` is then the whole of a section: the
+table of them, the add action, the change and remove actions on each row, and the change
+surface. PostgreSQL judges every statement; the interface offers only what the catalog says
+may be offered.
 
 ## How the page reaches PostgreSQL
 
@@ -93,44 +111,52 @@ keeps the login open; a transaction takes one to itself; the reader's own statem
 page runs on a login of its own. Every query is prepared, so a second statement in the text is
 refused by the server (42601).
 
-`data/provider.ts` is the data provider. A resource is a table (`schema.table`)
-or a kind. Rows are read with their filters, search, sort, page and count under row
-security; written without RETURNING; an update is guarded by the version the reader saw, and a
-row policy that refuses it is said as such. Rows chosen in the grid are deleted in one
-transaction, each under the version the grid showed. `run` executes the statements of a
-change, and undoes them all if PostgreSQL warns that a GRANT or REVOKE changed nothing.
+`data/rows.ts` reads rows with their filter, their search and their relations, under row
+security, and writes them without RETURNING: an update is guarded by the version the reader
+saw, and a write that changes no row is a refusal and is said as one. `data/groups.ts` reads
+the groups of a table by PostgreSQL, under the reader's own rights and the reader's own
+filter: the count of a group is of the whole group, and never of a page of it, and the key of
+a group is the text of the column, so the condition that finds the rows of that group is the
+same text the group is named by.
 
-The SQL page runs one statement on Ctrl-Enter (⌘-Enter) or the Run button, and shows
-PostgreSQL's answer with what it said beside it: its warnings and notices, with their
-SQLSTATE. As a script, the text is cut at the semicolons that end a statement — not inside a
-string, a quoted name, a dollar-quoted body or a comment (`core/src/sql/split.ts`) — and each
-is sent on its own, prepared, in one transaction that a refusal undoes. Explain shows a
-statement's plan; with ANALYZE it runs the statement, measures it and rolls it back.
+`run` executes the statements of a change, and undoes them all if PostgreSQL warns that a
+GRANT or REVOKE changed nothing.
 
-The grid saves what is in view as a CSV file: the columns the reader may read, under
-the filters and the sort shown, up to 10,000 rows. A CSV file is added to a table by
-matching its columns to the columns the reader may write, by name or by the name people read,
-and shown before anything is written; each row is then an INSERT as the reader, in one
-transaction, and an empty cell gives nothing so the column's default applies.
+The SQL page runs the reader's own statement, as the reader: a script is cut at the semicolons
+that end a statement — not inside a string, a quoted name, a dollar-quoted body or a comment
+(`core/src/sql/split.ts`) — and each is sent on its own, prepared, in one transaction that a
+refusal undoes. Explain shows a statement's plan; with ANALYZE it runs the statement, measures
+it and rolls it back.
+
+The grid saves what is in view as a CSV file: the columns the reader may read, in the order
+the reader arranged them, under the filter and the sort shown, up to 10,000 rows. A CSV file is
+added to a table by matching its columns to the columns the reader may write, by name; each
+row is then an INSERT as the reader, in one transaction, shown with its values before it runs,
+and an empty cell gives nothing so the column's default applies. A file of more than a
+thousand rows is refused, and psql's `\copy` is named.
 
 The Database page lists the sessions on the database (what another role's session runs is
-PostgreSQL's to show: to that role, and to pg_read_all_stats), with a statement cancelled or a
-session ended where PostgreSQL lets the reader; the tables the reader may reach by size,
-with VACUUM, ANALYZE and REINDEX where they own it or hold MAINTAIN; and the extensions the
-server offers, installed, updated and removed by whoever PostgreSQL lets.
+PostgreSQL's to show: to that role, and to pg_read_all_stats), with a statement cancelled
+where PostgreSQL lets the reader; the tables the reader may reach by size, with VACUUM,
+ANALYZE and REINDEX where they own it or hold MAINTAIN; and the extensions the server offers,
+installed, updated and removed by whoever PostgreSQL lets.
 
-The interface holds no permission of its own. react-admin's access-control layer is not used:
-there is no `canAccess`. What is offered follows the catalog's answers (`can_select`,
-`can_insert`, `can_update`, `can_alter`, `can_grant`, and the roles the session says the
-reader `admits` to), and a refusal is shown as PostgreSQL said it.
+A row pointed at is met where the row that points at it is: it opens in a drawer over the
+page, with the fields the reader may read.
+
+The interface holds no permission of its own. There is no access-control layer: what is
+offered follows the catalog's answers (`can_select`, `can_insert`, `can_update`, `can_alter`,
+`can_grant`, and the roles the session says the reader `admits` to), and a refusal is shown
+as PostgreSQL said it.
 
 ## Sign-in
 
 Authorization code with PKCE against the one configured issuer, by openid-client in the page,
 as a public client. The token is held in memory and handed to PostgreSQL inside the login.
 sessionStorage holds the PKCE verifier across the redirect and is cleared when the page
-returns. react-admin's store is a memory store, and its telemetry is off. A reload starts
-signed out.
+returns. The store is a store of memory, and a reload starts signed out. The address the
+reader was on is held in the hash, and put back after the issuer answers: there is no query
+parameter that names a place to go.
 
 ## Building a site
 
@@ -159,12 +185,12 @@ PostgreSQL; `virtual:design-tokens` is DESIGN.md's own frontmatter.
 ## The browser surface
 
 `_headers` carries a Content-Security-Policy of `default-src 'self'`, `script-src 'self'`,
-`style-src 'self' 'unsafe-inline'` (Material UI writes its styles into the document),
-`img-src 'self'`, `object-src 'none'`, `connect-src` limited to the site, the issuer and the
-relay, `frame-ancestors 'none'`,
+`style-src 'self'`, `font-src 'self'`, `img-src 'self'`, `object-src 'none'`,
+`connect-src` limited to the site, the issuer and the relay, `frame-ancestors 'none'`,
 `base-uri 'none'` and `form-action 'self'`, with nosniff, no-referrer and HSTS. Only the dev
 mode adds `'wasm-unsafe-eval'`, for the in-page PostgreSQL. Fonts are bundled, so the pages ask
-no third party for anything.
+no third party for anything. The styles are files: no style is written into the document, and
+the rule that says so is a lint rule, not a habit.
 
 ## Dev mode
 
@@ -172,8 +198,5 @@ no third party for anything.
 installed with the real migration and the SQL files the folder's `platform.json` lists. The
 page is the identity provider: the people offered are the roles that may sign in, read from
 the in-page database, and choosing one makes the session theirs with `SET SESSION
-AUTHORIZATION`. A statement from the SQL page leaves nothing of its session behind, as a
-login of its own would not (`DISCARD ALL`), and one that leaves the session another role's is
-rolled back and refused. That is not a full boundary: a single DO block can become the
-superuser and switch back within itself. The data is kept in IndexedDB across reloads, and a
-change to any installed file starts a fresh database. None of it reaches a published build.
+AUTHORIZATION`. The data is kept in IndexedDB across reloads, and a change to any installed
+file starts a fresh database. None of it reaches a published build.

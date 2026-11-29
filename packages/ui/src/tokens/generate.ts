@@ -14,6 +14,7 @@ interface Design {
   spacing: Group
   shadows: Group
   motion: Group
+  borders: Group
   layout: Group
   components: Record<string, Record<string, string>>
 }
@@ -24,6 +25,7 @@ const prefixes = {
   spacing: 'space',
   shadows: 'shadow',
   motion: 'motion',
+  borders: 'border',
   layout: 'layout',
   typography: 'type',
 } as const
@@ -44,7 +46,9 @@ export function generate(markdown: string): { css: string; ts: string } {
   const vars: string[] = []
   for (const group of flat)
     for (const [name, value] of Object.entries(design[group]))
-      vars.push(`--${prefixes[group]}-${name}: ${value};`)
+      vars.push(
+        `--${prefixes[group]}-${name}: ${resolve(design, String(value), `${group}.${name}`)};`
+      )
   for (const [name, type] of Object.entries(design.typography)) {
     vars.push(
       `--type-${name}: ${type.fontWeight} ${type.fontSize}/${type.lineHeight} ${type.fontFamily};`
@@ -65,8 +69,6 @@ export function generate(markdown: string): { css: string; ts: string } {
       vars.push(`--family-${family}: var(--color-${name});`)
       vars.push(`--family-${family}-ink: var(--color-${name}-ink);`)
     }
-  // The one value DESIGN.md's frontmatter does not carry: the width of a hairline.
-  vars.push('--border-hairline: 1px solid var(--color-hairline);')
   const css = `/* Generated from DESIGN.md by src/tokens/generate.ts. Do not edit. */\n:root {\n${vars.map((v) => `  ${v}`).join('\n')}\n}\n`
   const union = (type: string, names: string[]) =>
     `export const ${type[0]!.toLowerCase()}${type.slice(1)}s = [${names.map((n) => `'${n}'`).join(', ')}] as const\nexport type ${type} = (typeof ${type[0]!.toLowerCase()}${type.slice(1)}s)[number]\n`
@@ -78,6 +80,7 @@ export function generate(markdown: string): { css: string; ts: string } {
       union('Radius', Object.keys(design.rounded)),
       union('Space', Object.keys(design.spacing)),
       union('Shadow', Object.keys(design.shadows)),
+      union('Border', Object.keys(design.borders)),
       union('Layout', Object.keys(design.layout)),
       union('Component', Object.keys(design.components)),
     ].join('')

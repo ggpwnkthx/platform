@@ -1,4 +1,53 @@
-# Platform 3.0.0 validation
+# Platform 4.0.0 validation
+
+The fourth remake — the application layer rebuilt on its own kit, the operator's commands
+moved to psql and SQL files — was verified using Bun 1.4.5, Chromium, Playwright 1.65.1 and
+PGlite 0.5.17 (PostgreSQL compiled to WebAssembly). No live project database was accessed,
+and no container engine was running.
+
+| Check                                  | Result                                                                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bun run check`                        | Passed: the site builds, the source typechecks, lints, is formatted, and every file is within 200 lines                                    |
+| `bun test`                             | 163 tests passed, 0 failed, 575 assertions, across 28 files                                                                                |
+| The core's own statements              | The quoting kit, the table of kinds, the layouts, the groups of a table, the grants and their differences, the row writes and their guards |
+| The guard                              | Every way round a guard that reads the statement: comments, DO blocks, renamed, disabled and replaced triggers, rules, child tables        |
+| The page's connection and the relay    | An OAUTHBEARER login, statements both ways, one statement per query, the origin, the first packet, the session caps                        |
+| The operator's SQL files               | The migration, the example's schema and records, the CRM model, `harden`, `guard`, `restore`, `doctor`                                     |
+| The interface's own rules              | No element drawn outside the kit, no rule silenced, no colour or size outside the tokens, nothing kept outside memory                      |
+| The interface in Chromium (`test:e2e`) | 48 scenarios passed, under the site's own Content-Security-Policy, with no error reported by the page                                      |
+| The style census                       | 39 pages read, none failed; every colour, font, background and radius off a token: none                                                    |
+
+Forty-five browser scenarios ran against the dev mode, with PostgreSQL in the page: a cell
+edited in the grid and the statement shown before it runs; the row written when it is run; the
+gutter opening the row; the rows grouped, and a group opened that reads its own pages; a row
+opened in place and the reader stepping through the page; a layout saved, shared and listed;
+a link chosen and the statement shown; a relation saying the name of the row it points at,
+and that row opening in a drawer; the model's columns, types, views and routines; a privilege
+granted and the statement shown; the grants that are not on a table held as PostgreSQL holds
+them; the rows saved as a CSV file, and rows added from one; the statement run on the SQL
+page, a refusal with its SQLSTATE, and a plan; the database, its sessions, its tables by size
+and its extensions; the activity; and the three people: bob writing a row and taking one
+away, alice refused the row she may not write, and a row PostgreSQL refuses with its
+SQLSTATE. Three ran against the published site: a sign-in through an issuer and back to the
+page asked for, a reload starting signed out, and the published bundle carrying no in-page
+PostgreSQL.
+
+Not verified here:
+
+- **A token login against PostgreSQL 18.** The page's OAUTHBEARER exchange was checked against
+  a stand-in that speaks that part of the protocol, not against the server and its validator.
+- **Dex itself.** The sign-in redirect ran against a stand-in issuer, not Dex.
+- **`deploy local up` and a Kubernetes rollout.** No container engine was running: the
+  images, the `site` image among them, were not built, and the stack was not started. The
+  psql steps the stack runs beside the server were not run there; the same SQL files were
+  run on PGlite.
+- **psql's own sign-in through Dex**, and every command of docs/operations.md that needs a
+  PostgreSQL 18 server: they were written from PostgreSQL's documentation and the previous
+  release's validated commands, not run.
+- **The census on today's interface.** The numbers beside it are those the same script
+  measured on 3.0.0's interface; the two runs are the same script over the same pages.
+
+## The validation of 3.0.0
 
 The remake of 3.0.0 — the application layer rebuilt on react-admin, the operator's commands
 moved to psql and SQL files — was verified on November 24, 2026 using Bun 1.4.4, Chrome,
@@ -67,7 +116,7 @@ Not verified here:
 - Screens between 390px and 1440px other than those two widths.
 - A continuous-integration run: the archive held no workflow.
 
-## November 25, 2026: the rest of PostgreSQL in the interface
+## November 25, 2026: the rest of PostgreSQL in the interface (3.0.0)
 
 Renames, a field's type and default, owners, a workspace dropped, a role's attributes; the
 options of keys and indexes, triggers; default privileges and grants on sequences, functions,
@@ -109,11 +158,11 @@ the database and the deployment files. This remake changed the migration (the vi
 catalog), the Compose file (no installer container; a static `site` image) and the Kubernetes
 manifest's placeholders, so that validation does not cover them.
 
-## The style census, on the remake's interface
+## The style census, on the fourth remake's interface
 
-The census that measured today's interface — every rendered element of every page, with its
-computed style, against the tokens in DESIGN.md — was run on the remake's interface, over
-thirty-nine pages: the administrator, alice and bob, at 1440, 900 and 390. No page failed.
+The census that measured the 3.0.0 interface — every rendered element of every page, with its
+computed style, against the tokens in DESIGN.md — was run on the fourth remake's interface,
+over thirty-nine pages: the administrator, alice and bob, at 1440, 900 and 390. No page failed.
 
 | Value off a token | today's interface | the remake |
 | ----------------- | ----------------- | ---------- |

@@ -10,12 +10,13 @@ read it and who may write it; a column type decides how it is drawn and typed in
 gives each a type. After the columns come the relations read as rows:
 
 - **A relation** is a foreign key over one column. It is drawn as the name of the row it
-  points at, where the reader may read that row, and typed in by choosing one.
+  points at, where the reader may read that row, and typed in by choosing one. The row it
+  points at opens in a drawer over the page.
 - **Links** are the rows a join table links a row to. A join table is a table with
-  two foreign keys that are unique together; the table page makes one in a step. The
-  form holds the linked rows' ids, and writing them is a transaction of its own.
-- **Children** are the rows of another table that point at a row. They are counted
-  beside the row, and the count leads to them.
+  two foreign keys that are unique together. The form holds the linked rows' ids, and
+  writing them is a difference: what is added and what is taken away is shown before it
+  runs.
+- **Children** are the rows of another table that point at a row.
 
 A column PostgreSQL computes itself — generated, or an identity — is shown and never offered
 as an input. A new column may be one: computed from the row's other columns by an expression
@@ -50,14 +51,20 @@ registerColumnType({
   name: 'colour',
   label: 'Colour',
   claims: (column) => (column.name.endsWith('_colour') ? 50 : 0),
-  draw: ({ value }) => <Swatch value={value} />,
-  Input: ({ source, label }) => <TextInput source={source} label={label} />,
+  cell: ({ value }) => <Swatch value={value} />,
+  input: ({ label, value, set }) => (
+    <Text label={label} value={String(value ?? '')} onChange={set} />
+  ),
   operators: ['eq', 'neq', 'is_null', 'not_null'],
 })
 ```
 
-`Input` is a react-admin input bound by its `source`; it serves the row form and the value
-of a filter's condition alike.
+`input` is a field of the kit, and it serves the row form and the value of a filter's
+condition alike: the kit is the only place an element is drawn, and a site's extension draws
+with the kit too.
+
+A column is added, changed and taken away from the table's own page, in the change surface,
+as statements: its name, its type, whether it may be empty, and its note.
 
 ## Filters and search
 
