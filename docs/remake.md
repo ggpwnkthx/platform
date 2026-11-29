@@ -138,6 +138,15 @@ the reader's and is nowhere else.
 - **A CSV file of more than a thousand rows is refused**, naming psql's `\copy`.
 - **GRANT on a sequence or a type quotes its schema and name**, where the catalog's text
   was passed through.
+- **The destructive button is filled with Danger Red Ink, not Danger Red.** The paper on
+  plain Danger Red reads at 4.17 to 1, and the design asks 4.5 of every word it draws; the
+  ink reads at 4.82. The design's own law changed, and DESIGN.md says why.
+- **Every surface is read by axe, and the census is a test.** The census asks every rendered
+  value whether it is a token of DESIGN.md, and holds the pages of the interface to the
+  design's own measurements: the rows of every table are 40px, the fields of every form are
+  16px apart, and the header of a page is the design's 64px.
+- **The sign-in is a page of its own**, with the frame's own main: it is a landmark as every
+  other page is, and the people it offers wrap on a narrow screen.
 - **`bun run lines` counts CSS**, and holds each area to a ceiling.
 
 ## 3.0.0: the application layer
