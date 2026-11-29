@@ -36,6 +36,11 @@ jobs:
         env:
           TEST_ADMIN_URL: postgres://installer%40example.com@127.0.0.1:54329/postgres
           TEST_OIDC_ISSUER: http://127.0.0.1:54330
+      # The server's own log, whatever the checks said: a refusal by the token validator is
+      # only readable there, and a check that fails without it says nothing of why.
+      - name: The server's log
+        if: always()
+        run: docker logs postgres 2>&1 | tail -60
   browser:
     runs-on: ubuntu-latest
     steps:

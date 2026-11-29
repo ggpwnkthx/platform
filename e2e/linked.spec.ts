@@ -30,9 +30,15 @@ test('a row is linked from the grid, and the statement is shown before it runs',
   const cell = await cellOf(app, 'Tags')
   await expect(cell).toBeVisible({ timeout: 20_000 })
   const before = (await cell.textContent()) ?? ''
-  // The cell is edited: the rows it may be linked to are offered.
-  await cell.dblclick()
+  // The cell is edited: the rows it may be linked to are offered. The grid is read again
+  // as the page is asked, and a cell that is read again between the two clicks of a double
+  // click is not edited: the double click is made again.
   const chooser = app.getByRole('button', { name: /The rows it is linked to/ })
+  for (let at = 0; at < 3; at += 1) {
+    await cell.dblclick()
+    if (await chooser.isVisible().catch(() => false)) break
+    await app.keyboard.press('Escape')
+  }
   await expect(chooser).toBeVisible({ timeout: 20_000 })
   await chooser.click()
   await app.getByRole('option').first().click()

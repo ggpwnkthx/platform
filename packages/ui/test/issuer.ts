@@ -31,7 +31,14 @@ export async function startIssuer(url: string): Promise<Issuer> {
     ['sign', 'verify']
   )
   const kid = 'the-key-of-this-issuer'
-  const jwk = { ...(await crypto.subtle.exportKey('jwk', key.publicKey)), kid, alg: 'RS256' }
+  // The published key says what it is for: PostgreSQL's own token validator reads `use`,
+  // and refuses a key that does not say it signs.
+  const jwk = {
+    ...(await crypto.subtle.exportKey('jwk', key.publicKey)),
+    kid,
+    alg: 'RS256',
+    use: 'sig',
+  }
   const server = Bun.serve({
     port: Number(at.port || 80),
     hostname: at.hostname,

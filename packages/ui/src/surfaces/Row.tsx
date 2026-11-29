@@ -58,6 +58,8 @@ export function Row() {
   // What the reader has said is not lost when the row arrives late.
   const said = useRef(false)
   useEffect(() => {
+    // The columns say whether the row has links at all; the form waits for them.
+    if (!columns.data) return
     if (!row.data) return
     // The links of the row are read beside it; the form waits for them.
     if (hasLinks && !links.data) return
@@ -65,10 +67,11 @@ export function Row() {
     if (loaded.current === id) return
     const another = loaded.current !== null
     loaded.current = id
-    if (another || !said.current) store.reset({ ...row.data, ...heldLinks })
-    else store.merge(row.data)
+    const all = { ...row.data, ...heldLinks }
+    if (another || !said.current) store.reset(all)
+    else store.merge(all)
     said.current = false
-  }, [row.data, links.data, hasLinks, heldLinks, store.reset, store.merge])
+  }, [row.data, links.data, columns.data, hasLinks, heldLinks, store.reset, store.merge])
   // The change the form holds, and the statements that would write it.
   const change = useChange({
     fresh,

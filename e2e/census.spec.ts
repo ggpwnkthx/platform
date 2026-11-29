@@ -80,6 +80,11 @@ const settled = async (page: import('@playwright/test').Page) => {
 
 test.describe.configure({ mode: 'serial' })
 
+// The census reads forty-seven pages, each of them opened and measured: it is given the
+// time it takes, so that a runner slower than the machine it was written on does not fail
+// it for being slow.
+test.setTimeout(300_000)
+
 test('every value on the screen is a token of DESIGN.md', async ({ browser, baseURL }) => {
   const findings: string[] = []
   const rowHeights = new Set<string>()

@@ -49,7 +49,7 @@ export const areas: Area[] = [
   // slice gave the column its own menu, and the row its links in the grid. The ceiling is
   // the count the remake ends at: the kit is 2,300 of these lines, and it is the part a
   // later slice pays for twice if the kit is ever replaced.
-  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 9989 },
+  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 10013 },
   // Core holds the table of kinds now, and the table is paid back when the kinds become
   // data: the ceiling comes down again when they do. A row made as it is linked is what
   // the ninth slice added to it. The model of a table — its columns, its constraints, its
@@ -79,7 +79,7 @@ export const areas: Area[] = [
     // against leaving with a change staged, the choice of rows and the taking away of the
     // rows chosen are what the twelfth slice added. The column's own menu, and the links
     // of a row chosen in the grid, are what the thirteenth slice added.
-    ceiling: 6229,
+    ceiling: 6340,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.
