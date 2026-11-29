@@ -162,7 +162,8 @@ manifest's placeholders, so that validation does not cover them.
 
 The census that measured the 3.0.0 interface — every rendered element of every page, with its
 computed style, against the tokens in DESIGN.md — was run on the fourth remake's interface,
-over thirty-nine pages: the administrator, alice and bob, at 1440, 900 and 390. No page failed.
+over thirty-nine pages: the administrator, alice and bob, at 1440, 900 and 390. No page
+failed, and no page reported an error. It was run three times, as the interface grew.
 
 | Value off a token | today's interface | the remake |
 | ----------------- | ----------------- | ---------- |
