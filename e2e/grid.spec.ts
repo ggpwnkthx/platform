@@ -1,6 +1,6 @@
 /** The grid: a cell is edited, the change is staged, and the statement is shown before it runs. */
 import type { Page } from '@playwright/test'
-import { cell, expect, go, rows, signInAs, statement, test, values } from './support.ts'
+import { expect, go, rows, signInAs, statement, test, values } from './support.ts'
 
 /** The rows of the grid that are rows of the table, and not the head of a group. */
 const data = (page: Page) =>
@@ -95,19 +95,27 @@ test('a group is opened, and it reads its own pages', async ({ app }) => {
   // The group is in the address, with the page of it that is shown.
   expect(decodeURIComponent(app.url())).toContain('"key":"published"')
   // The group has pages of its own: the table's page is not the group's.
-  const first = await (await cellOf(app, 'id')).textContent()
+  const first = await (await cellOf(app, 'Headline')).textContent()
   await app.getByRole('button', { name: 'Next page' }).click()
   await expect(app.locator('.kit-note').first()).toContainText('page 2')
-  await expect.poll(async () => await (await cellOf(app, 'id')).textContent()).not.toBe(first)
+  await expect.poll(async () => await (await cellOf(app, 'Headline')).textContent()).not.toBe(first)
 })
 
 test('a row is opened in place, and the reader steps through the page', async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
-  // A cell that cannot be edited opens the row in place.
-  await (await cell(app, 0, 'version')).click()
-  await expect(app.locator('.kit-expanded')).toBeVisible({ timeout: 20_000 })
+  // The columns of the row itself are at the right of the grid, and one of them cannot be
+  // edited: a cell that cannot be edited opens the row in place.
+  await app
+    .locator('.rdg')
+    .first()
+    .evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
+  await expect(app.getByRole('columnheader', { name: 'version' })).toBeVisible()
+  await expect(async () => {
+    await rows(app).first().getByRole('gridcell').last().click()
+    await expect(app.locator('.kit-expanded')).toBeVisible({ timeout: 3000 })
+  }).toPass({ timeout: 30_000 })
   await expect(app.locator('.kit-expanded')).toContainText('1 of')
   await app.getByRole('button', { name: 'Next' }).click()
   await expect(app.locator('.kit-expanded')).toContainText('2 of')

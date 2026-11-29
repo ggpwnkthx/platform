@@ -2,6 +2,7 @@
 import { useId } from 'react'
 import type { ReactNode } from 'react'
 import type { Sealed } from './sealed.ts'
+import { Locked } from './icons.tsx'
 
 /** A button: primary, secondary or ghost. It says what it does; it carries no words of its own. */
 export function Button(
@@ -121,6 +122,30 @@ export function Text(
         readOnly={props.locked}
         onChange={(event) => props.onChange(event.target.value)}
       />
+    </div>
+  )
+}
+
+/**
+ * A field the reader may read and not write: its value, and the lock that says so. It is
+ * not an input, because the reader may not write it.
+ */
+export function ReadOnly(
+  props: Sealed & {
+    label: string
+    value: ReactNode
+  }
+) {
+  const id = useId()
+  return (
+    <div className="kit-field">
+      <label className="kit-field__label" htmlFor={id}>
+        {props.label}
+      </label>
+      <div className="kit-field__held" id={id}>
+        {props.value}
+        <Locked />
+      </div>
     </div>
   )
 }

@@ -55,6 +55,7 @@ ALTER TABLE newsroom.articles ADD COLUMN section uuid;
 ALTER TABLE newsroom.articles ADD COLUMN word_count integer CHECK (word_count >= 0);
 ALTER TABLE newsroom.articles ADD COLUMN published_at timestamptz;
 ALTER TABLE newsroom.articles ADD COLUMN internal_notes text;
+ALTER TABLE newsroom.articles ADD COLUMN embargo_note text;
 COMMENT ON COLUMN newsroom.articles.internal_notes IS 'Editors only: legal flags, sources, embargoes.';
 COMMENT ON TABLE newsroom.articles IS 'Every story, from first draft to publication.';
 INSERT INTO platform.item_metadata (scope, schema_name, table_name, column_name, key, value) VALUES
@@ -103,6 +104,8 @@ GRANT USAGE ON SCHEMA newsroom TO newsroom_reader, newsroom_writer;
 GRANT SELECT ON TABLE newsroom.sections TO newsroom_reader;
 GRANT SELECT (id, title, status, section, word_count, published_at, created_at, updated_at, created_by, updated_by, version) ON TABLE newsroom.articles TO newsroom_reader;
 GRANT INSERT (title, status, section, word_count), UPDATE (title, status, section, word_count) ON TABLE newsroom.articles TO newsroom_writer;
+-- The embargo note is the writer's alone: it may be written, and never read back.
+GRANT UPDATE (embargo_note) ON TABLE newsroom.articles TO newsroom_writer;
 GRANT DELETE ON TABLE newsroom.articles TO newsroom_writer;
 GRANT SELECT ON TABLE newsroom.corrections TO newsroom_reader;
 GRANT SELECT ON TABLE newsroom.tags TO newsroom_reader, newsroom_writer;

@@ -677,6 +677,15 @@ ol {
   color: var(--color-studio-black);
   font: var(--type-title);
 }
+/* The lock of a column the reader may read and not write */
+.kit-locked {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: var(--space-xs);
+  color: var(--color-faint-text);
+  vertical-align: middle;
+}
+
 /* The gutter: the row's number, and its handle */
 .kit-gutter {
   width: 100%;

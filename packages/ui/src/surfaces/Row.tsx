@@ -4,8 +4,10 @@ import { useMutation } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { placeOf } from '../columns/resolve.ts'
 import { useRowLinks } from '../data/links.ts'
+import type { Column } from '../columns/types.ts'
 import { useColumns, useRow, written } from '../data/rows.ts'
 import { run, type Statement as Run } from '../data/run.ts'
+import { fieldOf } from '../columns/field.tsx'
 import { Button } from '../kit/controls.tsx'
 import { Actions, Aside, Form, Page, Split } from '../kit/Page.tsx'
 import { Refusal } from '../kit/said.tsx'
@@ -119,25 +121,22 @@ export function Row() {
         : 'shown'
   const fields = (columns.data ?? []).filter((column) => !column.system && !column.computed)
   const [removing, setRemoving] = useState(false)
+  // The field of a column, as the reader may meet it.
+  const field = (column: Column) =>
+    fieldOf({
+      column,
+      value: store.values[column.name] ?? row.data?.[column.name] ?? null,
+      set: (value) => {
+        said.current = true
+        store.set(column.name, value)
+      },
+    })
   return (
     <WithRelated>
       <Page title={fresh ? `A new row of ${table}` : `${table} · ${String(row.data?.id ?? '')}`}>
         <Split>
           <Form>
-            <Inputs
-              fields={fields.map((column) => ({
-                key: column.name,
-                input: column.type.input({
-                  column,
-                  label: column.label,
-                  value: store.values[column.name] ?? row.data?.[column.name] ?? null,
-                  set: (value) => {
-                    said.current = true
-                    store.set(column.name, value)
-                  },
-                }),
-              }))}
-            />
+            <Inputs fields={fields.map((column) => ({ key: column.name, input: field(column) }))} />
           </Form>
           <Aside label="The row">
             <Note>id {String(row.data?.id ?? '')}</Note>

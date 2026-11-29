@@ -8,7 +8,7 @@ test('alice reads the rows she may, and not the column she may not', async ({ ap
   await signInAs(app, 'alice@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
   // The hidden column is there, and empty: PostgreSQL did not give it to her.
-  await expect(await cell(app, 0, 'internal_notes')).toBeEmpty()
+  await expect(await cell(app, 0, 'Legal flags')).toBeEmpty()
   await expect(await cell(app, 0, 'Headline')).not.toBeEmpty()
 })
 
@@ -16,6 +16,26 @@ test('a reader who owns nothing is offered no change to the model', async ({ app
   await go(app, '/schemas/newsroom/articles')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
   await expect(app.getByRole('button', { name: 'Add a column' })).toHaveCount(0)
+})
+
+test('a column the reader may read and not write carries a lock', async ({ app }) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'alice@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  // The columns of the row itself are PostgreSQL's own: they are read, and not written.
+  await expect(app.locator('.kit-locked').first()).toBeVisible()
+})
+
+test('a column the reader may write and not read takes a value', async ({ app }) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'alice@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  // The embargo note is alice's to write, and not hers to read: the cell is empty, and the
+  // column is an input in the row's form.
+  const flags = await cell(app, 0, 'embargo_note')
+  await expect(flags).toBeEmpty()
+  await rows(app).first().getByRole('button', { name: 'Open the row' }).click()
+  await expect(app.getByLabel('embargo_note')).toBeVisible({ timeout: 20_000 })
 })
 
 test('the pane holds the tables of the schema in view', async ({ app }) => {

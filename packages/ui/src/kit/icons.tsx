@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Database, type LucideIcon, Table2 } from 'lucide-react'
+import { Database, Lock, type LucideIcon, Table2 } from 'lucide-react'
 import tokens from 'virtual:design-tokens'
 import * as offered from './offered.ts'
 
@@ -19,4 +19,16 @@ export const isIcon = (name: unknown): name is string =>
 export function ItemIcon(props: { name?: unknown; size?: number; table?: boolean }) {
   const Icon = isIcon(props.name) ? drawn[props.name]! : props.table ? Table2 : Database
   return <Icon size={props.size ?? iconSize} />
+}
+
+/**
+ * The mark of a column the reader may read and not write: a lock, and what it says. The
+ * reader knows the column is there, and that it is not theirs to change.
+ */
+export function Locked(props: { what?: string }) {
+  return (
+    <span className="kit-locked" title={props.what ?? 'You may read this, and not write it'}>
+      <Lock size={iconSize} aria-hidden />
+    </span>
+  )
 }

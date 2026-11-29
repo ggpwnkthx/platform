@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from 'react'
 import 'react-data-grid/lib/styles.css'
 import { Editor } from './Editor.tsx'
+import { Locked } from './icons.tsx'
 
 /**
  * The table of anything: a grid of rows and columns, drawn by the library and held by us.
@@ -25,6 +26,11 @@ export interface Column<Row> {
   text?(row: Row): string
   /** Whether the cell may be edited: what PostgreSQL lets this person do with the column. */
   editable?: boolean
+  /**
+   * Whether the column may be read and not written: the cell carries a lock, so the reader
+   * knows the column is there and is not theirs to change.
+   */
+  locked?: boolean
 }
 
 /**
@@ -109,7 +115,13 @@ export function Grid<Row>(props: {
     colSpan: (args: ColSpanArgs<Slot<Row>, unknown>) =>
       index === 0 && args.type === 'ROW' && 'group' in args.row ? props.columns.length : undefined,
     renderCell: ({ row }) => {
-      if (!('group' in row)) return column.cell(row.row)
+      if (!('group' in row))
+        return (
+          <>
+            {column.cell(row.row)}
+            {column.locked ? <Locked /> : null}
+          </>
+        )
       if (index !== 0) return null
       return (
         <button
