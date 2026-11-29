@@ -44,6 +44,9 @@ The working state of a list is said in the address, and is never saved by itself
 | The group that is open        | `group={"key":"published","page":1}`                              |
 | The row opened in place       | `expanded=<id>`                                                   |
 
+A column of the arrangement carries its width, whether it is hidden, and whether it is
+pinned: a pinned column stays at the left of the grid, whatever is scrolled.
+
 The arrangement is JSON in the hash, percent-encoded: two conditions and seven columns are
 about 330 characters. A group that is open reads its own pages from PostgreSQL, and the
 table's own page is its own: the group's page is said in the group, and the table's in
@@ -61,7 +64,8 @@ rules refuse an element drawn anywhere else, and a test refuses the rule being s
   button in it opens the row. A group of rows is a head in the grid, with the name of the
   group and the count PostgreSQL counted in it.
 - **Gallery**, **Kanban**, **FormView** — the other three ways of seeing rows: cards of
-  text, columns of stacks, and one row at a time.
+  text, columns of stacks, and one row at a time. A stack of the kanban reads its own page
+  of its own group, so the cards of a stack are the rows of that group.
 - **Expanded** — the row opened in place, under the grid, with the reader stepping through
   the page from it.
 - **Change** — the one way a change to the model or to access is made: a drawer holding the
@@ -73,7 +77,10 @@ rules refuse an element drawn anywhere else, and a test refuses the rule being s
   **Drawer**, **Tabs**, **Toast**, **File**, **Download** — the controls, all of them the
   browser's own, sized and coloured by DESIGN.md's tokens.
 - **Privilege**, **ItemMark**, **RoleName**, **Mono**, **Tag** — the marks of
-  [DESIGN.md](../DESIGN.md).
+  [DESIGN.md](../DESIGN.md), and the lock of a column the reader may read and not write.
+
+A column the reader may read and not write carries a lock, in the grid and in the row's
+form; a column they may write and not read is an empty cell that takes a value.
 
 ## Kinds
 
