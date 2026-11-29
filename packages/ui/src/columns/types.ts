@@ -51,7 +51,7 @@ export interface InputProps {
    * The row that holds this one, where the input knows it: a row made there is linked to
    * it, in its own transaction.
    */
-  parent?: { id: string }
+  parent?: { id: string; version?: number | string; schema?: string; table?: string }
   /** The condition the input gives a value to, when it is in a filter. */
   op?: Operator
 }

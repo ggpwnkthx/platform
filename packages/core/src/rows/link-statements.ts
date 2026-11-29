@@ -55,3 +55,34 @@ export function madeLinkStatement(draft: {
   )}, ${ident(draft.link.target)}) SELECT $${parameters.length + 1}, "id" FROM made`
   return { sql: `WITH made AS (${made})\n${linked}`, parameters: [...parameters, draft.link.id] }
 }
+
+/**
+ * A row made as it is pointed at: the new row's id never leaves the statement, and the
+ * row that points at it is written in the same breath. One statement, so one transaction
+ * holds both.
+ */
+export function madeRelationStatement(draft: {
+  /** The row that is made. */
+  schema: string
+  table: string
+  values: Record<string, unknown>
+  /** The row that points at it: the column, the row, and the version the reader saw. */
+  relation: { schema: string; table: string; column: string; id: string; version: number | string }
+}): { sql: string; parameters: readonly unknown[] } {
+  const columns = Object.keys(draft.values)
+  if (!columns.length) throw new InvalidName('Say what the new row holds.')
+  const places = columns.map((_, at) => `$${at + 1}`)
+  const parameters = Object.values(draft.values)
+  const made = `INSERT INTO ${ident(draft.schema, draft.table)} (${columns
+    .map((name) => ident(name))
+    .join(', ')}) VALUES (${places.join(', ')}) RETURNING "id"`
+  const pointed = `UPDATE ${ident(draft.relation.schema, draft.relation.table)} SET ${ident(
+    draft.relation.column
+  )} = (SELECT "id" FROM made) WHERE "id" = $${parameters.length + 1} AND "version" = $${
+    parameters.length + 2
+  }`
+  return {
+    sql: `WITH made AS (${made})\n${pointed}`,
+    parameters: [...parameters, draft.relation.id, draft.relation.version],
+  }
+}

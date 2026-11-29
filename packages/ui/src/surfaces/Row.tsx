@@ -126,6 +126,8 @@ export function Row() {
     fieldOf({
       column,
       row: row.data,
+      schema,
+      table,
       value: store.values[column.name] ?? row.data?.[column.name] ?? null,
       set: (value) => {
         said.current = true

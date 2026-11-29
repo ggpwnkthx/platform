@@ -13,6 +13,9 @@ export function fieldOf(props: {
   value: unknown
   /** The row the form is of: a row made in a field is linked to it. */
   row?: Record<string, unknown>
+  /** The table the row is of, where the form knows it. */
+  table?: string
+  schema?: string
   set(value: unknown): void
 }) {
   const { column } = props
@@ -35,6 +38,11 @@ export function fieldOf(props: {
     // A column they may write and not read holds nothing for them: it is an empty input.
     value: kind === 'write-only' ? null : props.value,
     set: props.set,
-    parent: { id: String(props.row?.id ?? '') },
+    parent: {
+      id: String(props.row?.id ?? ''),
+      version: props.row?.version as number | string | undefined,
+      schema: props.schema,
+      table: props.table,
+    },
   })
 }
