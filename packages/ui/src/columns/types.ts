@@ -47,6 +47,11 @@ export interface InputProps {
   label: string
   value: unknown
   set(value: unknown): void
+  /**
+   * The row that holds this one, where the input knows it: a row made there is linked to
+   * it, in its own transaction.
+   */
+  parent?: { id: string }
   /** The condition the input gives a value to, when it is in a filter. */
   op?: Operator
 }

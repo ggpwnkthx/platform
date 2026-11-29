@@ -1,5 +1,5 @@
 import type { RelationPath } from './query.ts'
-import { ident } from '../sql/kit.ts'
+import { ident, InvalidName } from '../sql/kit.ts'
 
 /**
  * The statements that write the links of a row, and the values they hold: the rows to add,
@@ -28,4 +28,30 @@ export function linkStatements(
     })
   }
   return out
+}
+
+/**
+ * A row made as it is linked: the new row's id never leaves the statement, and the link
+ * to it is written in the same breath. One statement, so one transaction holds both, and
+ * nothing is known of the new row until PostgreSQL says so.
+ */
+export function madeLinkStatement(draft: {
+  /** The row that is made. */
+  schema: string
+  table: string
+  values: Record<string, unknown>
+  /** The join table's two keys, and the row that links it. */
+  link: { schema: string; table: string; fk: string; target: string; id: string }
+}): { sql: string; parameters: readonly unknown[] } {
+  const columns = Object.keys(draft.values)
+  if (!columns.length) throw new InvalidName('Say what the new row holds.')
+  const places = columns.map((_, at) => `$${at + 1}`)
+  const parameters = Object.values(draft.values)
+  const made = `INSERT INTO ${ident(draft.schema, draft.table)} (${columns
+    .map((name) => ident(name))
+    .join(', ')}) VALUES (${places.join(', ')}) RETURNING "id"`
+  const linked = `INSERT INTO ${ident(draft.link.schema, draft.link.table)} (${ident(
+    draft.link.fk
+  )}, ${ident(draft.link.target)}) SELECT $${parameters.length + 1}, "id" FROM made`
+  return { sql: `WITH made AS (${made})\n${linked}`, parameters: [...parameters, draft.link.id] }
 }

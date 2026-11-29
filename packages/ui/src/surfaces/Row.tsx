@@ -125,6 +125,7 @@ export function Row() {
   const field = (column: Column) =>
     fieldOf({
       column,
+      row: row.data,
       value: store.values[column.name] ?? row.data?.[column.name] ?? null,
       set: (value) => {
         said.current = true

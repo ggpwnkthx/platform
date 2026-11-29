@@ -14,7 +14,7 @@ export {
 export * from './db.ts'
 export * from './metadata.ts'
 export * from './rows.ts'
-export { linkStatements } from './rows/link-statements.ts'
+export { linkStatements, madeLinkStatement } from './rows/link-statements.ts'
 export { readGroups, type Group, type GroupRead } from './rows/groups.ts'
 export type { LinkedRow } from './rows/links.ts'
 export {

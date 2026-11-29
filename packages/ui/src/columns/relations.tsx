@@ -1,8 +1,11 @@
-import type { Operator } from '@platform/core'
+import { type Operator, madeLinkStatement } from '@platform/core'
 import { useQuery } from '@tanstack/react-query'
-import { Input } from '../kit/controls.tsx'
-import { Button } from '../kit/controls.tsx'
+import { useState } from 'react'
+import { Button, Input } from '../kit/controls.tsx'
+import { Change } from '../kit/Change.tsx'
 import { Chooser } from '../kit/chooser.tsx'
+import { useColumns } from '../data/rows.ts'
+import { inputOf, type Field } from '../definitions/fields.tsx'
 import { registerColumnType } from './registry.ts'
 import { useRelated } from './drawer.tsx'
 import type { CellProps, Column, ColumnType, InputProps } from './types.ts'
@@ -18,6 +21,21 @@ const target = (column: Column) => column.relation ?? column.link!.path
 const many = (op?: Operator) =>
   !!op && ['in', 'not_in', 'has_any', 'has_none', 'has_all'].includes(op)
 
+/** The columns of a table as the fields of a form: what a new row of it may hold. */
+const fieldsOf = (columns: Column[]): Field[] =>
+  columns
+    .filter((column) => column.column?.can_insert && !column.system && !column.computed)
+    .map((column) => ({
+      name: column.name,
+      label: column.label,
+      kind: column.choices?.length
+        ? ('choice' as const)
+        : column.kind === 'integer' || column.kind === 'number'
+          ? ('number' as const)
+          : ('text' as const),
+      choices: column.choices ?? undefined,
+    }))
+
 /** The rows a relation points at, as a chooser may choose from them. */
 function Related(props: {
   column: Column
@@ -25,6 +43,8 @@ function Related(props: {
   many: boolean
   value: unknown
   set(value: unknown): void
+  /** The row that holds this one: a row made here is linked to it, in its own transaction. */
+  parent?: { id: string }
 }) {
   const to = target(props.column)
   const rows = useQuery({
@@ -33,6 +53,11 @@ function Related(props: {
   })
   const choices = (rows.data ?? []).map((row) => [row.id, row.label] as const)
   const held = props.many ? (Array.isArray(props.value) ? props.value : []) : [props.value ?? '']
+  // A row made here is linked to the row that holds it: the new row's id never leaves
+  // the statement, and the link is written in the same breath.
+  const path = props.column.link?.path
+  const [making, setMaking] = useState(false)
+  const columns = useColumns(`${to.target_schema}.${to.target_table}`)
   if (!reads(props.column))
     return (
       <Input
@@ -41,23 +66,54 @@ function Related(props: {
         onChange={(value) => props.set(value)}
       />
     )
-  if (props.many)
-    return (
-      <Chooser
-        label={props.label}
-        value={held.join(',')}
-        choices={choices}
-        many
-        onChange={(value) => props.set(value ? value.split(',') : [])}
-      />
-    )
-  return (
+  const chooser = props.many ? (
+    <Chooser
+      label={props.label}
+      value={held.join(',')}
+      choices={choices}
+      many
+      onChange={(value) => props.set(value ? value.split(',') : [])}
+    />
+  ) : (
     <Chooser
       label={props.label}
       value={textOf(props.value)}
       choices={choices}
       onChange={(value) => props.set(value)}
     />
+  )
+  if (!props.many || !path || !props.parent) return chooser
+  return (
+    <>
+      {chooser}
+      <Button onClick={() => setMaking(true)}>A new {props.label}</Button>
+      {making ? (
+        <Change
+          title={`A new ${props.label}`}
+          open
+          label="Make it"
+          onClose={() => setMaking(false)}
+          fields={fieldsOf(columns.data ?? [])}
+          input={inputOf}
+          statements={(form) => [
+            madeLinkStatement({
+              schema: to.target_schema,
+              table: to.target_table,
+              values: Object.fromEntries(
+                Object.entries(form).filter(([, value]) => value !== '' && value !== null)
+              ),
+              link: {
+                schema: path.schema,
+                table: path.table,
+                fk: path.fk,
+                target: path.target,
+                id: props.parent!.id,
+              },
+            }),
+          ]}
+        />
+      ) : null}
+    </>
   )
 }
 
@@ -100,6 +156,7 @@ const types: ColumnType[] = [
         many={many(props.op)}
         value={props.value}
         set={props.set}
+        parent={props.parent}
       />
     ),
     toColumn: blankIsNull,
@@ -115,7 +172,14 @@ const types: ColumnType[] = [
       return <Mono>{`${to.target_table}`}</Mono>
     },
     input: (props: InputProps) => (
-      <Related column={props.column} label={props.label} many value={props.value} set={props.set} />
+      <Related
+        column={props.column}
+        label={props.label}
+        many
+        value={props.value}
+        set={props.set}
+        parent={props.parent}
+      />
     ),
     operators: ['has_any', 'has_none', 'has_all'],
   },

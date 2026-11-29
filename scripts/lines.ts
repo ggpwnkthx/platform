@@ -47,8 +47,9 @@ export interface Area {
 export const areas: Area[] = [
   { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 8050 },
   // Core holds the table of kinds now, and the table is paid back when the kinds become
-  // data: the ceiling comes down again when they do.
-  { name: 'core', dir: 'packages/core/src', pattern: SOURCE, ceiling: 3700 },
+  // data: the ceiling comes down again when they do. A row made as it is linked is what
+  // the ninth slice added to it.
+  { name: 'core', dir: 'packages/core/src', pattern: SOURCE, ceiling: 3730 },
   { name: 'deployment CLI', dir: 'packages/cli/src', pattern: SOURCE, ceiling: 483 },
   { name: 'relay', dir: 'packages/relay/src', pattern: SOURCE, ceiling: 278 },
   {

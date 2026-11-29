@@ -11,6 +11,8 @@ export function fieldOf(props: {
   column: Column
   /** What the form holds of it, and what PostgreSQL gave the reader to read. */
   value: unknown
+  /** The row the form is of: a row made in a field is linked to it. */
+  row?: Record<string, unknown>
   set(value: unknown): void
 }) {
   const { column } = props
@@ -33,5 +35,6 @@ export function fieldOf(props: {
     // A column they may write and not read holds nothing for them: it is an empty input.
     value: kind === 'write-only' ? null : props.value,
     set: props.set,
+    parent: { id: String(props.row?.id ?? '') },
   })
 }

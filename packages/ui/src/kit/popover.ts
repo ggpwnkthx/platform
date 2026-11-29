@@ -28,23 +28,29 @@ export function usePopover(): Popover {
   const popover = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   /**
-   * Where it stands: under the control that opened it. The CSS anchor API is Chromium's
-   * alone, so the place is measured and set here, in the kit, which is the one place that
-   * may write a style.
+   * Where it stands: under the control that opened it, or above it when there is no room
+   * below. The CSS anchor API is Chromium's alone, so the place is measured and set here,
+   * in the kit, which is the one place that may write a style.
    */
   const place = () => {
     const el = popover.current
     const from = anchor.current
     if (!el || !from) return
     const box = from.getBoundingClientRect()
-    el.style.setProperty('--kit-anchor-top', `${box.bottom}px`)
+    const height = el.getBoundingClientRect().height
+    const below = box.bottom + height <= window.innerHeight
+    el.style.setProperty(
+      '--kit-anchor-top',
+      `${below ? box.bottom : Math.max(0, box.top - height)}px`
+    )
     el.style.setProperty('--kit-anchor-left', `${box.left}px`)
   }
   const openIt = () => {
     const el = popover.current
     if (!el) return
-    place()
     el.showPopover()
+    // The place is measured once the popover is open: before that it has no height.
+    place()
   }
   const closeIt = () => {
     const el = popover.current
