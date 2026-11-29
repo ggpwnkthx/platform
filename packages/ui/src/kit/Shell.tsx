@@ -1,12 +1,13 @@
 /** @jsxImportSource react */
 import { Link } from '@tanstack/react-router'
-import { Database } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Database, Menu as MenuIcon } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { useSession } from '../session/session.ts'
 import { iconSize } from './icons.tsx'
 import { ItemMark } from './marks.tsx'
 import { Menu } from './menu.tsx'
 import { Button } from './controls.tsx'
+import { Drawer } from './dialog.tsx'
 
 /**
  * The frame every page is drawn in: the module bar, the navigation pane, the header, and the
@@ -58,12 +59,25 @@ export function Shell(props: {
   onRemoveLayout?(id: string): void
 }) {
   const { identity } = useSession()
+  // On a narrow screen the pane is behind the menu button of the module bar.
+  const [pane, setPane] = useState(false)
+  const items = props.pane ?? []
   return (
     <div className="kit-shell">
       <nav className="kit-bar" aria-label="Modules">
         <span className="kit-bar__brand">
           <Database size={iconSize * 1.25} />
         </span>
+        {items.length ? (
+          <button
+            type="button"
+            className="kit-bar__menu"
+            aria-label="The schema"
+            onClick={() => setPane(true)}
+          >
+            <MenuIcon size={iconSize} />
+          </button>
+        ) : null}
         {props.modules.map((module) => (
           <Link
             key={module.label}
@@ -81,9 +95,9 @@ export function Shell(props: {
           items={[{ said: 'Sign out', onClick: props.onSignOut }]}
         />
       </nav>
-      {props.pane ? (
+      {items.length ? (
         <nav className="kit-pane" aria-label="Schema">
-          {props.pane.map((item) => (
+          {items.map((item) => (
             <div key={item.to} className="kit-pane__group">
               <Link
                 to={item.to}
@@ -110,6 +124,24 @@ export function Shell(props: {
       <main className="kit-main">
         <div className="kit-page">{props.children}</div>
       </main>
+      {pane ? (
+        <Drawer title="The schema" open onClose={() => setPane(false)}>
+          <nav className="kit-pane" aria-label="Schema">
+            {items.map((item) => (
+              <div key={item.to} className="kit-pane__group">
+                <Link
+                  to={item.to}
+                  className="kit-pane__item"
+                  aria-current={item.here ? 'page' : undefined}
+                >
+                  <ItemMark icon={item.icon} color={item.color} table />
+                  {item.label}
+                </Link>
+              </div>
+            ))}
+          </nav>
+        </Drawer>
+      ) : null}
     </div>
   )
 }

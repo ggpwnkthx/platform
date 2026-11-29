@@ -173,7 +173,7 @@ failed, and no page reported an error. It was run three times, as the interface 
 | colour            | 1                 | 0          |
 | background        | 2                 | 0          |
 | radius            | 1                 | 0          |
-| height            | 18                | 10         |
+| height            | 18                | 9          |
 | padding           | 14                | 0          |
 
 The runs found four things, and they are fixed: the dialog's title took the browser's black
@@ -181,8 +181,12 @@ rather than the studio's, the gutter's button kept the browser's own padding and
 pixel short of the row's height, there was no token for the line height of a type, and a
 document — the rows of a CSV file, a plan of a statement — took the browser's black.
 
-Ten findings are left, and they are not the interface's to fix: Blink does not let an
+Nine findings are left, and they are not the interface's to fix: Blink does not let an
 author set the line height of a `<select>`, not even with `!important`; and the heights of a
 pane item, a tab, a gallery card's name, a check's own choice, a text area and the head of a
 group are their text's own heights rather than a token's. The census reads a height as a
 number and asks whether it is a token's; a height that is a text's height is not.
+
+The pages of the remake were also captured at 1440, 900 and 390 (`.spikes/remake/shots`).
+None of them scrolls sideways, and none reported an error. Below the design's narrow width the
+navigation pane is behind the menu button of the module bar, as it was in 3.0.0.

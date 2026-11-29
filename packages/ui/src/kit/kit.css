@@ -52,6 +52,19 @@ ol {
   height: 100vh;
   background: var(--color-module-ink);
 }
+/* The menu of the pane, on a narrow screen. */
+.kit-bar__menu {
+  display: none;
+  width: var(--layout-module-tile);
+  height: var(--layout-module-tile);
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-palette-grey);
+  cursor: pointer;
+}
 .kit-bar__brand {
   display: grid;
   width: var(--layout-module-tile);
@@ -195,7 +208,9 @@ ol {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  min-width: var(--layout-cell);
+  min-width: 0;
+  max-width: var(--layout-cell);
+  flex: 1 1 var(--layout-cell);
   color: var(--color-faint-text);
 }
 /* A pill that may be taken away. */
@@ -405,6 +420,7 @@ ol {
   display: flex;
   gap: var(--space-sm);
   border-block-end: var(--border-hairline);
+  overflow-x: auto;
 }
 .kit-tab {
   padding: var(--space-sm) var(--space-md);
@@ -514,6 +530,23 @@ ol {
   color: var(--color-muted-text);
   font: var(--type-body-small);
 }
+/* Below the design's narrow width, the pane is behind the menu button of the module bar. */
+@media (max-width: 900px) {
+  .kit-shell > .kit-pane {
+    display: none;
+  }
+  .kit-bar__menu {
+    display: grid;
+  }
+  .kit-heading,
+  .kit-heading__actions {
+    flex-wrap: wrap;
+  }
+  .kit-heading__actions {
+    margin-inline-start: 0;
+  }
+}
+
 .kit-note {
   color: var(--color-muted-text);
   font: var(--type-body-small);
