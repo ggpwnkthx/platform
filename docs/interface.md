@@ -166,8 +166,9 @@ where PostgreSQL lets the reader; the tables the reader may reach by size, with 
 ANALYZE and REINDEX where they own it or hold MAINTAIN; and the extensions the server offers,
 installed, updated and removed by whoever PostgreSQL lets.
 
-A row pointed at is met where the row that points at it is: it opens in a drawer over the
-page, with the fields the reader may read.
+The grid names the rows a row is linked to, and the row's form holds them as a chooser
+that keeps the ones it has. A row pointed at is met where the row that points at it is: it
+opens in a drawer over the page, with the fields the reader may read.
 
 The interface holds no permission of its own. There is no access-control layer: what is
 offered follows the catalog's answers (`can_select`, `can_insert`, `can_update`, `can_alter`,
