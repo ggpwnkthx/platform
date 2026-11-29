@@ -638,6 +638,7 @@ ol {
   padding: var(--space-md);
   border-radius: var(--radius-sm);
   background: var(--color-subdued-grey);
+  color: var(--color-studio-black);
   font: var(--type-code);
   overflow: auto;
 }
