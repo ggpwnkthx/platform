@@ -18,6 +18,8 @@ export function ListActions(props: {
   /** The rows are saved as a file, or rows are added from one. */
   onExport?(): void
   onImport?(): void
+  /** A new row is written: the page of the form of one. */
+  onAdd?(): void
 }) {
   const { view } = props
   const hidden = view.columns.filter((one) => one.hidden).length
@@ -26,6 +28,7 @@ export function ListActions(props: {
       <Button onClick={props.onSave}>Save this layout</Button>
       {props.onExport ? <Button onClick={props.onExport}>Save as CSV</Button> : null}
       {props.onImport ? <Button onClick={props.onImport}>Rows from a CSV file</Button> : null}
+      {props.onAdd ? <Button onClick={props.onAdd}>Add a row</Button> : null}
       <Menu
         label={`As ${props.kind}`}
         items={['grid', 'gallery', 'kanban', 'form'].map((one) => ({

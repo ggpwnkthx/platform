@@ -92,7 +92,7 @@ export function useRow(schema: string, table: string, id: string) {
   const columns = useColumns(`${schema}.${table}`)
   return useQuery({
     queryKey: ['row', session.age(), schema, table, id],
-    enabled: !!columns.data,
+    enabled: !!id && !!columns.data,
     queryFn: async () => {
       const found = await selectRow(db, schema, table, readable(columns.data ?? []), id)
       if (!found)

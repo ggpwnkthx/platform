@@ -37,6 +37,8 @@ export function Rows() {
     [search.view, columns.data]
   )
   const filter = { ...view.filter, ...search.filter }
+  // The sort of the address is the reader's own: it is said beside the arrangement.
+  const sort = search.sort ? [search.sort] : view.sort
   const page = search.page ?? 1
   const kind = search.kind ?? 'grid'
   const groupBy = view.groupBy ?? null
@@ -48,7 +50,7 @@ export function Rows() {
     schema,
     table,
     filter,
-    sort: view.sort,
+    sort,
     page: grouped && open ? (open.page ?? 1) : page,
     perPage: 25,
     group: grouped && open ? { column: groupBy!, key: open.key } : undefined,
@@ -64,11 +66,6 @@ export function Rows() {
     columns.data ?? [],
     view.columns.filter((one) => !one.hidden)
   )
-  const may = readable(columns.data ?? [])
-  // The file holds the columns of the view, in the order the reader arranged them.
-  const file = view.columns
-    .filter((one) => !one.hidden && may.includes(one.name))
-    .map((one) => one.name)
   const say = (change: Partial<typeof view>) =>
     void navigate({
       to: '/$resource',
@@ -106,6 +103,7 @@ export function Rows() {
             onKind={moves.showKind}
             onExport={() => setExporting(true)}
             onImport={() => setImporting(true)}
+            onAdd={() => void navigate({ to: '/$resource/$key', params: { resource, key: 'new' } })}
           />
         }
       >
@@ -171,9 +169,9 @@ export function Rows() {
           view={view}
           kind={kind}
           columns={(columns.data ?? []).flatMap((one) => (one.column ? [one.column] : []))}
-          readable={file}
+          readable={readable(columns.data ?? [])}
           filter={filter}
-          sort={view.sort}
+          sort={sort}
           saving={saving}
           exporting={exporting}
           importing={importing}

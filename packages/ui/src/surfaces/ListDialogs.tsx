@@ -27,6 +27,10 @@ export function ListDialogs(props: {
   onClose(what: 'saving' | 'exporting' | 'importing'): void
   onRan(): void
 }) {
+  // The file holds the columns of the view, in the order the reader arranged them.
+  const file = props.view.columns
+    .filter((one) => !one.hidden && props.readable.includes(one.name))
+    .map((one) => one.name)
   return (
     <>
       {props.saving ? (
@@ -41,7 +45,7 @@ export function ListDialogs(props: {
         <ExportCsv
           schema={props.schema}
           table={props.table}
-          columns={props.readable}
+          columns={file}
           filter={props.filter}
           sort={props.sort}
           onClose={() => props.onClose('exporting')}

@@ -1,10 +1,15 @@
 import { type Db, transaction, unchanged } from '@platform/core'
 import { session } from '../session/session.ts'
 
-/** A statement to run: its text, and the values it holds. */
+/** A statement to run: its text, the values it holds, and what it must change. */
 export interface Statement {
   sql: string
   parameters: readonly unknown[]
+  /**
+   * How many rows the statement must change. A write that changes none is a refusal:
+   * PostgreSQL held the row, or another writer changed it first.
+   */
+  expect?: number
 }
 
 /**
@@ -19,7 +24,13 @@ export async function run(statements: readonly (string | Statement)[], atomic = 
         try {
           const text = typeof statement === 'string' ? statement : statement.sql
           const parameters = typeof statement === 'string' ? [] : statement.parameters
-          unchanged(await one.query(text, [...parameters]))
+          const result = await one.query(text, [...parameters])
+          unchanged(result)
+          // A write that changes no row is a refusal: PostgreSQL held it, or another
+          // writer changed the row first.
+          const wanted = typeof statement === 'string' ? undefined : statement.expect
+          if (wanted !== undefined && (result.rowCount ?? 0) !== wanted)
+            throw new Error(`PostgreSQL changed no row: a policy refused it, or the row is gone.`)
         } catch (error) {
           throw Object.assign(error as object, { statement: at })
         }

@@ -60,6 +60,9 @@ async function enter(role: string, token: string | null) {
     throw error
   }
   notice = null
+  // The reader is another one: every query is read again, and not with the rows of the
+  // one who was here before.
+  age += 1
   const ends = token ? expiresAt(token) : null
   // A sign-in ends when its token does.
   if (ends !== null)
@@ -73,6 +76,8 @@ function leave(reason?: string) {
   clearTimeout(expiry)
   void signed?.db.close()
   signed = null
+  // The rows of the one who was here are not the rows of the one who comes.
+  age += 1
   sessionStorage.removeItem(chosenKey)
   notice = reason ?? startInPage?.notice ?? null
   tell()
