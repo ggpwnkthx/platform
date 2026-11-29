@@ -68,8 +68,9 @@ export const areas: Area[] = [
     // SQL page, the database, the activity and the CSV. Evidence is the point of it.
     ceiling: 4500,
   },
-  // The SQL holds the layouts and the guard that clears them: the count the remake ends at.
-  { name: 'SQL', dir: '.', pattern: /\.sql$/, ceiling: 2350 },
+  // The SQL holds the layouts and the guard that clears them, and the example's own
+  // objects beside its tables: the count the remake ends at, plus what the example holds.
+  { name: 'SQL', dir: '.', pattern: /\.sql$/, ceiling: 2400 },
 ]
 
 /** The areas that are the platform's own source, and are counted as one total. */

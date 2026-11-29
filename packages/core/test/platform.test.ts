@@ -35,6 +35,7 @@ describe('the example, applied', () => {
       'article_tags',
       'articles',
       'corrections',
+      'published_headlines',
       'sections',
       'tags',
     ])

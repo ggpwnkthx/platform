@@ -117,6 +117,20 @@ CREATE POLICY readable_corrections ON newsroom.corrections FOR SELECT TO newsroo
   USING (true);
 RESET ROLE;
 
+-- The newsroom's own objects beside its tables: a view of the published headlines, a
+-- routine that counts a headline's words, a sequence the desk numbers its issues with, a
+-- type of the newsroom's own, and a trigger of the corrections.
+CREATE VIEW newsroom.published_headlines AS
+  SELECT id, title, status, published_at FROM newsroom.articles WHERE status = 'published';
+CREATE FUNCTION newsroom.word_count(words text) RETURNS integer
+  LANGUAGE sql IMMUTABLE AS $$ SELECT cardinality(regexp_split_to_array(coalesce(words, ''), '\s+')) $$;
+CREATE SEQUENCE newsroom.desk_issue START WITH 200;
+CREATE TYPE newsroom.desk AS ENUM ('news', 'features', 'sport', 'opinion');
+CREATE FUNCTION newsroom.default_severity() RETURNS trigger
+  LANGUAGE plpgsql AS $$ BEGIN NEW.severity := coalesce(NEW.severity, 'minor'); RETURN NEW; END $$;
+CREATE TRIGGER corrections_default_severity BEFORE INSERT ON newsroom.corrections
+  FOR EACH ROW EXECUTE FUNCTION newsroom.default_severity();
+
 -- The CRM: its owner is a group, sales, and whoever is in it administers it.
 GRANT platform_users TO sales;
 CREATE SCHEMA crm AUTHORIZATION sales;

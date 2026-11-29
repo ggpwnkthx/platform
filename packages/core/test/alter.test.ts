@@ -79,7 +79,8 @@ describe('what changes a thing that is there', () => {
     ])
     const columns = await db.query<{ name: string; type: string; default: string | null }>(
       `SELECT name, type, "default" FROM platform.catalog_columns
-        WHERE schema = 'newsroom' AND name IN ('word_count', 'status', 'desk_email') ORDER BY name`
+        WHERE schema = 'newsroom' AND "table" IN ('articles', 'desks')
+          AND name IN ('word_count', 'status', 'desk_email') ORDER BY name`
     )
     expect(columns.rows).toEqual([
       { name: 'desk_email', type: 'character varying(200)', default: null },

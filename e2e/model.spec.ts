@@ -43,3 +43,29 @@ test('the schema holds a table of its views and its routines', async ({ app }) =
     await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
   }
 })
+
+test('the objects of the newsroom are listed, as the catalog holds them', async ({ app }) => {
+  await go(app, '/schemas/newsroom')
+  await signInAs(app, 'admin@example.com')
+  // The example's own view, routine, sequence, trigger and type.
+  await app.getByText('Views', { exact: true }).first().click()
+  await expect(rows(app).getByRole('gridcell', { name: 'published_headlines' })).toHaveCount(1, {
+    timeout: 20_000,
+  })
+  await app.getByText('Routines', { exact: true }).first().click()
+  await expect(rows(app).getByRole('gridcell', { name: 'word_count' })).toHaveCount(1, {
+    timeout: 20_000,
+  })
+  await app.getByText('Sequences', { exact: true }).first().click()
+  await expect(rows(app).getByRole('gridcell', { name: 'desk_issue' })).toHaveCount(1, {
+    timeout: 20_000,
+  })
+  await app.getByText('Triggers', { exact: true }).first().click()
+  await expect(
+    rows(app).getByRole('gridcell', { name: 'corrections_default_severity' })
+  ).toHaveCount(1, { timeout: 20_000 })
+  await app.getByText('Types', { exact: true }).first().click()
+  await expect(rows(app).getByRole('gridcell', { name: 'desk' })).toHaveCount(1, {
+    timeout: 20_000,
+  })
+})

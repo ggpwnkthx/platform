@@ -49,6 +49,8 @@ describe('what a schema holds beside its tables', () => {
     expect(views).toEqual([
       { name: 'counts', kind: 'm', security_invoker: false },
       { name: 'published', kind: 'v', security_invoker: true },
+      // The example's own view of the published headlines.
+      { name: 'published_headlines', kind: 'v', security_invoker: false },
     ])
   })
   test('a function, a trigger that calls it, and a definer whose search path is fixed', async () => {
