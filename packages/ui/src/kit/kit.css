@@ -423,18 +423,6 @@ ol {
   color: var(--color-studio-black);
 }
 
-/* A toast */
-.kit-toast {
-  position: fixed;
-  inset-block-end: var(--space-lg);
-  inset-inline-start: var(--space-lg);
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-sm);
-  background: var(--color-studio-black);
-  color: var(--color-paper);
-  font: var(--type-body-small);
-}
-
 /* The statement, and what it holds */
 .kit-statement {
   position: relative;
@@ -607,10 +595,6 @@ ol {
 }
 .kit-privilege[data-held="none"] .kit-privilege__mark {
   border: var(--layout-ring) solid var(--color-palette-grey);
-}
-.kit-privileges {
-  display: inline-flex;
-  gap: var(--space-sm);
 }
 .kit-role {
   display: inline-flex;

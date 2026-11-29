@@ -17,19 +17,19 @@ counted apart).
 
 |                                      | Today (3.0.0) |    The plan said | What it came to | Against the plan |
 | ------------------------------------ | ------------: | ---------------: | --------------: | ---------------: |
-| Interface                            |         7,906 |      about 8,050 |           8,935 |             +11% |
-| Core                                 |         3,053 |      about 2,975 |           3,972 |             +33% |
+| Interface                            |         7,906 |      about 8,050 |           8,911 |             +11% |
+| Core                                 |         3,053 |      about 2,975 |           3,972 |             +34% |
 | Deployment CLI                       |           483 |              483 |             483 |                — |
 | Relay                                |           278 |        about 265 |             278 |              +5% |
 | Site build, example, scripts         |           322 |        about 450 |             439 |              −2% |
-| **Own source**                       |    **12,042** | **about 12,250** |      **14,107** |         **+15%** |
-| CSS, which `lines.ts` does not count |             0 |      about 1,250 |           1,171 |              −6% |
-| **Own source with CSS**              |    **12,042** | **about 13,500** |      **15,278** |         **+13%** |
+| **Own source**                       |    **12,042** | **about 12,250** |      **14,083** |         **+15%** |
+| CSS, which `lines.ts` does not count |             0 |      about 1,250 |           1,155 |              −8% |
+| **Own source with CSS**              |    **12,042** | **about 13,500** |      **15,238** |         **+13%** |
 | Tests                                |         3,241 |      about 4,350 |           5,910 |             +36% |
 | SQL                                  |         2,136 |      about 2,300 |           2,358 |              +3% |
 
 Stated plainly: **the remake is larger than the plan said, and larger than today.** It came to
-15,278 lines of own source with its CSS, which is 13% above the plan's estimate and 27% above
+15,238 lines of own source with its CSS, which is 13% above the plan's estimate and 27% above
 the 12,042 of the interface it replaced. It is inside the plan's own uncertainty (11,500 to
 15,500 for the same measure), at the top of it. The core is the largest miss: the plan
 expected the kinds to be paid back as data, and the kinds of the model, the access and the

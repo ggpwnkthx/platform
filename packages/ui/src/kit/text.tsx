@@ -24,8 +24,3 @@ export function Inputs(props: { fields: { key: string; input: ReactNode }[] }) {
     </div>
   )
 }
-
-/** A line of text that is the page's own: its title, and what it says. */
-export function Lead(props: Sealed & { children: ReactNode }) {
-  return <p className="kit-lead">{props.children}</p>
-}

@@ -78,14 +78,6 @@ export function Privilege(props: { name: string; held: Hold | boolean; count?: s
   )
 }
 
-export const PrivilegeLegend = () => (
-  <span className="kit-privileges">
-    <Privilege name="whole table" held="all" />
-    <Privilege name="some columns" held="some" />
-    <Privilege name="not held" held="none" />
-  </span>
-)
-
 /** A role, drawn the same wherever access is read: a person, a group or everyone, and its name. */
 export function RoleName({ name, group }: { name: string; group?: boolean }) {
   const Icon = name.toLowerCase() === 'public' ? Globe : group ? Users : User
