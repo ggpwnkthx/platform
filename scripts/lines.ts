@@ -69,7 +69,7 @@ export const areas: Area[] = [
     // The proof of the ninth slice: the whole suite as the three people, the groups, the
     // SQL page, the database, the activity and the CSV. Evidence is the point of it. The
     // model of a table, and what may be changed of it, is what the tenth slice added.
-    ceiling: 5100,
+    ceiling: 5150,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.
