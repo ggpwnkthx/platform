@@ -48,25 +48,3 @@ export function Aside(props: { label: string; children: ReactNode }) {
     </aside>
   )
 }
-
-/** A page section: a heading, a short note and a hairline above it; never a box. */
-export function Section(props: {
-  title: ReactNode
-  note?: ReactNode
-  /** What may be added here, at the heading's right. */
-  action?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <section className="kit-section">
-      <div className="kit-section__heading">
-        <div>
-          <h2 className="kit-section__title">{props.title}</h2>
-          {props.note ? <p className="kit-section__note">{props.note}</p> : null}
-        </div>
-        {props.action}
-      </div>
-      {props.children}
-    </section>
-  )
-}

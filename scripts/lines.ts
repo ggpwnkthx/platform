@@ -72,7 +72,7 @@ export const areas: Area[] = [
     // census, the accessibility suite and the security suite are what the eleventh slice
     // added: the census is a test of the design's own tokens, axe reads every surface, and
     // the policy is checked as the headers and as the events the page raises.
-    ceiling: 5890,
+    ceiling: 5915,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.

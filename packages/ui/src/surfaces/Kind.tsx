@@ -21,7 +21,7 @@ const said = (value: unknown) =>
  * A table of one kind: the rows it holds, and the change that may be made to them. Every
  * kind is drawn this way, so a column and a role are the same page with other words.
  */
-export function KindTable<Row>(props: { kind: Kind<Row>; where: Where; title: string }) {
+export function KindTable<Row>(props: { kind: Kind<Row>; where: Where }) {
   const { db, catalog, presentations, identity } = useSession()
   const { kind, where } = props
   const ctx = { catalog, presentations, identity, where, changing: false }

@@ -31,36 +31,34 @@ export function Model() {
           tabs={[
             {
               said: 'Definition',
-              body: (
-                <KindTable kind={schemas} where={{ schema, name: schema }} title="Definition" />
-              ),
+              body: <KindTable kind={schemas} where={{ schema, name: schema }} />,
             },
-            { said: 'Tables', body: <KindTable kind={tables} where={where} title="Tables" /> },
-            { said: 'Types', body: <KindTable kind={types} where={where} title="Types" /> },
-            { said: 'Views', body: <KindTable kind={views} where={where} title="Views" /> },
+            { said: 'Tables', body: <KindTable kind={tables} where={where} /> },
+            { said: 'Types', body: <KindTable kind={types} where={where} /> },
+            { said: 'Views', body: <KindTable kind={views} where={where} /> },
             {
               said: 'Routines',
-              body: <KindTable kind={routines} where={where} title="Routines" />,
+              body: <KindTable kind={routines} where={where} />,
             },
             {
               said: 'Sequences',
-              body: <KindTable kind={sequences} where={where} title="Sequences" />,
+              body: <KindTable kind={sequences} where={where} />,
             },
             {
               said: 'Triggers',
-              body: <KindTable kind={triggers} where={where} title="Triggers" />,
+              body: <KindTable kind={triggers} where={where} />,
             },
             {
               said: 'Privileges',
-              body: <KindTable kind={schemaPrivileges} where={where} title="Privileges" />,
+              body: <KindTable kind={schemaPrivileges} where={where} />,
             },
             {
               said: 'Object grants',
-              body: <KindTable kind={objectGrants} where={where} title="Object grants" />,
+              body: <KindTable kind={objectGrants} where={where} />,
             },
             {
               said: 'Metadata',
-              body: <KindTable kind={metadata} where={where} title="Metadata" />,
+              body: <KindTable kind={metadata} where={where} />,
             },
           ]}
         />
@@ -70,28 +68,28 @@ export function Model() {
     <Page title={table}>
       <Tabs
         tabs={[
-          { said: 'Columns', body: <KindTable kind={columns} where={where} title="Columns" /> },
+          { said: 'Columns', body: <KindTable kind={columns} where={where} /> },
           {
             said: 'Constraints and indexes',
-            body: <KindTable kind={constraints} where={where} title="Constraints and indexes" />,
+            body: <KindTable kind={constraints} where={where} />,
           },
           {
             said: 'Privileges',
-            body: <KindTable kind={grants} where={where} title="Privileges" />,
+            body: <KindTable kind={grants} where={where} />,
           },
           {
             said: 'Policies',
-            body: <KindTable kind={policies} where={where} title="Row policies" />,
+            body: <KindTable kind={policies} where={where} />,
           },
           {
             said: 'Row security',
-            body: <KindTable kind={rowSecurity} where={where} title="Row security" />,
+            body: <KindTable kind={rowSecurity} where={where} />,
           },
-          { said: 'Links', body: <KindTable kind={links} where={where} title="Links" /> },
-          { said: 'Metadata', body: <KindTable kind={metadata} where={where} title="Metadata" /> },
+          { said: 'Links', body: <KindTable kind={links} where={where} /> },
+          { said: 'Metadata', body: <KindTable kind={metadata} where={where} /> },
           {
             said: 'Definition',
-            body: <KindTable kind={tables} where={where} title="Definition" />,
+            body: <KindTable kind={tables} where={where} />,
           },
         ]}
       />

@@ -29,7 +29,7 @@ export function Database() {
           { said: 'Extensions', body: <DatabaseExtensions /> },
           {
             said: 'Privileges',
-            body: <KindTable kind={databasePrivileges} where={{ schema: '' }} title="Privileges" />,
+            body: <KindTable kind={databasePrivileges} where={{ schema: '' }} />,
           },
         ]}
       />

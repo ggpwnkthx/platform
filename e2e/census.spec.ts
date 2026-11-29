@@ -84,6 +84,8 @@ test('every value on the screen is a token of DESIGN.md', async ({ browser, base
   const findings: string[] = []
   const rowHeights = new Set<string>()
   const gaps = new Set<string>()
+  const headers = new Set<string>()
+  const labelToControl = new Set<string>()
   for (const run of plan) {
     const [width, height] = String(run.viewport).split('x').map(Number)
     const context = await browser.newContext({ viewport: { width: width!, height: height! } })
@@ -124,8 +126,12 @@ test('every value on the screen is a token of DESIGN.md', async ({ browser, base
       }
       for (const table of shape.tables)
         for (const height of table.rowHeights) rowHeights.add(height)
-      for (const form of shape.forms)
+      for (const form of shape.forms) {
         for (const gap of form.gaps) gaps.add(`${gap}px at ${address} (${form.fields} fields)`)
+        for (const gap of form.labelToControl)
+          labelToControl.add(`${gap}px at ${address} (${form.fields} fields)`)
+      }
+      if (shape.header) headers.add(`${shape.header.height} at ${address} (${width})`)
       expect(
         shape.scrollsSideways,
         `the page scrolls sideways at ${address}: ${shape.sticksOut.join(', ')}`
@@ -141,4 +147,22 @@ test('every value on the screen is a token of DESIGN.md', async ({ browser, base
     [...gaps].filter((gap) => !gap.startsWith('16px')),
     'the gaps between the fields of every form'
   ).toEqual([])
+  expect(
+    [...labelToControl].filter((gap) => !gap.startsWith('10px')),
+    'the gaps between a label and its control'
+  ).toEqual([])
+  // The header of a page is the design's height, and a section is the design's apart. The
+  // header grows when the title wraps, and it is never shorter than the design's.
+  expect(
+    [...headers].filter((one) => Number.parseFloat(one) < 64),
+    'the height of the header of every page'
+  ).toEqual([])
+  expect(
+    [
+      ...new Set(
+        [...headers].filter((one) => one.endsWith('(1440)')).map((one) => one.split(' at ')[0])
+      ),
+    ],
+    'the height of the header of every page at 1440px'
+  ).toEqual(['64px'])
 })

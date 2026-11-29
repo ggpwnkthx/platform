@@ -15,19 +15,11 @@ export function Roles() {
           tabs={[
             {
               said: 'Members',
-              body: (
-                <KindTable kind={memberships} where={{ schema: '', name: role }} title="Members" />
-              ),
+              body: <KindTable kind={memberships} where={{ schema: '', name: role }} />,
             },
             {
               said: 'Default grants',
-              body: (
-                <KindTable
-                  kind={defaultGrants}
-                  where={{ schema: '', name: role }}
-                  title="Default grants"
-                />
-              ),
+              body: <KindTable kind={defaultGrants} where={{ schema: '', name: role }} />,
             },
           ]}
         />
@@ -35,7 +27,7 @@ export function Roles() {
     )
   return (
     <Page title="Roles">
-      <KindTable kind={roles} where={{ schema: '' }} title="Roles" />
+      <KindTable kind={roles} where={{ schema: '' }} />
     </Page>
   )
 }

@@ -240,25 +240,6 @@ ol {
 .kit-title {
   font: var(--type-display);
 }
-.kit-section {
-  margin-block-start: var(--space-xl);
-  padding-block-start: var(--space-md);
-  border-block-start: var(--border-hairline);
-}
-.kit-section__heading {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-md);
-  margin-block-end: var(--space-md);
-}
-.kit-section__title {
-  font: var(--type-title);
-}
-.kit-section__note {
-  max-width: var(--layout-measure);
-  color: var(--color-muted-text);
-  font: var(--type-body-small);
-}
 .kit-count {
   margin-block-start: var(--space-sm);
   color: var(--color-muted-text);
