@@ -47,15 +47,26 @@ export function ListActions(props: {
       />
       <Menu
         label={`Columns ${view.columns.length - hidden}/${view.columns.length}`}
-        items={view.columns.map((one) => ({
-          said: one.hidden ? `Show ${one.name}` : `Hide ${one.name}`,
-          onClick: () =>
-            props.onChange({
-              columns: view.columns.map((column) =>
-                column.name === one.name ? { ...column, hidden: !column.hidden } : column
-              ),
-            }),
-        }))}
+        items={view.columns.flatMap((one) => [
+          {
+            said: one.hidden ? `Show ${one.name}` : `Hide ${one.name}`,
+            onClick: () =>
+              props.onChange({
+                columns: view.columns.map((column) =>
+                  column.name === one.name ? { ...column, hidden: !column.hidden } : column
+                ),
+              }),
+          },
+          {
+            said: one.pinned ? `Unpin ${one.name}` : `Pin ${one.name}`,
+            onClick: () =>
+              props.onChange({
+                columns: view.columns.map((column) =>
+                  column.name === one.name ? { ...column, pinned: !column.pinned } : column
+                ),
+              }),
+          },
+        ])}
       />
     </>
   )

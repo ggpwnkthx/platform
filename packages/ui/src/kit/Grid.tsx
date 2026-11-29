@@ -31,6 +31,8 @@ export interface Column<Row> {
    * knows the column is there and is not theirs to change.
    */
   locked?: boolean
+  /** Whether the reader pinned the column: it stays at the left, whatever is scrolled. */
+  pinned?: boolean
 }
 
 /**
@@ -106,6 +108,7 @@ export function Grid<Row>(props: {
     key: column.key,
     name: column.name,
     width: column.width,
+    frozen: column.pinned ? ('start' as const) : (false as const),
     resizable: true,
     sortable: false,
     editable: !!column.editable,

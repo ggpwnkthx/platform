@@ -7,7 +7,7 @@ import type { ColumnWidths, SortColumn } from 'react-data-grid'
  * it is theirs and it is nowhere else.
  */
 export interface View {
-  columns: { name: string; width: number; hidden: boolean }[]
+  columns: { name: string; width: number; hidden: boolean; pinned?: boolean }[]
   /** Column names; a leading `-` sorts descending (the core's own form). */
   sort: string[]
   filter: Filter
@@ -24,7 +24,7 @@ const own = (column: ColumnInfo) => Number(systemColumns.includes(column.name))
 export const initialView = (columns: ColumnInfo[], rowHeight = 40): View => ({
   columns: columns
     .toSorted((a, b) => own(a) - own(b))
-    .map((column) => ({ name: column.name, width: widthOf(column), hidden: false })),
+    .map((column) => ({ name: column.name, width: widthOf(column), hidden: false, pinned: false })),
   sort: [],
   filter: {},
   groupBy: null,

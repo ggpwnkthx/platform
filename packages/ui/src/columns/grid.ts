@@ -10,7 +10,7 @@ import { kindOf } from '../data/staging.ts'
  */
 export const gridColumns = (
   columns: Column[],
-  shown: { name: string; width: number }[]
+  shown: { name: string; width: number; pinned?: boolean }[]
 ): GridColumn<Record<string, unknown>>[] =>
   shown.flatMap((one) => {
     const column = columns.find((candidate) => candidate.name === one.name)
@@ -21,6 +21,8 @@ export const gridColumns = (
         key: column.name,
         name: column.label,
         width: one.width,
+        // A column the reader pinned stays at the left, whatever is scrolled.
+        pinned: one.pinned,
         // A column they may write is an input, whether or not they may read it back.
         editable: kind === 'editable' || kind === 'write-only',
         // A column they may read and not write is marked as such.

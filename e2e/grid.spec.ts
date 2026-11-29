@@ -72,6 +72,18 @@ test('the rows are grouped, and each group says how many it holds', async ({ app
   expect(decodeURIComponent(app.url())).toContain('groupBy')
 })
 
+test('a column is pinned, and it stays at the left', async ({ app }) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'admin@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  await app.getByRole('button', { name: /^Columns \d+\/\d+$/ }).click()
+  await app.getByRole('menuitem', { name: 'Pin status' }).click()
+  // The pinned column is the first of them, and the arrangement is said in the address.
+  const names = await app.getByRole('columnheader').allTextContents()
+  expect(names.indexOf('status')).toBeLessThan(names.indexOf('Headline'))
+  expect(decodeURIComponent(app.url())).toContain('pinned')
+})
+
 test('a group is opened, and it reads its own pages', async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
