@@ -36,3 +36,16 @@ jobs:
         env:
           TEST_ADMIN_URL: postgres://installer%40example.com@127.0.0.1:54329/postgres
           TEST_OIDC_ISSUER: http://127.0.0.1:54330
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      # The browsers the suite reads the interface in: the one Playwright brings, and Firefox.
+      - run: bunx playwright install --with-deps chromium firefox
+      # The suite: the interface in a real browser, the census, the accessibility of every
+      # surface, and the policy the site is served with.
+      - run: bun run test:e2e

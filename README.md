@@ -91,7 +91,9 @@ psql "host=db.example.com dbname=platform user=alice@example.com \
 
 ```bash
 bun run check        # builds the site, typechecks, lints, checks formatting and file size, runs the tests
-bun run test:e2e     # the interface in Chrome, under the site's own Content-Security-Policy
+bun run test:e2e     # the interface in a browser, under the site's own Content-Security-Policy:
+                     # the census of the design's tokens, the accessibility of every surface,
+                     # the policy, and the interface itself
 bun run lines        # our own lines, by area
 ```
 

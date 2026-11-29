@@ -3,6 +3,84 @@
 Platform was rebuilt on other people's packages twice: the plumbing in 2.3.0, and the
 application layer in 3.0.0. The premise did not change either time.
 
+## The report of the fourth remake
+
+The plan the fourth remake was built from is `.spikes/plan/PLAN.md`. This is what it came to:
+the counts against the plan's own table, what of the reference shipped and what did not, what
+stayed ours and why, and what was not proved.
+
+### The counts, against the plan
+
+The plan's table said what the same product, and the product the brief names, would cost. By
+the plan's own method (`bun run lines`: the newline count of `.ts`, `.tsx` and `.sql`, and CSS
+counted apart).
+
+|                                      | Today (3.0.0) |    The plan said | What it came to | Against the plan |
+| ------------------------------------ | ------------: | ---------------: | --------------: | ---------------: |
+| Interface                            |         7,906 |      about 8,050 |           8,967 |             +11% |
+| Core                                 |         3,053 |      about 2,975 |           3,972 |             +33% |
+| Deployment CLI                       |           483 |              483 |             483 |                — |
+| Relay                                |           278 |        about 265 |             278 |              +5% |
+| Site build, example, scripts         |           322 |        about 450 |             439 |              −2% |
+| **Own source**                       |    **12,042** | **about 12,250** |      **14,139** |         **+15%** |
+| CSS, which `lines.ts` does not count |             0 |      about 1,250 |           1,190 |              −5% |
+| **Own source with CSS**              |    **12,042** | **about 13,500** |      **15,329** |         **+14%** |
+| Tests                                |         3,241 |      about 4,350 |           5,886 |             +35% |
+| SQL                                  |         2,136 |      about 2,300 |           2,358 |              +3% |
+
+Stated plainly: **the remake is larger than the plan said, and larger than today.** It came to
+15,329 lines of own source with its CSS, which is 14% above the plan's estimate and 27% above
+the 12,042 of the interface it replaced. It is inside the plan's own uncertainty (11,500 to
+15,500 for the same measure), at the top of it. The core is the largest miss: the plan
+expected the kinds to be paid back as data, and the kinds of the model, the access and the
+row's links cost more than the plan's estimate of them.
+
+What the remake buys is not lines, and the plan said so: one mechanism instead of two, a page
+that cannot be drawn by hand, a stricter Content-Security-Policy, a kind of object that costs
+about 80 interface lines where it cost about 123, and the grid the reference asks for.
+
+### What of the reference shipped
+
+Everything the brief named, and nothing it did not:
+
+| From the reference | Shipped                                                                                                                                                                                                                                                                                                                                                                          | Not shipped                                                                                                                                                                                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NocoDB             | Editing in the cell, staged and shown; the gutter with the row's number; the row expanded in a panel beside the grid; group by with counts; resize, reorder, hide and pin; the Columns menu with its count; a column's own menu (hide it, sort by it); the gallery, the kanban and the form                                                                                      | Range selection and paste; rows read in windows; a filter with AND and OR groups; linking rows from the grid (the links are chosen in the row's form); a new row as a staged line in the grid (Insert opens the row's form); the fill handle; the per-column footer; the calendar |
+| Directus           | The module bar, the pane, the header and the aside; the count of the rows in the header; the saved layouts of a table under the table in the pane, each with its own kind (grid, gallery, kanban, form)                                                                                                                                                                          | A column's label menu (raw value, copy, clear to null, undo); the revision comparison; the layout's scope in the product's own words (it is PostgreSQL's own)                                                                                                                     |
+| Keystone           | One contract for a field type, used by the rows and by the catalog's objects alike; every list and item generated from it; the working state of the list in the address; the item page's aside of stamps; the statement bar as the sticky save bar; only the changed fields are sent; the relation chooser, and a row made in place; the delete confirmation that names the item | The bar of bulk actions over the chosen rows; "Set to null" told apart from empty; the unsaved-changes guard                                                                                                                                                                      |
+
+The reference's _code_ is not here: Directus is source-available with licence keys, NocoDB
+moved to the Sustainable Use License in January, and Keystone's admin needs Keystone's server.
+Their patterns are taken; their code is not.
+
+Two of the features the brief named did not ship whole: the links of a row are chosen in the
+row's form and not in the grid (about 120 of the plan's lines), and a column's own menu hides
+and sorts by a column rather than carrying the whole of NocoDB's menu (about 120). Everything
+else the brief named is here.
+
+### What stayed ours, and why
+
+- **The row browser, the catalog questions, the statement surface and the guard.** No package
+  does them, and the survey found none that does.
+- **The quoting kit.** A SQL builder came out 13% larger than today's templates and wrote a
+  wrong policy; our own kit writes 87 of 89 statements byte-identically.
+- **The token login.** No JavaScript driver speaks OAUTHBEARER.
+- **The relay.** No maintained proxy combines WebSocket to TCP, the Origin check, the
+  startup-packet gate and direct TLS.
+- **The deployment CLI.** Compose's own features and Kustomize would take about 380 lines of it
+  away, and no container engine runs here to prove the stack still starts.
+
+### What was not proved
+
+- A token login against PostgreSQL 18, Dex itself, `deploy local up` and a Kubernetes rollout:
+  no container engine was running. The same is true of 3.0.0, and `docs/validation.md` says so.
+- **Firefox's renderer crashes while axe reads the row of a table.** The row is read by axe in
+  Chromium, and every other surface is read in both browsers. The one check is excluded from
+  the Firefox projects and is marked `@row`.
+- The reference's own screens at 900px and 390px were captured for the comparison, but the
+  three products are not responsive there: Directus keeps its panel over the page, and
+  NocoDB has no model or permissions screen at 390px at all.
+
 ## 4.0.0: the interface, on its own kit
 
 The third remake took the application layer from react-admin and Material UI, and gave the

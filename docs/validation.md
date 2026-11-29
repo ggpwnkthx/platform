@@ -1,21 +1,24 @@
 # Platform 4.0.0 validation
 
 The fourth remake — the application layer rebuilt on its own kit, the operator's commands
-moved to psql and SQL files — was verified using Bun 1.4.5, Chromium, Playwright 1.65.1 and
-PGlite 0.5.17 (PostgreSQL compiled to WebAssembly). No live project database was accessed,
-and no container engine was running.
+moved to psql and SQL files — was verified using Bun 1.4.5, Chromium and Firefox 159,
+Playwright 1.65.1 and PGlite 0.5.17 (PostgreSQL compiled to WebAssembly). No live project
+database was accessed, and no container engine was running.
 
-| Check                                  | Result                                                                                                                                                                                                                                                     |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run check`                        | Passed: the site builds, the source typechecks, lints, is formatted, and every file is within 200 lines                                                                                                                                                    |
-| `bun test`                             | 172 tests passed, 0 failed, 594 assertions, across 29 files                                                                                                                                                                                                |
-| The core's own statements              | The quoting kit, the table of kinds, the layouts, the groups of a table, the grants and their differences, the row writes and their guards, and the model of a table: its columns, its constraints, its keys, its links, its row security and its metadata |
-| The guard                              | Every way round a guard that reads the statement: comments, DO blocks, renamed, disabled and replaced triggers, rules, child tables                                                                                                                        |
-| The page's connection and the relay    | An OAUTHBEARER login, statements both ways, one statement per query, the origin, the first packet, the session caps                                                                                                                                        |
-| The operator's SQL files               | The migration, the example's schema and records, the CRM model, `harden`, `guard`, `restore`, `doctor`                                                                                                                                                     |
-| The interface's own rules              | No element drawn outside the kit, no rule silenced, no colour or size outside the tokens, nothing kept outside memory                                                                                                                                      |
-| The interface in Chromium (`test:e2e`) | 75 scenarios passed, under the site's own Content-Security-Policy, with no error reported by the page                                                                                                                                                      |
-| The style census                       | 47 pages read, none failed; every colour, font, background and radius off a token: none                                                                                                                                                                    |
+| Check                                        | Result                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`                              | Passed: the site builds, the source typechecks, lints, is formatted, and every file is within 200 lines                                                                                                                                                                                              |
+| `bun test`                                   | 172 tests passed, 0 failed, 594 assertions, across 29 files                                                                                                                                                                                                                                          |
+| The core's own statements                    | The quoting kit, the table of kinds, the layouts, the groups of a table, the grants and their differences, the row writes and their guards, and the model of a table: its columns, its constraints, its keys, its links, its row security and its metadata                                           |
+| The guard                                    | Every way round a guard that reads the statement: comments, DO blocks, renamed, disabled and replaced triggers, rules, child tables                                                                                                                                                                  |
+| The page's connection and the relay          | An OAUTHBEARER login, statements both ways, one statement per query, the origin, the first packet, the session caps                                                                                                                                                                                  |
+| The operator's SQL files                     | The migration, the example's schema and records, the CRM model, `harden`, `guard`, `restore`, `doctor`                                                                                                                                                                                               |
+| The interface's own rules                    | No element drawn outside the kit, no rule silenced, no colour or size outside the tokens, nothing kept outside memory                                                                                                                                                                                |
+| The interface in Chromium (`test:e2e`)       | 107 scenarios passed, under the site's own Content-Security-Policy, with no error reported by the page                                                                                                                                                                                               |
+| The same in Firefox                          | 16 scenarios passed: every surface read by axe, the policy checked, and the published site signed in through the issuer                                                                                                                                                                              |
+| The census, as a test                        | 47 pages read by the same script that measured 3.0.0's interface: every colour, font, background, radius and padding off a token: none; the rows of every table 40px; the fields of every form 16px apart                                                                                            |
+| The accessibility of every surface           | axe over the sign-in, the rows, a row, the model of a schema and of a table, the roles, the SQL page, the activity and the database: no violation                                                                                                                                                    |
+| The policy, as the headers and as the events | The published site is served with `script-src 'self'`, `style-src 'self'`, no `'unsafe-inline'`, no `'unsafe-eval'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`; the dev mode adds only `'wasm-unsafe-eval'`; no page raised a `securitypolicyviolation` |
 
 Seventy-two browser scenarios ran against the dev mode, with PostgreSQL in the page: a cell
 edited in the grid and the statement shown before it runs; the row written when it is run; the
@@ -49,6 +52,11 @@ Not verified here:
   release's validated commands, not run.
 - **The census on today's interface.** The numbers beside it are those the same script
   measured on 3.0.0's interface; the two runs are the same script over the same pages.
+- **The row of a table read by axe in Firefox.** Firefox's renderer crashes while the names
+  of the row's buttons are computed, and the crash is in the browser, not in the page: the
+  same page is read by axe in Chromium, with no violation, and it is stable in Firefox without
+  axe. That one check is excluded from the Firefox projects and is marked `@row`; every other
+  surface is read in both browsers.
 
 ## The validation of 3.0.0
 

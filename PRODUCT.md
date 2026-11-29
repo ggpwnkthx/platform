@@ -289,9 +289,10 @@ of, and it is honest about refusals rather than hiding them behind a policy laye
 
 One commitment is in force: the interface's visual reference is pinned by the user as "a
 combination of Directus and Keystone" — a headless-CMS data studio at that level of craft, light
-and dense. The pin remains the target that the design work pushes toward. The interface's own
-kit is what it is built on, not the visual reference: every colour, size and shadow of it is
-a token of DESIGN.md, and no style is written where it is used.
+and dense. The pin remains the target that the design work pushes toward. NocoDB is the third
+reference: it is what the grid is, and what the reference patterns were measured against. The
+interface's own kit is what it is built on, not the visual reference: every colour, size and
+shadow of it is a token of DESIGN.md, and no style is written where it is used.
 
 Beyond that, no name, voice, asset or personality has been declared binding. The product is
 free and open-source software and goes by "Platform"; the interface carries its own title, and
