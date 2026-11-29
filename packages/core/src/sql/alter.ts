@@ -38,6 +38,13 @@ export const renameRoleStatement = (from: string, to: string) =>
 export const dropSchemaStatement = (schema: string) => dropOf({ kind: 'schema', name: schema })
 
 /**
+ * A schema that is made: an empty one, owned by the reader or by the role it names.
+ * Nothing is in it yet, and nothing is in it that the owner may not make.
+ */
+export const schemaStatement = (name: string, owner?: string | null) =>
+  stmt`CREATE SCHEMA ${id(named(name, 'schema'))}${owner?.trim() ? sql` AUTHORIZATION ${id(owner.trim())}` : sql.raw('')}`
+
+/**
  * A column's new type. Without a conversion PostgreSQL converts each value as an assignment
  * would; with one, the expression is the owner's own SQL, as a check's is.
  */

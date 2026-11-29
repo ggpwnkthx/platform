@@ -39,3 +39,15 @@ export function policyStatement(draft: PolicyDraft): string {
 }
 export const dropPolicyStatement = (schema: string, table: string, name: string) =>
   dropOf({ kind: 'policy', schema, table, name }, { ifExists: true })
+
+/**
+ * A table's row security: on, off, and whether the owner is held to it as well.
+ *
+ * With row security enabled, a role reaches only the rows a policy allows: table
+ * privileges alone return none. A table's owner is exempt from it unless it is forced, so a
+ * table whose owner reads everything is a table whose policies do not reach its owner.
+ */
+export const rowSecurityStatement = (schema: string, table: string, enable: boolean) =>
+  stmt`ALTER TABLE ${id(schema, table)} ${sql.raw(enable ? 'ENABLE' : 'DISABLE')} ROW LEVEL SECURITY`
+export const forceRowSecurityStatement = (schema: string, table: string, force = true) =>
+  stmt`ALTER TABLE ${id(schema, table)} ${sql.raw(force ? 'FORCE' : 'NO FORCE')} ROW LEVEL SECURITY`

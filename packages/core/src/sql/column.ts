@@ -33,6 +33,18 @@ export const columnTypes = {
 export const onDeleteActions = { restrict: 'RESTRICT', cascade: 'CASCADE', set_null: 'SET NULL' }
 /** The letter PostgreSQL keeps a delete rule by: the same rules, as the catalog has them. */
 export type OnDelete = keyof typeof onDeleteActions
+/**
+ * The letter the catalog keeps a delete rule by, as the platform's own word: `c` is a
+ * cascade, `n` sets the key to null, and everything else refuses.
+ */
+export const onDeleteOf = (letter?: string | null): OnDelete => {
+  const said = String(letter ?? '')
+    .trim()
+    .toLowerCase()
+  if (said === 'c') return 'cascade'
+  if (said === 'n') return 'set_null'
+  return 'restrict'
+}
 
 export interface ColumnSpec {
   name: string
@@ -58,7 +70,7 @@ export interface ColumnSpec {
 }
 
 /** A relation is stored as the uuid it points at; `string` is the manifests' word for text. */
-const storageType = (type: string) =>
+export const storageType = (type: string) =>
   type === 'relation' || type === 'm2o' ? 'uuid' : type === 'string' ? 'text' : type
 /** One of the platform's own types, or any type the database holds, named with its schema. */
 function typeSql(type: string, modifiers: readonly string[] = []) {
