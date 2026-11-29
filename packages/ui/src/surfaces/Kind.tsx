@@ -34,6 +34,15 @@ export function KindTable<Row>(props: { kind: Kind<Row>; where: Where; title: st
   const fields = typeof kind.fields === 'function' ? kind.fields({ ...ctx, changing }) : kind.fields
   const may = kind.may?.(where, ctx) !== false
   const mayRow = (row: Row) => may && (kind.mayRow?.(row, where, ctx) ?? true)
+  /** A row is opened: a row that is a place leads to it, and one that may be changed opens. */
+  const open = (row: Row) => {
+    const to = kind.to?.(row, where)
+    if (to) {
+      location.hash = to
+      return
+    }
+    if (mayRow(row)) setChange({ row })
+  }
   const grid = kind.columns.map((column) => ({
     key: column.source,
     name: column.label,
@@ -57,15 +66,8 @@ export function KindTable<Row>(props: { kind: Kind<Row>; where: Where; title: st
         columns={grid}
         rows={rows.data ?? []}
         getKey={(row) => kind.key(row)}
-        onOpen={(row) => {
-          // A row that is a place leads to it; a row that may be changed opens its change.
-          const to = kind.to?.(row, where)
-          if (to) {
-            location.hash = to
-            return
-          }
-          if (mayRow(row)) setChange({ row })
-        }}
+        onOpen={open}
+        onExpand={open}
       />
       <Actions>
         {kind.create && may ? (

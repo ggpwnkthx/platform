@@ -1,4 +1,4 @@
-import { expect, type Page, test as base } from '@playwright/test'
+import { expect, type Locator, type Page, test as base } from '@playwright/test'
 
 /**
  * One page for each file, in order: a file starts with the example as it is installed, and
@@ -29,9 +29,9 @@ export const go = async (page: Page, path: string) => {
   await page.goto(`/#${path}`)
 }
 export const address = (page: Page) => decodeURIComponent(page.url())
-/** The statement a change shows before it runs. */
+/** The statements a change shows before it runs: every one of them, in the order they run. */
 export const statement = async (page: Page) =>
-  (await page.locator('[data-statement] pre').textContent({ timeout: 10_000 })) ?? ''
+  (await page.locator('[data-statement] pre').allTextContents()).join('\n')
 /** The values the statement holds, listed under it. */
 export const values = async (page: Page) =>
   (await page.locator('.kit-statement__values').first().textContent({ timeout: 10_000 })) ?? ''
@@ -52,3 +52,16 @@ export const cell = async (page: Page, row: number, name: string) => {
   const at = names.findIndex((said) => said.startsWith(name))
   return page.locator('.rdg-row').nth(row).getByRole('gridcell').nth(at)
 }
+
+/** Closes the change that is open, if one is: the drawer stays open after it has run. */
+export const closeChange = async (page: Page) => {
+  const cancel = page.getByRole('button', { name: 'Cancel' })
+  if (await cancel.count()) await cancel.click()
+}
+
+/** Answers a check of the form: the group by its name, and the answer it is given. */
+export const check = async (
+  scope: Page | Locator,
+  name: string,
+  answer: 'yes' | 'no' = 'yes'
+) => await scope.getByRole('group', { name }).getByRole('button', { name: answer }).click()

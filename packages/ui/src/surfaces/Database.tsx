@@ -1,10 +1,12 @@
 import { Page } from '../kit/Page.tsx'
 import { Tabs } from '../kit/tabs.tsx'
 import { Note } from '../kit/text.tsx'
+import { databasePrivileges } from '../definitions/database.ts'
 import { session } from '../session/session.ts'
 import { DatabaseExtensions } from './DatabaseExtensions.tsx'
 import { DatabaseSessions } from './DatabaseSessions.tsx'
 import { DatabaseTables } from './DatabaseTables.tsx'
+import { KindTable } from './Kind.tsx'
 
 /**
  * The database as a whole: the sessions on it, the tables by size, and the extensions
@@ -25,6 +27,10 @@ export function Database() {
           { said: 'Sessions', body: <DatabaseSessions /> },
           { said: 'Tables, by size', body: <DatabaseTables /> },
           { said: 'Extensions', body: <DatabaseExtensions /> },
+          {
+            said: 'Privileges',
+            body: <KindTable kind={databasePrivileges} where={{ schema: '' }} title="Privileges" />,
+          },
         ]}
       />
     </Page>

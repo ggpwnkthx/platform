@@ -1,5 +1,5 @@
 /** Access, as the administrator: the roles, and what is held on a table. */
-import { expect, go, rows, signInAs, statement, test } from './support.ts'
+import { closeChange, expect, go, rows, signInAs, statement, test } from './support.ts'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -77,4 +77,53 @@ test('a grant on an object is given, and the statement is shown before it runs',
   // The statement is a GRANT on the object, with its schema and name quoted.
   await expect.poll(() => statement(app)).toContain('GRANT USAGE ON SEQUENCE')
   await expect.poll(() => statement(app)).toContain('"newsroom"."desk_issue"')
+})
+
+test('a privilege is given on chosen columns, and the statement says so', async ({ app }) => {
+  await go(app, '/schemas/newsroom/articles')
+  await signInAs(app, 'admin@example.com')
+  await app.getByRole('tab', { name: 'Privileges' }).click()
+  await app.getByRole('button', { name: 'Add a privilege' }).click()
+  const drawer = app.getByRole('dialog')
+  await drawer.getByLabel('Privilege').selectOption('UPDATE')
+  await drawer.getByRole('button', { name: 'Role' }).click()
+  await drawer.getByRole('option', { name: 'newsroom_writer', exact: true }).click()
+  await drawer.getByLabel('What it holds').selectOption('columns')
+  await drawer.getByRole('button', { name: 'The columns it is limited to' }).click()
+  await drawer.getByRole('option', { name: 'title', exact: true }).click()
+  // The privilege is given on the columns named, and on no others.
+  await expect.poll(() => statement(app)).toContain('GRANT UPDATE ("title")')
+  await app.getByRole('button', { name: 'Run' }).click()
+  await expect(app.locator('[data-standing="ran"]')).toBeVisible({ timeout: 20_000 })
+  await closeChange(app)
+})
+
+test('a policy is changed, and both statements are shown', async ({ app }) => {
+  await go(app, '/schemas/newsroom/articles')
+  await signInAs(app, 'admin@example.com')
+  await app.getByRole('tab', { name: 'Policies' }).click()
+  await expect(rows(app).first()).toBeVisible({ timeout: 20_000 })
+  await rows(app).first().click()
+  const drawer = app.getByRole('dialog')
+  await drawer.getByLabel('USING').fill('created_by = session_user')
+  // The policy is taken away and made again, and the reader sees both.
+  await expect.poll(() => statement(app)).toContain('DROP POLICY')
+  await expect.poll(() => statement(app)).toContain('CREATE POLICY')
+  await app.getByRole('button', { name: 'Run' }).click()
+  await expect(app.locator('[data-standing="ran"]')).toBeVisible({ timeout: 20_000 })
+  await closeChange(app)
+})
+
+test('the privileges of the schema are held as PostgreSQL holds them', async ({ app }) => {
+  await go(app, '/schemas/newsroom')
+  await signInAs(app, 'admin@example.com')
+  await app.getByRole('tab', { name: 'Privileges' }).click()
+  await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
+})
+
+test('the privileges of the database are held as PostgreSQL holds them', async ({ app }) => {
+  await go(app, '/database')
+  await signInAs(app, 'admin@example.com')
+  await app.getByRole('tab', { name: 'Privileges' }).click()
+  await expect(app.locator('.rdg').first()).toBeVisible({ timeout: 20_000 })
 })
