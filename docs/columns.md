@@ -24,9 +24,18 @@ as an input. A new column may be one: computed from the row's other columns by a
 IDENTITY`). The six columns every table is made with are shown beside the row.
 
 A column that is there may be renamed, given another type — with an expression that converts
-each value, or as PostgreSQL converts it — and given another default, as SQL. The six are
+each value, or as PostgreSQL converts it — and given another default, as SQL. It may be made
+empty and not empty again, given a key of its own or taken from it, given an index over it
+or taken away, and pointed at another table — with the rule for what happens when that row
+goes. Its note, and what the owner says of it, are kept with it. The six are
 kept as they are. A rename carries the column's metadata, and the table's `display_column`
 where the table is known by it.
+
+A column that is made may be all of that at once: its type, whether it may be empty, its
+key, its index, its default, the table it points at, the values a check holds it to, the
+least and the greatest it may be, the longest it may be, and its note. What PostgreSQL makes
+of the column itself — its identity, its generated values — is made with it, and is not
+changed afterwards.
 
 ## Column types
 

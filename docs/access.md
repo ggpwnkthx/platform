@@ -19,16 +19,16 @@ A reader reaches a row of a table when all three allow it:
 
 - **A schema's page** lists the objects of the schema that are not tables, and the grants
   on them: USAGE on a sequence or a type, EXECUTE on a function or a procedure.
-- **A table's page** lists, for each role, what it holds — PostgreSQL's own answer from
-  `platform.reach`, so a right held through a group or as PUBLIC counts — drawn as privilege
-  marks: full for the whole table, half for some columns, empty for none.
+- **A table's page** lists what is held on it: each privilege a role holds, marked as
+  PostgreSQL holds it — full for the whole table, half for some columns, empty for none.
 - **The grant editor** takes each privilege as not held, the whole table, or chosen
   columns, and writes the difference between what the ACL rows and what is asked. Narrowing
   from the table to columns revokes on the table and grants the columns by name;
   widening gives the column grants up.
-- **Row policies** are written, and taken away, on the table's page. A policy's expression
-  is checked by PostgreSQL alone. Row security itself is not turned off from here: the
-  guard refuses an ordinary owner turning it off, by any wording.
+- **Row policies** are written, changed and taken away on the table's page. A policy's
+  expression is checked by PostgreSQL alone. Row security itself is turned on and off in
+  the same place, and the owner may be held to it: the guard refuses an ordinary owner
+  turning it off, by any wording.
 - **A role's page** lists its members, and the default grants it holds: what each new
   table, sequence, function or type made by that role starts with
   (`ALTER DEFAULT PRIVILEGES FOR ROLE …`), so it need not be granted one by one. The grants

@@ -25,8 +25,19 @@ the reader's and is nowhere else.
 
 ### What behaves differently
 
+- **The model is drawn again, and it is whole.** A table is made, renamed with what was said
+  of it, given a note and given an owner; a column is made with its type, its emptiness, its
+  key, its index, its key to another table, its default and its note, and changed the same
+  way; a constraint is made — a unique key, a primary key, a check, a foreign key, an index;
+  a join table is made in one step, with its two keys unique together; a policy is changed;
+  a table's row security is turned on and its owner held to it; a privilege may be given on
+  chosen columns; and what an item says of itself is said in one place, as metadata.
+- **The pane leads to the model.** Under the group titled _Schema_ the pane holds the
+  schema's own definition, and a table of the schema leads to its own.
 - **The kit is the only place an element is drawn.** A page outside it fails the build, and
   the rule cannot be silenced by a comment: a test reads the lint plugins and the comments.
+- **The module bar has the Roles module again**, which 3.0.0 had and the first cut of this
+  remake left out.
 - **A list's state is in the address.** Its columns, their order, width and hiding, its
   filter, its sort, its grouping, its view kind, the page it is on, the group that is open
   and the row opened in place. Saving a layout is an INSERT or an UPDATE the reader is

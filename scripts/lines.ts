@@ -45,11 +45,12 @@ export interface Area {
  * the SQL are their own rows too: they are the evidence, not the product.
  */
 export const areas: Area[] = [
-  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 8050 },
+  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 8950 },
   // Core holds the table of kinds now, and the table is paid back when the kinds become
   // data: the ceiling comes down again when they do. A row made as it is linked is what
-  // the ninth slice added to it.
-  { name: 'core', dir: 'packages/core/src', pattern: SOURCE, ceiling: 3820 },
+  // the ninth slice added to it. The model of a table — its columns, its constraints, its
+  // links, its metadata, its row security — is what the tenth slice added.
+  { name: 'core', dir: 'packages/core/src', pattern: SOURCE, ceiling: 3990 },
   { name: 'deployment CLI', dir: 'packages/cli/src', pattern: SOURCE, ceiling: 483 },
   { name: 'relay', dir: 'packages/relay/src', pattern: SOURCE, ceiling: 278 },
   {
@@ -66,8 +67,9 @@ export const areas: Area[] = [
     pattern: SOURCE,
     only: /^(packages\/[^/]+\/test\/|e2e\/)/,
     // The proof of the ninth slice: the whole suite as the three people, the groups, the
-    // SQL page, the database, the activity and the CSV. Evidence is the point of it.
-    ceiling: 4700,
+    // SQL page, the database, the activity and the CSV. Evidence is the point of it. The
+    // model of a table, and what may be changed of it, is what the tenth slice added.
+    ceiling: 5100,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.

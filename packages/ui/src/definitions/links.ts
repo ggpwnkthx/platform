@@ -1,5 +1,4 @@
 import { type ColumnSpec, dropTableStatement, tableStatements } from '@platform/core'
-import { choices } from './fields.tsx'
 import type { Kind } from './kinds.ts'
 
 /**
@@ -77,6 +76,3 @@ export const links: Kind<LinkRow> = {
   },
   remove: (row, where) => [dropTableStatement(where.schema, row.table)],
 }
-
-/** The words of a link, for the pane and the page. */
-export const linkWords = choices('link', 'join table')

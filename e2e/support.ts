@@ -60,8 +60,5 @@ export const closeChange = async (page: Page) => {
 }
 
 /** Answers a check of the form: the group by its name, and the answer it is given. */
-export const check = async (
-  scope: Page | Locator,
-  name: string,
-  answer: 'yes' | 'no' = 'yes'
-) => await scope.getByRole('group', { name }).getByRole('button', { name: answer }).click()
+export const check = async (scope: Page | Locator, name: string, answer: 'yes' | 'no' = 'yes') =>
+  await scope.getByRole('group', { name }).getByRole('button', { name: answer }).click()

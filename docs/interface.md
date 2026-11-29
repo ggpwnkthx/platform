@@ -9,26 +9,29 @@ inconsistent with another — and the building blocks are the only place an elem
 The address is a hash, so one document serves every page with no rewrite rule on the CDN. The
 schema in view is part of the address, and every link carries it.
 
-| Address                       | Page                                                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `#/newsroom.articles`         | The rows of a table: the columns in view, their order, width and hiding, the filter, the sort, the grouping, and the page |
-| `#/newsroom.articles/<id>`    | One row: its fields, and the statement that writes it                                                                     |
-| `#/newsroom.articles/new`     | A new row: the form, and the INSERT that would write it                                                                   |
-| `#/schemas/newsroom`          | The schema: its tables, types, views, routines, sequences, triggers and object grants                                     |
-| `#/schemas/newsroom/articles` | The table's model: its columns, constraints and indexes, its privileges, its policies                                     |
-| `#/roles`, `#/roles/<role>`   | Roles; one role's memberships and its privileges                                                                          |
-| `#/activity/<schema>`         | The revisions of the schema                                                                                               |
-| `#/database`                  | The session, the sessions on it, the tables by size, the extensions                                                       |
-| `#/sql`                       | One statement, as the reader                                                                                              |
+| Address                       | Page                                                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `#/newsroom.articles`         | The rows of a table: the columns in view, their order, width and hiding, the filter, the sort, the grouping, and the page           |
+| `#/newsroom.articles/<id>`    | One row: its fields, and the statement that writes it                                                                               |
+| `#/newsroom.articles/new`     | A new row: the form, and the INSERT that would write it                                                                             |
+| `#/schemas/newsroom`          | The schema: its own definition, its tables, types, views, routines, sequences, triggers, its privileges and its object grants       |
+| `#/schemas/newsroom/articles` | The table's model: its columns, constraints and indexes, its privileges, its policies, its row security, its links and its metadata |
+| `#/roles`, `#/roles/<role>`   | Roles; one role's memberships and its privileges                                                                                    |
+| `#/activity/<schema>`         | The revisions of the schema                                                                                                         |
+| `#/database`                  | The session, the sessions on it, the tables by size, the extensions                                                                 |
+| `#/sql`                       | One statement, as the reader                                                                                                        |
 
-The frame is a module bar (Data, SQL, Activity, Database), a navigation pane, and the page.
-The pane belongs to the module read: in Data it holds the tables of the schema in view, and
-under each of them the layouts saved for it, with who may see each. The module bar says who
+The frame is a module bar (Data, Roles, SQL, Activity, Database), a navigation pane, and the
+page. The pane belongs to the module read: in Data it holds the tables of the schema in view,
+and under each of them the layouts saved for it, with who may see each; under the group
+titled _Schema_ it holds the schema's own definition. The module bar says who
 is signed in at its right, and signs out.
 
 The header carries the page's name and, at its right, what the page is for doing. A page too
-long to read at once is in tabs, and the tab is the reader's: the model's tabs are Columns,
-Constraints and indexes, Privileges and Policies. An input's name stands above it, always.
+long to read at once is in tabs, and the tab is the reader's: a table's tabs are Columns,
+Constraints and indexes, Privileges, Policies, Row security, Links, Metadata and Definition;
+a schema's are Definition, Tables, Types, Views, Routines, Sequences, Triggers, Privileges,
+Object grants and Metadata. An input's name stands above it, always.
 
 ### The address of a list
 

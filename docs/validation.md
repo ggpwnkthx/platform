@@ -5,24 +5,27 @@ moved to psql and SQL files — was verified using Bun 1.4.5, Chromium, Playwrig
 PGlite 0.5.17 (PostgreSQL compiled to WebAssembly). No live project database was accessed,
 and no container engine was running.
 
-| Check                                  | Result                                                                                                                                     |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bun run check`                        | Passed: the site builds, the source typechecks, lints, is formatted, and every file is within 200 lines                                    |
-| `bun test`                             | 163 tests passed, 0 failed, 575 assertions, across 28 files                                                                                |
-| The core's own statements              | The quoting kit, the table of kinds, the layouts, the groups of a table, the grants and their differences, the row writes and their guards |
-| The guard                              | Every way round a guard that reads the statement: comments, DO blocks, renamed, disabled and replaced triggers, rules, child tables        |
-| The page's connection and the relay    | An OAUTHBEARER login, statements both ways, one statement per query, the origin, the first packet, the session caps                        |
-| The operator's SQL files               | The migration, the example's schema and records, the CRM model, `harden`, `guard`, `restore`, `doctor`                                     |
-| The interface's own rules              | No element drawn outside the kit, no rule silenced, no colour or size outside the tokens, nothing kept outside memory                      |
-| The interface in Chromium (`test:e2e`) | 48 scenarios passed, under the site's own Content-Security-Policy, with no error reported by the page                                      |
-| The style census                       | 39 pages read, none failed; every colour, font, background and radius off a token: none                                                    |
+| Check                                  | Result                                                                                                                                                                                                                                                     |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`                        | Passed: the site builds, the source typechecks, lints, is formatted, and every file is within 200 lines                                                                                                                                                    |
+| `bun test`                             | 172 tests passed, 0 failed, 594 assertions, across 29 files                                                                                                                                                                                                |
+| The core's own statements              | The quoting kit, the table of kinds, the layouts, the groups of a table, the grants and their differences, the row writes and their guards, and the model of a table: its columns, its constraints, its keys, its links, its row security and its metadata |
+| The guard                              | Every way round a guard that reads the statement: comments, DO blocks, renamed, disabled and replaced triggers, rules, child tables                                                                                                                        |
+| The page's connection and the relay    | An OAUTHBEARER login, statements both ways, one statement per query, the origin, the first packet, the session caps                                                                                                                                        |
+| The operator's SQL files               | The migration, the example's schema and records, the CRM model, `harden`, `guard`, `restore`, `doctor`                                                                                                                                                     |
+| The interface's own rules              | No element drawn outside the kit, no rule silenced, no colour or size outside the tokens, nothing kept outside memory                                                                                                                                      |
+| The interface in Chromium (`test:e2e`) | 75 scenarios passed, under the site's own Content-Security-Policy, with no error reported by the page                                                                                                                                                      |
+| The style census                       | 47 pages read, none failed; every colour, font, background and radius off a token: none                                                                                                                                                                    |
 
-Forty-five browser scenarios ran against the dev mode, with PostgreSQL in the page: a cell
+Seventy-two browser scenarios ran against the dev mode, with PostgreSQL in the page: a cell
 edited in the grid and the statement shown before it runs; the row written when it is run; the
 gutter opening the row; the rows grouped, and a group opened that reads its own pages; a row
 opened in place and the reader stepping through the page; a layout saved, shared and listed;
 a link chosen and the statement shown; a relation saying the name of the row it points at,
-and that row opening in a drawer; the model's columns, types, views and routines; a privilege
+and that row opening in a drawer; the model's columns, types, views and routines; a column made with its default and its key,
+and a column keyed to another table; a table made, and renamed with what was said of it; a
+constraint made; a join table made with its two keys unique together; a table's row security
+forced on its owner; a privilege granted on chosen columns; a policy changed; a privilege
 granted and the statement shown; the grants that are not on a table held as PostgreSQL holds
 them; the rows saved as a CSV file, and rows added from one; the statement run on the SQL
 page, a refusal with its SQLSTATE, and a plan; the database, its sessions, its tables by size
@@ -162,8 +165,10 @@ manifest's placeholders, so that validation does not cover them.
 
 The census that measured the 3.0.0 interface — every rendered element of every page, with its
 computed style, against the tokens in DESIGN.md — was run on the fourth remake's interface,
-over thirty-nine pages: the administrator, alice and bob, at 1440, 900 and 390. No page
-failed, and no page reported an error. It was run three times, as the interface grew.
+over forty-seven pages: the administrator, alice and bob, at 1440, 900 and 390, and the
+model of a table and of a schema, in their sections. No page
+failed, and no page reported an error. It was run five times, as the interface grew: the last
+run read the model of a table and of a schema, in their sections, and found nothing new.
 
 | Value off a token | today's interface | the remake |
 | ----------------- | ----------------- | ---------- |
