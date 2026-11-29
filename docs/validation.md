@@ -50,8 +50,6 @@ Not verified here:
 - **psql's own sign-in through Dex**, and every command of docs/operations.md that needs a
   PostgreSQL 18 server: they were written from PostgreSQL's documentation and the previous
   release's validated commands, not run.
-- **The census on today's interface.** The numbers beside it are those the same script
-  measured on 3.0.0's interface; the two runs are the same script over the same pages.
 - **The row of a table read by axe in Firefox.** Firefox's renderer crashes while the names
   of the row's buttons are computed, and the crash is in the browser, not in the page: the
   same page is read by axe in Chromium, with no violation, and it is stable in Firefox without
