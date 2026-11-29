@@ -224,3 +224,21 @@ browser surface.
 The relay holds no database credentials and no OAuth client secret, and it does not talk to
 Dex: the page does, from the browser. The deployment CLI holds one secret, the break-glass
 administrator's password in `.env`, and gives Dex its hash alone.
+
+## The fourth remake's security pass
+
+The interface was rebuilt on its own kit and its own SQL. This is what was checked, and what
+the checks found.
+
+| What                            | How it was checked                                                                                                                                                                                  | What came of it                                                                                                                                                                                      |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The guard's refusals            | The deployment CLI's own tests, against a real PostgreSQL: row security off by any wording, the history triggers by any name, a trigger replaced in place, DDL nested inside the command it watches | Nothing changed. The guard still refuses an ordinary owner what it refused before, and the operators are still free                                                                                  |
+| The return address of a sign-in | The address the reader was on is held in the _hash_, and the hash is put back after the issuer answers. There is no query parameter that names a place to go                                        | Nothing changed. A page cannot be sent to another site by a link, because the address it is given is a hash of this document                                                                         |
+| The published bundle            | The built assets were searched for `eval(`, `new Function` and the in-page PostgreSQL                                                                                                               | Nothing. The published bundle has no `eval` and no `new Function`, and carries no PostgreSQL: the dev mode's is WebAssembly, and it is never in a published build                                    |
+| The Content-Security-Policy     | The headers the published site is served with                                                                                                                                                       | `script-src 'self'` and `style-src 'self'`: no `'unsafe-inline'`, no `'unsafe-eval'`. The dev mode adds `'wasm-unsafe-eval'` for the WebAssembly PostgreSQL, and the published site does not have it |
+| The token                       | The interface's own test: no `localStorage`, no cookie, and a store of memory                                                                                                                       | Nothing changed. The token lives in the page's memory, and a reload starts signed out                                                                                                                |
+| What the reader may see         | The browser suite, as the administrator, as alice and as bob                                                                                                                                        | One fault was found and fixed: a sign-out and a sign-in left the previous reader's rows in the cache, so alice was shown the rows of bob. The session's age is now the age of the reader's rights    |
+
+The statement-first rule holds for every write: what is shown is what runs, in one
+transaction, as the reader. A write that changes no row — a row that is gone, or held by a
+policy — is a refusal and is said as one.
