@@ -177,7 +177,7 @@ components:
     height: "36px"
     typography: "{typography.control}"
   button-danger:
-    backgroundColor: "{colors.danger-red}"
+    backgroundColor: "{colors.danger-red-ink}"
     textColor: "{colors.paper}"
     rounded: "{rounded.sm}"
     padding: "0 12px"
@@ -311,7 +311,9 @@ The status trio, and only ever as a status:
   its ink sits on.
 - **Warning Amber** / Amber Ink — in progress: review, negotiation, partner. Its wash likewise.
 - **Danger Red** / Red Ink — refused: lost, rejected, closed, blocked. The destructive button
-  is the only solid status fill; every other red is ink on its wash.
+  is the only solid status fill; every other red is ink on its wash. The solid fill is Red Ink
+  and not Red: the paper on plain Red reads at 4.17 to 1, and Red Ink reads at 4.82 to 1, which
+  is the contrast the design asks of every word it draws.
 
 ### Neutral
 
@@ -484,7 +486,7 @@ tile is the palette's black or its white.
   focus. The one primary button, filled orange, keeps its words from the md breakpoint up and is
   an icon square only on a phone: what a page is for is read, not guessed. A tooltip never
   catches a click, and never replaces the name of what it describes.
-- **Danger:** solid Danger Red, and it appears only where something is destroyed.
+- **Danger:** solid Danger Red Ink, and it appears only where something is destroyed.
 
 ### Inputs / Columns
 

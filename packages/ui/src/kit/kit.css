@@ -64,6 +64,7 @@ ol {
   background: transparent;
   color: var(--color-palette-grey);
   cursor: pointer;
+  font: var(--type-control);
 }
 .kit-bar__brand {
   display: grid;
@@ -295,6 +296,11 @@ ol {
   border-color: var(--button-danger-background-color);
   background: var(--button-danger-background-color);
   color: var(--button-danger-text-color);
+}
+
+/* The menu of the bar is of the bar's own grey: the soft text is not read on the near-black. */
+.kit-bar .kit-button--ghost {
+  color: var(--color-palette-grey);
 }
 
 /* A field, and what it holds */
@@ -552,6 +558,28 @@ ol {
   font: var(--type-body-small);
 }
 
+/* Things one above another, with the space the design says between them. */
+.kit-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* The fields of a form, one above another: each field is the design's apart from the next. */
+.kit-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.kit-inputs__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.kit-inputs__field > .kit-field {
+  margin-block-end: 0;
+}
+
 /* The marks of an item and of a privilege */
 .kit-mark {
   display: grid;
@@ -703,6 +731,7 @@ ol {
 }
 .kit-inline {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
 }

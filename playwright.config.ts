@@ -19,7 +19,9 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: 'list',
   use: {
-    channel: 'chrome',
+    // The browser of the suite is the one Playwright brings: the branded Chrome is asked
+    // for only when a machine has it (PLATFORM_BROWSER_CHANNEL=chrome).
+    channel: process.env.PLATFORM_BROWSER_CHANNEL,
     actionTimeout: 15_000,
     viewport: { width: 1440, height: 900 },
     launchOptions: { args: ['--no-sandbox'] },
@@ -28,13 +30,55 @@ export default defineConfig({
     {
       name: 'dev',
       testMatch:
-        /(model|definition|rows|reader|access|grid|layouts|links|relations|views|surfaces|sql|database|csv|people|tools)\.spec\.ts/,
+        /(model|definition|rows|reader|access|grid|layouts|links|relations|views|surfaces|sql|database|csv|people|tools|a11y|security|census)\.spec\.ts/,
       use: { baseURL: 'http://localhost:5179' },
     },
     {
       name: 'published',
       testMatch: 'published.spec.ts',
       use: { baseURL: 'http://localhost:5180' },
+    },
+    {
+      // The surfaces are read in Firefox as well: the kit is the browser's own elements, and
+      // the browser's own elements are not the same in every browser.
+      name: 'firefox',
+      testMatch: /(a11y|security)\.spec\.ts/,
+      use: {
+        baseURL: 'http://localhost:5179',
+        browserName: 'firefox',
+        channel: undefined,
+        // Firefox's own sandbox wants a chroot a container does not give it: that is the
+        // container, not the interface.
+        launchOptions: {
+          env: { MOZ_DISABLE_CONTENT_SANDBOX: '1' },
+          firefoxUserPrefs: {
+            // A container's /dev/shm is small: the browser's own cache is kept in memory.
+            'browser.cache.disk.enable': false,
+            'browser.cache.memory.enable': true,
+          },
+        },
+      },
+    },
+    {
+      // The published site in Firefox: it carries no in-page PostgreSQL, so the row of a
+      // table can be read there in both browsers.
+      name: 'firefox-published',
+      testMatch: 'published.spec.ts',
+      // The row of a table is not read by axe in Firefox: its renderer crashes while the
+      // names of the row's buttons are computed. The reason is in docs/validation.md.
+      grepInvert: /@row/,
+      use: {
+        baseURL: 'http://localhost:5180',
+        browserName: 'firefox',
+        channel: undefined,
+        launchOptions: {
+          env: { MOZ_DISABLE_CONTENT_SANDBOX: '1' },
+          firefoxUserPrefs: {
+            'browser.cache.disk.enable': false,
+            'browser.cache.memory.enable': true,
+          },
+        },
+      },
     },
   ],
   webServer: [

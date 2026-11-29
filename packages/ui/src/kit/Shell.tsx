@@ -155,3 +155,15 @@ export function Shell(props: {
     </div>
   )
 }
+
+/**
+ * A page with no frame around it: the sign-in is the only one, for nobody is signed in yet.
+ * It is the kit's own main, so the page is a landmark as every other page is.
+ */
+export function Alone(props: { children: ReactNode }) {
+  return (
+    <main className="kit-main kit-page">
+      <div className="kit-alone">{props.children}</div>
+    </main>
+  )
+}

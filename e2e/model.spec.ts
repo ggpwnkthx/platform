@@ -53,9 +53,10 @@ test('a column that points at another is keyed', async ({ app }) => {
   await app.getByRole('button', { name: 'Add a column' }).click()
   const drawer = app.getByRole('dialog')
   await drawer.getByLabel('Name', { exact: true }).fill('desk')
-  await drawer.getByRole('button', { name: 'Type' }).click()
+  // The chooser's name is its label and what it holds, so the name is said exactly.
+  await drawer.getByRole('button', { name: /^Type/ }).click()
   await drawer.getByRole('option', { name: 'uuid REFERENCES another table' }).click()
-  await drawer.getByRole('button', { name: 'References' }).click()
+  await drawer.getByRole('button', { name: /^References/ }).click()
   await drawer.getByRole('option', { name: 'sections', exact: true }).click()
   await expect.poll(() => statement(app)).toContain('FOREIGN KEY ("desk")')
   await expect.poll(() => statement(app)).toContain('REFERENCES "newsroom"."sections"')

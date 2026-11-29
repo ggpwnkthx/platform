@@ -53,12 +53,12 @@ export function Chooser(
         ref={anchor}
         className="kit-input kit-chooser"
         aria-haspopup="listbox"
-        aria-labelledby={`${id}-label`}
+        aria-labelledby={`${id}-label ${id}-value`}
         aria-expanded={open}
         disabled={props.locked}
         onClick={() => (open ? closeIt() : openIt())}
       >
-        {said}
+        <span id={`${id}-value`}>{said}</span>
       </button>
       <div
         ref={popover}

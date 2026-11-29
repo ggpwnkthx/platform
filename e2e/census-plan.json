@@ -1,0 +1,85 @@
+[
+  {
+    "who": "none",
+    "viewport": "1440x900",
+    "addresses": ["/#/"]
+  },
+  {
+    "who": "admin@example.com",
+    "viewport": "1440x900",
+    "addresses": [
+      "/#/newsroom.articles",
+      "/#/newsroom.articles >> click=As grid >> click=gallery",
+      "/#/newsroom.articles >> click=As grid >> click=form",
+      "/#/newsroom.articles >> click=As grid >> click=kanban",
+      "/#/newsroom.articles >> click=Open the row",
+      "/#/newsroom.sections",
+      "/#/newsroom.tags",
+      "/#/newsroom.article_tags",
+      "/#/newsroom.corrections",
+      "/#/schemas/newsroom/articles",
+      "/#/roles",
+      "/#/sql",
+      "/#/database",
+      "/#/activity/newsroom",
+      "/#/newsroom.articles >> click=Group by >> click=status",
+      "/#/schemas/newsroom",
+      "/#/schemas/newsroom/articles >> click=Constraints and indexes",
+      "/#/schemas/newsroom/articles >> click=Privileges",
+      "/#/schemas/newsroom/articles >> click=Policies",
+      "/#/schemas/newsroom/articles >> click=Row security",
+      "/#/schemas/newsroom/articles >> click=Links",
+      "/#/schemas/newsroom/articles >> click=Metadata",
+      "/#/schemas/newsroom/articles >> click=Definition"
+    ]
+  },
+  {
+    "who": "alice@example.com",
+    "viewport": "1440x900",
+    "addresses": [
+      "/#/newsroom.articles",
+      "/#/newsroom.sections",
+      "/#/newsroom.article_tags",
+      "/#/schemas/newsroom/articles",
+      "/#/sql",
+      "/#/activity/newsroom"
+    ]
+  },
+  {
+    "who": "bob@example.com",
+    "viewport": "1440x900",
+    "addresses": [
+      "/#/newsroom.articles",
+      "/#/newsroom.sections",
+      "/#/newsroom.article_tags",
+      "/#/schemas/newsroom/articles",
+      "/#/sql",
+      "/#/activity/newsroom"
+    ]
+  },
+  {
+    "who": "admin@example.com",
+    "viewport": "900x900",
+    "addresses": ["/#/newsroom.articles", "/#/schemas/newsroom/articles", "/#/sql", "/#/database"]
+  },
+  {
+    "who": "admin@example.com",
+    "viewport": "390x844",
+    "addresses": ["/#/newsroom.articles", "/#/schemas/newsroom/articles", "/#/sql", "/#/database"]
+  },
+  {
+    "who": "admin@example.com",
+    "viewport": "1440x900",
+    "addresses": ["/#/newsroom.articles >> click=Save this layout"]
+  },
+  {
+    "who": "admin@example.com",
+    "viewport": "1440x900",
+    "addresses": ["/#/newsroom.articles >> click=Save as CSV"]
+  },
+  {
+    "who": "admin@example.com",
+    "viewport": "1440x900",
+    "addresses": ["/#/newsroom.articles >> click=Rows from a CSV file"]
+  }
+]

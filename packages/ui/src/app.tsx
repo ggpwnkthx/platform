@@ -12,7 +12,7 @@ import { Rows3, SquareCode, History, HardDrive, Settings2, Users } from 'lucide-
 import { useState } from 'react'
 import * as v from 'valibot'
 import { iconSize } from './kit/icons.tsx'
-import { Shell } from './kit/Shell.tsx'
+import { Alone, Shell } from './kit/Shell.tsx'
 import { Roles } from './surfaces/Access.tsx'
 import { Model } from './surfaces/Model.tsx'
 import { useLayouts, scopeOf } from './data/layouts.ts'
@@ -96,7 +96,12 @@ function Frame() {
   const layouts = useLayouts(resource ?? '')
   const [sharing, setSharing] = useState<LayoutRow | null>(null)
   const [removing, setRemoving] = useState<LayoutRow | null>(null)
-  if (!signed) return <SignIn />
+  if (!signed)
+    return (
+      <Alone>
+        <SignIn />
+      </Alone>
+    )
   const { catalog, presentations } = signed
   // One schema at a time: the schema in the address is the one in view.
   const named = resource?.includes('.') ? resource.split('.')[0]! : (said ?? '')

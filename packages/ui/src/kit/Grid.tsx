@@ -99,7 +99,7 @@ export function Grid<Row>(props: {
         <button
           type="button"
           className="kit-gutter"
-          aria-label="Open the row"
+          aria-label={`Open the row ${slots[rowIdx]?.at ?? 0}`}
           tabIndex={-1}
           onClick={() => props.onOpen?.(row.row)}
         >

@@ -11,7 +11,9 @@ export const test = base.extend<{ app: Page }>({
   app: async ({ browser }, use, info) => {
     let shared = pages.get(info.file)
     if (!shared) {
-      shared = await browser.newPage()
+      // The page is made in a context of its own: the accessibility checks need one.
+      const context = await browser.newContext()
+      shared = await context.newPage()
       shared.on('console', (message) => {
         if (message.type() === 'error') errors.push(message.text().slice(0, 300))
       })

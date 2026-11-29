@@ -149,7 +149,7 @@
   --button-ghost-padding: 0 12px;
   --button-ghost-height: 36px;
   --button-ghost-typography: var(--type-control);
-  --button-danger-background-color: var(--color-danger-red);
+  --button-danger-background-color: var(--color-danger-red-ink);
   --button-danger-text-color: var(--color-paper);
   --button-danger-rounded: var(--radius-sm);
   --button-danger-padding: 0 12px;

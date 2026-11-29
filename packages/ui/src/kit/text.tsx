@@ -17,7 +17,9 @@ export function Inputs(props: { fields: { key: string; input: ReactNode }[] }) {
   return (
     <div className="kit-inputs">
       {props.fields.map((field) => (
-        <div key={field.key}>{field.input}</div>
+        <div key={field.key} className="kit-inputs__field">
+          {field.input}
+        </div>
       ))}
     </div>
   )

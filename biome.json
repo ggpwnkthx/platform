@@ -116,6 +116,9 @@
         "rules": {
           "suspicious": {
             "noExplicitAny": "off"
+          },
+          "style": {
+            "noRestrictedGlobals": "off"
           }
         }
       }

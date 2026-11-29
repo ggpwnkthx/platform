@@ -25,6 +25,7 @@
     "check": "bun run build && bun run typecheck && bun run lint && bun run format:check && bun run lines && bun test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.8",
     "@electric-sql/pglite": "0.5.17",
     "@electric-sql/pglite-socket": "0.2.20",
