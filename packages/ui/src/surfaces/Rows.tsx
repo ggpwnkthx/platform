@@ -1,14 +1,13 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { placeOf } from '../columns/resolve.ts'
-import { gridColumns } from '../columns/grid.ts'
-import { useGroups } from '../data/groups.ts'
-import { useStacks } from '../data/stacks.ts'
+import { useListings } from '../data/listings.ts'
 import { useColumns, readable, useRows } from '../data/rows.ts'
+import { useLinkedRows } from '../data/links.ts'
 import { run } from '../data/run.ts'
 import { type Staged, changed, overlay, statements } from '../data/staging.ts'
 import { heard, initialView, moved, resized, toWidths } from '../data/view.ts'
-import { useListMoves } from '../data/list.ts'
+import { useArrangement, useListMoves } from '../data/list.ts'
 import { Page } from '../kit/Page.tsx'
 import { Expanded } from '../kit/Expanded.tsx'
 import { ListActions } from './ListActions.tsx'
@@ -59,12 +58,11 @@ export function Rows() {
     group: grouped && open ? { column: groupBy!, key: open.key } : undefined,
     enabled: !grouped || !!open,
   })
-  const groups = useGroups({ schema, table, column: groupBy, filter, search: asked }) // A kanban's stacks read their own rows: a stack holds the rows of its group.
-  const stacks = useStacks({
+  // The groups of the table, and the rows of each stack of them.
+  const { groups, stacks } = useListings({
     schema,
     table,
     column: groupBy,
-    groups: groups.data ?? [],
     filter,
     search: asked,
     sort,
@@ -74,20 +72,15 @@ export function Rows() {
 
   // The rows of the page, or the cards of the stacks, as the view asks for them.
   const read = kind === 'kanban' ? Object.values(stacks.data ?? {}).flat() : (rows.data?.rows ?? [])
-  const held = overlay(read as never[], staged) as never[]
+  const held = useLinkedRows({
+    schema,
+    table,
+    columns: columns.data ?? [],
+    rows: overlay(read as never[], staged) as never[],
+  }) as never[]
+
   const known = (columns.data ?? []).flatMap((one) => (one.column ? [one.column] : []))
-  const say = (change: Partial<typeof view>) =>
-    void navigate({
-      to: '/$resource',
-      params: { resource },
-      search: (old: Record<string, unknown>) => ({ ...old, view: { ...view, ...change } }),
-      replace: true,
-    })
-  const grid = gridColumns(
-    columns.data ?? [],
-    view.columns.filter((one) => !one.hidden),
-    say
-  )
+  const { say, grid } = useArrangement(view, columns.data ?? [])
   const changes = statements(schema, table, staged)
   // The staged changes are run as the reader, and the catalog is read again.
   const runIt = () => {

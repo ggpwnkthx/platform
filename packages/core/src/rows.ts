@@ -12,6 +12,7 @@ export {
   linkedRows,
   setLinks,
 } from './rows/links.ts'
+export { linkedRowsOf } from './rows/page-links.ts'
 export { namesOf } from './rows/names.ts'
 
 export interface RowQuery {

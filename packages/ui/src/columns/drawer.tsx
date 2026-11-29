@@ -15,3 +15,17 @@ export const RelatedContext = createContext<(row: Related) => void>(() => undefi
 
 /** How a related row is opened: the drawer over the page. */
 export const useRelated = () => useContext(RelatedContext)
+
+/**
+ * The rows a page's rows are linked to, under the row's own id: the grid says the names
+ * of the rows a row is linked to, as it did before the remake.
+ */
+export interface Linked {
+  /** The rows each row is linked to, under the row's own id. */
+  rows: Record<string, { id: string; label: string }[]>
+}
+
+export const LinkedContext = createContext<Linked>({ rows: {} })
+
+/** The rows a row is linked to, as the page read them. */
+export const useLinked = () => useContext(LinkedContext)

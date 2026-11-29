@@ -156,10 +156,11 @@ const types: ColumnType[] = [
     name: 'links',
     label: 'Links',
     claims: (column) => (column.link ? 30 : 0),
-    cell: ({ column }: CellProps) => {
-      // The links of a row live in another table; the cell says which.
+    cell: ({ column, value }: CellProps) => {
+      // The links of a row live in another table; the cell says the rows it is linked to,
+      // and the table itself when it is linked to none.
       const to = target(column)
-      return <Mono>{`${to.target_table}`}</Mono>
+      return <Mono>{value ? String(value) : `${to.target_table}`}</Mono>
     },
     input: (props: InputProps) => (
       <Related

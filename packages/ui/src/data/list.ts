@@ -1,6 +1,9 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import type { ColumnInfo } from '@platform/core'
+import { gridColumns } from '../columns/grid.ts'
+import type { Column } from '../columns/types.ts'
 import { type Row, type Staged, parse, stage } from './staging.ts'
+import type { View } from './view.ts'
 
 /**
  * The list's own moves: the row a reader opens, the card they move, the record they step
@@ -115,5 +118,29 @@ export function useListMoves(props: {
     openGroup,
     closeGroup,
     turnGroup,
+  }
+}
+
+/**
+ * The list's own arrangement, and how it is changed: the columns in view, and the change
+ * the reader makes to them. The arrangement is said in the address, and nowhere else.
+ */
+export function useArrangement(view: View, columns: Column[]) {
+  const navigate = useNavigate()
+  const { resource } = useParams({ from: '/$resource' })
+  const say = (change: Partial<View>) =>
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({ ...old, view: { ...view, ...change } }),
+      replace: true,
+    })
+  return {
+    say,
+    grid: gridColumns(
+      columns,
+      view.columns.filter((one) => !one.hidden),
+      say
+    ),
   }
 }
