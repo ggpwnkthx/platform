@@ -11,25 +11,22 @@ import { Menu } from './menu.tsx'
  */
 export function Kanban<Row>(props: {
   columns: Column<Row>[]
-  rows: Row[]
-  /** The column the cards are grouped by. */
-  groupBy: string
+  /** The cards of each group, as that group reads its own rows. */
+  stacks: Record<string, Row[]>
   /** The groups, and how many rows each holds. */
   groups: Record<string, number>
   getKey(row: Row): string
   onOpen?(row: Row): void
   onMove(row: Row, to: string): void
 }) {
-  const { columns, groupBy, groups, rows } = props
+  const { columns, groups, stacks } = props
   const [over, setOver] = useState<string | null>(null)
   const names = Object.keys(groups)
   const title = columns[0]
   return (
     <div className="kit-kanban">
       {names.map((name) => {
-        const held = rows.filter(
-          (row) => String((row as Record<string, unknown>)[groupBy] ?? '') === name
-        )
+        const held = stacks[name] ?? []
         return (
           <section
             key={name}

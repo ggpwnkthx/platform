@@ -3,17 +3,17 @@ import { useMemo, useState } from 'react'
 import { placeOf } from '../columns/resolve.ts'
 import { gridColumns } from '../columns/grid.ts'
 import { useGroups } from '../data/groups.ts'
+import { useStacks } from '../data/stacks.ts'
 import { useColumns, readable, useRows } from '../data/rows.ts'
 import { run } from '../data/run.ts'
 import { type Staged, overlay, parse, stage, statements } from '../data/staging.ts'
 import { heard, initialView, moved, resized, toWidths } from '../data/view.ts'
 import { useListMoves } from '../data/list.ts'
 import { Page } from '../kit/Page.tsx'
-import { Note } from '../kit/text.tsx'
 import { Expanded } from '../kit/Expanded.tsx'
-import { GroupPage } from '../kit/GroupPage.tsx'
 import { ListActions } from './ListActions.tsx'
 import { ListDialogs } from './ListDialogs.tsx'
+import { ListNote } from './ListNote.tsx'
 import { StagedChanges } from './StagedChanges.tsx'
 import { WithRelated } from './WithRelated.tsx'
 import { session } from '../session/session.ts'
@@ -57,11 +57,23 @@ export function Rows() {
     enabled: !grouped || !!open,
   })
   const groups = useGroups({ schema, table, column: groupBy, filter })
+  // A kanban's stacks read their own rows: a stack holds the rows of its group.
+  const stacks = useStacks({
+    schema,
+    table,
+    column: groupBy,
+    groups: groups.data ?? [],
+    filter,
+    sort,
+    perPage: 25,
+  })
   const [staged, setStaged] = useState<Staged>(new Map())
-  const [saving, setSaving] = useState(false)
-  const [exporting, setExporting] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const held = overlay((rows.data?.rows ?? []) as never[], staged) as never[]
+  const [dialog, setDialog] = useState<'saving' | 'exporting' | 'importing' | null>(null)
+  // The rows of the page, or the cards of the stacks, as the view asks for them.
+  const read = kind === 'kanban' ? Object.values(stacks.data ?? {}).flat() : (rows.data?.rows ?? [])
+  const held = overlay(read as never[], staged) as never[]
+  const known = (columns.data ?? []).flatMap((one) => (one.column ? [one.column] : []))
+  const may = readable(columns.data ?? [])
   const grid = gridColumns(
     columns.data ?? [],
     view.columns.filter((one) => !one.hidden)
@@ -74,14 +86,26 @@ export function Rows() {
       replace: true,
     })
   const changes = statements(schema, table, staged)
+  // A cell is edited: the change is measured against the row as it was read, and what was
+  // typed is what PostgreSQL would take: an empty entry is nothing, not an empty word.
+  const edit = (row: Record<string, unknown>, column: string, typed: unknown) => {
+    const was = (rows.data?.rows ?? []).find((one) => one.id === row.id) ?? row
+    const said = columns.data?.find((one) => one.name === column)
+    setStaged(
+      stage(staged, [
+        { row: was as never, column, value: said?.column ? parse(said.column, typed) : typed },
+      ])
+    )
+  }
   // The row opened in place: it is one of the rows the page holds.
   const expandedAt = held.findIndex(
     (row) => String((row as Record<string, unknown>).id ?? '') === (search.expanded ?? '')
   )
+
   const expanded = expandedAt < 0 ? null : { row: held[expandedAt]!, at: expandedAt }
   const moves = useListMoves({
     rows: (rows.data?.rows ?? []) as never[],
-    columns: (columns.data ?? []).flatMap((one) => (one.column ? [one.column] : [])),
+    columns: known,
     groupBy: view.groupBy ?? null,
     staged,
     setStaged,
@@ -97,12 +121,12 @@ export function Rows() {
           <ListActions
             view={view}
             kind={kind}
-            groupable={readable(columns.data ?? [])}
-            onSave={() => setSaving(true)}
+            groupable={may}
+            onSave={() => setDialog('saving')}
             onChange={say}
             onKind={moves.showKind}
-            onExport={() => setExporting(true)}
-            onImport={() => setImporting(true)}
+            onExport={() => setDialog('exporting')}
+            onImport={() => setDialog('importing')}
             onAdd={() => void navigate({ to: '/$resource/$key', params: { resource, key: 'new' } })}
           />
         }
@@ -111,29 +135,15 @@ export function Rows() {
           kind={kind}
           columns={grid}
           rows={held}
-          groupBy={view.groupBy ?? undefined}
           groups={groups.data}
+          stacks={stacks.data}
           openGroup={grouped ? (open?.key ?? null) : null}
           onGroup={(group) =>
             open?.key === group.key ? moves.closeGroup() : moves.openGroup(group.key)
           }
           getKey={moves.keyOf}
           onOpen={moves.open}
-          onEdit={(row, column, typed) => {
-            // The change is measured against the row as it was read, and what was typed is
-            // what PostgreSQL would take: an empty entry is nothing, not an empty word.
-            const was = (rows.data?.rows ?? []).find((one) => one.id === row.id) ?? row
-            const said = columns.data?.find((one) => one.name === column)
-            setStaged(
-              stage(staged, [
-                {
-                  row: was as never,
-                  column,
-                  value: said?.column ? parse(said.column, typed) : typed,
-                },
-              ])
-            )
-          }}
+          onEdit={edit}
           widths={toWidths(view)}
           onWidths={(widths) => say({ columns: resized(view, widths).columns })}
           onReorder={(source, target) => say({ columns: moved(view, source, target).columns })}
@@ -152,34 +162,26 @@ export function Rows() {
             onClose={moves.collapse}
           />
         ) : null}
-        <Note>
-          {grouped
-            ? open
-              ? `${open.key}: ${total} rows · page ${ofGroup}`
-              : `${groups.data?.length ?? 0} groups`
-            : `${rows.data ? `${rows.data.total} rows` : 'Reading…'} · page ${page}`}
-        </Note>
-        {grouped && open ? (
-          <GroupPage group={open.key} page={ofGroup} pages={pages} onTurn={moves.turnGroup} />
-        ) : null}
+        <ListNote
+          total={grouped ? (open ? total : null) : (rows.data?.total ?? null)}
+          page={page}
+          group={grouped && open ? { key: open.key, page: ofGroup } : null}
+          groups={groups.data?.length ?? 0}
+          pages={pages}
+          onTurn={moves.turnGroup}
+        />
         <ListDialogs
           schema={schema}
           table={table}
           relation={resource ?? ''}
           view={view}
           kind={kind}
-          columns={(columns.data ?? []).flatMap((one) => (one.column ? [one.column] : []))}
-          readable={readable(columns.data ?? [])}
+          columns={known}
+          readable={may}
           filter={filter}
           sort={sort}
-          saving={saving}
-          exporting={exporting}
-          importing={importing}
-          onClose={(what) => {
-            if (what === 'saving') setSaving(false)
-            if (what === 'exporting') setExporting(false)
-            if (what === 'importing') setImporting(false)
-          }}
+          dialog={dialog}
+          onClose={() => setDialog(null)}
           onRan={() => void session.refresh()}
         />
         <StagedChanges

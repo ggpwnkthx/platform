@@ -13,8 +13,9 @@ export function Views<Row>(props: {
   kind: string
   columns: Column<Row>[]
   rows: Row[]
-  /** The column the rows are grouped by, and the groups it gathers them into. */
-  groupBy?: string
+  /** The cards of each group, as that group reads its own rows. */
+  stacks?: Record<string, Row[]>
+  /** The groups the rows are gathered into, as PostgreSQL counts them. */
   groups?: Group[]
   /** The group that is open: its rows are the rows given. */
   openGroup?: string | null
@@ -44,8 +45,7 @@ export function Views<Row>(props: {
     return (
       <Kanban
         columns={props.columns}
-        rows={rows}
-        groupBy={props.groupBy ?? ''}
+        stacks={props.stacks ?? {}}
         groups={Object.fromEntries((props.groups ?? []).map((one) => [one.key, one.count]))}
         getKey={props.getKey}
         onOpen={props.onOpen}

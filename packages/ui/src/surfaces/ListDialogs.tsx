@@ -21,10 +21,9 @@ export function ListDialogs(props: {
   readable: string[]
   filter: Filter
   sort: string[]
-  saving: boolean
-  exporting: boolean
-  importing: boolean
-  onClose(what: 'saving' | 'exporting' | 'importing'): void
+  /** The dialog that is open, if any. */
+  dialog: 'saving' | 'exporting' | 'importing' | null
+  onClose(): void
   onRan(): void
 }) {
   // The file holds the columns of the view, in the order the reader arranged them.
@@ -33,30 +32,30 @@ export function ListDialogs(props: {
     .map((one) => one.name)
   return (
     <>
-      {props.saving ? (
+      {props.dialog === 'saving' ? (
         <SaveLayout
           relation={props.relation}
           view={props.view}
           kind={props.kind}
-          onClose={() => props.onClose('saving')}
+          onClose={props.onClose}
         />
       ) : null}
-      {props.exporting ? (
+      {props.dialog === 'exporting' ? (
         <ExportCsv
           schema={props.schema}
           table={props.table}
           columns={file}
           filter={props.filter}
           sort={props.sort}
-          onClose={() => props.onClose('exporting')}
+          onClose={props.onClose}
         />
       ) : null}
-      {props.importing ? (
+      {props.dialog === 'importing' ? (
         <ImportCsv
           schema={props.schema}
           table={props.table}
           columns={props.columns}
-          onClose={() => props.onClose('importing')}
+          onClose={props.onClose}
           onRan={props.onRan}
         />
       ) : null}
