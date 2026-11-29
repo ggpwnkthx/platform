@@ -91,3 +91,27 @@ test('what is said of a table is said in its metadata', async ({ app }) => {
   const sayings = rows(app).getByRole('gridcell', { name: 'display_name' })
   expect(await sayings.count()).toBeGreaterThan(0)
 })
+
+test('what is said of a table may be said again', async ({ app }) => {
+  await go(app, '/schemas/newsroom/articles')
+  await signInAs(app, 'admin@example.com')
+  await app.getByRole('tab', { name: 'Metadata' }).click()
+  await expect(rows(app).first()).toBeVisible({ timeout: 20_000 })
+  // The saying of the table itself: what it is called in the interface.
+  const ofTable = rows(app).filter({
+    has: app.getByRole('gridcell', { name: 'articles', exact: true }),
+  })
+  await ofTable.getByRole('gridcell', { name: 'display_name' }).click()
+  const drawer = app.getByRole('dialog')
+  await drawer.getByLabel('What was said').fill('Stories')
+  // The saying is written to the platform's own table of sayings.
+  await expect.poll(() => statement(app)).toContain('platform.item_metadata')
+  await app.getByRole('button', { name: 'Run' }).click()
+  await expect(app.locator('[data-standing="ran"]')).toBeVisible({ timeout: 20_000 })
+  await closeChange(app)
+  // And the pane calls the table by it.
+  await go(app, '/newsroom.articles')
+  await expect(app.getByRole('navigation', { name: 'Schema' }).getByText('Stories')).toBeVisible({
+    timeout: 20_000,
+  })
+})

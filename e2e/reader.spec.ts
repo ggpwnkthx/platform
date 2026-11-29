@@ -16,6 +16,18 @@ test('a reader who owns nothing is offered no change to the model', async ({ app
   await go(app, '/schemas/newsroom/articles')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
   await expect(app.getByRole('button', { name: 'Add a column' })).toHaveCount(0)
+  // Nor a constraint, a policy, a privilege, a link or a saying: PostgreSQL says who may
+  // change each of them, and she may not.
+  await app.getByRole('tab', { name: 'Constraints and indexes' }).click()
+  await expect(app.getByRole('button', { name: 'Add a constraint' })).toHaveCount(0)
+  await app.getByRole('tab', { name: 'Policies' }).click()
+  await expect(app.getByRole('button', { name: 'Add a policy' })).toHaveCount(0)
+  await app.getByRole('tab', { name: 'Privileges' }).click()
+  await expect(app.getByRole('button', { name: 'Add a privilege' })).toHaveCount(0)
+  await app.getByRole('tab', { name: 'Links' }).click()
+  await expect(app.getByRole('button', { name: 'Add a join table' })).toHaveCount(0)
+  await app.getByRole('tab', { name: 'Metadata' }).click()
+  await expect(app.getByRole('button', { name: 'Add a saying' })).toHaveCount(0)
 })
 
 test('a column the reader may read and not write carries a lock', async ({ app }) => {

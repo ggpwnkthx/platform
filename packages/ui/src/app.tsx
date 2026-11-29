@@ -106,6 +106,8 @@ function Frame() {
     catalog.schemas[0]
   const tables = catalog.tables.filter((table) => table.schema === schema?.name)
   const here = (path: string) => location.hash.slice(1).startsWith(path)
+  // The pane is drawn in the modules read one schema at a time, and not in the others.
+  const inPane = !here('/roles') && !here('/sql') && !here('/database')
   return (
     <Shell
       modules={[
@@ -135,40 +137,44 @@ function Frame() {
           here: here('/database'),
         },
       ]}
-      pane={[
-        {
-          said: 'Tables',
-          items: tables.map((table) => {
-            const said = presentationOf(presentations, table.schema, table.name)
-            const place = `${table.schema}.${table.name}`
-            return {
-              label: said.displayName ?? table.name,
-              to: `/${place}`,
-              here: resource === place,
-              icon: said.icon ?? undefined,
-              color: said.color ?? undefined,
-              layouts: (layouts.data ?? [])
-                .filter((layout) => layout.relation === place)
-                .map((layout) => ({
-                  id: layout.id,
-                  name: layout.name,
-                  scope: scopeOf(layout),
-                  to: `/${place}?view=${encodeURIComponent(JSON.stringify(layout.definition))}&kind=${layout.kind}`,
-                })),
-            }
-          }),
-        },
-        {
-          said: 'Schema',
-          items: [
-            {
-              label: 'Definition',
-              to: `/schemas/${schema?.name ?? ''}`,
-              mark: <Settings2 size={iconSize} />,
-            },
-          ],
-        },
-      ]}
+      pane={
+        inPane
+          ? [
+              {
+                said: 'Tables',
+                items: tables.map((table) => {
+                  const said = presentationOf(presentations, table.schema, table.name)
+                  const place = `${table.schema}.${table.name}`
+                  return {
+                    label: said.displayName ?? table.name,
+                    to: `/${place}`,
+                    here: resource === place,
+                    icon: said.icon ?? undefined,
+                    color: said.color ?? undefined,
+                    layouts: (layouts.data ?? [])
+                      .filter((layout) => layout.relation === place)
+                      .map((layout) => ({
+                        id: layout.id,
+                        name: layout.name,
+                        scope: scopeOf(layout),
+                        to: `/${place}?view=${encodeURIComponent(JSON.stringify(layout.definition))}&kind=${layout.kind}`,
+                      })),
+                  }
+                }),
+              },
+              {
+                said: 'Schema',
+                items: [
+                  {
+                    label: 'Definition',
+                    to: `/schemas/${schema?.name ?? ''}`,
+                    mark: <Settings2 size={iconSize} />,
+                  },
+                ],
+              },
+            ]
+          : undefined
+      }
       onSignOut={signOut}
       onShareLayout={(id) => {
         const found = (layouts.data ?? []).find((one) => one.id === id)

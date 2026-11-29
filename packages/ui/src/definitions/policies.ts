@@ -55,6 +55,11 @@ export const policies: Kind<PolicyRow> = {
     { name: 'using', label: 'USING', kind: 'long' },
     { name: 'check', label: 'WITH CHECK', kind: 'long' },
   ],
+  // Only the owner of the table may write the rules that hold its rows.
+  may: (where, ctx) =>
+    !!ctx.catalog.tables.find(
+      (table) => table.schema === where.schema && table.name === where.table
+    )?.can_alter,
   defaults: () => ({
     name: '',
     command: 'ALL',

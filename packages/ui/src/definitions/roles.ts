@@ -71,6 +71,9 @@ export const roles: Kind<RoleRow> = {
     { name: 'connection_limit', label: 'Sessions at once', kind: 'number' },
   ],
   defaults: () => ({ name: '', login: false, inherit: true, connection_limit: -1 }),
+  // Only the operator may make a role: PostgreSQL says who may.
+  may: (_where, ctx) => ctx.identity.is_operator,
+  mayRow: (row, _where, ctx) => ctx.identity.is_operator && row.admits && !reservedRole(row.name),
   create: (form) => createRoleStatements({ name: String(form.name ?? ''), login: !!form.login }),
   update: (form, _where, row) => {
     const name = String(form.name ?? '').trim()
@@ -120,6 +123,9 @@ export const memberships: Kind<MembershipRow> = {
     { name: 'admin_option', label: 'May admit others', kind: 'boolean' },
   ],
   defaults: () => ({ member: '', admin_option: false }),
+  // Only the roles the reader may admit members to may be given a member.
+  may: (where, ctx) => ctx.identity.admits.includes(where.name ?? ''),
+  mayRow: (row, _where, ctx) => ctx.identity.admits.includes(row.role),
   create: (form, where) => [
     membershipStatement({
       role: where.name ?? '',

@@ -114,6 +114,11 @@ export const grants: Kind<GrantRow> = {
       },
     ]
   },
+  // Only what may be granted may be granted: PostgreSQL says who may grant it.
+  may: (where, ctx) =>
+    !!ctx.catalog.tables.find(
+      (table) => table.schema === where.schema && table.name === where.table
+    )?.can_grant,
   defaults: (_where, row) => ({
     grantee: row?.grantee ?? '',
     privilege: row?.privilege ?? 'SELECT',
