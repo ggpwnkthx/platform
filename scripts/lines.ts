@@ -63,14 +63,21 @@ export const areas: Area[] = [
   // links, its metadata, its row security — is what the tenth slice added. The sixteenth
   // added the groups of a filter: all of a group's conditions, or any one of them.
   { name: 'core', dir: 'packages/core/src', pattern: SOURCE, ceiling: 4127 },
-  { name: 'deployment CLI', dir: 'packages/cli/src', pattern: SOURCE, ceiling: 483 },
-  { name: 'relay', dir: 'packages/relay/src', pattern: SOURCE, ceiling: 278 },
+  // The deployment CLI grew a certificate authority of its own, for the local stack's TLS:
+  // the certificates are made here (certs.ts), the Compose command is found here (engine.ts),
+  // and what the operator is told is written here (report.ts). The relay's own contract came
+  // with it: the addresses are https, the relay answers on one path, and the environment names
+  // PostgreSQL the way PostgreSQL names it.
+  { name: 'deployment CLI', dir: 'packages/cli/src', pattern: SOURCE, ceiling: 693 },
+  // The relay's upstream connection is checked against the name it answers on, and an address
+  // is not a name: the connection says so, and the certificate is checked against the address.
+  { name: 'relay', dir: 'packages/relay/src', pattern: SOURCE, ceiling: 1464 },
   {
     name: 'site build, example, scripts',
     dir: '.',
     pattern: SOURCE,
     only: /^(packages\/ui\/vite\.ts|examples\/.*\.tsx?|scripts\/.*\.ts|playwright\.config\.ts)$/,
-    ceiling: 453,
+    ceiling: 464,
   },
   { name: 'CSS', dir: '.', pattern: STYLE, ceiling: 1221 },
   {
@@ -89,7 +96,7 @@ export const areas: Area[] = [
     // added the range of cells: chosen, copied and pasted. The sixteenth added the groups
     // of a filter, the seventeenth the menu of a cell, the eighteenth the line of a new
     // row, and the nineteenth the rows read in windows.
-    ceiling: 6828,
+    ceiling: 7716,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.
