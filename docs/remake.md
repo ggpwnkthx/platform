@@ -59,8 +59,8 @@ mechanisms this remake built.
 | Interface                    |     10,013 |     10,483 |
 | Core                         |      3,972 |      4,071 |
 | CSS                          |      1,185 |      1,217 |
-| Tests                        |      6,340 |      6,593 |
-| **Own source, with its CSS** | **16,374** | **16,978** |
+| Tests                        |      6,340 |      6,602 |
+| **Own source, with its CSS** | **16,374** | **16,977** |
 
 The counts are the tree at the end of the round, by `bun run lines`: the four commits that
 closed it — the rows that point at a row, a role's matrix of privileges, the chosen rows

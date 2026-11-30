@@ -73,16 +73,15 @@ export const areas: Area[] = [
     dir: '.',
     pattern: SOURCE,
     only: /^(packages\/[^/]+\/test\/|e2e\/)/,
-    // The proof of the ninth slice: the whole suite as the three people, the groups, the
-    // SQL page, the database, the activity and the CSV. Evidence is the point of it. The
-    // model of a table, and what may be changed of it, is what the tenth slice added. The
-    // census, the accessibility suite and the security suite are what the eleventh slice
-    // added: the census is a test of the design's own tokens, axe reads every surface, and
-    // the policy is checked as the headers and as the events the page raises. The guard
-    // against leaving with a change staged, the choice of rows and the taking away of the
-    // rows chosen are what the twelfth slice added. The column's own menu, and the links
-    // of a row chosen in the grid, are what the thirteenth slice added.
-    ceiling: 6593,
+    // The proof of the ninth slice: the whole suite as the three people, the SQL page,
+    // the database, the activity and the CSV. The model of a table, and what may be
+    // changed of it, is what the tenth slice added. The census, the accessibility suite
+    // and the security suite are what the eleventh slice added: the census is a test of
+    // the design's own tokens, and axe reads every surface. The guard against leaving
+    // with a change staged and the choice of rows are what the twelfth slice added. The
+    // thirteenth and the fourteenth added the column's own menu, the links of a row
+    // chosen in the grid, and the cell of a column the grid does not draw.
+    ceiling: 6602,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.

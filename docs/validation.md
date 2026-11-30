@@ -92,6 +92,23 @@ Three defects were found by the checks while this round was made, and are fixed:
   chosen together.** It holds no statement, and the reader is not asked to run one that
   would change nothing.
 
+Two more were found by the checks that ran against the pushed tree, and are fixed:
+
+- **A cell counted from a head that was not there.** The suite found a cell by its column's
+  index, counted among the heads the grid draws — and the grid draws the heads of the
+  columns it shows, and draws them again after a scroll. A column the grid did not draw
+  was counted as nothing, and the last cell of the row was taken for it: the links cell of
+  the grid was never opened, and a reader's hidden column was read in the wrong cell. The
+  cell of a column is now found by scrolling to the column, a page at a time from the
+  left, and waiting for the head of it, and a column that is not in the grid is a failure
+  and not a wrong cell.
+- **The reader's hidden column was read in the wrong cell, and passed for the right one.**
+  The column the reader may not read is called by its own name and never by the display
+  name the owner gave it, so the check looked for a name the reader is never told, found
+  nothing, and read the last cell of the row — which was empty, as the hidden column is.
+  The check asks for the column by its own name now, and says that the display name is
+  not learned.
+
 ### The crash in Firefox, and what it was
 
 The row of a table was read by axe in Chromium only: in Firefox, the renderer died while axe

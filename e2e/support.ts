@@ -60,11 +60,30 @@ export const signInAs = async (page: Page, who: string) => {
 }
 /** The rows of the grid. */
 export const rows = (page: Page) => page.locator('.rdg-row')
-/** A cell of a row, by its column's name: the name is the column's, the cell is the value. */
+/**
+ * A cell of a row, by its column's name. The grid's columns are wider than the page, and
+ * the grid draws the heads of the columns it shows. A column it does not draw is scrolled
+ * to, a page at a time from the left, and the head of it is waited for: the grid draws the
+ * heads again after the scroll, and a cell counted from a head that is not there yet is
+ * the wrong cell.
+ */
 export const cell = async (page: Page, row: number, name: string) => {
-  const names = await page.getByRole('columnheader').allTextContents()
-  const at = names.findIndex((said) => said.startsWith(name))
-  return page.locator('.rdg-row').nth(row).getByRole('gridcell').nth(at)
+  const heads = page.getByRole('columnheader')
+  const head = heads.filter({ hasText: new RegExp(`^${name}`) }).first()
+  const at = async () => (await heads.allTextContents()).findIndex((said) => said.startsWith(name))
+  let index = await at()
+  for (let step = 0; index < 0 && step < 8; step += 1) {
+    await page
+      .locator('.rdg')
+      .first()
+      .evaluate((el, step) => {
+        el.scrollTo({ left: step === 0 ? 0 : el.clientWidth * step })
+      }, step)
+    await head.waitFor({ state: 'visible', timeout: 2_000 }).catch(() => undefined)
+    index = await at()
+  }
+  expect(index, `the column ${name} is in the grid`).toBeGreaterThanOrEqual(0)
+  return page.locator('.rdg-row').nth(row).getByRole('gridcell').nth(index)
 }
 
 /** Closes the change that is open, if one is: the drawer stays open after it has run. */

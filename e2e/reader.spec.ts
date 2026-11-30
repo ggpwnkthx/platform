@@ -7,8 +7,10 @@ test('alice reads the rows she may, and not the column she may not', async ({ ap
   await go(app, '/newsroom.articles')
   await signInAs(app, 'alice@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
-  // The hidden column is there, and empty: PostgreSQL did not give it to her.
-  await expect(await cell(app, 0, 'Legal flags')).toBeEmpty()
+  // The hidden column is there, and empty: PostgreSQL did not give it to her. She does
+  // not learn its display name either: the column is called by its own name.
+  await expect(await cell(app, 0, 'internal_notes')).toBeEmpty()
+  await expect(app.getByRole('columnheader', { name: /Legal flags/ })).toHaveCount(0)
   await expect(await cell(app, 0, 'Headline')).not.toBeEmpty()
 })
 
