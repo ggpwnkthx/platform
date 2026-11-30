@@ -60,7 +60,7 @@ Not verified here:
 
 ## The fourth remake, continued
 
-The round that closed the plan's open decision and built three of the features it left
+The round that closed the plan's open decision and built four of the features it left
 unbuilt was verified with the same tools: Bun 1.4.5, Chromium and Firefox 159, Playwright
 1.65.1 and PGlite 0.5.17.
 
@@ -74,6 +74,7 @@ unbuilt was verified with the same tools: Bun 1.4.5, Chromium and Firefox 159, P
 | A role's matrix of privileges    | Every table of every schema, a mark for each privilege — the whole of it, some of it, or none of it — and the row policies that bind the role; the answer is PostgreSQL's own                                                                                           |
 | The chosen rows changed together | One form, one value, and every chosen row that does not hold it yet is changed: one version-guarded UPDATE for each row, shown in the bar under the grid before they run                                                                                                |
 | The deployment's files           | The Kubernetes manifests render, every document in them is a Kubernetes object with a kind and a name, and the Compose file parses and holds the stack the deployment starts                                                                                            |
+| The suite as a whole             | 120 scenarios passed: 97 in Chromium against the dev mode, 6 in Chromium against the published site, 11 in Firefox against the dev mode and 6 in Firefox against the published site                                                                                     |
 
 Three defects were found by the checks while this round was made, and are fixed:
 

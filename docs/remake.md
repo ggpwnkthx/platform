@@ -6,7 +6,8 @@ application layer in 3.0.0. The premise did not change either time.
 ## The fourth remake, continued
 
 The plan left ten features of the reference unbuilt, and one decision open. The decision is
-closed, with evidence; three of the ten are built; seven are not, and are named here.
+closed, with evidence; four of the ten are built, one was already there, and five are not,
+and are named here.
 
 ### The decision that was open: the component kit
 
@@ -45,8 +46,9 @@ Five of the ten stand as the plan left them, each a feature of its own: range se
 and paste as TSV (280 lines); rows read in windows as the grid scrolls (150); filter groups
 with AND and OR (170); a column's label menu — the raw value, copy, clear to null, undo —
 and "Set to null" told apart from empty (60); a new row as a staged line in the grid (40).
-Two more are already here: previous and next in the expanded row, which the expanded row
-has, and the privilege matrix of a table, which the table's own page has. The plan's
+The tenth, previous and next in the expanded row, was already there: the expanded row has
+it. And the table's own page carries the privileges held on that table, which is the matrix
+of a table rather than of a role — the role's matrix is the one built above. The plan's
 recommendation stands: none of the rest is built without a word, and each fits the
 mechanisms this remake built.
 
@@ -54,11 +56,15 @@ mechanisms this remake built.
 
 |                              |     Before |        Now |
 | ---------------------------- | ---------: | ---------: |
-| Interface                    |     10,013 |     10,368 |
+| Interface                    |     10,013 |     10,483 |
 | Core                         |      3,972 |      4,071 |
 | CSS                          |      1,185 |      1,217 |
-| Tests                        |      6,340 |      6,540 |
-| **Own source, with its CSS** | **16,374** | **16,862** |
+| Tests                        |      6,340 |      6,593 |
+| **Own source, with its CSS** | **16,374** | **16,978** |
+
+The counts are the tree at the end of the round, by `bun run lines`: the four commits that
+closed it — the rows that point at a row, a role's matrix of privileges, the chosen rows
+changed together, and the words that follow them — are in them.
 
 ## The report of the fourth remake
 
@@ -121,11 +127,11 @@ about 80 interface lines where it cost about 123, and the grid the reference ask
 
 Everything the brief named, and nothing it did not:
 
-| From the reference | Shipped                                                                                                                                                                                                                                                                                                                                                                                                     | Not shipped                                                                                                                                                                                                  |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| NocoDB             | Editing in the cell, staged and shown; the gutter with the row's number; the row expanded in a panel beside the grid; group by with counts; resize, reorder, hide and pin; the Columns menu with its count; a column's own menu (hide it, sort by it, filter by it, alter it, drop it); the links of a row chosen in the grid; the gallery, the kanban and the form                                         | Range selection and paste; rows read in windows; a filter with AND and OR groups; a new row as a staged line in the grid (Insert opens the row's form); the fill handle; the per-column footer; the calendar |
-| Directus           | The module bar, the pane, the header and the aside; the count of the rows in the header; the saved layouts of a table under the table in the pane, each with its own kind (grid, gallery, kanban, form)                                                                                                                                                                                                     | A column's label menu (raw value, copy, clear to null, undo); the revision comparison; the layout's scope in the product's own words (it is PostgreSQL's own)                                                |
-| Keystone           | One contract for a field type, used by the rows and by the catalog's objects alike; every list and item generated from it; the working state of the list in the address; the item page's aside of stamps; the statement bar as the sticky save bar; only the changed fields are sent; the relation chooser, and a row made in place; the delete confirmation that names the item; the unsaved-changes guard | The bar of bulk actions over the chosen rows, beside the taking away of them; "Set to null" told apart from empty                                                                                            |
+| From the reference | Shipped                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Not shipped                                                                                                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| NocoDB             | Editing in the cell, staged and shown; the gutter with the row's number; the row expanded in a panel beside the grid; group by with counts; resize, reorder, hide and pin; the Columns menu with its count; a column's own menu (hide it, sort by it, filter by it, alter it, drop it); the links of a row chosen in the grid; the gallery, the kanban and the form                                                                                                                       | Range selection and paste; rows read in windows; a filter with AND and OR groups; a new row as a staged line in the grid (Insert opens the row's form); the fill handle; the per-column footer; the calendar |
+| Directus           | The module bar, the pane, the header and the aside; the count of the rows in the header; the saved layouts of a table under the table in the pane, each with its own kind (grid, gallery, kanban, form); the revision comparison, in the row's aside                                                                                                                                                                                                                                      | A column's label menu (raw value, copy, clear to null, undo); the layout's scope in the product's own words (it is PostgreSQL's own)                                                                         |
+| Keystone           | One contract for a field type, used by the rows and by the catalog's objects alike; every list and item generated from it; the working state of the list in the address; the item page's aside of stamps; the statement bar as the sticky save bar; only the changed fields are sent; the relation chooser, and a row made in place; the delete confirmation that names the item; the unsaved-changes guard; the bar of bulk actions over the chosen rows, beside the taking away of them | "Set to null" told apart from empty                                                                                                                                                                          |
 
 The reference's _code_ is not here: Directus is source-available with licence keys, NocoDB
 moved to the Sustainable Use License in January, and Keystone's admin needs Keystone's server.
