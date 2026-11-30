@@ -240,4 +240,4 @@ replaced without rebuilding. See [interface](interface.md).
 the security properties as each person, the SQL the platform writes, the page's connection
 and the relay, the operator's SQL files, and the deployment's settings. `bun run test:e2e`
 is Playwright's runner: it builds the dev mode and the published site, serves both with their
-own headers, and drives them in Chrome. `bun run check` is everything but the browser.
+own headers, and drives them in Chromium and in Firefox. `bun run check` is everything but the browser.

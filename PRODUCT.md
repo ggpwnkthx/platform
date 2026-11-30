@@ -129,11 +129,12 @@ of, and it is honest about refusals rather than hiding them behind a policy laye
   cover the security properties (catalog, rows and columns, version-guarded writes, audit
   privacy, grants, metadata, the guard), the SQL the platform writes, the page's connection
   and the relay, the operator's SQL files and the deployment's settings. `bun run test:e2e`
-  drives the interface in Chrome, in the dev mode and as a published site behind the relay,
+  drives the interface in Chromium and in Firefox, in the dev mode and as a published site behind the relay,
   under the site's own Content-Security-Policy.
-- The remake was validated on 24 November 2026 (`docs/validation.md`), and that document names
-  what was not verified — a token login against PostgreSQL 18, Dex itself, `deploy local up`,
-  a Kubernetes rollout, psql's own sign-in, and the edge's session cap.
+- The fourth remake was validated on 29 and 30 November 2026 (`docs/validation.md`), and that document
+  names what was not verified — Dex itself, `deploy local up`, a Kubernetes rollout, psql's own sign-in, and
+  the edge's session cap. The token login against a real PostgreSQL 18 is proved by the checks, which start
+  the server with its own token validator.
 - The relay reaches PostgreSQL in plain TCP or in verified TLS, so in the clear it runs next
   to PostgreSQL or on a private network the operator trusts; PostgreSQL takes only tokens
   from the relay's addresses (`PLATFORM_TOKEN_ONLY_FROM`).
@@ -255,9 +256,11 @@ of, and it is honest about refusals rather than hiding them behind a policy laye
 - Metadata is not audited in `platform.activity`; its rows carry their own `created_by`,
   `updated_by` and `version`, and a dropped table leaves its metadata behind, unread.
 - Writes return counts rather than `RETURNING *`.
-- The browser surface: a strict CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'
-  'unsafe-inline'` — the component library writes its styles into the document —, `connect-src` limited to the
-  site, the relay's origin and the issuer, `frame-ancestors 'none'`, `base-uri 'none'`), a
+- The browser surface: a strict CSP (`default-src 'self'`, `script-src 'self'` — the dev mode's own
+  WebAssembly PostgreSQL adds `'wasm-unsafe-eval'`, and the published site does not —, `style-src 'self'`,
+  `font-src 'self'`, `img-src 'self'`, `connect-src` limited to the
+  site, the relay's origin and the issuer, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'none'`,
+  `form-action 'self'`), a
   WebSocket refused with 403 from any Origin but the site's own, and the layered caps on the
   open sessions one address and one role may hold: the relay's own, the edge's, and
   PostgreSQL's `CONNECTION LIMIT`.
