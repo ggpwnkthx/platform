@@ -72,6 +72,33 @@ describe('a deployment', () => {
     expect(manifest.match(/namespace: platform/g)).toHaveLength(2)
     expect(manifest).not.toMatch(/YOUR_|\$\{/)
   })
+  test('the manifests are YAML, and every document in them is one', () => {
+    // The manifests are what the operator applies: they must parse, and each document in
+    // them must be a Kubernetes object with a kind and a name.
+    const documents = render(options)
+      .split(/^---$/m)
+      .map((one) => one.trim())
+      .filter(Boolean)
+      .map((one) => Bun.YAML.parse(one) as Record<string, unknown>)
+    expect(documents.length).toBeGreaterThan(1)
+    for (const document of documents) {
+      expect(typeof document.kind).toBe('string')
+      expect(typeof document.apiVersion).toBe('string')
+      const metadata = document.metadata as { name?: string } | undefined
+      expect(typeof metadata?.name).toBe('string')
+    }
+    expect(documents.map((one) => one.kind)).toContain('Deployment')
+    expect(documents.map((one) => one.kind)).toContain('Service')
+  })
+  test('the Compose file is YAML, and holds the stack the deployment starts', async () => {
+    const compose = Bun.YAML.parse(await text('deploy/compose/compose.yaml')) as {
+      services?: Record<string, unknown>
+    }
+    const services = Object.keys(compose.services ?? {})
+    expect(services).toContain('postgres')
+    expect(services).toContain('dex')
+    expect(services).toContain('relay')
+  })
   test('they are refused for a site in the clear, or an image nobody built', () => {
     expect(() => render({ ...options, publicUrl: 'http://platform.example.com' })).toThrow('https')
     expect(() => render({ ...options, image: 'YOUR_REGISTRY/platform-relay:3.0.0' })).toThrow(

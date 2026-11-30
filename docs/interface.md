@@ -16,7 +16,7 @@ schema in view is part of the address, and every link carries it.
 | `#/newsroom.articles/new`     | A new row: the form, and the INSERT that would write it                                                                             |
 | `#/schemas/newsroom`          | The schema: its own definition, its tables, types, views, routines, sequences, triggers, its privileges and its object grants       |
 | `#/schemas/newsroom/articles` | The table's model: its columns, constraints and indexes, its privileges, its policies, its row security, its links and its metadata |
-| `#/roles`, `#/roles/<role>`   | Roles; one role's memberships and its privileges                                                                                    |
+| `#/roles`, `#/roles/<role>`   | Roles; one role's memberships, its default grants and its privileges over every table                                               |
 | `#/activity/<schema>`         | The revisions of the schema                                                                                                         |
 | `#/database`                  | The session, the sessions on it, the tables by size, the extensions                                                                 |
 | `#/sql`                       | One statement, as the reader                                                                                                        |
@@ -79,9 +79,11 @@ rules refuse an element drawn anywhere else, and a test refuses the rule being s
   PostgreSQL's words with its SQLSTATE; an empty place and why; a section with a hairline.
 - **Button**, **Input**, **Text**, **Select**, **Check**, **Chooser**, **Menu**, **Dialog**,
   **Drawer**, **Tabs**, **Toast**, **File**, **Download** — the controls, all of them the
-  browser's own, sized and coloured by DESIGN.md's tokens.
+  browser's own, sized and coloured by DESIGN.md's tokens. The chooser opens with the arrow
+  keys and says which choice the arrows are on; the menu walks its own items with them.
 - **Privilege**, **ItemMark**, **RoleName**, **Mono**, **Tag** — the marks of
   [DESIGN.md](../DESIGN.md), and the lock of a column the reader may read and not write.
+- **Pointing**, **Revisions** — what stands on a row, and what was done to it.
 
 A column the reader may read and not write carries a lock, in the grid and in the row's
 form; a column they may write and not read is an empty cell that takes a value.
@@ -172,6 +174,18 @@ installed, updated and removed by whoever PostgreSQL lets.
 The grid names the rows a row is linked to, and the row's form holds them as a chooser
 that keeps the ones it has. A row pointed at is met where the row that points at it is: it
 opens in a drawer over the page, with the fields the reader may read.
+
+The row's aside says what is known of the row: its id, its version, who made it, **the rows
+that point at it** — the children of every relation that points at it, each opening where it
+is met — and **its revisions**, each with the columns it changed, what they were and what
+they became. A row the reader may not read is not named, and a relation with nothing behind
+it says nothing.
+
+A role's page has a third tab, **Privileges**: a matrix of every table of every schema, and
+for each one a mark for each privilege — the whole of it, some of it, or none of it — and the
+row policies that bind the role. The answer is PostgreSQL's own (`platform.reach`), so a
+right held through a group, or through PUBLIC, counts, and the page is not a permission
+evaluator of its own.
 
 The interface holds no permission of its own. There is no access-control layer: what is
 offered follows the catalog's answers (`can_select`, `can_insert`, `can_update`, `can_alter`,

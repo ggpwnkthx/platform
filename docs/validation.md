@@ -49,10 +49,43 @@ Not verified here:
   stack was not started and no manifest was rolled out. The checks build the images — the
   server, the relay and the site among them — so that a pruned workspace or a missing
   dependency is caught there; and the psql steps the stack runs beside the server were not
-  run here, the same SQL files being run on PGlite.
+  run here, the same SQL files being run on PGlite. What was checked here is what can be:
+  the Kubernetes manifests render and every document in them is a Kubernetes object with a
+  kind and a name, and the Compose file parses and holds the stack the deployment starts.
+  `deploy k8s validate` and `deploy local validate` need `kubectl` and a Compose command
+  respectively, and neither was on this machine.
 - **psql's own sign-in through Dex**, and every command of docs/operations.md that needs a
   PostgreSQL 18 server: they were written from PostgreSQL's documentation and the previous
   release's validated commands, not run.
+
+## The fourth remake, continued
+
+The round that closed the plan's open decision and built three of the features it left
+unbuilt was verified with the same tools: Bun 1.4.5, Chromium and Firefox 159, Playwright
+1.65.1 and PGlite 0.5.17.
+
+| Check                         | Result                                                                                                                                                                                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`               | Passed: the site builds, the source typechecks, lints, is formatted, every file is within 200 lines, and every area holds its ceiling                                                                                                                                   |
+| `bun test`                    | 180 tests passed, 0 failed, 640 assertions, across 33 files, and one skipped: the token login against a real PostgreSQL 18, which the checks run                                                                                                                        |
+| The kit's own keys            | The chooser opens with the arrow keys, the walked-to choice is said with `aria-activedescendant`, and the menu walks its own items; every surface is read by axe in Chromium and in Firefox, and the policy is checked as the headers and as the events the page raises |
+| The rows that point at a row  | A section says which articles are filed under it, and an article says which corrections point at it; a row that may not be read is not named, and the row that points at it opens from the aside                                                                        |
+| The revisions of a row        | The row's aside says what was done to it, and for each revision the columns it changed, what they were and what they became                                                                                                                                             |
+| A role's matrix of privileges | Every table of every schema, a mark for each privilege — the whole of it, some of it, or none of it — and the row policies that bind the role; the answer is PostgreSQL's own                                                                                           |
+| The deployment's files        | The Kubernetes manifests render, every document in them is a Kubernetes object with a kind and a name, and the Compose file parses and holds the stack the deployment starts                                                                                            |
+
+Three defects were found by the checks while this round was made, and are fixed:
+
+- **The chooser was not a combobox to a screen reader.** The button carried
+  `role="combobox"`, which took the control's role away from `button` — the interface's own
+  tests, and anything else that looks for a button, could not find it. The button is a
+  button again, with `aria-haspopup` and `aria-expanded`; the field that finds is the
+  combobox, and it says which choice the arrows are on.
+- **The chooser's arrows only worked inside its own "Find" field.** The button opens the
+  list with the arrow keys now, and the list takes the focus when it opens.
+- **A row's change did not say which rows pointed at it, nor what had been done to it.**
+  Both are in the row's aside now, and the aside is a file of its own, so the row's page
+  stays within the two hundred lines a file may hold.
 
 ### The crash in Firefox, and what it was
 

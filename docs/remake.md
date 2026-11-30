@@ -3,6 +3,61 @@
 Platform was rebuilt on other people's packages twice: the plumbing in 2.3.0, and the
 application layer in 3.0.0. The premise did not change either time.
 
+## The fourth remake, continued
+
+The plan left ten features of the reference unbuilt, and one decision open. The decision is
+closed, with evidence; three of the ten are built; seven are not, and are named here.
+
+### The decision that was open: the component kit
+
+Decision 9 was the component kit: the research for it was stopped, the plan carried no
+evidence behind it, and it asked for the work to stop before the kit was built. The research
+is now done — the same evidence script, the same criteria, twenty candidates from Radix
+Primitives to Shoelace — and it is in `.spikes/survey/candidates-design-systems.md`, beside
+the repository and not part of it.
+
+**The kit stays.** Not because the alternatives are bad — Radix is good work — but because
+every candidate that passes the rules re-implements the browser's own popover, dialog and
+listbox in JavaScript: Radix's four packages that would stand in for our `menu.tsx`,
+`popover.ts`, `dialog.tsx` and `chooser.tsx` are 309 lines of ours against 97 kB gzip of
+theirs. The kit is built on `<dialog>`, the Popover API and the native `<select>`, under
+`style-src 'self'`, with no dependency and nothing injected into the document.
+
+What the research did find is a gap in our own controls: the chooser had the arrow keys
+only once the reader was inside its "Find" field, and the walked-to choice was not
+announced. The chooser opens with the arrow keys now, says which choice the arrows are on
+(`aria-activedescendant`), and the menu walks its own items. The cost of the decision
+stands as the report below says: the kit is 2,300 lines of TypeScript and 955 of CSS,
+against a guess of 500 to 1,000 for the controls alone.
+
+### What of the ten features is built
+
+| Feature                                              | From               | Now                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A table of the rows that point at a row, in its form | Keystone, Directus | The row's aside says what stands on it: the children of every relation that points at it, each opening where it is met. A row the reader may not read is not named.                                                                                                                |
+| Revisions with before and after                      | Directus, NocoDB   | The row's aside says what was done to it: each revision, and for each the columns it changed, what they were and what they became.                                                                                                                                                 |
+| A matrix of every table's privileges for one role    | Directus           | A third tab on a role's page: every table of every schema, a mark for each privilege — the whole of it, some of it, or none of it — and the row policies that bind the role. PostgreSQL's own answer (`platform.reach`), so a right held through a group or through PUBLIC counts. |
+
+### What is not built, and why
+
+Seven of the ten stand as the plan left them, each a feature of its own: range selection
+and paste as TSV (280 lines); rows read in windows as the grid scrolls (150); filter groups
+with AND and OR (170); the chosen rows edited together (80); a column's label menu — the
+raw value, copy, clear to null, undo — and "Set to null" told apart from empty (60); a new
+row as a staged line in the grid (40); previous and next in the expanded row (20, and the
+expanded row already steps through the page). The plan's recommendation stands: none is
+built without a word, and each fits the mechanisms this remake built.
+
+### The counts, after this round
+
+|                              |     Before |        Now |
+| ---------------------------- | ---------: | ---------: |
+| Interface                    |     10,013 |     10,368 |
+| Core                         |      3,972 |      4,071 |
+| CSS                          |      1,185 |      1,217 |
+| Tests                        |      6,340 |      6,540 |
+| **Own source, with its CSS** | **16,374** | **16,862** |
+
 ## The report of the fourth remake
 
 The plan the fourth remake was built from is `.spikes/plan/PLAN.md`, kept beside the repository and
