@@ -1,7 +1,7 @@
 # The edge: the only part of the stack that answers on the network's usual ports.
 #
 # Everything behind it is reached by the deployment's own names — idp.<domain> for Dex,
-# api.<domain> for the relay — so the addresses the pages and the operator's tools use
+# api.<domain> for the relay — so that the addresses the pages and the operator's tools use
 # carry no port. The ports the services listen on are the edge's business, and change
 # with it: a local stack, a Kubernetes ingress and a cloud load balancer each reach them
 # in their own way, and none of that reaches the configuration.
@@ -9,14 +9,21 @@
 # The names are taken from the environment, so one file serves every deployment. Traefik
 # reads this file as a Go template: `{{ env "NAME" }}` is the way a value is read, and a
 # shell's `${NAME}` is not expanded at all.
+#
+# The relay holds TLS for the browser now, and so does the edge: the browser opens a
+# session over TLS, and the edge passes it on to the relay over TLS as well.
 http:
   routers:
     idp:
       rule: 'Host(`{{ env "PLATFORM_IDP_HOST" }}.{{ env "PLATFORM_DOMAIN" }}`)'
       service: idp
+      entryPoints: [websecure]
+      tls: {}
     api:
       rule: 'Host(`{{ env "PLATFORM_API_HOST" }}.{{ env "PLATFORM_DOMAIN" }}`)'
       service: api
+      entryPoints: [websecure]
+      tls: {}
       middlewares: [sessions]
     # The site, only when the deployment chose a folder to deploy one from. The template's own lines
     # are written as comments, so that the file is YAML before it is rendered and after.
@@ -24,6 +31,8 @@ http:
     app:
       rule: 'Host(`{{ env "PLATFORM_APP_HOST" }}.{{ env "PLATFORM_DOMAIN" }}`)'
       service: app
+      entryPoints: [websecure]
+      tls: {}
     # {{ end }}
   # How many sessions one client address may hold open through the relay at once. A WebSocket
   # is in flight for as long as it is open, so this is the cap on open sessions per address.
@@ -45,7 +54,8 @@ http:
     api:
       loadBalancer:
         servers:
-          - url: 'http://relay:{{ env "RELAY_PORT" }}'
+          # The relay speaks TLS for the browser, so the edge speaks it to the relay too.
+          - url: 'https://relay:{{ env "RELAY_PORT" }}'
     # {{ if env "PLATFORM_SITE" }}
     app:
       loadBalancer:
@@ -53,3 +63,9 @@ http:
           # The site's built files, served by the stack's own static server.
           - url: "http://site:8080"
     # {{ end }}
+# The certificate the edge answers with, and the authority that signed it: the local stack
+# makes its own, and the browser is told to trust that authority.
+tls:
+  certificates:
+    - certFile: /etc/certs/server.crt
+      keyFile: /etc/certs/server.key

@@ -23,7 +23,7 @@ one file.
   "issuer": "https://idp.platform.example.com",
   "clientId": "platform-console",
   "claim": "email",
-  "relay": "wss://api.platform.example.com",
+  "relay": "wss://api.platform.example.com/pg",
   "database": "platform",
   "statementTimeoutMs": 15000
 }
@@ -68,6 +68,14 @@ The pages open a WebSocket to the relay, which forwards the bytes to PostgreSQL'
 The relay holds no credentials and reads nothing it carries: the reader's token travels
 inside the PostgreSQL startup packet, and PostgreSQL alone checks it.
 
+The relay answers on one path, `/pg`, and on no other. The pages open their sessions there,
+and the address is the one the deployment names: the path is added for you if it is left out.
+
 Put the relay behind TLS — an ingress controller, a cloud load balancer, a tunnel, or the
 relay itself with `RELAY_TLS_CERT` and `RELAY_TLS_KEY`. Give it the address the pages use
-(`PLATFORM_RELAY_URL`) and let it allow that site's origin alone (`RELAY_ORIGINS`).
+(`PLATFORM_RELAY_URL`) and let it allow that site's origin alone (`RELAY_ORIGINS`), which is
+an exact https origin: `https://www.platform.example.com`.
+
+The relay speaks to PostgreSQL in TLS as well, with PostgreSQL's own ALPN, and it checks
+PostgreSQL's certificate against the authority in `PGSSLROOTCERT`. PostgreSQL must serve TLS,
+and its rules must say `hostssl`, so that a token is refused when it is sent in the clear.

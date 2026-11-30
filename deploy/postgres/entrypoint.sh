@@ -115,6 +115,18 @@ if [ "${1:-}" = postgres ]; then
     -c hba_file=/etc/platform/pg_hba.conf \
     -c oauth_validator_libraries=pg_oidc_validator \
     -c "pg_oidc_validator.authn_field=$claim"
+  # The server speaks TLS, because the relay does: it connects with the protocol's own ALPN,
+  # and checks the certificate. The certificate is the deployment's, for the name it answers on.
+  if [ -n "${PLATFORM_TLS_CERT:-}" ] && [ -n "${PLATFORM_TLS_KEY:-}" ]; then
+    # The key is copied, because it is mounted for a reader that is not the server's own
+    # user: the server reads a copy it alone may read.
+    install -o postgres -g postgres -m 0600 "$PLATFORM_TLS_KEY" /etc/platform/server.key
+    install -o postgres -g postgres -m 0644 "$PLATFORM_TLS_CERT" /etc/platform/server.crt
+    set -- "$@" \
+      -c ssl=on \
+      -c ssl_cert_file=/etc/platform/server.crt \
+      -c ssl_key_file=/etc/platform/server.key
+  fi
   if [ -n "${PLATFORM_OIDC_JWKS_URL:-}" ]; then
     set -- "$@" -c "pg_oidc_validator.discovery_url_override=$PLATFORM_OIDC_JWKS_URL"
   fi

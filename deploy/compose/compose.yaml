@@ -9,8 +9,14 @@ services:
       POSTGRES_USER: postgres
       # The issuer, on the deployment's own name for Dex, on the port the edge answers on.
       # It is the same address everywhere: the browser, this container and the tools.
-      PLATFORM_OIDC_ISSUER: http://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_PORT:-8080}
+      PLATFORM_OIDC_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
       PLATFORM_TOKEN_ONLY_FROM: 10.89.71.0/24
+      # The server speaks TLS, because the relay does: it connects with the protocol's own
+      # ALPN and checks the certificate. The certificate is the local stack's own.
+      PLATFORM_TLS_CERT: /etc/certs/server.crt
+      PLATFORM_TLS_KEY: /etc/certs/server.key
+      # Only a session over TLS may open a database: the token travels inside it.
+      PLATFORM_HBA_HOST: hostssl
     # The edge shares this container's network namespace, so the issuer's name is the
     # loopback here, and the edge answers for it.
     extra_hosts:
@@ -20,16 +26,18 @@ services:
       # PostgreSQL, on its own name: db.<domain> answers on the default port.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
       # The edge, below: the only part of the stack that answers on the network, so the
-      # only part that is published. The ports are the operator's to choose, and are
-      # never 80 or 443: a rootless container cannot bind those. The port inside is the
-      # port outside, so that one address is the same everywhere.
-      - "127.0.0.1:${EDGE_PORT:-8080}:${EDGE_PORT:-8080}"
+      # only part that is published. It answers TLS, because the relay holds TLS for the
+      # browser now: the ports are the operator's to choose, and are never 80 or 443, for a
+      # rootless container cannot bind those. The port inside is the port outside, so that
+      # one address is the same everywhere.
       - "127.0.0.1:${EDGE_TLS_PORT:-4433}:${EDGE_TLS_PORT:-4433}"
     volumes:
       # Not the volume a PostgreSQL 16 stack used: that one is left as it was.
       - data18:/var/lib/postgresql
       # The server's own socket, shared with the installer and with nothing else.
       - socket:/var/run/postgresql
+      # The certificate the server answers with, and the authority that signed it.
+      - ${PLATFORM_CERTIFICATES:-./certs}:/etc/certs:ro
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U postgres -d platform"]
       interval: 3s
@@ -48,7 +56,7 @@ services:
       # The issuer, on the deployment's own name for Dex, on the port the edge answers on.
       # It is the same address the browser and PostgreSQL use: the tokens carry it, and
       # PostgreSQL compares it with what it was told.
-      DEX_ISSUER: http://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_PORT:-8080}
+      DEX_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
       DEX_HTTP_PORT: ${DEX_PORT:-5556}
       PLATFORM_PUBLIC_ORIGIN: ${PLATFORM_PUBLIC_ORIGIN:-http://localhost:5173}
       # The one account with a password: the break-glass administrator. It is a second,
@@ -96,10 +104,11 @@ services:
     network_mode: service:postgres
     command:
       # The same port inside and out, so that one address is the same everywhere.
-      - --entryPoints.web.address=:${EDGE_PORT:-8080}
-      # The port TLS is answered on, for an operator who gives the edge a certificate.
       - --entryPoints.websecure.address=:${EDGE_TLS_PORT:-4433}
       - --providers.file.filename=/etc/traefik/dynamic.yaml
+      # The relay answers with TLS, and the edge checks the certificate: the local stack's
+      # own authority is the one it trusts.
+      - --serversTransport.rootCAs=/etc/certs/ca.crt
       - --accessLog=false
     environment:
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
@@ -112,6 +121,8 @@ services:
       RELAY_PORT: ${RELAY_PORT:-8081}
     volumes:
       - ../traefik/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
+      # The certificate the edge answers with, and the authority that signed it.
+      - ${PLATFORM_CERTIFICATES:-./certs}:/etc/certs:ro
     # Not the relay: the edge is started before it, with Dex, and answers for the relay
     # once the relay is there.
     depends_on: [postgres]
@@ -119,21 +130,31 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-  # Forwards the interface's WebSockets to PostgreSQL's port, byte for byte. It holds no
-  # credentials and reads nothing it carries: the token inside the stream is PostgreSQL's to check.
+  # Carries each session to PostgreSQL, and answers the OAuth challenge itself: the relay
+  # holds TLS for the browser and speaks PostgreSQL's protocol to the database.
   relay:
     build:
       context: ../..
       target: relay
     image: platform-relay:local
     environment:
-      RELAY_UPSTREAM: postgres:5432
-      # In the clear, and said so: the relay and PostgreSQL share a network of this machine's
-      # own, which nothing else is on.
-      RELAY_UPSTREAM_TLS: "off"
+      # PostgreSQL, over TLS: the relay verifies the certificate and speaks the protocol's
+      # own ALPN. The authority that signed it is the local stack's own.
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-platform}
+      PGSSLROOTCERT: /etc/certs/ca.crt
+      # The relay's own certificate, for the browser's session.
+      RELAY_TLS_CERT: /etc/certs/server.crt
+      RELAY_TLS_KEY: /etc/certs/server.key
       RELAY_PORT: ${RELAY_PORT:-8081}
+      # The edge reaches the relay by its name, so the relay listens on every address of
+      # the container: the loopback of a container is its own, and nothing else.
+      RELAY_BIND: 0.0.0.0
       # The only origin allowed to open a session: the address the site is served from.
-      RELAY_ORIGINS: ${PLATFORM_PUBLIC_ORIGIN:-http://localhost:8080}
+      RELAY_ORIGINS: ${PLATFORM_PUBLIC_ORIGIN:-https://localhost:${EDGE_TLS_PORT:-4433}}
+    volumes:
+      - ${PLATFORM_CERTIFICATES:-./certs}:/etc/certs:ro
     networks: [relay]
     # Not published: the edge, above, is how the relay is reached, by its own name.
     depends_on:

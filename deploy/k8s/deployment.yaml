@@ -20,27 +20,38 @@ spec:
         runAsUser: 65532
         runAsGroup: 65532
       containers:
-        # Forwards each WebSocket to PostgreSQL's port, byte for byte. No credentials, no SQL:
-        # the reader's token travels inside the stream and PostgreSQL checks it.
+        # Carries each session to PostgreSQL, and answers the OAuth challenge itself: the
+        # relay holds TLS for the browser and speaks PostgreSQL's protocol to the database.
         - name: relay
           image: ${IMAGE}
           ports: [{ containerPort: 8081 }]
           env:
-            - { name: RELAY_UPSTREAM, value: "${UPSTREAM}" }
+            # PostgreSQL, over TLS: the relay verifies the certificate, and speaks the
+            # protocol's own ALPN. The name is the authority the certificate is for.
+            - { name: PGHOST, value: "${PGHOST}" }
+            - { name: PGPORT, value: "${PGPORT}" }
+            - { name: PGDATABASE, value: "${PGDATABASE}" }
+            # The authority that signed PostgreSQL's certificate, when it is not one the
+            # system knows. Without it the relay does not start: a token would cross a
+            # network that could not be checked.
+            - { name: PGSSLROOTCERT, value: "/etc/platform/pg-ca.crt" }
+            # The relay's own certificate, for the browser's session.
+            - { name: RELAY_TLS_CERT, value: "/etc/platform/tls.crt" }
+            - { name: RELAY_TLS_KEY, value: "/etc/platform/tls.key" }
             - { name: RELAY_PORT, value: "8081" }
             # The only origin allowed to open a session: the address of the site on the CDN.
             - { name: RELAY_ORIGINS, value: "${ORIGIN}" }
-            # The relay forwards and counts nothing. How many sessions one address may hold is
-            # the ingress's to cap (see ingress.yaml), how many one role may hold is
+            # The relay counts and caps what it may. How many sessions one address may hold
+            # is the ingress's to cap (see ingress.yaml), how many one role may hold is
             # PostgreSQL's (ALTER ROLE ... CONNECTION LIMIT, or `connections` in a manifest),
             # and a login that stalls is closed by PostgreSQL's authentication_timeout.
-            # Reach PostgreSQL in TLS, and check its certificate: the stream carries every
-            # reader's token. PostgreSQL needs ssl=on and a certificate for the name above
-            # (name its authority in RELAY_UPSTREAM_CA when it is not one the system knows).
-            # "off" is for a network between the pods and the database that you would trust
-            # with a token, such as a service mesh with mTLS; the relay does not start
-            # without one or the other.
-            - { name: RELAY_UPSTREAM_TLS, value: "verify" }
+            - { name: RELAY_MAX_SESSIONS, value: "32" }
+            - { name: RELAY_PER_IP, value: "8" }
+            - { name: RELAY_PER_ROLE, value: "4" }
+            - { name: RELAY_SESSION_SECONDS, value: "900" }
+          volumeMounts:
+            # The relay's certificate, and the authority for PostgreSQL's.
+            - { name: certificates, mountPath: /etc/platform, readOnly: true }
           resources:
             requests: { cpu: 50m, memory: 32Mi }
             limits: { cpu: 500m, memory: 128Mi }
@@ -49,9 +60,16 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: { drop: [ALL] }
           livenessProbe:
-            httpGet: { path: /health, port: 8081 }
+            httpGet: { path: /health, port: 8081, scheme: HTTPS }
           readinessProbe:
-            httpGet: { path: /health, port: 8081 }
+            httpGet: { path: /health, port: 8081, scheme: HTTPS }
+      volumes:
+        # The relay's certificate, and the authority that signed PostgreSQL's. Both are the
+        # operator's: the first is for the name the pages open their sessions on, the second
+        # for the name PostgreSQL answers on.
+        - name: certificates
+          secret:
+            secretName: platform-relay-tls
 ---
 # The Service in front of the relay. The address the pages open their sessions through is
 # yours to choose: put this service behind an ingress, a load balancer or a tunnel that
