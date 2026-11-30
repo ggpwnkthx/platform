@@ -10,7 +10,7 @@ import { useListReads } from './list-reads.ts'
 import { useListView } from './list-view.ts'
 import { useLinkedRows } from './links.ts'
 import { useColumns, readable } from './rows.ts'
-import { cellMenu } from './cell-menu.ts'
+import { useListActions } from './list-actions.ts'
 import { linkChanges, useStaged } from './staged.ts'
 import { overlay } from './staging.ts'
 import { moved, resized, toWidths } from './view.ts'
@@ -91,27 +91,22 @@ export function useListPage() {
   // The statements that would run: the edits, the links, and the taking away of the rows.
   const changes = [...staged.changes, ...linkChanges(linkPaths, linked.current, staged.linked)]
   const { say, grid } = useArrangement(view, columns.data ?? [], actions)
-  /** A cell is edited: a link is chosen, or a value is changed. */
-  const change = (row: Record<string, unknown>, column: string, typed: unknown) => {
-    if (linkPaths[column]) {
-      staged.link(String(row.id ?? ''), column, (typed as string[]) ?? [])
-      return
-    }
-    staged.edit(rows.data?.rows ?? [], known, row, column, typed)
-  }
-  /** A range of cells is pasted: each is a change, staged as any other edit. */
-  const paste = (cells: { row: Record<string, unknown>; column: string; text: string }[]) =>
-    staged.paste(known, cells)
-  /** A cell's own menu: what may be done to the value it holds. */
-  const menu = (row: Record<string, unknown>, column: string) =>
-    cellMenu({
-      row,
-      column,
-      columns: known,
-      staged: staged.staged.get(String(row.id ?? ''))?.values,
-      clear: () => change(row, column, null),
-      undo: () => staged.undo(String(row.id ?? ''), column),
-    })
+  // What a cell may do: a link is chosen, a value is changed, a range is pasted.
+  const { change, paste, menu } = useListActions({
+    rows: rows.data?.rows ?? [],
+    columns: known,
+    linkPaths,
+    staged,
+  })
+  /**
+   * A new row is made in the grid: it is the first line of it, and the values written in
+   * it are staged as an INSERT.
+   */
+  const newRow = staged.made.newRow
+  /** The row that is being made: it is the first line of the grid. */
+  const fresh = staged.made.key
+    ? { ...(staged.made.rows.get(staged.made.key) ?? {}), __made: staged.made.key }
+    : null
   /** The conditions of the rows are changed: the address says them, and the rows are read again. */
   const sayFilter = (filter: Filter) =>
     void navigate({
@@ -181,6 +176,8 @@ export function useListPage() {
     change,
     paste,
     menu,
+    newRow,
+    fresh,
     take: staged.take,
     editTogether: staged.editTogether,
     clear: staged.clear,

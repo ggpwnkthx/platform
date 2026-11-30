@@ -63,6 +63,9 @@ of it, a value set to nothing — which is not the same as an empty one — and 
 forgotten. The menu opens with the browser's own context menu, or with the key that opens
 a menu everywhere else.
 
+And a new row is made in the grid: the first line of it is where the reader writes one,
+and what they write is staged as an INSERT, shown before it runs like any other change.
+
 ### The counts, after this round
 
 |                              |     Before |        Now |
@@ -81,11 +84,11 @@ changed together, and the words that follow them — are in them.
 
 |                              |     Before |        Now |
 | ---------------------------- | ---------: | ---------: |
-| Interface                    |     10,483 |     11,263 |
+| Interface                    |     10,483 |     11,423 |
 | Core                         |      4,071 |      4,127 |
 | CSS                          |      1,217 |      1,221 |
-| Tests                        |      6,602 |      6,791 |
-| **Own source, with its CSS** | **16,977** | **17,823** |
+| Tests                        |      6,602 |      6,820 |
+| **Own source, with its CSS** | **16,977** | **17,985** |
 
 The counts are the tree at the end of this round, by `bun run lines`: the range of cells,
 the groups of a filter, the menu of a cell, and the words that follow them are in them.

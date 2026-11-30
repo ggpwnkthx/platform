@@ -63,8 +63,11 @@ export const signInAs = async (page: Page, who: string) => {
   if (await person.count()) await person.click()
   await expect(modules).toBeVisible({ timeout: 90_000 })
 }
-/** The rows of the grid. */
-export const rows = (page: Page) => page.locator('.rdg-row')
+/**
+ * The rows of the grid: the rows of the table, and not the line of a new row, which is
+ * the place one is made.
+ */
+export const rows = (page: Page) => page.locator('.rdg-row:not(.kit-newrow)')
 /**
  * A cell of a row, by its column's name. The grid's columns are wider than the page, and
  * the grid draws the heads of the columns it shows. A column it does not draw is scrolled
@@ -88,7 +91,7 @@ export const cell = async (page: Page, row: number, name: string) => {
     index = await at()
   }
   expect(index, `the column ${name} is in the grid`).toBeGreaterThanOrEqual(0)
-  return page.locator('.rdg-row').nth(row).getByRole('gridcell').nth(index)
+  return rows(page).nth(row).getByRole('gridcell').nth(index)
 }
 
 /** Closes the change that is open, if one is: the drawer stays open after it has run. */

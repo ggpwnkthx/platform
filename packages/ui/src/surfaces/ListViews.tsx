@@ -35,6 +35,10 @@ export function ListViews<Row>(props: {
   }
   /** A cell's own menu: what may be done to the value it holds. */
   menu?(row: Row, column: string): { said: string; onClick?(): void; disabled?: boolean }[]
+  /** A new row may be made in the grid: it is a line at the end of it. */
+  onNew?(): void
+  /** The row that is being made: it is the last line of the grid. */
+  fresh?: Row | null
   widths?: ColumnWidths
   onWidths?(widths: ColumnWidths): void
   onReorder?(source: string, target: string): void
@@ -80,6 +84,8 @@ export function ListViews<Row>(props: {
         onReorder={props.onReorder}
         range={props.range}
         menu={props.menu}
+        onNew={props.onNew}
+        fresh={props.fresh}
         at={props.at}
         onStep={props.onStep}
         onMove={props.onMove}

@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import type { ColSpanArgs, Column as GridColumn } from 'react-data-grid'
+import { Button } from './controls.tsx'
 import { Editor } from './Editor.tsx'
 import { GroupHead } from './GroupHead.tsx'
 import { Gutter } from './Gutter.tsx'
@@ -27,6 +28,8 @@ export function gridColumns<Row>(props: {
   openGroup?: string | null
   selected?: ReadonlySet<string>
   onSelect?(ids: ReadonlySet<string>): void
+  /** A new row is made in the line at the end of the grid. */
+  onNew?(): void
 }): GridColumn<Slot<Row>>[] {
   const picker = pickerColumn<Row>({
     rows: props.rows,
@@ -42,7 +45,7 @@ export function gridColumns<Row>(props: {
     frozen: true,
     resizable: false,
     renderCell: ({ row, rowIdx }) =>
-      'group' in row ? null : (
+      'group' in row || 'new' in row || row.fresh ? null : (
         <Gutter at={props.rows[rowIdx]?.at ?? 0} onOpen={() => props.onOpen?.(row.row)} />
       ),
   }
@@ -68,6 +71,13 @@ export function gridColumns<Row>(props: {
       return staged && column.key in staged ? 'kit-cell--staged' : undefined
     },
     renderCell: ({ row }) => {
+      // The line of a new row: the reader makes one there.
+      if ('new' in row)
+        return index === props.first ? (
+          <Button kind="ghost" onClick={() => props.onNew?.()}>
+            New row
+          </Button>
+        ) : null
       if (!('group' in row))
         return (
           <>
@@ -88,7 +98,7 @@ export function gridColumns<Row>(props: {
     renderHeaderCell: column.menu?.length ? () => <Head column={column} /> : undefined,
     renderEditCell: column.editable
       ? (args) => {
-          if ('group' in args.row) return null
+          if ('group' in args.row || 'new' in args.row) return null
           const slot = args.row
           const close = () => args.onClose(true, false)
           if (!column.edit)

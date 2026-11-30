@@ -1,5 +1,6 @@
 import { type RelationPath, linkStatements } from '@platform/core'
 import { useState } from 'react'
+import { useMade } from './made.ts'
 import { run } from './run.ts'
 import { session } from '../session/session.ts'
 import type { ColumnInfo } from '@platform/core'
@@ -65,14 +66,21 @@ export function useStaged(schema: string, table: string) {
   const [removed, setRemoved] = useState<Removed>(new Map())
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [linked, setLinked] = useState<Linked>(new Map())
-  /** The statements that would run: the edits, and the taking away of the rows chosen. */
-  const changes = [...statements(schema, table, staged), ...removals(schema, table, removed)]
+  /** The rows that are made in the grid: a new row, and the values it holds. */
+  const made = useMade({ schema, table })
+  /** The statements that would run: the edits, the taking away, and the rows made. */
+  const changes = [
+    ...statements(schema, table, staged),
+    ...removals(schema, table, removed),
+    ...made.statements,
+  ]
   /** Everything is forgotten: nothing is staged, and nothing is chosen. */
   const clear = () => {
     setStaged(new Map())
     setRemoved(new Map())
     setChosen(new Set())
     setLinked(new Map())
+    made.forget()
   }
   /** The staged changes are run as the reader, and the catalog is read again. */
   const [error, setError] = useState<unknown>(null)
@@ -142,6 +150,8 @@ export function useStaged(schema: string, table: string) {
     }
     setStaged(next)
   }
+  /** A cell of a new row is written: the row is made of what it holds. */
+  const insert = (key: string, column: string, value: unknown) => made.write(key, column, value)
   /** The change staged for a cell is forgotten: the cell is as it was read. */
   const undo = (rowId: string, column: string) => setStaged(unstage(staged, rowId, column))
   /** The links of a row are chosen: the rows it is linked to, and the ones it is not. */
@@ -172,9 +182,11 @@ export function useStaged(schema: string, table: string) {
     chosen,
     setChosen,
     linked,
+    made,
     changes,
     runIt,
     edit,
+    insert,
     paste,
     undo,
     editTogether,

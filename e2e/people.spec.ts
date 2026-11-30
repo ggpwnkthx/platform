@@ -23,7 +23,7 @@ test('bob writes a row, as himself', async ({ app }) => {
   await app.getByRole('button', { name: 'Insert' }).click()
   // The row is written: the grid holds it, and the newest row is first.
   await expect(rows(app).first()).toBeVisible({ timeout: 20_000 })
-  await expect(app.locator('.rdg-row').first()).toContainText('A story written in the browser')
+  await expect(rows(app).first()).toContainText('A story written in the browser')
 })
 
 test('a row is deleted, and the statement is shown before it runs', async ({ app }) => {

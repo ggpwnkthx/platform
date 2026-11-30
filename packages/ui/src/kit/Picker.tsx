@@ -16,7 +16,9 @@ export function pickerColumn<Row>(props: {
   selected?: ReadonlySet<string>
   onSelect?(ids: ReadonlySet<string>): void
 }): GridColumn<Slot<Row>> {
-  const keys = props.rows.flatMap((slot) => ('group' in slot ? [] : [props.keyOf(slot.row)]))
+  const keys = props.rows.flatMap((slot) =>
+    'group' in slot || 'new' in slot ? [] : [props.keyOf(slot.row)]
+  )
   return {
     key: '#pick',
     name: '',
@@ -24,7 +26,7 @@ export function pickerColumn<Row>(props: {
     frozen: true,
     resizable: false,
     renderCell: ({ row }) => {
-      if ('group' in row) return null
+      if ('group' in row || 'new' in row) return null
       const key = props.keyOf(row.row)
       return (
         <Box

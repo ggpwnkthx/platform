@@ -78,6 +78,8 @@ export function Rows() {
           onSelect={list.setChosen}
           range={{ write: list.paste }}
           menu={list.menu}
+          onNew={list.newRow}
+          fresh={list.fresh}
           widths={list.widths}
           onWidths={(widths) => list.say({ columns: list.resized(widths) })}
           onReorder={(source, target) => list.say({ columns: list.moved(source, target) })}

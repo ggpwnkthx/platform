@@ -53,9 +53,10 @@ export const areas: Area[] = [
   // shift key, copied as TSV, and pasted as a change that is staged. The sixteenth gave
   // the filter its groups: all of a group's conditions, or any one of them. The
   // seventeenth gave a cell its own menu: the value it holds, and what may be done to
-  // it. The ceiling is the count the remake ends at: the kit is 2,300 of these lines,
-  // and it is the part a later slice pays for twice if the kit is ever replaced.
-  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 11263 },
+  // it, and the eighteenth gave the grid the line of a new row. The ceiling is the count
+  // the remake ends at: the kit is 2,300 of these lines, and it is the part a later
+  // slice pays for twice if the kit is ever replaced.
+  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 11423 },
   // Core holds the table of kinds now, and the table is paid back when the kinds become
   // data: the ceiling comes down again when they do. A row made as it is linked is what
   // the ninth slice added to it. The model of a table — its columns, its constraints, its
@@ -69,7 +70,7 @@ export const areas: Area[] = [
     dir: '.',
     pattern: SOURCE,
     only: /^(packages\/ui\/vite\.ts|examples\/.*\.tsx?|scripts\/.*\.ts|playwright\.config\.ts)$/,
-    ceiling: 451,
+    ceiling: 453,
   },
   { name: 'CSS', dir: '.', pattern: STYLE, ceiling: 1221 },
   {
@@ -86,8 +87,9 @@ export const areas: Area[] = [
     // thirteenth and the fourteenth added the column's own menu, the links of a row
     // chosen in the grid, and the cell of a column the grid does not draw. The fifteenth
     // added the range of cells: chosen, copied and pasted. The sixteenth added the groups
-    // of a filter, and the seventeenth the menu of a cell.
-    ceiling: 6794,
+    // of a filter, the seventeenth the menu of a cell, and the eighteenth the line of a
+    // new row.
+    ceiling: 6820,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.

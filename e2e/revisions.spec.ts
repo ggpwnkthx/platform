@@ -6,7 +6,7 @@ import { expect, go, rows, signInAs, test } from './support.ts'
 const cellOf = async (page: Page, name: string) => {
   const names = await page.getByRole('columnheader').allTextContents()
   const at = names.findIndex((said) => said.startsWith(name))
-  return page.locator('.rdg-row').first().getByRole('gridcell').nth(at)
+  return rows(page).first().getByRole('gridcell').nth(at)
 }
 
 test.describe.configure({ mode: 'serial' })

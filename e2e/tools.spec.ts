@@ -16,7 +16,7 @@ test('the rows are filtered by, and the condition is said in the address', async
   await expect(app.locator('.kit-tools .kit-pill')).toContainText('status is published')
   expect(decodeURIComponent(app.url())).toContain('"op":"eq"')
   // Every row that is left is the one the condition asks for.
-  await expect(app.locator('.rdg-row').first()).toContainText('published')
+  await expect(rows(app).first()).toContainText('published')
   // The filter is closed of itself: the condition is added, and the rows are read again.
 })
 
@@ -61,7 +61,7 @@ test('the rows are searched for, and the search is said in the address', async (
   await app.getByLabel('Search the rows').fill('budget')
   // The search is said in the address, and the rows are read again.
   await expect.poll(() => decodeURIComponent(app.url())).toContain('budget')
-  await expect(app.locator('.rdg-row').first()).toContainText('budget', { timeout: 20_000 })
+  await expect(rows(app).first()).toContainText('budget', { timeout: 20_000 })
 })
 
 test('the rows are filtered by a group of any, and the group is said in the address', async ({
