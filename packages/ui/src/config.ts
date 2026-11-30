@@ -20,12 +20,27 @@ export const runtimeConfigFrom = (env: Record<string, string | undefined>): Runt
   issuer: (env.PLATFORM_ISSUER ?? defaultRuntimeConfig.issuer).replace(/\/+$/, ''),
   clientId: env.PLATFORM_CLIENT_ID ?? defaultRuntimeConfig.clientId,
   claim: env.PLATFORM_CLAIM ?? defaultRuntimeConfig.claim,
-  relay: env.PLATFORM_RELAY_URL ?? defaultRuntimeConfig.relay,
+  relay: relayAddress(env.PLATFORM_RELAY_URL ?? defaultRuntimeConfig.relay),
   database: env.PLATFORM_DATABASE_NAME ?? defaultRuntimeConfig.database,
   statementTimeoutMs: Number(
     env.PLATFORM_STATEMENT_TIMEOUT_MS ?? defaultRuntimeConfig.statementTimeoutMs
   ),
 })
+
+/**
+ * The address of the relay, where a session is opened.
+ *
+ * The relay answers on one path, `/pg`, and on no other. A deployment names the relay by its
+ * own address, and the path is the relay's business: it is added here, so that a deployment
+ * cannot get it wrong by leaving it out. An address of the site's own origin is left as it
+ * is, for that is where the dev mode's relay is.
+ */
+export const relayAddress = (address: string): string => {
+  const relative = !/^[a-z][a-z0-9+.-]*:/i.test(address)
+  const url = new URL(address, 'https://relay.invalid')
+  if (!url.pathname.endsWith('/pg')) url.pathname = url.pathname.replace(/\/+$/, '') + '/pg'
+  return relative ? `${url.pathname}${url.search}` : url.toString()
+}
 
 /** The configuration the page was published with, with the relay as a WebSocket address. */
 export async function loadConfig(): Promise<RuntimeConfig> {

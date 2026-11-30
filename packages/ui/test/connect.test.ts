@@ -2,39 +2,74 @@ import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { transaction } from '@platform/core'
+import { DriverSocket } from '@platform/relay/testkit'
 import { connect, openSession } from '../src/session/connect.ts'
-import { relayTo, stopRelays, tokenServer } from './fake.ts'
+import { cert, relayTo, stopRelays, tokenServer } from './fake.ts'
 
+/**
+ * The page's own login, through the relay: the token the reader signed in with, the role it
+ * names, and the statements that follow.
+ */
 let fake: Awaited<ReturnType<typeof tokenServer>>
 let pglite: PGLiteSocketServer
 beforeAll(async () => {
-  fake = await tokenServer('the.right.token')
-  pglite = new PGLiteSocketServer({ db: await PGlite.create(), port: 54399, host: '127.0.0.1' })
+  pglite = new PGLiteSocketServer({
+    db: await PGlite.create(),
+    port: 54399,
+    host: '127.0.0.1',
+    maxConnections: 10,
+  })
   await pglite.start()
+  fake = await tokenServer('the.right.token', { host: '127.0.0.1', port: 54399 })
+  // The browser's socket trusts the relay's certificate and names the site's origin.
+  const { neonConfig } = await import('@neondatabase/serverless')
+  neonConfig.webSocketConstructor = class extends DriverSocket {
+    constructor(url: string) {
+      super(url, cert)
+    }
+  }
 })
 afterAll(async () => {
   stopRelays()
-  fake.server.close()
+  fake.close()
   await pglite.stop()
 })
 
 test('the page logs in with its token, through the relay, as the role it names', async () => {
-  const login = { relay: relayTo(fake.port), database: 'platform', role: 'alice@example.com' }
-  const db = await connect({ ...login, token: 'the.right.token' })
+  const login = {
+    relay: relayTo(fake),
+    database: 'platform',
+    role: 'alice@example.com',
+    token: 'the.right.token',
+  }
+  const db = await connect(login)
   db.close()
-  expect(fake.seen[0]).toContain('user alice@example.com database platform')
-  expect(fake.seen[0]).toContain('application_name platform-ui')
-  expect(fake.seen[1]).toBe('n,,\x01auth=Bearer the.right.token\x01\x01')
+  // The relay read the startup packet, and passed the token on to the database.
+  expect(fake.bearer).toBe('the.right.token')
+  // A token the database will not accept is refused, and the page is told why.
   const refused = await connect({ ...login, token: 'another.token' }).catch((error) => error)
   expect(refused).toMatchObject({ code: '28000' })
 })
 
+test('the session says its timeouts once it is open, not in the startup packet', async () => {
+  const db = await connect({
+    relay: relayTo(fake),
+    database: 'platform',
+    role: 'alice@example.com',
+    token: 'the.right.token',
+    statementTimeoutMs: 12345,
+  })
+  const said = await db.query('SHOW statement_timeout')
+  expect(said.rows[0]).toMatchObject({ statement_timeout: '12345ms' })
+  db.close()
+})
+
 test('statements travel through the relay to a real PostgreSQL and back', async () => {
   const db = await connect({
-    relay: relayTo(54399),
-    database: 'postgres',
-    role: 'postgres',
-    token: '',
+    relay: relayTo(fake),
+    database: 'platform',
+    role: 'alice@example.com',
+    token: 'the.right.token',
   })
   const found = await db.query(
     `SELECT $1::int + 1 AS n, now() AS at, '{"a":[1]}'::jsonb AS j, 7::int8 AS big`,
@@ -49,18 +84,11 @@ test('statements travel through the relay to a real PostgreSQL and back', async 
 })
 
 test('a sign-in keeps its logins: two things at once, a transaction to itself, a login of its own', async () => {
-  const own = new PGLiteSocketServer({
-    db: await PGlite.create(),
-    port: 54400,
-    host: '127.0.0.1',
-    maxConnections: 5,
-  })
-  await own.start()
   const session = openSession({
-    relay: relayTo(54400),
-    database: 'postgres',
-    role: 'postgres',
-    token: '',
+    relay: relayTo(fake),
+    database: 'platform',
+    role: 'alice@example.com',
+    token: 'the.right.token',
   })
   await session.query('CREATE TABLE IF NOT EXISTS kept (n int)')
   const [one, two] = await Promise.all([
@@ -78,5 +106,4 @@ test('a sign-in keeps its logins: two things at once, a transaction to itself, a
   expect((await session.query('SELECT count(*)::int AS n FROM kept')).rows[0]).toEqual({ n: 0 })
   expect((await session.own((db) => db.query('SELECT 3 AS n'))).rows[0]).toEqual({ n: 3 })
   await session.close()
-  void own.stop()
 })

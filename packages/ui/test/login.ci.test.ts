@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { startRelay } from '@platform/relay'
+import { certificate, DriverSocket } from '@platform/relay/testkit'
 import { connect } from '../src/session/connect.ts'
 import { startIssuer } from './issuer.ts'
 
@@ -9,26 +11,48 @@ import { startIssuer } from './issuer.ts'
  * built, the server is started, and an issuer is stood in for Dex. Everywhere else it is
  * skipped, and what it proves is proved by the stand-in the other test uses.
  *
- *   TEST_ADMIN_URL   postgres://installer@example.com@127.0.0.1:54329/postgres
+ * The relay speaks to PostgreSQL over TLS, with the protocol's own ALPN, so the server
+ * needs a certificate the relay trusts.
+ *
+ *   TEST_ADMIN_URL    postgres://installer@example.com@127.0.0.1:54329/postgres
  *   TEST_OIDC_ISSUER  http://127.0.0.1:54330
+ *   TEST_PG_CA        the file that holds the authority that signed the server's certificate
  */
 const admin = process.env.TEST_ADMIN_URL
 const issuerUrl = process.env.TEST_OIDC_ISSUER
-const here = Boolean(admin && issuerUrl)
+const caFile = process.env.TEST_PG_CA
+const here = Boolean(admin && issuerUrl && caFile)
 
 test.skipIf(!here)('a token signs in as the role it names, and PostgreSQL judges it', async () => {
   const target = new URL(admin!)
   const role = decodeURIComponent(target.username)
   const database = target.pathname.replace(/^\//, '')
   const issuer = await startIssuer(issuerUrl!)
+  const { cert, key } = certificate()
   const relay = startRelay({
-    upstream: { host: target.hostname, port: Number(target.port || 5432) },
-    port: 0,
-    allowedOrigins: [],
+    cert,
+    key,
+    ca: readFileSync(caFile!),
+    host: target.hostname,
+    port: Number(target.port || 5432),
+    database,
+    origins: ['https://app.example'],
+    listen: 'localhost',
+    listenPort: 0,
+    max: 10,
+    perRole: 4,
+    perIP: 4,
+    ttl: 60,
   })
+  const { neonConfig } = await import('@neondatabase/serverless')
+  neonConfig.webSocketConstructor = class extends DriverSocket {
+    constructor(url: string) {
+      super(url, cert)
+    }
+  }
   const login = async (token: string) =>
     connect({
-      relay: `ws://127.0.0.1:${relay.port}/`,
+      relay: `wss://localhost:${relay.port}/pg`,
       database,
       role,
       token,

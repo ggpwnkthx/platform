@@ -46,11 +46,21 @@ function settings(login: Login) {
     token: login.token,
     ssl: false,
     application_name: 'platform-ui',
-    statement_timeout: login.statementTimeoutMs ?? 15000,
-    idle_in_transaction_session_timeout: 15000,
     connectionTimeoutMillis: 10000,
     types: typeParsers(types),
   }
+}
+
+/**
+ * The timeouts of a session, said once the session is open.
+ *
+ * They cannot be asked for in the startup packet: the relay reads that packet, and admits
+ * the few fields PostgreSQL's own protocol names. So they are said afterwards, as what they
+ * are: statements of the session's own.
+ */
+const timeouts = async (client: { query(text: string): Promise<unknown> }, ms: number) => {
+  await client.query(`SET statement_timeout = '${ms}ms'`)
+  await client.query(`SET idle_in_transaction_session_timeout = '${ms}ms'`)
 }
 
 /** One login, for as long as the caller keeps it. */
@@ -59,6 +69,7 @@ export async function connect(login: Login): Promise<Db & { close(): void }> {
   // A login the server closes later must not be an unhandled error: the next query says so.
   client.on('error', () => undefined)
   await client.connect()
+  await timeouts(client, login.statementTimeoutMs ?? 15000)
   return { ...fromPg(client), close: () => void client.end().catch(() => undefined) }
 }
 
@@ -70,6 +81,10 @@ export function openSession(login: Login): Session {
   const pool = new Pool({ ...settings(login), max: 2, idleTimeoutMillis: 60000 })
   pool.Client = TokenClient
   pool.on('error', () => undefined)
+  // Every login the pool opens says the timeouts, once it is open.
+  pool.on('connect', (client: { query(text: string): Promise<unknown> }) => {
+    void timeouts(client, login.statementTimeoutMs ?? 15000).catch(() => undefined)
+  })
   const withClient = async <T>(work: (db: Db) => Promise<T>): Promise<T> => {
     const client = await pool.connect()
     let spoiled = false
