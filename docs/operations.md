@@ -1,18 +1,21 @@
 # Operations
 
 The operator's tools are standard ones: psql for everything done to a database, Compose and
-kubectl for what runs, Vite for the site. `bun run deploy` automates a deployment with them
-and does nothing else.
+kubectl for what runs, Vite for the site. The deployment files (`deploy/`) are kept beside
+this repository and are not part of 5.0.0's rebuild.
 
 ## Database installation
 
-Install into a dedicated, empty PostgreSQL 18 database, as its administrator:
+Install into a dedicated, empty PostgreSQL 18 database, as its administrator. The migration
+installs `btree_gist` (PostgreSQL's contrib module, trusted) for the temporal key that keeps a
+row's versions apart, so the server needs its contrib modules (the official images and
+packages carry them):
 
 ```bash
 psql -1 -v ON_ERROR_STOP=1 -f migrations/0001_platform.sql
 ```
 
-The file makes the reserved roles, the `platform` schema, the revisions, the metadata and the
+The file makes the reserved roles, the `platform` schema, the versions, the metadata and the
 views of the catalog, and marks the database with the version it holds. The interface is built
 for one version and says so when a database holds another. `platform_core` must stay an
 unprivileged NOLOGIN group, and must never be granted to schema administrators.
@@ -37,8 +40,8 @@ interface is unchanged: it reads roles through the platform's functions, which a
 the caller. `guard.sql` installs two event triggers, one before and one after every DDL
 command of an ordinary role. They compare each table before and after, and refuse (42501)
 a command that turned its row security off, lost, disabled or changed a trigger that stamps
-its rows or writes its history, gave it a rule, or made it the parent of another table. A
-table its owner drops leaves one revision of the drop.
+its rows or keeps its versions, gave it a rule, or made it the parent of another table. A
+table its owner drops leaves its versions behind, for an operator.
 `deploy/sql/restore.sql` puts PostgreSQL's default back. The local stack applies both as it
 installs itself.
 
@@ -101,7 +104,7 @@ The database server needs three things, all of which deploy/postgres provides as
 
    The image also starts PostgreSQL with `log_connections=on` and `log_statement=ddl`, so the
    server's log says who connected and as whom, and holds every statement that changes a
-   role, a grant, a policy or a table: what the revisions do not row. Both are given
+   role, a grant, a policy or a table: what versions of rows do not hold. Both are given
    before your own settings, so `-c log_statement=...` of yours decides. Send that log
    somewhere the database's own administrators cannot rewrite it.
 
@@ -109,7 +112,7 @@ The database server needs three things, all of which deploy/postgres provides as
 problem any network rule that lets a login in without a token: only `oauth` and `reject`
 pass. It then says what the deployment has left open: TLS that is off, role catalogs every
 connection reads, no guard on row security, tables owned by a person rather than a
-group, and tables that write no revisions.
+group, and tables that keep no versions.
 
 To lock a person out at once, take the login away and end their sessions:
 
@@ -120,7 +123,7 @@ SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'alice@ex
 
 `ALTER ROLE … LOGIN` gives it back. A locked role is logged in by no token. A superuser's
 login is changed by a superuser, so the administrator is unlocked from beside the server
-(`bun run deploy local psql`, or psql in the server's container).
+(psql in the server's container, through its socket).
 
 A role and its sign-in are matched by name: the token's `email` claim must equal the role name
 exactly, so alice@example.com logs in as the role `"alice@example.com"`. Nothing is mapped or
@@ -157,50 +160,12 @@ psql "host=db.example.com dbname=platform user=alice@example.com \
 libpq refuses an issuer that is not HTTPS unless PGOAUTHDEBUG=UNSAFE is set, which is for the
 local stack only.
 
-## The local stack
+## The local stack and Kubernetes
 
-```bash
-PLATFORM_SITE=examples/newsroom bun run deploy local up
-```
-
-| Action                   | What it does                                                                                                    |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `up`                     | Builds the images and the site, starts PostgreSQL, Dex, the edge, the relay and the site, installs the database |
-| `init`                   | The same, stopping once the database is installed                                                               |
-| `build`, `validate`      | Builds the images; checks the Compose file                                                                      |
-| `status`, `logs`, `down` | `compose ps`, `logs`, `down`, with what follows passed on                                                       |
-| `psql`                   | psql beside the server, through its socket, as its superuser                                                    |
-
-Docker Compose and Podman Compose are detected; `--engine=podman` chooses. Settings come
-from the environment, then `.env`; the first run writes `.env` for its owner alone, with
-PLATFORM_ADMIN_PASSWORD generated. Only its bcrypt hash is given to Dex.
-
-The stack holds TLS: the relay holds it for the browser, and PostgreSQL speaks it to the
-relay. The certificates are made on the first run and kept in `certs/`: `ca.crt` is the
-authority that signed them, `server.crt` and `server.key` are the certificate the stack
-answers on, for `localhost`, `idp.<domain>`, `api.<domain>`, `app.<domain>`, `db.<domain>`,
-`postgres` and `relay`. The browser is told to trust `certs/ca.crt`, or it will refuse the
-address. The names `idp.<domain>`, `api.<domain>` and `app.<domain>` must resolve to this
-machine: the command prints the line to add to the hosts file.
-
-| Setting                                            | Default                   |                                                           |
-| -------------------------------------------------- | ------------------------- | --------------------------------------------------------- |
-| PLATFORM_DOMAIN                                    | `localhost`               | The deployment's name; each service is a sub-domain of it |
-| PLATFORM_IDP_HOST, _API_HOST, _DB_HOST, _APP_HOST  | `idp`, `api`, `db`, `app` | The sub-domains                                           |
-| PLATFORM_SITE                                      | none                      | A site folder to install, build and serve                 |
-| PLATFORM_PUBLIC_URL                                | none                      | The address of a site published elsewhere                 |
-| PLATFORM_ADMIN                                     | `admin@<domain>`          | The administrator, as the token names them                |
-| EDGE_TLS_PORT, POSTGRES_PORT, DEX_PORT, RELAY_PORT | 4433, 5432, 5556, 8081    | Ports on this machine                                     |
-| DEX_LOCAL_ADMIN                                    | `1` on localhost          | Whether Dex keeps the one password account                |
-
-Installing is one psql transaction beside the server: the migration, the SQL files the
-site's `platform.json` lists (or `deploy/sql/administrator.sql` where there is no site),
-`harden.sql` and `guard.sql`. A database that is installed already is left as it is. The
-command does not edit the hosts file: it prints the line to add.
-
-Each open WebSocket is one database session. The edge holds each address to 20
-(`inFlightReq` in deploy/traefik/dynamic.yaml); a role's CONNECTION LIMIT is PostgreSQL's own
-count across every relay; PostgreSQL's `authentication_timeout` closes a login that stalls.
+The Compose stack, the Kubernetes manifests and the PostgreSQL and Dex images live in the
+deployment folder (`deploy/`), outside this rebuild; 5.0.0 removed the `bun run deploy`
+command that drove them. Start them with `docker compose` and `kubectl apply -k`, and install
+a database with psql as above.
 
 ## The relay
 
@@ -228,26 +193,10 @@ serves is its own.
 The relay answers on one path, `/pg`. Every other path is a 404, and the paths `/health` and
 `/ready` say whether it is up and whether it is ready to carry a session.
 
-## Kubernetes
-
-The relay is the only part of the platform that runs in the cluster; PostgreSQL 18 and Dex
-are yours to run, and the site is files on a CDN ([deploy/cdn](../deploy/cdn/README.md)).
-
-```bash
-bun run deploy k8s apply --domain=platform.example.com \
-  --image=registry.example.com/platform-relay:4.0.0 --public-url=https://www.example.com
-```
-
-`render` prints the manifests of deploy/k8s/deployment.yaml with the deployment's names in
-them; `validate`, `diff` and `apply` hand them to kubectl; `status`, `logs` and `down` are
-kubectl's own. The site must be https and the image must be one you built:
-`docker build --target relay -t registry.example.com/platform-relay:4.0.0 .`
-deploy/k8s/ingress.yaml is an example of an ingress for the relay, with the session cap.
-
 ## Publishing the site
 
 ```bash
-cd examples/newsroom
+cd examples/campaigns
 PLATFORM_ISSUER=https://idp.platform.example.com PLATFORM_RELAY_URL=wss://api.platform.example.com/pg \
   bun --bun x vite build
 ```
@@ -261,4 +210,4 @@ replaced without rebuilding. See [interface](interface.md).
 the security properties as each person, the SQL the platform writes, the page's connection
 and the relay, the operator's SQL files, and the deployment's settings. `bun run test:e2e`
 is Playwright's runner: it builds the dev mode and the published site, serves both with their
-own headers, and drives them in Chromium and in Firefox. `bun run check` is everything but the browser.
+own headers (`e2e/serve.ts`), and drives them; `PLATFORM_CHROME` names a Chrome to use. `bun run check` is everything but the browser.

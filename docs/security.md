@@ -12,32 +12,46 @@ network and the browser assets accordingly.
 
 ## Controls exercised by the integration tests
 
-| Boundary              | Enforcement                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Identity              | PostgreSQL verifies each connection's token (signature, issuer, expiry) and logs in the LOGIN role its email claim names |
-| One way in            | Network logins are by token; a role password is not a login; forged, expired and foreign tokens fail                     |
-| Revocation            | Native REVOKE and NOLOGIN; no application token cache                                                                    |
-| Impersonation         | PostgreSQL checks SET ROLE and SET SESSION AUTHORIZATION                                                                 |
-| Schema                | Native schema USAGE/CREATE, ownership and object grants                                                                  |
-| Columns               | Column ACLs apply to projection, predicates, sort and writes                                                             |
-| Rows                  | Native RLS USING and WITH CHECK, based on session_user                                                                   |
-| Validation            | PostgreSQL types and CHECK/NOT NULL/UNIQUE/FK constraints                                                                |
-| Write-only clients    | Writes return counts rather than RETURNING *                                                                             |
-| Revisions             | Database triggers log every write, from the interface or any client, in the same transaction                             |
-| Audit confidentiality | Revisions are readable only by schema-owner members, and in each row only the columns the reader may SELECT              |
-| Audit integrity       | Normal users cannot write/delete/truncate audit rows or disable table triggers                                           |
-| Owner restraint       | The guard refuses ordinary roles whatever turns a table out of row security or lets writes pass by its history           |
-| SQL construction      | Quoted identifiers; bound data values; escaped DDL literals                                                              |
-| Protocol              | The page's wire client logs in by OAUTHBEARER and runs one bound statement per query, directly and through the relay     |
-| State leakage         | One authenticated login per page; the reader's own statements run on a login of their own                                |
+| Boundary                | Enforcement                                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity                | PostgreSQL verifies each connection's token (signature, issuer, expiry) and logs in the LOGIN role its email claim names                                                                                |
+| One way in              | Network logins are by token; a role password is not a login; forged, expired and foreign tokens fail                                                                                                    |
+| Revocation              | Native REVOKE and NOLOGIN; no application token cache                                                                                                                                                   |
+| Impersonation           | PostgreSQL checks SET ROLE and SET SESSION AUTHORIZATION                                                                                                                                                |
+| Schema                  | Native schema USAGE/CREATE, ownership and object grants                                                                                                                                                 |
+| Columns                 | Column ACLs apply to projection, predicates, sort and writes                                                                                                                                            |
+| Rows                    | Native RLS USING and WITH CHECK, based on session_user                                                                                                                                                  |
+| Validation              | PostgreSQL types and CHECK/NOT NULL/UNIQUE/FK constraints                                                                                                                                               |
+| Write-only clients      | Writes return counts rather than RETURNING *                                                                                                                                                            |
+| Versions                | A trigger keeps the version every UPDATE or DELETE ends, from the interface or any client, in the same transaction; PostgreSQL's temporal key (`WITHOUT OVERLAPS`) keeps a row's versions apart in time |
+| Version confidentiality | A version is read by whoever may read its row now (the table's own row security, asked as the reader) and by the table's owners, and only in the columns the reader may SELECT                          |
+| Version integrity       | Normal users cannot write, change or delete versions, or TRUNCATE a table that keeps them                                                                                                               |
+| Owner restraint         | The guard refuses ordinary roles whatever turns a table out of row security or lets writes pass by its history                                                                                          |
+| SQL construction        | Quoted identifiers; bound data values; escaped DDL literals                                                                                                                                             |
+| Protocol                | The page's wire client logs in by OAUTHBEARER and runs one bound statement per query, directly and through the relay                                                                                    |
+| State leakage           | One authenticated login per page; the reader's own statements run on a login of their own                                                                                                               |
 
-The only SECURITY DEFINER helper that acts on the database appends real trigger rows to
-platform.activity. Its owner is platform_core, with no login or role-administration
-privileges. (The guard's helpers are a second pair: they are owned by the cluster superuser
-who installed the guard, they answer only about the caller, and they act on nothing.) The logged rows are read through one view of the same owner, platform.revisions,
-which shows a schema's owners its history and cuts each row down to the columns the reader
-holds SELECT on in the table it was logged from (`platform.readable_row`); the rows in
-platform.activity itself are granted to nobody. Public execution is revoked on the functions that act; the read-only helpers
+The only SECURITY DEFINER helper that acts on the database, `platform.keep_version()`, appends
+the version a write ended, from the trigger's own OLD and NEW, to platform.versions. Its owner
+is platform_core, with no login or role-administration privileges. (The guard's helpers are a
+second pair: they are owned by the cluster superuser who installed the guard, they answer only
+about the caller, and they act on nothing.) The versions are read through one view of the same
+owner, platform.row_versions. It passes a version to a reader who owns its table, or who may
+read its row now: `platform.sees_row` asks the table itself, as the reader, so the table's own
+row security decides. It cuts each version down to the columns the reader holds SELECT on in
+that table (`platform.readable_row`). The rows of platform.versions itself are granted to
+nobody.
+
+PostgreSQL has no system time (its manual says so, and suggests triggers), so the trigger is
+the platform's own. What holds the history together is PostgreSQL's: the key
+`(relation, id, period WITHOUT OVERLAPS)` refuses two versions of one row that claim the same
+moment, and an empty one. The stamp moves `updated_at` forward on every write, so a version
+always lasts some time. A write that would break that, for example with the stamp trigger
+disabled, is refused rather than recorded wrong.
+
+A version is read under the rights of today, not of the day it was written. A row moved to
+another tenant shows its whole history to the new tenant, and none to the old one. A removed
+row's versions are its table owners' alone. Public execution is revoked on the functions that act; the read-only helpers
 that answer questions about the caller may be executed by anyone who may connect, and each
 answers about the caller alone. Neither application settings nor a user-supplied actor become
 identity inputs. Actor names and role OIDs are recorded; PostgreSQL role renaming does not
@@ -47,27 +61,32 @@ rewrite historical labels.
 
 Superusers, BYPASSRLS roles and object owners are trusted administrators, as in native
 PostgreSQL. Table owners can alter policies, disable/drop triggers, replace tables and change
-ownership. A schema owner reads its revision history, but owning the schema is not a
-right on a column: a column withheld from them in a table is withheld in its revisions
-too, and the revisions of a table that has been dropped, or of a column that has been dropped
-or renamed, show nothing of it to anyone but an operator reading the log itself. The owner of
-a table holds every column of it, and reads them all. The audit table is append-only for ordinary roles, not tamper-proof against database owners,
-platform_core members or superusers. RLS is not a substitute for withholding table ownership.
+ownership. A table's owners read every version of it, removed rows' too. A column withheld
+from a reader in a table is withheld in its versions too, and the versions of a table that has
+been dropped, or of a column that has been dropped or renamed, show nothing of it to anyone but
+an operator reading platform.versions itself. The versions are append-only for ordinary roles,
+not tamper-proof against database owners, platform_core members or superusers. RLS is not a substitute for withholding table ownership.
 
 Raw SQL executes with the caller's native authority. There is no SQL sandbox or allowlist.
 Users can perform expensive queries or use any database functions they are authorized to
 call; PostgreSQL timeouts are defaults, not an unchangeable resource sandbox. Restrict native
 extension/function grants, connection limits and infrastructure resources as appropriate.
 
-Row triggers log INSERT/UPDATE/DELETE and a TRUNCATE event, not SELECT, failed attempts,
-DDL/DCL, authentication events or deleted rows' contents during TRUNCATE. The platform's
+Versions are kept for UPDATE and DELETE; an INSERT is the row's first version, stamped with
+who made it and when. TRUNCATE is refused on a table that keeps versions, because no row
+trigger would see the rows it ends. SELECT, failed attempts, DDL/DCL and authentication events
+are not versions. The platform's
 PostgreSQL image writes connections and DDL/DCL statements to the server's log
 (`log_connections`, `log_statement=ddl`); that log is the server's, and whoever administers
 the server can change what it holds. Use pgAudit and an external protected log destination
-when more of those events or tamper-resistant retention are required. Tables created manually need the audit/stamp triggers installed by
-an owner; the project does not install a superuser event trigger to intercept all DDL.
-`psql -f deploy/sql/doctor.sql` names the tables that write no revisions, because they have no audit
-trigger or it has been disabled, and the tables owned by a person rather than a group.
+when more of those events or tamper-resistant retention are required. A table made through
+the platform keeps versions from its first row; one made by hand starts when its owner runs
+`platform.keep_versions('schema.table')` (the Model page offers it), which needs a unique uuid
+`id`. The project does not install a superuser event trigger to intercept all DDL.
+`psql -f deploy/sql/doctor.sql` names the tables that keep no versions and the tables owned by
+a person rather than a group. (The deployment files were outside the 5.0.0 rebuild: the guard
+and the doctor must be taught the new trigger names, `platform_versions` and
+`platform_versions_truncate`, before they are used with it.)
 
 A table owner may, by PostgreSQL's own rules, turn a table out of row security, and
 drop, disable or rewrite the triggers that write its history. The guard
@@ -77,11 +96,11 @@ every role but a superuser and the operators (the members of `platform_core` and
 each DDL command, not the statement's text, so a comment inside the statement, dynamic SQL in
 a DO block, a renamed trigger, `DISABLE TRIGGER ALL` and `CREATE OR REPLACE TRIGGER` are all
 the same to it. It also refuses a rule on a table and a child table of one: both let
-writes pass by the history. A table dropped whole is its owner's to drop, and leaves one
-revision that says so. Everything else an owner may do — a column, a policy, a comment — is
+writes pass by the history. A table dropped whole is its owner's to drop; its versions stay,
+for an operator to read. Everything else an owner may do — a column, a policy, a comment — is
 theirs, and stays theirs. An owner can still add a BEFORE trigger that runs after the stamp
-trigger and overwrites `created_by` or `updated_by`; a revision still names the role that
-wrote it.
+trigger and overwrites `created_by` or `updated_by`; the version it ends still names, in
+`ended_by`, the role that wrote it.
 
 PostgreSQL metadata normally exposes role and policy names/expressions to connected users.
 The platform does not publish the role graph through its own functions:
@@ -89,7 +108,7 @@ The platform does not publish the role graph through its own functions:
 the caller may use, and the interface reads roles through them alone, so an ordinary session in
 the interface is never shown who belongs to which group. Where it must know whether a name in
 an ACL or a policy is still a role, it asks PostgreSQL for the role (`to_regrole`) and reads no
-catalog, and the policy on the revisions does the same, so the interface keeps working once the
+catalog, and the view of the versions does the same, so the interface keeps working once the
 catalogs are hidden. The raw catalogs are PostgreSQL's,
 and hiding them from psql is a separate, deliberate step: `deploy/sql/harden.sql`,
 run as the cluster superuser; the local stack takes it as it installs itself, and `doctor`
@@ -149,8 +168,7 @@ trust boundary:
 - An administrator that is reached from anywhere need not be reachable all the time. Locked
   (`lock`), no token logs it in, whoever issued it and wherever it comes from; it is unlocked
   from beside the server, through the socket, for as long as it is needed
-  (`bun run deploy local psql`, or psql in the server's own
-  container). A superuser's login is a superuser's to change, so nothing over the network
+  (psql in the server's own container). A superuser's login is a superuser's to change, so nothing over the network
   gives it back.
 - The one way in without a token is the server's own socket, inside its container: it makes
   the cluster, and it is what remains when Dex is unavailable. It needs a shell beside the
@@ -227,6 +245,22 @@ browser surface.
 The relay holds no database credentials and no OAuth client secret, and it does not talk to
 Dex: the page does, from the browser. The deployment CLI holds one secret, the break-glass
 administrator's password in `.env`, and gives Dex its hash alone.
+
+## The fifth rebuild
+
+5.0.0 rebuilt the interface on packages (Mantine, React JSON Schema Form, react-data-grid,
+CodeMirror, React Flow) and kept the relay whole. What changed at the boundary:
+
+- **The policy is unchanged**: `script-src 'self'` and `style-src 'self'`, no `'unsafe-inline'`.
+  The browser checks fail on any violation. The one let pass is Chrome's own editing inside
+  CodeMirror's shadow root, which the policy blocks.
+- **No code is compiled in the page**: the JSON Schema validator (`new Function`) is aliased
+  out of the bundle; forms are checked by PostgreSQL.
+- **The SQL page sends the reader's own script by the simple protocol**, so PostgreSQL splits
+  it. Every statement the platform writes itself is still one prepared statement with bound
+  values. The reader's script runs with the reader's own rights, as it always did.
+- **A link the reader may not write is locked in the form and left out of the statements**,
+  and PostgreSQL would refuse it in any case.
 
 ## The fourth remake's security pass
 

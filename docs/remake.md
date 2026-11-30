@@ -1,7 +1,100 @@
 # What the remakes replaced
 
-Platform was rebuilt on other people's packages twice: the plumbing in 2.3.0, and the
-application layer in 3.0.0. The premise did not change either time.
+Platform was rebuilt on other people's packages three times now: the plumbing in 2.3.0, the
+application layer in 3.0.0, and the interface again in 5.0.0. The premise did not change.
+
+## 5.0.0: the interface on packages, the relay kept whole
+
+The brief: as little of the platform as is reasonable is our own code, the interface is
+consistent by construction, the relay stays, and a new example is made from a Keystone
+project.
+
+### What does the work now
+
+| What the platform wrote itself (4.0.0)                         | What does it now                                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Its own kit: frame, controls, dialogs, menus, 991 lines of CSS | Mantine 9, with its notifications and Spotlight; a theme and 83 lines of CSS            |
+| A token generator and DESIGN.md's tokens                       | `theme.ts` and `theme.css`, held together by a test                                     |
+| A form for each kind, and a store of form state                | React JSON Schema Form with its Mantine theme: one form for rows and kinds              |
+| The kinds' tables                                              | mantine-datatable, through one `KindTable`                                              |
+| Range selection, TSV paste, a cell menu over react-data-grid   | react-data-grid's own copy, paste and fill handle; the range and the cell menu are gone |
+| A textarea for SQL, and a statement splitter                   | CodeMirror with PostgreSQL's dialect; PostgreSQL splits the script itself               |
+| The quoting kit                                                | Kysely's `sql` template (already a dependency), behind the same small functions         |
+| A CSV parser                                                   | Papa Parse                                                                              |
+| The address codec, the unsaved-changes guard                   | TanStack Router's validated search (valibot) and its blocker                            |
+| No diagram, no command palette                                 | React Flow with dagre; Mantine Spotlight                                                |
+| `bun run deploy` (the deployment CLI)                          | Removed: the deployment files are outside this rebuild                                  |
+| The newsroom example                                           | `examples/campaigns`, from a Keystone advertising project                               |
+| An activity log: every write as JSON, read by schema owners    | Versions of every row, held apart by PostgreSQL's temporal key (`WITHOUT OVERLAPS`)     |
+
+The relay is unchanged, file for file, with its tests.
+
+### The counts
+
+By `bun run lines`, the newline count of TypeScript, CSS and SQL, formatted by Biome at the
+project's own 100 columns.
+
+|                          | 4.0.0 (as received) |      5.0.0 |   Change |
+| ------------------------ | ------------------: | ---------: | -------: |
+| Relay                    |               1,463 |      1,463 |        — |
+| Core                     |               4,127 |      4,123 |      −0% |
+| Interface, with its CSS  |              12,750 |      6,335 |     −50% |
+| Deployment CLI           |                 693 |          0 |    −100% |
+| **Own source**           |          **19,033** | **11,921** | **−37%** |
+| Platform SQL             |                 997 |      1,049 |      +5% |
+| Tests (unit and browser) |  5,281 (no browser) |      2,389 |          |
+
+Stated plainly, **this is over the plan.** The plan said about 5,500 lines, with 7,000 as the
+ceiling, on a relay of about 200 lines. Keeping the relay whole, as asked, puts 1,263 lines
+back, so the like-for-like ceiling is about 8,300; 5.0.0 is 11,921, versions included. The miss is in two places:
+
+- **The core was kept, not rebuilt.** Its catalog questions, row queries and statements are
+  the product's own logic and no package does them; only the quoting kit, the splitter and the
+  CSV parser left it, with 148 lines of dead code. The plan had priced the core at 1,600.
+- **The interface is 6,335 against about 3,500.** The kinds (model, access, schema, database)
+  are 1,250 lines of declarations, and Biome's formatter writes them long.
+
+### What behaves differently
+
+- **The look is Mantine's**, in one theme. There is no DESIGN.md and no token census.
+- **Forms are generated** from JSON Schema, so they are alike and less bespoke.
+- **The SQL page sends a script as one query** (the simple protocol): PostgreSQL splits it and
+  runs it as one implicit transaction. The platform's own statements are still prepared.
+- **A new row is made in its form**, not as a line in the grid; the range of cells and the
+  cell's own menu are gone. Copy, paste and the fill handle are react-data-grid's.
+- **Join tables and views are kept apart in the pane**, under one heading.
+- **Column and table names are said in words** where their owner said nothing.
+- **Addresses changed**: `#/data/<schema>/<table>`, `#/schemas/<schema>/tables/<table>`.
+- **A site no longer registers column types or renderers**: `extensions` is gone from
+  `platform.json`.
+- **Every table keeps versions, not a log.** The activity log (`platform.activity`,
+  `platform.revisions`) is gone. A trigger keeps the version each UPDATE or DELETE ends in
+  `platform.versions`, keyed `(relation, id, period WITHOUT OVERLAPS)`. PostgreSQL has no
+  system time of its own (its manual says so and suggests a trigger, and 19 shipped without
+  even `FOR PORTION OF`), so the trigger is ours and the key is PostgreSQL's. A version is
+  read by whoever may read its row now, and by the table's owners; the log was read by schema
+  owners alone. Inserts are not entries any more: a row's first version is its stamp. TRUNCATE
+  is refused on a versioned table. The Activity module is now Versions, at
+  `#/versions/<schema>`, and a row's versions can be put back into its form.
+- **The example's revisions are versions.** `objective_revisions` and its lock are gone; the
+  terms are on the objective, and each change of them is a version.
+- **The version is 5.0.0**, and the migration's marker says so: install a new database. It
+  needs `btree_gist`, a contrib module PostgreSQL ships, for the temporal key.
+
+### Decisions and their evidence
+
+- **RevoGrid was the plan's grid and was dropped**: under `style-src 'self'` it writes
+  `<style>` elements and draws nothing. react-data-grid stayed.
+- **Mantine passes the policy** with its CSS variables and global classes as files, no
+  AppShell, no responsive props and no scroll lock; **CodeMirror** passes in a shadow root;
+  **React JSON Schema Form** passes once its validator, which compiles code, is aliased away.
+- **Versions are one table, not a history table per table.** A typed copy of each table would
+  have to carry the table's column grants and row policies along with every change to them,
+  which PostgreSQL can do only through superuser event triggers. One table of JSON versions,
+  read through a view that asks the live table as the reader, applies today's row security and
+  column rights with nothing kept in step. The temporal key is PostgreSQL's either way.
+- **Prisma Studio** (Apache-2.0, embeddable) was surveyed and not used: its writes use
+  RETURNING, it reads columns without regard to column privileges, and it writes `<style>`.
 
 ## The fourth remake, continued
 
