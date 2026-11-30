@@ -32,7 +32,27 @@ export interface Condition {
   op: Operator
   value: unknown
 }
-export type Filter = Record<string, Condition>
+
+/**
+ * A group of conditions: all of them are asked, or any one of them is. A group is asked
+ * with the others, and every group is asked: the rows that are read are the rows of
+ * every group. A column may carry several conditions in a group, and a group may carry
+ * one condition on a column.
+ */
+export interface FilterGroup {
+  /** Whether one of the group's conditions is enough: "any" rather than "all". */
+  any: boolean
+  /** The conditions of the group, each on a column of its own. */
+  conditions: { column: string; op: Operator; value: unknown }[]
+}
+
+/** The conditions of a filter: its groups. */
+export type Filter = { groups: FilterGroup[] }
+
+/** A filter of one group, and every condition of it asked. */
+export const allOf = (
+  ...conditions: { column: string; op: Operator; value: unknown }[]
+): Filter => ({ groups: [{ any: false, conditions }] })
 
 /**
  * How a row reaches the rows of a relation: through a column of its own, or through a

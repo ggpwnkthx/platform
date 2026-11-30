@@ -52,6 +52,17 @@ of a table rather than of a role — the role's matrix is the one built above. T
 recommendation stands: none of the rest is built without a word, and each fits the
 mechanisms this remake built.
 
+### The round after that
+
+Two of them are built now: a range of cells, chosen with the shift key and copied as TSV and
+pasted as a change that is staged; and a filter's groups, where all of a group's conditions
+are asked or any one of them is. The rest are named in the report below.
+
+A cell has a menu of its own as well: the value it holds in PostgreSQL's own words, a copy
+of it, a value set to nothing — which is not the same as an empty one — and the change
+forgotten. The menu opens with the browser's own context menu, or with the key that opens
+a menu everywhere else.
+
 ### The counts, after this round
 
 |                              |     Before |        Now |
@@ -65,6 +76,19 @@ mechanisms this remake built.
 The counts are the tree at the end of the round, by `bun run lines`: the four commits that
 closed it — the rows that point at a row, a role's matrix of privileges, the chosen rows
 changed together, and the words that follow them — are in them.
+
+### The counts, after the round that followed
+
+|                              |     Before |        Now |
+| ---------------------------- | ---------: | ---------: |
+| Interface                    |     10,483 |     11,263 |
+| Core                         |      4,071 |      4,127 |
+| CSS                          |      1,217 |      1,221 |
+| Tests                        |      6,602 |      6,791 |
+| **Own source, with its CSS** | **16,977** | **17,823** |
+
+The counts are the tree at the end of this round, by `bun run lines`: the range of cells,
+the groups of a filter, the menu of a cell, and the words that follow them are in them.
 
 ## The report of the fourth remake
 

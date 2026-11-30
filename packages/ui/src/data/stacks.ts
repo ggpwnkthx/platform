@@ -47,7 +47,7 @@ export function useStacks(query: {
             schema: query.schema,
             table: query.table,
             columns: readable(held),
-            filter: query.filter ?? {},
+            filter: query.filter ?? { groups: [] },
             search: query.search ?? '',
             reaches: reachesOf(catalog, held),
             group: { column: query.column!, key: group.key },

@@ -15,33 +15,20 @@ export function Menu(
     label: string
     /** What the button says of itself, when the words on it do not. */
     aria?: string
-    items: { said: string; onClick(): void; disabled?: boolean }[]
+    items: { said: string; onClick?(): void; disabled?: boolean }[]
     kind?: 'primary' | 'secondary' | 'ghost'
   }
 ) {
   const [open, setOpen] = useState(false)
   const { anchor, popover, openIt, closeIt } = usePopover()
-  const items = useRef<(HTMLButtonElement | null)[]>([])
-  useEffect(() => {
-    if (!open) return
-    items.current.find((one) => one && !one.disabled)?.focus()
-  }, [open])
-  const walk = (by: number) => {
-    const now = items.current.indexOf(document.activeElement as HTMLButtonElement)
-    const next = Math.max(
-      0,
-      Math.min(
-        items.current.length - 1,
-        now < 0 ? (by > 0 ? 0 : items.current.length - 1) : now + by
-      )
-    )
-    items.current[next]?.focus()
-  }
+  const { items, walk } = useWalk(open)
   return (
     <div className="kit-menu">
       <button
         type="button"
-        ref={anchor}
+        ref={(one) => {
+          anchor.current = one
+        }}
         className={`kit-button kit-button--${props.kind ?? 'ghost'}`}
         aria-label={props.aria}
         aria-haspopup="menu"
@@ -62,44 +49,93 @@ export function Menu(
         className="kit-popover"
         onToggle={(event) => setOpen(popoverState(event))}
       >
-        <ul
-          className="kit-list"
-          role="menu"
-          aria-label={props.label}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowDown') {
-              event.preventDefault()
-              walk(1)
-            }
-            if (event.key === 'ArrowUp') {
-              event.preventDefault()
-              walk(-1)
-            }
-            if (event.key === 'Home') items.current[0]?.focus()
-            if (event.key === 'End') items.current[items.current.length - 1]?.focus()
-          }}
-        >
-          {props.items.map((item, at) => (
-            <li key={item.said} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                ref={(one) => {
-                  items.current[at] = one
-                }}
-                className="kit-list__item kit-list__item--menu"
-                disabled={item.disabled}
-                onClick={() => {
-                  item.onClick()
-                  closeIt()
-                }}
-              >
-                {item.said}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <MenuList
+          label={props.label}
+          items={props.items}
+          refs={items}
+          walk={walk}
+          onClose={closeIt}
+        />
       </div>
     </div>
   )
+}
+
+/**
+ * The things a menu does: a list, walked by the arrow keys as a menu is walked
+ * everywhere else. The first thing is given the focus when the menu opens.
+ */
+export function MenuList(props: {
+  label: string
+  items: { said: string; onClick?(): void; disabled?: boolean }[]
+  /** The items of the list, so that the walk may find them. */
+  refs: React.RefObject<(HTMLButtonElement | null)[]>
+  /** The arrow keys walk the list: this walks it. */
+  walk(by: number): void
+  onClose(): void
+}) {
+  const items = props.refs
+  return (
+    <ul
+      className="kit-list"
+      role="menu"
+      aria-label={props.label}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          props.walk(1)
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          props.walk(-1)
+        }
+        if (event.key === 'Home') items.current[0]?.focus()
+        if (event.key === 'End') items.current[items.current.length - 1]?.focus()
+      }}
+    >
+      {props.items.map((item, at) => (
+        <li key={item.said} role="none">
+          <button
+            type="button"
+            role="menuitem"
+            ref={(one) => {
+              items.current[at] = one
+            }}
+            className="kit-list__item kit-list__item--menu"
+            disabled={item.disabled}
+            onClick={() => {
+              item.onClick?.()
+              props.onClose()
+            }}
+          >
+            {item.said}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * The walk of a menu's own items: the arrow keys move from the one that has the focus to
+ * the one beside it, and the first thing of the menu is given the focus when it opens.
+ */
+export function useWalk(open: boolean) {
+  const items = useRef<(HTMLButtonElement | null)[]>([])
+  useEffect(() => {
+    if (!open) return
+    items.current.find((one) => one && !one.disabled)?.focus()
+  }, [open])
+  const walk = (by: number) => {
+    const now = items.current.indexOf(document.activeElement as HTMLButtonElement)
+    const next = Math.max(
+      0,
+      Math.min(
+        items.current.length - 1,
+        now < 0 ? (by > 0 ? 0 : items.current.length - 1) : now + by
+      )
+    )
+    items.current[next]?.focus()
+  }
+  return { items, walk }
 }

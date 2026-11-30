@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { catalog, pointingRows, selectRows } from '../src/index.ts'
+import { allOf, catalog, pointingRows, selectRows } from '../src/index.ts'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -40,7 +40,7 @@ describe('the rows that point at a row', () => {
       schema: 'newsroom',
       table: 'articles',
       columns: ['id', 'title'],
-      filter: { status: { op: 'eq', value: 'published' } },
+      filter: allOf({ column: 'status', op: 'eq', value: 'published' }),
       limit: 20,
     })
     let found = 0

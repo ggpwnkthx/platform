@@ -82,6 +82,21 @@ export function stage(staged: Staged, edits: Edit[]): Staged {
 }
 
 /**
+ * The change staged for a cell is forgotten: the cell is as it was read, and the row
+ * holds no statement for it.
+ */
+export function unstage(staged: Staged, rowId: string, column: string): Staged {
+  const row = staged.get(rowId)
+  if (!row) return staged
+  const values = { ...row.values }
+  delete values[column]
+  const next = new Map(staged)
+  if (Object.keys(values).length) next.set(rowId, { ...row, values })
+  else next.delete(rowId)
+  return next
+}
+
+/**
  * The rows as read, under what is staged over them. The rows of the cells that are
  * changed carry what is staged; the links that are chosen are marked, and their names are
  * left as they are read.

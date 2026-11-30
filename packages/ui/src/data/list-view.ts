@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { heardFilter } from '@platform/core'
 import type { Column } from '../columns/types.ts'
 import { heard, initialView } from './view.ts'
 
@@ -22,7 +23,9 @@ export function useListView(search: Record<string, unknown>, columns: Column[]) 
       ),
     [search.view, columns]
   )
-  const filter = { ...view.filter, ...(search.filter as typeof view.filter) }
+  // The filter is the address's own, or the layout's: groups of conditions, each on a
+  // column of its own.
+  const filter = heardFilter(search.filter) ?? view.filter
   const asked = (search.search as string) ?? ''
   const sort = search.sort ? [String(search.sort)] : view.sort
   const page = (search.page as number) ?? 1

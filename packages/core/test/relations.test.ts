@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
+  allOf,
   catalog,
   countLinked,
   insertRowWithLinks,
@@ -52,7 +53,7 @@ describe('a join table', () => {
       schema: 'newsroom',
       table: 'articles',
       columns: ['id', 'title'],
-      filter: { tags: { op: 'has_any', value: [String(tag.id)] } },
+      filter: allOf({ column: 'tags', op: 'has_any', value: [String(tag.id)] }),
       reaches: { tags: path() },
       limit: 50,
     })
@@ -77,7 +78,7 @@ describe('a join table', () => {
         schema: 'newsroom',
         table: 'articles',
         columns: ['id'],
-        filter: { tags: { op: 'has_any', value: [String(tags.rows[0]!.id)] } },
+        filter: allOf({ column: 'tags', op: 'has_any', value: [String(tags.rows[0]!.id)] }),
         reaches: { tags: path() },
         limit: 1,
       })
@@ -128,7 +129,7 @@ describe('a join table', () => {
       schema: 'newsroom',
       table: 'articles',
       columns: ['id', 'title'],
-      filter: { title: { op: 'eq', value: 'A story with tags of its own' } },
+      filter: allOf({ column: 'title', op: 'eq', value: 'A story with tags of its own' }),
       reaches: {},
       limit: 1,
     })
@@ -177,7 +178,7 @@ describe('a condition that crosses a relation', () => {
       schema: 'newsroom',
       table: 'articles',
       columns: ['id', 'title'],
-      filter: { tags: { op, value } },
+      filter: allOf({ column: 'tags', op, value }),
       reaches: { tags: path() },
       limit: 50,
     })

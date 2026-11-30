@@ -143,6 +143,30 @@ issuer stood in for Dex published a key that did not say it signs. The key says 
 now, and the checks print the server's log, so that a refusal by the validator is readable
 where it happens.
 
+## The round after that
+
+The features the plan left are built, one round at a time. This round: a range of cells,
+chosen with the shift key and copied as TSV and pasted as a change that is staged; a
+filter's groups, where all of a group's conditions are asked or any one of them is; and a
+cell's own menu. Verified with the same tools: Bun 1.4.5, Chromium and Firefox 159,
+Playwright 1.65.1 and PGlite 0.5.17.
+
+| Check                  | Result                                                                                                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`        | Passed: the site builds, the source typechecks, lints, is formatted, every file is within 200 lines, and every area holds its ceiling                                                                             |
+| `bun test`             | 188 tests passed, 0 failed, 715 assertions, across 33 files, and one skipped: the token login against a real PostgreSQL 18, which the checks run                                                                  |
+| The groups of a filter | A group of "all" asks every condition of it; a group of "any" asks one of them; two groups are asked together. Three tests in the core, and the browser reads the rows of each                                    |
+| The range of cells     | Two cells chosen with the shift key, four with the shift key and the arrows; the range copied as TSV, one line for each row of it, and pasted into two rows as two version-guarded UPDATEs, shown before they run |
+| The menu of a cell     | The value the cell holds in PostgreSQL's own words, a value set to nothing — which is not the same as an empty one — and the change forgotten. The menu opens with the context menu of the browser                |
+| The suite as a whole   | 123 scenarios passed: 102 in Chromium against the dev mode, 6 in Chromium against the published site, 11 in Firefox against the dev mode and 6 in Firefox against the published site                              |
+
+The words were brought up to the code as well: `PRODUCT.md` still said that the published
+site is served with `'unsafe-inline'` in its styles, and that the fourth remake was
+validated in November. It is not, and the token login against a real PostgreSQL 18 is
+proved by the checks. A test now reads the documents beside the source and refuses a
+policy that is not the one the site is served with, or a library the interface does not
+use.
+
 ## The validation of 3.0.0
 
 The remake of 3.0.0 — the application layer rebuilt on react-admin, the operator's commands

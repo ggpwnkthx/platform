@@ -33,6 +33,8 @@ export function ListViews<Row>(props: {
   range?: {
     write(cells: { row: Row; column: string; text: string }[]): void
   }
+  /** A cell's own menu: what may be done to the value it holds. */
+  menu?(row: Row, column: string): { said: string; onClick?(): void; disabled?: boolean }[]
   widths?: ColumnWidths
   onWidths?(widths: ColumnWidths): void
   onReorder?(source: string, target: string): void
@@ -77,6 +79,7 @@ export function ListViews<Row>(props: {
         onWidths={props.onWidths}
         onReorder={props.onReorder}
         range={props.range}
+        menu={props.menu}
         at={props.at}
         onStep={props.onStep}
         onMove={props.onMove}

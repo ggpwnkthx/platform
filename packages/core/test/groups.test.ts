@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { readGroups, selectRows } from '../src/index.ts'
+import { allOf, readGroups, selectRows } from '../src/index.ts'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -38,7 +38,7 @@ describe('the groups of a table', () => {
       schema: 'newsroom',
       table: 'articles',
       column: 'status',
-      filter: { status: { op: 'eq', value: 'published' } },
+      filter: allOf({ column: 'status', op: 'eq', value: 'published' }),
     })
     expect(groups).toEqual([{ key: 'published', count: 36 }])
   })

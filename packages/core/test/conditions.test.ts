@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { selectRows, type RelationPath } from '../src/index.ts'
+import { allOf, selectRows, type Filter, type RelationPath } from '../src/index.ts'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -91,5 +91,60 @@ describe('the names on the other side', () => {
       limit: 50,
     })
     expect(found.total).toBeGreaterThan(0)
+  })
+})
+
+describe('the groups of a filter', () => {
+  const rowsOf = async (filter: Filter) => {
+    const db = await w.as('alice@example.com')
+    const found = await selectRows(db, {
+      schema: 'newsroom',
+      table: 'articles',
+      columns: ['id', 'status', 'word_count'],
+      filter,
+      limit: 100,
+    })
+    return found.rows
+  }
+
+  test('a group of "all" asks every condition of it', async () => {
+    // Two conditions on one column that cannot both be true: no row is of them.
+    const rows = await rowsOf(
+      allOf(
+        { column: 'status', op: 'eq', value: 'published' },
+        { column: 'status', op: 'neq', value: 'published' }
+      )
+    )
+    expect(rows).toHaveLength(0)
+  })
+
+  test('a group of "any" asks one condition of it', async () => {
+    const published = await rowsOf(allOf({ column: 'status', op: 'eq', value: 'published' }))
+    const draft = await rowsOf(allOf({ column: 'status', op: 'eq', value: 'draft' }))
+    const either = await rowsOf({
+      groups: [
+        {
+          any: true,
+          conditions: [
+            { column: 'status', op: 'eq', value: 'published' },
+            { column: 'status', op: 'eq', value: 'draft' },
+          ],
+        },
+      ],
+    })
+    expect(either).toHaveLength(published.length + draft.length)
+    expect(either.every((one) => ['published', 'draft'].includes(String(one.status)))).toBe(true)
+  })
+
+  test('two groups are asked together: every group of them', async () => {
+    const published = await rowsOf(allOf({ column: 'status', op: 'eq', value: 'published' }))
+    const both = await rowsOf({
+      groups: [
+        { any: false, conditions: [{ column: 'status', op: 'eq', value: 'published' }] },
+        { any: false, conditions: [{ column: 'word_count', op: 'gte', value: 2000 }] },
+      ],
+    })
+    expect(both.length).toBeLessThan(published.length)
+    expect(both.every((one) => Number(one.word_count) >= 2000)).toBe(true)
   })
 })

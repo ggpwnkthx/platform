@@ -1,6 +1,7 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import type { ColumnWidths } from 'react-data-grid'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { Filter } from '@platform/core'
 import { placeOf } from '../columns/resolve.ts'
 import { useColumnActions } from './column-actions.ts'
 import { useGuard } from './guard.ts'
@@ -9,6 +10,7 @@ import { useListReads } from './list-reads.ts'
 import { useListView } from './list-view.ts'
 import { useLinkedRows } from './links.ts'
 import { useColumns, readable } from './rows.ts'
+import { cellMenu } from './cell-menu.ts'
 import { linkChanges, useStaged } from './staged.ts'
 import { overlay } from './staging.ts'
 import { moved, resized, toWidths } from './view.ts'
@@ -52,6 +54,13 @@ export function useListPage() {
   // The column the reader asks to filter by, and the column they ask to take away.
   const [filterBy, setFilterBy] = useState<string | null>(null)
   const [dropping, setDropping] = useState<string | null>(null)
+  // The filter of the rows: the conditions they are read by, in the groups of them.
+  const [filtering, setFiltering] = useState(false)
+  // The reader asks to filter by a column from its own menu: the filter opens on it.
+  useEffect(() => {
+    if (!filterBy) return
+    setFiltering(true)
+  }, [filterBy])
 
   // The rows of the page, or the cards of the stacks, as the view asks for them.
   const read = kind === 'kanban' ? Object.values(stacks.data ?? {}).flat() : (rows.data?.rows ?? [])
@@ -93,6 +102,28 @@ export function useListPage() {
   /** A range of cells is pasted: each is a change, staged as any other edit. */
   const paste = (cells: { row: Record<string, unknown>; column: string; text: string }[]) =>
     staged.paste(known, cells)
+  /** A cell's own menu: what may be done to the value it holds. */
+  const menu = (row: Record<string, unknown>, column: string) =>
+    cellMenu({
+      row,
+      column,
+      columns: known,
+      staged: staged.staged.get(String(row.id ?? ''))?.values,
+      clear: () => change(row, column, null),
+      undo: () => staged.undo(String(row.id ?? ''), column),
+    })
+  /** The conditions of the rows are changed: the address says them, and the rows are read again. */
+  const sayFilter = (filter: Filter) =>
+    void navigate({
+      to: '/$resource',
+      params: { resource },
+      search: (old: Record<string, unknown>) => ({
+        ...old,
+        // A filter of no condition is no filter: it leaves the address.
+        filter: filter.groups.some((group) => group.conditions.length) ? filter : undefined,
+      }),
+      replace: true,
+    })
   // The row opened in place: it is one of the rows the page holds.
   const expandedAt = held.findIndex(
     (row) => String((row as Record<string, unknown>).id ?? '') === (search.expanded ?? '')
@@ -142,10 +173,14 @@ export function useListPage() {
     dialog,
     setDialog,
     filterBy,
+    filtering,
+    setFiltering,
+    sayFilter,
     dropping,
     setDropping,
     change,
     paste,
+    menu,
     take: staged.take,
     editTogether: staged.editTogether,
     clear: staged.clear,

@@ -37,6 +37,8 @@ export {
   valueless,
   type Condition,
   type Filter,
+  type FilterGroup,
+  allOf,
   type RelationPath,
   type RelationReach,
   run,
@@ -46,6 +48,7 @@ export { commentOn, dropOf, kindName, ownerOf, renameOf, type Ref } from './sql/
 export * from './sql/layouts.ts'
 export * from './sql/changes.ts'
 export { k } from './rows/k.ts'
+export { heardFilter } from './rows/filter.ts'
 export * from './sql/constraints.ts'
 export * from './sql/privileges.ts'
 export * from './sql/policies.ts'

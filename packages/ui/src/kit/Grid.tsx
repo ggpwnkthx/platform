@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import {
   type CalculatedColumn,
+  type CellKeyboardEvent,
   type CellMouseArgs,
   type ColumnWidths,
   DataGrid,
@@ -9,8 +10,9 @@ import {
 } from 'react-data-grid'
 import { useRef } from 'react'
 import 'react-data-grid/lib/styles.css'
+import { CellMenu, useCellMenu } from './CellMenu.tsx'
 import { gridColumns } from './GridColumns.tsx'
-import { useRange } from './Range.tsx'
+import { useGridRange } from './GridRange.ts'
 import type { Group, Slot } from './slot.ts'
 
 export type { Column } from './column.ts'
@@ -54,6 +56,11 @@ export function Grid<Row>(props: {
     /** The pasted values: a change to a cell, staged as any other edit. */
     write(cells: { row: Row; column: string; text: string }[]): void
   }
+  /**
+   * A cell's own menu: what may be done to the value it holds. The cell opens it, with
+   * the browser's own context menu or with the key that opens a menu everywhere else.
+   */
+  menu?(row: Row, column: string): { said: string; onClick?(): void; disabled?: boolean }[]
 }) {
   const groups = props.groups ?? []
   // The rows as they are shown: a head for each group, and the open group's own rows
@@ -96,29 +103,31 @@ export function Grid<Row>(props: {
   // The range: a rectangle of cells, copied and pasted. The grid holds none of it, and
   // the kit draws it.
   const grid = useRef<DataGridHandle | null>(null)
-  const range = useRange<Slot<Row>>({
+  const wrap = useRef<HTMLDivElement>(null)
+  /** The cell of the grid, as the element it is: the menu stands under it. */
+  const cellAt = (rowIdx: number, idx: number) =>
+    wrap.current?.querySelector<HTMLElement>(`[data-at="${rowIdx}:${idx}"]`) ?? null
+  // The menu of a cell: which cell holds it open.
+  const cell = useCellMenu<Row>({
+    of: (rowIdx, idx) => {
+      const slot = slots[rowIdx]
+      if (!slot || 'group' in slot) return null
+      const column = props.columns[idx - first]
+      if (!column || !props.menu) return null
+      return { row: slot.row, column: column.key }
+    },
+    at: cellAt,
+    items: (row, column) => props.menu?.(row, column) ?? [],
+  })
+  const range = useGridRange<Row, Slot<Row>>({
     grid,
     enabled: !!props.range,
-    rowCount: slots.length,
+    rows: props.rows,
+    held,
+    columns: props.columns,
     first,
-    last: first + props.columns.length - 1,
-    read: (rowIdx, idx) => {
-      const row = props.rows[held[rowIdx] ?? -1]
-      const column = props.columns[idx - first]
-      if (!row || !column) return ''
-      return column.text?.(row) ?? ''
-    },
-    write: (cells) =>
-      props.range?.write(
-        cells.flatMap((cell) => {
-          const row = props.rows[held[cell.rowIdx] ?? -1]
-          const column = props.columns[cell.idx - first]
-          // A column the reader may not write is not written: the paste does not reach
-          // past what PostgreSQL lets this person do.
-          if (!row || !column?.editable) return []
-          return [{ row, column: column.key, text: cell.text }]
-        })
-      ),
+    count: slots.length,
+    write: (cells) => props.range?.write(cells),
   })
   const shared = {
     columns,
@@ -153,16 +162,32 @@ export function Grid<Row>(props: {
       }
     },
     // The range: the keys that extend it, the mouse that chooses it, and the cell that
-    // draws it.
-    onCellKeyDown: range.grid.onCellKeyDown,
+    // draws it. The cell's own menu opens with the key that opens a menu everywhere else.
+    onCellKeyDown: (
+      args: { mode: 'ACTIVE' | 'EDIT'; rowIdx: number; column?: { idx: number } },
+      event: CellKeyboardEvent
+    ) => {
+      range.grid.onCellKeyDown(args, event)
+      cell.onKeyDown(args, event)
+    },
     onCellMouseDown: range.grid.onCellMouseDown,
     onActivePositionChange: range.grid.onActivePositionChange,
-    renderers: props.range ? range.grid.renderers : undefined,
+    // The cell's own menu: the browser's own context menu, or the key that opens a menu
+    // everywhere else.
+    onCellContextMenu: cell.onContextMenu,
+    renderers: range.grid.renderers,
     className: 'rdg',
   }
   return (
-    <div className="kit-grid" {...range.wrapper}>
+    <div className="kit-grid" ref={wrap} {...range.wrapper}>
       <DataGrid ref={grid} {...shared} />
+      {cell.menu ? (
+        <CellMenu
+          at={cell.menu.at}
+          items={props.menu?.(cell.menu.row, cell.menu.column) ?? []}
+          onClose={cell.close}
+        />
+      ) : null}
     </div>
   )
 }

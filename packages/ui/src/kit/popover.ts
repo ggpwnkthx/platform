@@ -9,8 +9,8 @@ import { useRef, useState } from 'react'
  * and the popover is left open.
  */
 export interface Popover {
-  /** The button that opens it. */
-  anchor: React.RefObject<HTMLButtonElement | null>
+  /** The button that opens it, or the thing the popover stands under. */
+  anchor: React.RefObject<HTMLElement | null>
   /** The popover itself. */
   popover: React.RefObject<HTMLDivElement | null>
   /** Whether it is open now, as the browser says. */
@@ -24,7 +24,7 @@ export interface Popover {
 }
 
 export function usePopover(): Popover {
-  const anchor = useRef<HTMLButtonElement>(null)
+  const anchor = useRef<HTMLElement>(null)
   const popover = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   /**

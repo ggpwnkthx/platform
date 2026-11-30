@@ -2,6 +2,7 @@ import { Page } from '../kit/Page.tsx'
 import { ListActions } from './ListActions.tsx'
 import { ListChange } from './ListChange.tsx'
 import { ListDialogs } from './ListDialogs.tsx'
+import { ListFilters } from './ListFilters.tsx'
 import { ListTools } from './ListTools.tsx'
 import { ListViews } from './ListViews.tsx'
 import { DropColumn } from './DropColumn.tsx'
@@ -43,7 +44,8 @@ export function Rows() {
             columns={list.columns}
             filter={list.filter}
             search={list.asked}
-            filterBy={list.filterBy}
+            onFilter={() => list.setFiltering(true)}
+            onChangeFilter={list.sayFilter}
             onChange={list.say}
           />
         }
@@ -75,6 +77,7 @@ export function Rows() {
           selected={list.chosen}
           onSelect={list.setChosen}
           range={{ write: list.paste }}
+          menu={list.menu}
           widths={list.widths}
           onWidths={(widths) => list.say({ columns: list.resized(widths) })}
           onReorder={(source, target) => list.say({ columns: list.moved(source, target) })}
@@ -113,6 +116,14 @@ export function Rows() {
             onClose={() => list.setDropping(null)}
           />
         ) : null}
+        <ListFilters
+          columns={list.columns}
+          filter={list.filter}
+          start={list.filterBy ?? undefined}
+          open={list.filtering}
+          onChange={list.sayFilter}
+          onClose={() => list.setFiltering(false)}
+        />
         <ListChange
           changes={list.changes}
           onDiscard={list.clear}

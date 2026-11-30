@@ -134,13 +134,19 @@ export const predicate =
       ...(options.group
         ? [sql<SqlBool>`${groupText(options.group.column)} = ${options.group.key}`]
         : []),
-      ...Object.entries(filter).map(([column, one]) => {
-        const reach = paths[column]
-        if (isRelationOperator(one.op)) {
-          if (!reach || !base) return eb.lit(false)
-          return relationCondition(eb, base, reach, one.op, [one.value].flat().map(String))
-        }
-        return condition(eb, column, one)
+      ...filter.groups.flatMap((group) => {
+        // A group is asked with the others, and every group is asked. A group of one
+        // condition is that condition; a group that is empty asks nothing.
+        const conditions = group.conditions.map((one) => {
+          const reach = paths[one.column]
+          if (isRelationOperator(one.op)) {
+            if (!reach || !base) return eb.lit(false)
+            return relationCondition(eb, base, reach, one.op, [one.value].flat().map(String))
+          }
+          return condition(eb, one.column, one)
+        })
+        if (!conditions.length) return []
+        return [group.any ? eb.or(conditions) : eb.and(conditions)]
       }),
       ...(term && searchable.length
         ? [

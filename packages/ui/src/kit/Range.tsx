@@ -15,6 +15,7 @@ import {
   type DataGridHandle,
   type RenderCellProps,
 } from 'react-data-grid'
+import { type Box, after, asTsv, fromTsv } from './clipboard.ts'
 
 /**
  * A range of cells: a rectangle from the grid's own active cell to a head moved by the
@@ -22,12 +23,6 @@ import {
  * staged. The grid has none of it: the library gives the active cell, its key and mouse
  * hooks, and the renderer the rectangle is drawn through.
  */
-export interface Box {
-  top: number
-  bottom: number
-  left: number
-  right: number
-}
 interface At {
   rowIdx: number
   idx: number
@@ -41,7 +36,7 @@ const steps: Record<string, [number, number]> = {
 const within = (n: number, low: number, high: number) => Math.min(Math.max(n, low), high)
 const typing = (target: EventTarget) => (target as Element).matches('input, textarea, select')
 
-export function useRange<Row>(props: {
+export function useRange<Grid>(props: {
   /** The grid, so that a head moved by the keys may be scrolled to. */
   grid: RefObject<DataGridHandle | null>
   /** Whether a range may be chosen at all. */
@@ -121,48 +116,20 @@ export function useRange<Row>(props: {
   }
   const onCopy = (event: ClipboardEvent) => {
     if (!box || typing(event.target)) return
-    const lines: string[] = []
-    for (let r = box.top; r <= box.bottom; r++) {
-      const line: string[] = []
-      for (let c = box.left; c <= box.right; c++)
-        line.push(props.read(r, c).replace(/[\t\r\n]+/g, ' '))
-      lines.push(line.join('\t'))
-    }
-    event.clipboardData.setData('text/plain', lines.join('\n'))
+    event.clipboardData.setData('text/plain', asTsv(box, props.read))
     event.preventDefault()
   }
   const onPaste = (event: ClipboardEvent) => {
     if (!box || typing(event.target)) return
     event.preventDefault()
-    const lines = event.clipboardData
-      .getData('text/plain')
-      .replace(/\r?\n$/, '')
-      .split(/\r?\n/)
-      .map((line) => line.split('\t'))
-    // One value fills the range; a block is laid from the range's top-left corner.
-    const one = lines.length === 1 && lines[0]!.length === 1
-    const height = one ? box.bottom - box.top + 1 : lines.length
-    const width = one ? box.right - box.left + 1 : Math.max(...lines.map((l) => l.length))
-    const cells: { rowIdx: number; idx: number; text: string }[] = []
-    for (let r = 0; r < height && box.top + r < props.rowCount; r++)
-      for (let c = 0; c < width && box.left + c <= props.last; c++)
-        cells.push({
-          rowIdx: box.top + r,
-          idx: box.left + c,
-          text: one ? lines[0]![0]! : (lines[r]![c] ?? ''),
-        })
+    const cells = fromTsv(box, event.clipboardData.getData('text/plain'), props.last)
     props.write(cells)
-    if (!one)
-      setRange({
-        anchor: { rowIdx: box.top, idx: box.left },
-        head: {
-          rowIdx: within(box.top + height - 1, 0, props.rowCount - 1),
-          idx: within(box.left + width - 1, props.first, props.last),
-        },
-      })
+    // A block that was pasted is the range the reader chose next.
+    if (cells.length > 1)
+      setRange(after(box, cells.length, cells[0]!.idx - box.left + 1, props.first, props.last))
   }
   const renderCell = useCallback(
-    (key: Key, cell: RenderCellProps<Row, unknown>) => {
+    (key: Key, cell: RenderCellProps<Grid, unknown>) => {
       const { rowIdx } = cell
       const { idx } = cell.column
       const lit =

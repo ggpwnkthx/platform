@@ -44,6 +44,8 @@ export function Views<Row>(props: {
   range?: {
     write(cells: { row: Row; column: string; text: string }[]): void
   }
+  /** A cell's own menu: what may be done to the value it holds. */
+  menu?(row: Row, column: string): { said: string; onClick?(): void; disabled?: boolean }[]
 }) {
   const { kind, rows } = props
   if (kind === 'gallery') {
@@ -84,6 +86,7 @@ export function Views<Row>(props: {
       onWidths={props.onWidths}
       onReorder={props.onReorder}
       range={props.range}
+      menu={props.menu}
     />
   )
 }

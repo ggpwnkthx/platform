@@ -36,7 +36,7 @@ export interface GroupRead {
  */
 export async function readGroups(db: Db, q: GroupRead): Promise<Group[]> {
   const where = predicate({
-    filter: q.filter ?? {},
+    filter: q.filter ?? { groups: [] },
     search: q.search ?? '',
     searchable: q.searchable ?? [],
     base: { schema: q.schema, table: q.table },

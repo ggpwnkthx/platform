@@ -37,16 +37,21 @@ Object grants and Metadata. An input's name stands above it, always.
 
 The working state of a list is said in the address, and is never saved by itself.
 
-| What                          | In the address                                                    |
-| ----------------------------- | ----------------------------------------------------------------- |
-| What the rows are filtered by | `filter={"status":{"op":"eq","value":"published"}}`               |
-| How they are sorted           | the arrangement's own `sort`, or `sort=-created_at` beside it     |
-| Which page of them is shown   | `page=2`                                                          |
-| Which view they are shown in  | `kind=grid`, `gallery`, `kanban` or `form`                        |
-| What the reader arranged      | `view={"columns":[…],"sort":[…],"filter":{…],"groupBy":"status"}` |
-| What the reader looks for     | `search=budget`                                                   |
-| The group that is open        | `group={"key":"published","page":1}`                              |
-| The row opened in place       | `expanded=<id>`                                                   |
+| What                          | In the address                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| What the rows are filtered by | `filter={"groups":[{"any":false,"conditions":[{"column":"status","op":"eq","value":"published"}]}]}` |
+| How they are sorted           | the arrangement's own `sort`, or `sort=-created_at` beside it                                        |
+| Which page of them is shown   | `page=2`                                                                                             |
+| Which view they are shown in  | `kind=grid`, `gallery`, `kanban` or `form`                                                           |
+| What the reader arranged      | `view={"columns":[…],"sort":[…],"filter":{…],"groupBy":"status"}`                                    |
+| What the reader looks for     | `search=budget`                                                                                      |
+| The group that is open        | `group={"key":"published","page":1}`                                                                 |
+| The row opened in place       | `expanded=<id>`                                                                                      |
+
+The conditions of a filter are in groups: every group is asked, and within a group all of
+its conditions are asked, or any one of them is (`"any":true`). A column may carry several
+conditions in a group, and a group may carry one condition on a column. A condition is said
+once in a filter: one that is already there is not said twice.
 
 A column of the arrangement carries its width, whether it is hidden, and whether it is
 pinned: a pinned column stays at the left of the grid, whatever is scrolled.
@@ -66,7 +71,10 @@ rules refuse an element drawn anywhere else, and a test refuses the rule being s
 - **Grid** — the one grid: `react-data-grid` with our own columns. A cell is drawn by the
   column's own type; the gutter at the left is the row's number and its handle, and the
   button in it opens the row. A group of rows is a head in the grid, with the name of the
-  group and the count PostgreSQL counted in it.
+  group and the count PostgreSQL counted in it. A range of cells may be chosen with the
+  shift key, copied as TSV, and pasted as a change that is staged; and a cell has a menu
+  of its own, opened with the context menu of the browser or with the key that opens a
+  menu everywhere else.
 - **Gallery**, **Kanban**, **FormView** — the other three ways of seeing rows: cards of
   text, columns of stacks, and one row at a time. A stack of the kanban reads its own page
   of its own group, so the cards of a stack are the rows of that group.
@@ -99,7 +107,9 @@ of the arrangement.
   rows a relation reaches. It is said in the address, but not on every keystroke: the rows
   are read again when the reader stops.
 - **The filter** is a condition of a column, an operator and a value. A condition is a
-  pill of its own, and may be taken away. The operators are the column's own.
+  pill of its own, and may be taken away. The operators are the column's own. The
+  conditions are in groups: every group is asked, and within a group all of its
+  conditions are asked, or any one of them is.
 - **The sort** is a column and a direction; the count of it is said beside the menu.
 - **The group** is a column, and the groups of it are counted by PostgreSQL under the
   reader's own rights and the reader's own filter. A group that is open reads its own

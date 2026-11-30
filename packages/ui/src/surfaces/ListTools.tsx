@@ -4,11 +4,10 @@ import type { Filter } from '@platform/core'
 import type { Column } from '../columns/types.ts'
 import type { View } from '../data/view.ts'
 import { Button } from '../kit/controls.tsx'
-import { Dialog } from '../kit/dialog.tsx'
 import { Menu } from '../kit/menu.tsx'
 import { Pill } from '../kit/marks.tsx'
 import { Search } from '../kit/Search.tsx'
-import { Filters, words } from './Filters.tsx'
+import { keyOf, words } from './Filters.tsx'
 
 /**
  * The list's own controls, under the header of the page: what the reader is looking for,
@@ -25,6 +24,10 @@ export function ListTools(props: {
   search: string
   /** The column the reader asks to filter by: the filter opens on it. */
   filterBy?: string | null
+  /** The filter is opened: the conditions of the rows are said. */
+  onFilter(): void
+  /** The conditions of the rows are changed: the address says them. */
+  onChangeFilter(filter: Filter): void
   onChange(change: Partial<View>): void
 }) {
   const { view } = props
@@ -44,14 +47,8 @@ export function ListTools(props: {
   // The search is said in the address, but not on every keystroke: the rows are read again
   // when the reader stops.
   const [asked, setAsked] = useState(props.search)
-  const [filtering, setFiltering] = useState(false)
-  const [filterColumn, setFilterColumn] = useState<string | null>(null)
-  // The reader asks to filter by a column from its own menu: the filter opens on it.
-  useEffect(() => {
-    if (!props.filterBy) return
-    setFilterColumn(props.filterBy)
-    setFiltering(true)
-  }, [props.filterBy])
+  // The search is said in the address, but not on every keystroke: the rows are read again
+  // when the reader stops.
   useEffect(() => {
     if (asked === props.search) return
     const wait = setTimeout(() => say({ search: asked || undefined }), 300)
@@ -86,21 +83,25 @@ export function ListTools(props: {
           },
         ])}
       />
-      {Object.entries(props.filter).map(([name, one]) => (
-        <Pill
-          key={name}
-          title={`${name} ${words[one.op] ?? one.op} ${String(one.value ?? '')}`}
-          onRemove={() => {
-            const next = { ...props.filter }
-            delete next[name]
-            say({ filter: Object.keys(next).length ? next : undefined })
-          }}
-        >
-          {name} {words[one.op] ?? one.op} {String(one.value ?? '')}
-        </Pill>
-      ))}
-      <Button kind="ghost" onClick={() => setFiltering(true)}>
-        Filter {Object.keys(props.filter).length}
+      {props.filter.groups.flatMap((group) =>
+        group.conditions.map((condition) => (
+          <Pill
+            key={keyOf(condition)}
+            title={`${condition.column} ${words[condition.op] ?? condition.op} ${String(condition.value ?? '')}`}
+            onRemove={() => {
+              const next = props.filter.groups.map((one) => ({
+                ...one,
+                conditions: one.conditions.filter((held) => keyOf(held) !== keyOf(condition)),
+              }))
+              props.onChangeFilter({ groups: next })
+            }}
+          >
+            {condition.column} {words[condition.op] ?? condition.op} {String(condition.value ?? '')}
+          </Pill>
+        ))
+      )}
+      <Button kind="ghost" onClick={props.onFilter}>
+        Filter {props.filter.groups.reduce((sum, group) => sum + group.conditions.length, 0)}
       </Button>
       <Menu
         label={`Sort ${view.sort.length}`}
@@ -133,15 +134,6 @@ export function ListTools(props: {
             onClick: () => props.onChange({ groupBy: view.groupBy === one.name ? null : one.name }),
           }))}
       />
-      <Dialog title="The rows are filtered by" open={filtering} onClose={() => setFiltering(false)}>
-        <Filters
-          columns={props.columns.filter((one) => one.column && !one.relation)}
-          filter={props.filter}
-          start={filterColumn ?? undefined}
-          onChange={(next) => say({ filter: next })}
-          onClose={() => setFiltering(false)}
-        />
-      </Dialog>
     </>
   )
 }

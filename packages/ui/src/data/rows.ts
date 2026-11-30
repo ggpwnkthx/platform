@@ -77,7 +77,7 @@ export function useRows(query: RowsQuery) {
         table: query.table,
         columns: readable(held),
         searchable: readable(held),
-        filter: query.filter ?? {},
+        filter: query.filter ?? { groups: [] },
         search: query.search ?? '',
         reaches: reachesOf(catalog, held),
         group: query.group,

@@ -30,7 +30,7 @@ export const initialView = (columns: { name: string; type: string }[], rowHeight
     .toSorted((a, b) => own(a) - own(b))
     .map((column) => ({ name: column.name, width: widthOf(column), hidden: false, pinned: false })),
   sort: [],
-  filter: {},
+  filter: { groups: [] },
   groupBy: null,
   rowHeight,
 })

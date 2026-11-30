@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { catalog, linkedRows, selectRows } from '../src/index.ts'
+import { allOf, catalog, linkedRows, selectRows } from '../src/index.ts'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -70,7 +70,7 @@ describe('a key that points at a column of its own', () => {
       schema: 'newsroom',
       table: 'articles',
       columns: ['id', 'title'],
-      filter: { section_code: { op: 'has_any', value: ['politics'] } },
+      filter: allOf({ column: 'section_code', op: 'has_any', value: ['politics'] }),
       reaches: {
         section_code: {
           kind: 'column',
@@ -91,7 +91,7 @@ describe('a key that points at a column of its own', () => {
       schema: 'newsroom',
       table: 'articles',
       columns: ['id', 'section_code'],
-      filter: { section_code: { op: 'has_any', value: ['politics'] } },
+      filter: allOf({ column: 'section_code', op: 'has_any', value: ['politics'] }),
       reaches: {
         section_code: {
           kind: 'column',

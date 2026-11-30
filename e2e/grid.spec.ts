@@ -160,3 +160,28 @@ test('a range of cells is chosen, copied, and pasted as a change that is staged'
   await expect.poll(() => statement(app)).toContain('UPDATE')
   await expect.poll(() => values(app)).toContain(copied.split('\n')[0]!.split('\t')[0]!)
 })
+
+test('a cell has a menu of its own, and what it does is staged', async ({ app }) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'admin@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  const first = await cell(app, 0, 'Headline')
+  // Any change staged before this one is forgotten: this is about this cell.
+  const discard = app.getByRole('button', { name: 'Discard' })
+  if (await discard.count()) await discard.click()
+  // The menu of a cell: the browser's own context menu, or the key that opens a menu
+  // everywhere else.
+  await first.click({ button: 'right' })
+  const menu = app.getByRole('menu')
+  await expect(menu).toBeVisible({ timeout: 10_000 })
+  // It says the value the cell holds, in PostgreSQL's own words.
+  await expect(menu).toContainText('The raw value:')
+  // The value is set to nothing, and the change is staged: the statement says so.
+  await menu.getByRole('menuitem', { name: 'Set to null' }).click()
+  await expect.poll(() => statement(app)).toContain('UPDATE')
+  await expect.poll(() => values(app)).toContain('null')
+  // And the change is forgotten: the cell is as it was read.
+  await first.click({ button: 'right' })
+  await menu.getByRole('menuitem', { name: 'Undo the change' }).click()
+  await expect.poll(() => statement(app)).not.toContain('UPDATE')
+})

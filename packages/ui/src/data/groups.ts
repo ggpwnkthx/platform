@@ -37,7 +37,7 @@ export function useGroups(query: {
         schema: query.schema,
         table: query.table,
         column: query.column!,
-        filter: query.filter ?? {},
+        filter: query.filter ?? { groups: [] },
         search: query.search ?? '',
         searchable: readable(held),
         reaches: reachesOf(catalog, held),

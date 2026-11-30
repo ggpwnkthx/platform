@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { type Db, parseCsv, selectRows, splitStatements, toCsv } from '../src/index.ts'
+import { allOf, type Db, parseCsv, selectRows, splitStatements, toCsv } from '../src/index.ts'
 import { admin, world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -47,7 +47,7 @@ describe('scripts, files and searches', () => {
           schema: 'newsroom',
           table: 'articles',
           columns: ['title'],
-          filter: { title: { op: 'matches', value } },
+          filter: allOf({ column: 'title', op: 'matches', value }),
           limit: 100,
         })
       ).rows.length

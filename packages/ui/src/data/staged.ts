@@ -13,6 +13,7 @@ import {
   removals,
   stage,
   statements,
+  unstage,
 } from './staging.ts'
 
 /**
@@ -141,6 +142,8 @@ export function useStaged(schema: string, table: string) {
     }
     setStaged(next)
   }
+  /** The change staged for a cell is forgotten: the cell is as it was read. */
+  const undo = (rowId: string, column: string) => setStaged(unstage(staged, rowId, column))
   /** The links of a row are chosen: the rows it is linked to, and the ones it is not. */
   const link = (rowId: string, column: string, ids: string[]) => {
     const next = new Map(linked)
@@ -173,6 +176,7 @@ export function useStaged(schema: string, table: string) {
     runIt,
     edit,
     paste,
+    undo,
     editTogether,
     link,
     take,

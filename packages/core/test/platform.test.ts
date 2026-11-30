@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
   activity,
+  allOf,
   catalog,
   choicesOf,
   columnsOf,
@@ -93,10 +94,10 @@ describe('rows', () => {
       columns: ['id', 'title', 'status', 'section'],
       searchable: ['title'],
       search: 'the',
-      filter: {
-        status: { op: 'in', value: ['published', 'draft'] },
-        word_count: { op: 'gte', value: 0 },
-      },
+      filter: allOf(
+        { column: 'status', op: 'in', value: ['published', 'draft'] },
+        { column: 'word_count', op: 'gte', value: 0 }
+      ),
       sort: ['-title'],
       limit: 5,
     })
@@ -119,7 +120,7 @@ describe('rows', () => {
     const found = await selectRows(db, {
       ...articles,
       columns: ['id', 'version', 'created_by'],
-      filter: { title: { op: 'eq', value: 'A test of the remake' } },
+      filter: allOf({ column: 'title', op: 'eq', value: 'A test of the remake' }),
       limit: 1,
     })
     const row = found.rows[0] as { id: string; version: number; created_by: string }

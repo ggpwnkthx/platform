@@ -70,7 +70,9 @@ export function Chooser(
       )}
       <button
         type="button"
-        ref={anchor}
+        ref={(one) => {
+          anchor.current = one
+        }}
         className="kit-input kit-chooser"
         aria-haspopup="listbox"
         aria-expanded={open}

@@ -34,7 +34,7 @@ export interface RowQuery {
 /** A page of rows and the count of rows the same predicate allows under row security. */
 export async function selectRows(db: Db, q: RowQuery) {
   const where = predicate({
-    filter: q.filter ?? {},
+    filter: q.filter ?? { groups: [] },
     search: q.search ?? '',
     searchable: q.searchable ?? [],
     base: { schema: q.schema, table: q.table },

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { selectRows } from '../src/index.ts'
+import { allOf, selectRows } from '../src/index.ts'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -26,7 +26,7 @@ describe('a condition on a column relation', () => {
       schema: 'newsroom',
       table: 'articles',
       columns: ['id'],
-      filter: { section: { op, value } },
+      filter: allOf({ column: 'section', op, value }),
       reaches: { section: reach },
       limit: 100,
     })
