@@ -9,7 +9,8 @@ const vite = 'bun --bun run --cwd examples/newsroom vite'
 const published = {
   PLATFORM_DIST: '.dist-published',
   PLATFORM_ISSUER: 'http://localhost:5560',
-  PLATFORM_RELAY_URL: 'ws://localhost:5181',
+  // The relay holds TLS for the browser, and answers on one path.
+  PLATFORM_RELAY_URL: 'wss://localhost:5181/pg',
   PLATFORM_DATABASE_NAME: 'postgres',
 }
 export default defineConfig({
@@ -36,7 +37,8 @@ export default defineConfig({
     {
       name: 'published',
       testMatch: 'published.spec.ts',
-      use: { baseURL: 'http://localhost:5180' },
+      // The relay's certificate is the suite's own: the browser is told to trust it.
+      use: { baseURL: 'http://localhost:5180', ignoreHTTPSErrors: true },
     },
     {
       // The surfaces are read in Firefox as well: the kit is the browser's own elements, and
@@ -68,6 +70,8 @@ export default defineConfig({
         baseURL: 'http://localhost:5180',
         browserName: 'firefox',
         channel: undefined,
+        // The relay's certificate is the suite's own: the browser is told to trust it.
+        ignoreHTTPSErrors: true,
         launchOptions: {
           env: { MOZ_DISABLE_CONTENT_SANDBOX: '1' },
           firefoxUserPrefs: {

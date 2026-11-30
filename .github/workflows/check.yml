@@ -25,17 +25,38 @@ jobs:
       # packages/ui/test/login.ci.test.ts runs in process. It has no password: the installer
       # signs in with a token, like everyone else. Host networking lets the server reach that
       # issuer on the runner's loopback.
+      #
+      # The server speaks TLS, because the relay does: the relay connects with the protocol's
+      # own ALPN and checks the certificate. The authority and the certificate are made here,
+      # for the address the test reaches the server at.
+      - run: |
+          mkdir -p ci-certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -subj "/CN=platform-ci" -addext "basicConstraints=critical,CA:TRUE" \
+            -keyout ci-certs/ca.key -out ci-certs/ca.crt
+          openssl req -newkey rsa:2048 -nodes -subj "/CN=127.0.0.1" \
+            -addext "subjectAltName=IP:127.0.0.1,DNS:localhost" \
+            -keyout ci-certs/server.key -out ci-certs/server.csr
+          openssl x509 -req -in ci-certs/server.csr -CA ci-certs/ca.crt -CAkey ci-certs/ca.key \
+            -CAcreateserial -out ci-certs/server.crt -days 1 \
+            -extfile <(printf "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n")
+          chmod 644 ci-certs/server.key
       - run: >-
           docker run -d --name postgres --network host
+          -v "${{ github.workspace }}/ci-certs:/etc/tls:ro"
           -e PGPORT=54329
           -e PLATFORM_ADMIN=installer@example.com
           -e PLATFORM_OIDC_ISSUER=http://127.0.0.1:54330
+          -e PLATFORM_HBA_HOST=hostssl
+          -e PLATFORM_TLS_CERT=/etc/tls/server.crt
+          -e PLATFORM_TLS_KEY=/etc/tls/server.key
           platform-postgres:test postgres -c listen_addresses=127.0.0.1
       - run: timeout 60 sh -c 'until docker exec postgres pg_isready -p 54329 -U postgres; do sleep 1; done'
       - run: bun run check
         env:
           TEST_ADMIN_URL: postgres://installer%40example.com@127.0.0.1:54329/postgres
           TEST_OIDC_ISSUER: http://127.0.0.1:54330
+          TEST_PG_CA: ${{ github.workspace }}/ci-certs/ca.crt
       # The server's own log, whatever the checks said: a refusal by the token validator is
       # only readable there, and a check that fails without it says nothing of why.
       - name: The server's log
