@@ -403,6 +403,38 @@ ol {
   background: transparent;
   text-align: start;
 }
+/* A row that points at another: a button that opens it. */
+.kit-list__item--link {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+.kit-list__item--link:hover {
+  background: var(--color-orange-wash);
+  color: var(--color-studio-orange-ink);
+}
+.kit-pointing {
+  margin-block-start: var(--space-sm);
+}
+/* The revisions of a row: what was done, and what each change changed. */
+.kit-revisions {
+  margin-block-start: var(--space-md);
+}
+.kit-revision {
+  margin-block-start: var(--space-xs);
+}
+.kit-revision__change {
+  color: var(--color-soft-text);
+  font: var(--type-body-small);
+}
+.kit-revision__column {
+  color: var(--color-muted-text);
+}
+.kit-revision__before {
+  text-decoration: line-through;
+}
 
 /* A dialog, and a drawer */
 .kit-dialog {

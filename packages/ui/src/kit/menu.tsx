@@ -1,9 +1,15 @@
 /** @jsxImportSource react */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { popoverState, usePopover } from './popover.ts'
 import type { Sealed } from './sealed.ts'
 
-/** A menu: a button and the things it does. The menu is the browser's own popover. */
+/**
+ * A menu: a button and the things it does. The menu is the browser's own popover.
+ *
+ * The focus goes to the first thing the menu does when it opens, and the arrow keys walk
+ * the menu from there, as a menu is walked everywhere else. Escape closes it, and the
+ * browser gives the focus back to the button that opened it.
+ */
 export function Menu(
   props: Sealed & {
     label: string
@@ -15,6 +21,22 @@ export function Menu(
 ) {
   const [open, setOpen] = useState(false)
   const { anchor, popover, openIt, closeIt } = usePopover()
+  const items = useRef<(HTMLButtonElement | null)[]>([])
+  useEffect(() => {
+    if (!open) return
+    items.current.find((one) => one && !one.disabled)?.focus()
+  }, [open])
+  const walk = (by: number) => {
+    const now = items.current.indexOf(document.activeElement as HTMLButtonElement)
+    const next = Math.max(
+      0,
+      Math.min(
+        items.current.length - 1,
+        now < 0 ? (by > 0 ? 0 : items.current.length - 1) : now + by
+      )
+    )
+    items.current[next]?.focus()
+  }
   return (
     <div className="kit-menu">
       <button
@@ -25,6 +47,12 @@ export function Menu(
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? closeIt() : openIt())}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            openIt()
+          }
+        }}
       >
         {props.label}
       </button>
@@ -34,12 +62,31 @@ export function Menu(
         className="kit-popover"
         onToggle={(event) => setOpen(popoverState(event))}
       >
-        <ul className="kit-list" role="menu" aria-label={props.label}>
-          {props.items.map((item) => (
+        <ul
+          className="kit-list"
+          role="menu"
+          aria-label={props.label}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault()
+              walk(1)
+            }
+            if (event.key === 'ArrowUp') {
+              event.preventDefault()
+              walk(-1)
+            }
+            if (event.key === 'Home') items.current[0]?.focus()
+            if (event.key === 'End') items.current[items.current.length - 1]?.focus()
+          }}
+        >
+          {props.items.map((item, at) => (
             <li key={item.said} role="none">
               <button
                 type="button"
                 role="menuitem"
+                ref={(one) => {
+                  items.current[at] = one
+                }}
                 className="kit-list__item kit-list__item--menu"
                 disabled={item.disabled}
                 onClick={() => {

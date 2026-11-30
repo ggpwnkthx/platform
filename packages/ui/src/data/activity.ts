@@ -7,12 +7,12 @@ import { session } from '../session/session.ts'
  * logged, from any client, and a schema's owners read its history, cut to the columns
  * they may select.
  */
-export function useActivity(schema: string) {
+export function useActivity(schema: string, table?: string, row?: string, limit = 200) {
   const { db } = session.get()!
   return useQuery({
-    queryKey: ['activity', session.age(), schema],
+    queryKey: ['activity', session.age(), schema, table ?? null, row ?? null, limit],
     enabled: !!schema,
-    queryFn: async () => await activity(db, { schema, limit: 200 }),
+    queryFn: async () => await activity(db, { schema, table, row, limit }),
   })
 }
 

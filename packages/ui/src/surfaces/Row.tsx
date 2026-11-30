@@ -9,15 +9,16 @@ import { useColumns, useRow } from '../data/rows.ts'
 import { run, type Statement as Run } from '../data/run.ts'
 import { fieldOf } from '../columns/field.tsx'
 import { Button } from '../kit/controls.tsx'
-import { Actions, Aside, Form, Page, Split } from '../kit/Page.tsx'
+import { Actions, Form, Page, Split } from '../kit/Page.tsx'
 import { Refusal } from '../kit/said.tsx'
 import { Statement, type Standing } from '../kit/Statement.tsx'
 import { useStore } from '../kit/store.ts'
-import { Inputs, Note } from '../kit/text.tsx'
+import { Inputs } from '../kit/text.tsx'
 import { useGuard } from '../data/guard.ts'
 import { RemoveRow } from './RemoveRow.tsx'
 import { UnsavedChanges } from './UnsavedChanges.tsx'
 import { WithRelated } from './WithRelated.tsx'
+import { RowAside } from './RowAside.tsx'
 
 /**
  * One row: the fields of its table, and the statement that writes it. Nothing is written
@@ -120,11 +121,7 @@ export function Row() {
           <Form>
             <Inputs fields={fields.map((column) => ({ key: column.name, input: field(column) }))} />
           </Form>
-          <Aside label="The row">
-            <Note>id {String(row.data?.id ?? '')}</Note>
-            <Note>version {String(row.data?.version ?? '')}</Note>
-            <Note>made by {String(row.data?.created_by ?? '')}</Note>
-          </Aside>
+          <RowAside schema={schema} table={table} id={fresh ? '' : (key ?? '')} row={row.data} />
         </Split>
         {removing && row.data ? (
           <RemoveRow

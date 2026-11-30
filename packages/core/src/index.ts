@@ -20,6 +20,11 @@ export {
   madeRelationStatement,
 } from './rows/link-statements.ts'
 export { readGroups, type Group, type GroupRead } from './rows/groups.ts'
+export {
+  pointingRows,
+  type Pointing,
+  type PointingRow,
+} from './rows/pointing.ts'
 export type { LinkedRow } from './rows/links.ts'
 export {
   operators,

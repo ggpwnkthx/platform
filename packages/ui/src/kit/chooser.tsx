@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { popoverState, usePopover } from './popover.ts'
 import type { Sealed } from './sealed.ts'
 
@@ -7,6 +7,11 @@ import type { Sealed } from './sealed.ts'
  * A chooser: a button that says what is chosen, and a popover that lists the choices.
  * The list is a listbox: the arrow keys walk it, Enter takes what is walked to, and
  * Escape closes it and gives the focus back to the button.
+ *
+ * The button is a combobox and the field that finds is one too: the walk is said with
+ * `aria-activedescendant`, so a reader who does not see the page is told which choice the
+ * arrows are on. The button opens the list with the arrow keys as well as with a click,
+ * and the focus goes to the field that finds, where the reader may type.
  */
 export function Chooser(
   props: Sealed & {
@@ -32,6 +37,7 @@ export function Chooser(
   const [active, setActive] = useState(0)
   const { anchor, popover, open, setOpen, openIt, closeIt } = usePopover()
   const id = useId()
+  const find = useRef<HTMLInputElement>(null)
   const held = props.many ? (props.value ? props.value.split(',') : []) : []
   const said = props.many
     ? held.map((one) => props.choices.find(([value]) => value === one)?.[1] ?? one).join(', ')
@@ -48,6 +54,13 @@ export function Chooser(
     closeIt()
     setQuery('')
   }
+  // The list opens with the focus in the field that finds, and the walk starts at the top.
+  useEffect(() => {
+    if (!open) return
+    setActive(0)
+    find.current?.focus()
+  }, [open])
+  const optionId = (at: number) => `${id}-option-${at}`
   return (
     <div className={props.bare ? 'kit-field kit-field--bare' : 'kit-field'}>
       {props.bare ? null : (
@@ -60,14 +73,21 @@ export function Chooser(
         ref={anchor}
         className="kit-input kit-chooser"
         aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
         // The name of the button is its label and what it holds, said in one string. It is not
         // `aria-labelledby` over the label and the value: the value is inside the button, and
         // a name computed from a control's own descendant is a recursion Firefox's renderer
         // does not survive (the row of a table, read by axe in Firefox, crashed the page).
         aria-label={props.bare ? props.label : `${props.label} ${said}`.trim()}
-        aria-expanded={open}
         disabled={props.locked}
         onClick={() => (open ? closeIt() : openIt())}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            openIt()
+          }
+        }}
       >
         <span id={`${id}-value`}>{said}</span>
       </button>
@@ -78,10 +98,16 @@ export function Chooser(
         onToggle={(event) => setOpen(popoverState(event))}
       >
         <input
+          ref={find}
           className="kit-input"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={list[active] ? optionId(active) : undefined}
+          aria-label={`Find ${props.label}`}
           value={query}
           placeholder="Find"
-          aria-label="Find"
           onChange={(event) => {
             setQuery(event.target.value)
             setActive(0)
@@ -89,13 +115,16 @@ export function Chooser(
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown') walk(1)
             if (event.key === 'ArrowUp') walk(-1)
+            if (event.key === 'Home') setActive(0)
+            if (event.key === 'End') setActive(Math.max(0, list.length - 1))
             if (event.key === 'Enter' && list[active]) take(list[active]![0])
           }}
         />
-        <ul className="kit-list" role="listbox" aria-label={props.label}>
+        <ul className="kit-list" role="listbox" id={`${id}-list`} aria-label={props.label}>
           {list.map(([value, one], at) => (
             <li
               key={value}
+              id={optionId(at)}
               role="option"
               aria-selected={props.many ? held.includes(value) : at === active}
               className={at === active ? 'kit-list__item kit-list__item--active' : 'kit-list__item'}
