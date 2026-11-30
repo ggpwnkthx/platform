@@ -1,11 +1,19 @@
 {
   "name": "@platform/relay",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
-  "description": "The WebSocket in front of PostgreSQL's port: bytes in, bytes out, and nothing else.",
+  "description": "The WebSocket in front of PostgreSQL's port: the protocol's own OAuth, and nothing else.",
   "license": "MIT",
   "exports": {
-    ".": "./src/relay.ts"
+    ".": "./src/server.ts",
+    "./testkit": "./test/testkit.ts",
+    "./upstream": "./test/upstream.ts"
+  },
+  "dependencies": {
+    "@platform/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@neondatabase/serverless": "1.2.1"
   }
 }

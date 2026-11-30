@@ -1,80 +1,96 @@
 import { readFileSync } from 'node:fs'
+import { logLevel, type LogLevel } from './log.ts'
 
 /**
  * What the relay is told by its environment: where PostgreSQL is, who may open a session,
  * and how many sessions an address, and a role, may hold at once.
+ *
+ * The relay answers the network itself: it holds TLS for the browser and for PostgreSQL, and
+ * it checks the origin of every session. So the origins it is given are exact and https, and
+ * the certificate it serves is its own.
  */
-
-export interface RelaySettings {
-  upstream: { host: string; port: number; tls?: { ca?: string } }
+export interface Settings {
+  /** The origins that may open a session. Each is an exact https origin. */
+  origins: string[]
+  /** The database a session may open. */
+  database: string
+  /** PostgreSQL's host. */
+  host: string
+  /** PostgreSQL's port. */
   port: number
-  /** The origins that may open a session. Empty allows any: only with RELAY_ALLOW_ANY_ORIGIN. */
-  allowedOrigins: string[]
-  tls?: { cert: string; key: string }
-  /** How many sessions one client address may hold at once. 0 is no limit. */
-  sessionsPerAddress: number
-  /** How many sessions one role may hold at once. 0 is no limit. */
-  sessionsPerRole: number
+  /** The authority that signs PostgreSQL's certificate, when it is not one the system knows. */
+  ca?: Buffer
+  /** The relay's own certificate, for the browser. */
+  cert: Buffer
+  /** The relay's own key, for the browser. */
+  key: Buffer
+  /** The address the relay listens on. */
+  listen: string
+  /** The port the relay listens on. */
+  listenPort: number
+  /** How many sessions may be open at once. */
+  max: number
+  /** How many sessions one address may hold at once. */
+  perIP: number
+  /** How many sessions one role may hold at once. */
+  perRole: number
+  /** How long a session may last, in seconds. */
+  ttl: number
+  /** Roles the relay will ask for. Empty means any role PostgreSQL will authorize. */
+  allowedRoles?: string[]
+  /** Where the metrics are served: an address, or 'off' for nowhere. */
+  metricsBind?: string
+  /** The port the metrics are served on. */
+  metricsPort?: number
+  /** How much the relay says about what it is doing. */
+  logLevel?: LogLevel
 }
 
-const isLoopback = (host: string) => /^(localhost|::1|\[::1\]|127(\.\d{1,3}){3})$/.test(host)
-const count = (name: string, value: string | undefined) => {
-  if (value === undefined || value === '') return 0
-  const said = Number(value)
-  if (!Number.isInteger(said) || said < 0)
-    throw new Error(`${name} must be a number of sessions, or 0 for no limit`)
-  return said
-}
-const yes = (value: string | undefined) =>
-  value !== undefined && ['1', 'true', 'yes'].includes(value.trim().toLowerCase())
-
-export function relaySettingsFromEnv(
-  env: Record<string, string | undefined> = process.env
-): RelaySettings {
-  const [host, port] = (env.RELAY_UPSTREAM ?? '127.0.0.1:5432').split(':')
-  if (!host || !port) throw new Error('RELAY_UPSTREAM must be host:port')
-  const said = (env.RELAY_ORIGINS ?? '')
+/**
+ * The relay's settings, from the environment it is given.
+ *
+ * The names are PostgreSQL's own where the setting is about PostgreSQL, and the relay's own
+ * where it is about the relay.
+ */
+export function settings(env: NodeJS.ProcessEnv = process.env): Settings {
+  function need(key: string): string {
+    if (!env[key]) throw new Error('Missing ' + key)
+    return env[key] as string
+  }
+  function number(key: string, fallback: number, max: number): number {
+    const n = Number(env[key] ?? fallback)
+    if (!Number.isSafeInteger(n) || n < 1 || n > max) throw new Error('Invalid ' + key)
+    return n
+  }
+  const origins = need('RELAY_ORIGINS')
     .split(',')
-    .map((origin) => origin.trim().replace(/\/+$/, ''))
-    .filter((origin) => origin && origin !== '*')
-  const anyOrigin = (env.RELAY_ORIGINS ?? '').split(',').some((origin) => origin.trim() === '*')
-  const upstreamTls = (env.RELAY_UPSTREAM_TLS ?? '').trim().toLowerCase()
-  if (!['', 'off', 'verify'].includes(upstreamTls))
-    throw new Error('RELAY_UPSTREAM_TLS must be verify or off')
-  // A token must not cross a network in the clear by accident: off is said, never assumed.
-  if (!upstreamTls && !isLoopback(host))
-    throw new Error(
-      `RELAY_UPSTREAM_TLS must be set to reach ${host}: verify, or off where the network between the relay and PostgreSQL is one you trust with a token`
-    )
-  if (env.RELAY_UPSTREAM_CA && upstreamTls !== 'verify')
-    throw new Error('RELAY_UPSTREAM_CA needs RELAY_UPSTREAM_TLS=verify')
-  if (Boolean(env.RELAY_TLS_CERT) !== Boolean(env.RELAY_TLS_KEY))
-    throw new Error('RELAY_TLS_CERT and RELAY_TLS_KEY are both needed, or neither')
-  // An origin that is not checked is a decision, and it is said out loud: a relay that
-  // answers the network checks the origin itself, or it does not answer the network.
-  if (anyOrigin && !yes(env.RELAY_ALLOW_ANY_ORIGIN))
-    throw new Error(
-      'RELAY_ORIGINS=* checks no origin: RELAY_ALLOW_ANY_ORIGIN=1 must say that the edge in front of the relay checks it'
-    )
-  if (!said.length && !yes(env.RELAY_ALLOW_ANY_ORIGIN))
-    throw new Error(
-      'RELAY_ORIGINS must name the site that may open a session, or RELAY_ALLOW_ANY_ORIGIN=1 must say that the edge in front of the relay checks the origin itself'
-    )
-  const file = (path: string) => readFileSync(path, 'utf8')
+    .map((s) => s.trim())
+  if (origins.some((s) => new URL(s).protocol !== 'https:' || new URL(s).origin !== s))
+    throw new Error('Expected exact HTTPS origins')
+  const allowedRoles = (env.RELAY_ALLOWED_ROLES ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+  for (const role of allowedRoles)
+    if (role.includes('\0') || Buffer.byteLength(role) > 63)
+      throw new Error('Invalid RELAY_ALLOWED_ROLES')
   return {
-    upstream: {
-      host,
-      port: Number(port),
-      ...(upstreamTls === 'verify'
-        ? { tls: env.RELAY_UPSTREAM_CA ? { ca: file(env.RELAY_UPSTREAM_CA) } : {} }
-        : {}),
-    },
-    port: Number(env.RELAY_PORT ?? '8081'),
-    allowedOrigins: said,
-    sessionsPerAddress: count('RELAY_SESSIONS_PER_ADDRESS', env.RELAY_SESSIONS_PER_ADDRESS),
-    sessionsPerRole: count('RELAY_SESSIONS_PER_ROLE', env.RELAY_SESSIONS_PER_ROLE),
-    ...(env.RELAY_TLS_CERT && env.RELAY_TLS_KEY
-      ? { tls: { cert: file(env.RELAY_TLS_CERT), key: file(env.RELAY_TLS_KEY) } }
-      : {}),
+    origins,
+    database: need('PGDATABASE'),
+    host: need('PGHOST'),
+    port: number('PGPORT', 5432, 65535),
+    ca: env.PGSSLROOTCERT ? readFileSync(env.PGSSLROOTCERT) : undefined,
+    cert: readFileSync(need('RELAY_TLS_CERT')),
+    key: readFileSync(need('RELAY_TLS_KEY')),
+    listen: env.RELAY_BIND ?? '127.0.0.1',
+    listenPort: number('RELAY_PORT', 8081, 65535),
+    max: number('RELAY_MAX_SESSIONS', 32, 4096),
+    perIP: number('RELAY_PER_IP', 8, 4096),
+    perRole: number('RELAY_PER_ROLE', 4, 4096),
+    ttl: number('RELAY_SESSION_SECONDS', 900, 86400),
+    allowedRoles,
+    metricsBind: env.RELAY_METRICS_BIND ?? '127.0.0.1',
+    metricsPort: number('RELAY_METRICS_PORT', 9091, 65535),
+    logLevel: logLevel(env.RELAY_LOG_LEVEL),
   }
 }

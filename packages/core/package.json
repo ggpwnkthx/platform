@@ -7,10 +7,14 @@
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
+    "./db": "./src/db.ts",
     "./pglite": "./src/pglite.ts",
     "./token-client": "./src/token-client.ts"
   },
   "dependencies": {
     "kysely": "0.29.9"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1"
   }
 }
