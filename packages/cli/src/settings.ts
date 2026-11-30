@@ -28,12 +28,12 @@ const settings: Record<string, Setting> = {
   PLATFORM_API_HOST: { on: both, fallback: 'api', check: name },
   PLATFORM_DB_HOST: { on: both, fallback: 'db', check: name },
   PLATFORM_APP_HOST: { on: both, fallback: 'app', check: name },
+  PLATFORM_DATABASE_NAME: { on: both, fallback: 'platform', check: /^[a-z0-9_][a-z0-9_]*$/ },
   // The site: one published elsewhere, by its address, or a folder this deployment builds and serves.
   PLATFORM_PUBLIC_URL: { on: both, fallback: '', check: /^(https?:\/\/\S+)?$/ },
   PLATFORM_SITE: { on: ['local'], fallback: '' },
   PLATFORM_IMAGE: { on: ['k8s'] },
   DATABASE_PORT: { on: ['k8s'], fallback: '5432', check: port },
-  EDGE_PORT: { on: ['local'], fallback: '8080', check: port },
   EDGE_TLS_PORT: { on: ['local'], fallback: '4433', check: port },
   POSTGRES_PORT: { on: ['local'], fallback: '5432', check: port },
   DEX_PORT: { on: ['local'], fallback: '5556', check: port },
@@ -91,14 +91,31 @@ export function settle(
   return answers
 }
 
+/** Where each part of the stack answers, and the folder a site is built from. */
+export interface Addresses {
+  /** The issuer that signs tokens. */
+  issuer: string
+  /** The relay, where the browser opens its sessions. */
+  relay: string
+  /** The site the operator serves. */
+  site: string
+  /** The name PostgreSQL answers on. */
+  database: string
+  /** The folder a site is built from, when the deployment has one. */
+  siteFolder: string | null
+}
+
 /** The addresses that follow from the names: each service answers on its own sub-domain. */
-export function addresses(target: Target, a: Answers) {
+export function addresses(target: Target, a: Answers): Addresses {
   const host = (sub: string) => `${a[sub]}.${a.PLATFORM_DOMAIN}`
+  // The relay holds TLS for the browser now, so the edge answers TLS as well: every address
+  // the browser opens is an https one.
   const [http, ws, edge] =
-    target === 'local' ? ['http', 'ws', `:${a.EDGE_PORT}`] : ['https', 'wss', '']
+    target === 'local' ? ['https', 'wss', `:${a.EDGE_TLS_PORT}`] : ['https', 'wss', '']
   return {
     issuer: `${http}://${host('PLATFORM_IDP_HOST')}${edge}`,
-    relay: `${ws}://${host('PLATFORM_API_HOST')}${edge}`,
+    // The relay answers on one path, and the browser opens a session there.
+    relay: `${ws}://${host('PLATFORM_API_HOST')}${edge}/pg`,
     site: a.PLATFORM_PUBLIC_URL || `${http}://${host('PLATFORM_APP_HOST')}${edge}`,
     database: host('PLATFORM_DB_HOST'),
     siteFolder: a.PLATFORM_PUBLIC_URL || !a.PLATFORM_SITE ? null : resolve(ROOT, a.PLATFORM_SITE),

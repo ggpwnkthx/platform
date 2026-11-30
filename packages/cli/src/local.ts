@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { addresses, type Answers, ENV_FILE, flags, ROOT, settle, sh } from './settings.ts'
+import { certificates } from './certs.ts'
+import { composeTool } from './engine.ts'
+import { report } from './report.ts'
+import { addresses, type Answers, flags, ROOT, settle, sh } from './settings.ts'
 
 /**
  * The local stack: PostgreSQL 18 with its token validator, Dex, the relay, an edge in front
@@ -10,11 +13,6 @@ import { addresses, type Answers, ENV_FILE, flags, ROOT, settle, sh } from './se
  */
 const ACTIONS = ['up', 'init', 'build', 'validate', 'status', 'logs', 'down', 'psql']
 const COMPOSE = join(ROOT, 'deploy/compose/compose.yaml')
-const engines: Record<string, string[][]> = {
-  auto: [['docker', 'compose'], ['podman', 'compose'], ['docker-compose'], ['podman-compose']],
-  docker: [['docker', 'compose'], ['docker-compose']],
-  podman: [['podman', 'compose'], ['podman-compose']],
-}
 const step = async (doing: string, code: Promise<number>) => {
   console.log(`· ${doing}`)
   if (await code)
@@ -45,28 +43,20 @@ export async function local(action: string, args: string[]): Promise<number> {
   const a = settle('local', values.domain ? { PLATFORM_DOMAIN: values.domain } : {})
   const at = addresses('local', a)
   const timeout = Number(values.timeout ?? 120)
-  const candidates = engines[values.engine ?? 'auto']
-  if (!candidates) throw new Error('--engine must be auto, docker or podman')
-  let tool: string[] | undefined
-  for (const candidate of candidates)
-    if (
-      !tool &&
-      Bun.which(candidate[0]!) &&
-      (await sh([...candidate, 'version'], { quiet: true })) === 0
-    )
-      tool = candidate
-  if (!tool)
-    throw new Error(
-      'No working Compose command found. Install Docker Compose or Podman Compose, or select --engine.'
-    )
+  const tool = await composeTool(values.engine)
   // Dex keeps one account with a password, the break-glass administrator: a second, weaker
   // sign-in system, so a deployment on a name of its own must say DEX_LOCAL_ADMIN=1 to have it.
   const asked = process.env.DEX_LOCAL_ADMIN ?? a.DEX_LOCAL_ADMIN
   const passwordDb = asked === '1' || (asked === undefined && a.PLATFORM_DOMAIN === 'localhost')
+  // The stack holds TLS for the browser now, and speaks TLS to PostgreSQL: it needs a
+  // certificate of its own, and the browser is told to trust the authority that signed it.
+  const directory = join(ROOT, 'certs')
+  certificates(directory)
   const env: Answers = {
     ...(process.env as Answers),
     ...a,
     PLATFORM_PUBLIC_ORIGIN: new URL(at.site).origin,
+    PLATFORM_CERTIFICATES: directory,
     DEX_LOCAL_ADMIN: passwordDb ? '1' : '',
     // Only its hash leaves the settings file.
     DEX_ADMIN_HASH: passwordDb
@@ -108,7 +98,24 @@ export async function local(action: string, args: string[]): Promise<number> {
 
   await step('Building the images', run(['build', 'postgres', 'relay', 'site']))
   if (action === 'build') return 0
-  await step('Starting PostgreSQL, Dex and the edge', run(['up', '-d', 'postgres', 'dex', 'edge']))
+  // The site's own files are built before the stack is started: the build needs no server,
+  // and the stack is started once, in one call, so that nothing has to be recreated after.
+  if (at.siteFolder) {
+    const build = { ...env, PLATFORM_ISSUER: at.issuer, PLATFORM_RELAY_URL: at.relay }
+    // The Bun that runs this command builds the site: the one it was started with, wherever
+    // it is installed.
+    await step(
+      'Building the site',
+      sh([process.execPath, '--bun', 'x', 'vite', 'build'], { env: build, cwd: at.siteFolder })
+    )
+  }
+  // The whole stack is started at once: PostgreSQL, the issuer, the edge, the relay and the
+  // site. One call means one set of containers, and a stack that is already running is
+  // recreated by Compose itself rather than by a second call that cannot.
+  await step(
+    'Starting PostgreSQL, Dex, the edge, the relay and the site',
+    run(['up', '-d', 'postgres', 'dex', 'edge', 'relay', ...(at.siteFolder ? ['site'] : [])])
+  )
   await until(
     'PostgreSQL',
     timeout,
@@ -120,7 +127,12 @@ export async function local(action: string, args: string[]): Promise<number> {
   await until(
     'Dex',
     timeout,
-    async () => (await fetch(`${at.issuer}/.well-known/openid-configuration`)).ok
+    async () =>
+      (
+        await fetch(`${at.issuer}/.well-known/openid-configuration`, {
+          tls: { ca: readFileSync(join(directory, 'ca.crt')) },
+        } as RequestInit)
+      ).ok
   )
   // A database that is installed is left as it is: its SQL files were written to run once.
   const installed =
@@ -142,53 +154,16 @@ export async function local(action: string, args: string[]): Promise<number> {
     )
   }
   if (action === 'init') return 0
-  await step('Starting the relay', run(['up', '-d', 'relay']))
   await until(
     'The relay',
     timeout,
-    async () => (await fetch(`${at.relay.replace(/^ws/, 'http')}/health`)).ok
+    async () =>
+      (
+        await fetch(`${new URL(at.relay).origin}/health`, {
+          tls: { ca: readFileSync(join(directory, 'ca.crt')) },
+        } as RequestInit)
+      ).ok
   )
-  if (at.siteFolder) {
-    const build = { ...env, PLATFORM_ISSUER: at.issuer, PLATFORM_RELAY_URL: at.relay }
-    await step(
-      'Building the site',
-      sh(['bun', '--bun', 'x', 'vite', 'build'], { env: build, cwd: at.siteFolder })
-    )
-    await step('Serving the site', run(['up', '-d', 'site']))
-  }
-  const unknown = (
-    await Promise.all(
-      [at.issuer, at.relay, at.site]
-        .map((address) => new URL(address).hostname)
-        .map((host) =>
-          Bun.dns.lookup(host).then(
-            () => null,
-            () => host
-          )
-        )
-    )
-  ).filter(Boolean)
-  console.log(
-    [
-      '',
-      'The stack is running.',
-      ...(at.siteFolder
-        ? [`  Site        ${at.site}`]
-        : [`  No site is deployed: name its folder as PLATFORM_SITE in ${ENV_FILE}.`]),
-      `  Issuer      ${at.issuer}`,
-      `  Relay       ${at.relay}`,
-      `  PostgreSQL  ${at.database}:${a.POSTGRES_PORT}`,
-      '',
-      passwordDb
-        ? `Sign in as ${a.PLATFORM_ADMIN}, the break-glass administrator; the password is PLATFORM_ADMIN_PASSWORD in ${ENV_FILE}.`
-        : `Sign in as ${a.PLATFORM_ADMIN} through a connector: add an identity provider in deploy/dex/config.yaml.tmpl.`,
-      'PostgreSQL has no password: psql signs in through the issuer, and `deploy local psql` opens one beside the server.',
-      ...(unknown.length
-        ? [
-            `These names do not resolve on this machine; add them to your hosts file:\n127.0.0.1 ${unknown.join(' ')}`,
-          ]
-        : []),
-    ].join('\n')
-  )
+  await report(at, a, passwordDb)
   return 0
 }

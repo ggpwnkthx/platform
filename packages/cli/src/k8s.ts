@@ -10,7 +10,8 @@ const ACTIONS = ['render', 'validate', 'diff', 'apply', 'status', 'logs', 'down'
 export interface Rendering {
   image: string
   publicUrl: string
-  database: string
+  /** PostgreSQL's host, port, and the database the relay may open. */
+  database: { host: string; port: string; name: string }
   namespace: string
 }
 /** The manifests with the deployment's own names in the places the file marks. */
@@ -24,7 +25,9 @@ export function render(o: Rendering): string {
   const said: Record<string, string> = {
     IMAGE: o.image,
     ORIGIN: new URL(o.publicUrl).origin,
-    UPSTREAM: o.database,
+    PGHOST: o.database.host,
+    PGPORT: o.database.port,
+    PGDATABASE: o.database.name,
     NAMESPACE: o.namespace,
   }
   return readFileSync(join(ROOT, 'deploy/k8s/deployment.yaml'), 'utf8').replace(
@@ -43,6 +46,7 @@ export async function kubernetes(action: string, args: string[]): Promise<number
     'public-url',
     'database-host',
     'database-port',
+    'database-name',
     'timeout',
   ])
   if (rest.length && action !== 'logs') throw new Error(`Unexpected argument: ${rest.join(' ')}`)
@@ -66,6 +70,7 @@ export async function kubernetes(action: string, args: string[]): Promise<number
     PLATFORM_IMAGE: values.image,
     PLATFORM_PUBLIC_URL: values['public-url'],
     DATABASE_PORT: values['database-port'],
+    PLATFORM_DATABASE_NAME: values['database-name'],
   }
   const a = settle(
     'k8s',
@@ -78,7 +83,11 @@ export async function kubernetes(action: string, args: string[]): Promise<number
   const manifest = render({
     image: a.PLATFORM_IMAGE!,
     publicUrl: at.site,
-    database: `${values['database-host'] ?? at.database}:${a.DATABASE_PORT}`,
+    database: {
+      host: values['database-host'] ?? at.database,
+      port: a.DATABASE_PORT ?? '5432',
+      name: a.PLATFORM_DATABASE_NAME ?? 'platform',
+    },
     namespace,
   })
   if (action === 'render') {

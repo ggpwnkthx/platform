@@ -15,7 +15,7 @@ describe('a deployment', () => {
     PLATFORM_API_HOST: 'api',
     PLATFORM_DB_HOST: 'db',
     PLATFORM_APP_HOST: 'app',
-    EDGE_PORT: '8080',
+    EDGE_TLS_PORT: '4433',
   }
   test('its addresses follow from its domain and sub-domains', () => {
     expect(
@@ -25,9 +25,9 @@ describe('a deployment', () => {
         PLATFORM_SITE: 'examples/newsroom',
       })
     ).toEqual({
-      issuer: 'http://idp.localhost:8080',
-      relay: 'ws://api.localhost:8080',
-      site: 'http://app.localhost:8080',
+      issuer: 'https://idp.localhost:4433',
+      relay: 'wss://api.localhost:4433/pg',
+      site: 'https://app.localhost:4433',
       database: 'db.localhost',
       siteFolder: join(ROOT, 'examples/newsroom'),
     })
@@ -35,7 +35,7 @@ describe('a deployment', () => {
       addresses('k8s', { ...names, PLATFORM_PUBLIC_URL: 'https://www.example.com' })
     ).toMatchObject({
       issuer: 'https://idp.platform.example.com',
-      relay: 'wss://api.platform.example.com',
+      relay: 'wss://api.platform.example.com/pg',
       site: 'https://www.example.com',
       siteFolder: null,
     })
@@ -46,7 +46,8 @@ describe('a deployment', () => {
     expect(first).toMatchObject({
       PLATFORM_DOMAIN: 'localhost',
       PLATFORM_ADMIN: 'admin@localhost',
-      EDGE_PORT: '8080',
+      PLATFORM_DATABASE_NAME: 'platform',
+      EDGE_TLS_PORT: '4433',
     })
     expect(first.PLATFORM_ADMIN_PASSWORD?.length).toBeGreaterThan(20)
     expect((await Bun.file(file).stat()).mode & 0o777).toBe(0o600)
@@ -54,20 +55,22 @@ describe('a deployment', () => {
     const again = settle('local', { PLATFORM_DOMAIN: 'platform.test' }, {}, file)
     expect(again.PLATFORM_ADMIN_PASSWORD).toBe(first.PLATFORM_ADMIN_PASSWORD)
     expect(again.PLATFORM_DOMAIN).toBe('platform.test')
-    expect(() => settle('local', { EDGE_PORT: 'eighty' }, {}, file)).toThrow('EDGE_PORT')
+    expect(() => settle('local', { EDGE_TLS_PORT: 'eighty' }, {}, file)).toThrow('EDGE_TLS_PORT')
     expect(() => settle('k8s', {}, {}, `${file}.k8s`)).toThrow('PLATFORM_IMAGE is required')
     await Bun.file(file).delete()
   })
   const options = {
     image: 'registry.example.com/platform-relay:3.0.0',
     publicUrl: 'https://platform.example.com',
-    database: 'db.platform.example.com:5432',
+    database: { host: 'db.platform.example.com', port: '5432', name: 'platform' },
     namespace: 'platform',
   }
   test('the Kubernetes manifests carry the image, the namespace, the upstream and the one origin', () => {
     const manifest = render(options)
     expect(manifest).toContain('image: registry.example.com/platform-relay:3.0.0')
-    expect(manifest).toContain('{ name: RELAY_UPSTREAM, value: "db.platform.example.com:5432" }')
+    expect(manifest).toContain('{ name: PGHOST, value: "db.platform.example.com" }')
+    expect(manifest).toContain('{ name: PGPORT, value: "5432" }')
+    expect(manifest).toContain('{ name: PGDATABASE, value: "platform" }')
     expect(manifest).toContain('{ name: RELAY_ORIGINS, value: "https://platform.example.com" }')
     expect(manifest.match(/namespace: platform/g)).toHaveLength(2)
     expect(manifest).not.toMatch(/YOUR_|\$\{/)
