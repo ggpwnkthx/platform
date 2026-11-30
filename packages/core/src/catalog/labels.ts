@@ -1,18 +1,12 @@
 import { systemColumns } from '../sql/columns.ts'
 import { type Catalog, systemSchema } from './types.ts'
 
-export const tablesIn = (catalog: Catalog, schema: string) =>
-  catalog.tables.filter((t) => t.schema === schema)
 export const tableOf = (catalog: Catalog, schema: string, table: string) =>
   catalog.tables.find((t) => t.schema === schema && t.name === table)
 export const columnsOf = (catalog: Catalog, schema: string, table: string) =>
   catalog.columns.filter((c) => c.schema === schema && c.table === table)
 export const relationOf = (catalog: Catalog, schema: string, table: string, column: string) =>
   catalog.relations.find((r) => r.schema === schema && r.table === table && r.column === column)
-/** The constraints a table holds: the rules PostgreSQL keeps about its rows. */
-export const constraintsOf = (catalog: Catalog, schema: string, table: string) =>
-  catalog.constraints.filter((c) => c.schema === schema && c.table === table)
-
 /** The values a CHECK holds a column to, read back from the constraint PostgreSQL keeps. */
 export function choicesOf(catalog: Catalog, schema: string, table: string, column: string) {
   const quoted = column.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -34,8 +28,7 @@ export function choicesOf(catalog: Catalog, schema: string, table: string, colum
 
 const systemLabels: Record<string, string> = {
   item_metadata: 'key',
-  activity: 'operation',
-  revisions: 'operation',
+  row_versions: 'table_name',
   installation: 'version',
 }
 /** The column a row is known by: the one its owner named, or the likeliest text. */
@@ -48,6 +41,8 @@ export function labelColumn(
   const columns = columnsOf(catalog, schema, table).filter((c) => c.can_select)
   const has = (name?: string | null) => !!name && columns.some((c) => c.name === name)
   if (has(display)) return display!
+  const named = catalog.display?.[`${schema}.${table}`]
+  if (has(named)) return named!
   if (schema === systemSchema && has(systemLabels[table])) return systemLabels[table]!
   const preferred = columns.find((c) => ['name', 'title', 'full_name', 'label'].includes(c.name))
   if (preferred) return preferred.name

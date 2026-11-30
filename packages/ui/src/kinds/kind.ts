@@ -1,0 +1,76 @@
+import type { Db } from '@platform/core'
+import type { ReactNode } from 'react'
+import type { Statements } from '../change/change.ts'
+import type { Schema, UiSchema } from '../form/Form.tsx'
+import type { Signed } from '../session/session.ts'
+
+/** Where a kind's rows are read: a schema, a table of it, a role, or the database. */
+export interface Place {
+  schema?: string
+  table?: string
+  role?: string
+}
+
+/**
+ * Everything PostgreSQL holds beside rows — a column, a policy, a grant, a role — is a
+ * kind: how its rows are read, how they are listed, what its form asks, and the statements
+ * a change of it is. One table and one form draw every kind, so every kind looks alike.
+ */
+export interface Kind<Row, Form extends object = Record<string, unknown>> {
+  /** What one of them is called: "policy". */
+  noun: string
+  /** What the list of them is called: "Row policies". */
+  title: string
+  note?: ReactNode
+  read(db: Db, where: Place, signed: Signed): Promise<Row[]>
+  key(row: Row): string
+  columns: { key: string; title: string; render?: (row: Row) => ReactNode }[]
+  /** The form that makes one or changes one. */
+  form?(where: Place, signed: Signed, row?: Row): { schema: Schema; uiSchema?: UiSchema }
+  /** What the form holds before the reader writes in it. */
+  draft?(where: Place, row?: Row): Form
+  create?(form: Form, where: Place, signed: Signed): Statements
+  change?(form: Form, row: Row, where: Place, signed: Signed): Statements
+  remove?(row: Row, where: Place): Statements
+  /** What PostgreSQL says the reader may do: the interface offers nothing more. */
+  may?: {
+    create?(where: Place, signed: Signed): boolean
+    change?(row: Row, signed: Signed): boolean
+    remove?(row: Row, signed: Signed): boolean
+  }
+  /** Whether a change reads the catalog again. Most kinds are the model, so most do. */
+  model?: boolean
+}
+
+/** The schema of a form whose fields are all words, from a list of them. */
+export const fields = (properties: Record<string, Schema>, required: string[] = []): Schema => ({
+  type: 'object',
+  properties,
+  required,
+})
+export const word = (title: string, extra: Partial<Schema> = {}): Schema => ({
+  type: 'string',
+  title,
+  ...extra,
+})
+export const choice = (
+  title: string,
+  values: readonly string[],
+  extra: Partial<Schema> = {}
+): Schema => ({
+  type: 'string',
+  title,
+  enum: [...values],
+  ...extra,
+})
+export const flag = (title: string, extra: Partial<Schema> = {}): Schema => ({
+  type: 'boolean',
+  title,
+  ...extra,
+})
+export const words = (title: string, values?: readonly string[]): Schema => ({
+  type: 'array',
+  title,
+  uniqueItems: true,
+  items: values ? { type: 'string', enum: [...values] } : { type: 'string' },
+})

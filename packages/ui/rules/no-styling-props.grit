@@ -1,13 +1,14 @@
 language js
 
-// Outside kit/: no styling at the point of use, on any element or component.
+// Outside src/ui: no styling at the point of use. A page is Mantine components and their
+// props, in the one theme; a class, a style or raw HTML is drawn by hand.
 JsxAttribute(name=$name) as $attribute where {
   $name <: or {
     `className`,
     `style`,
-    `sx`,
-    `css`,
+    `styles`,
+    `classNames`,
     `dangerouslySetInnerHTML`
   },
-  register_diagnostic(span=$attribute, message="Styling at the point of use. Only the kit draws: use a kit component and its token props.", severity="error")
+  register_diagnostic(span=$attribute, message="Styling at the point of use. Use a Mantine component and its props; the look is the theme's.", severity="error")
 }

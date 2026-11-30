@@ -1,9 +1,9 @@
 -- PostgreSQL 18+. Run once, as the database administrator, in a NEW database.
--- Installs Platform 4.0.0 in a dedicated empty database.
+-- Installs Platform 5.0.0 in a dedicated empty database.
 --
 -- Everything the platform keeps in a database is made here, in the order it depends on
--- itself: the reserved roles; the platform's own schema, with its marker, its revisions and
--- the functions that make a table; the answers it gives about the caller's own roles;
+-- itself: the reserved roles; the platform's own schema, with its marker, the versions every
+-- row keeps and the functions that make a table; the answers it gives about the caller's own roles;
 -- and metadata, with the rules it is read and written by.
 --
 -- Nothing here grants a person anything: identity, rights and row security are PostgreSQL's
@@ -36,6 +36,9 @@ BEGIN
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO platform_users', current_database());
   EXECUTE format('GRANT CREATE ON DATABASE %I TO platform_core', current_database());
 END $$;
+-- PostgreSQL's temporal keys (WITHOUT OVERLAPS) index the key's plain columns with GiST, which
+-- this contrib module teaches the plain types. It is trusted, and ships with PostgreSQL.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 -- SET ROLE, not SET LOCAL: the installer may run this file through psql, where each statement is its
 -- own transaction and a local setting would not survive it.
@@ -48,43 +51,35 @@ ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 -- The marker: the one version this database holds. The interface and the operator's tools
 -- are built for one version, and refuse an installation of another.
 CREATE TABLE platform.installation (
-  version text PRIMARY KEY CONSTRAINT installation_version_check CHECK (version = '4.0.0'),
+  version text PRIMARY KEY CONSTRAINT installation_version_check CHECK (version = '5.0.0'),
   installed_at timestamptz NOT NULL DEFAULT now()
 );
-INSERT INTO platform.installation VALUES ('4.0.0', now());
+INSERT INTO platform.installation VALUES ('5.0.0', now());
 GRANT SELECT ON platform.installation TO platform_users;
 
-CREATE TABLE platform.activity (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  transaction_id bigint NOT NULL DEFAULT txid_current(),
-  actor text NOT NULL,
-  actor_oid oid NOT NULL,
-  schema_owner oid NOT NULL,
-  -- The table the row was in, as PostgreSQL knows it: a name can be given to another table,
-  -- and the rights on a row's columns are the rights on this one.
+-- Versions: every row keeps the versions it had. PostgreSQL has no system time of its own (its
+-- manual suggests a trigger), so a trigger keeps each version a write ends, here, and
+-- PostgreSQL's own temporal key holds the history together: a row's versions never overlap in
+-- time, and none is empty. The row as it is now is in its table; this holds what it was.
+CREATE TABLE platform.versions (
+  -- The table, as PostgreSQL knows it: a name can be given to another table, and the rights
+  -- on a version's columns are the rights on this one's.
   relation oid NOT NULL,
-  schema_name text NOT NULL,
-  table_name text NOT NULL,
-  operation text NOT NULL,
-  before_row jsonb,
-  after_row jsonb
+  id uuid NOT NULL,
+  -- When this version was the row: from the write that made it to the write that ended it.
+  period tstzrange NOT NULL,
+  version bigint NOT NULL,
+  ended_by text NOT NULL,
+  ended_how text NOT NULL CONSTRAINT versions_ended_check CHECK (ended_how IN ('UPDATE', 'DELETE')),
+  transaction_id bigint NOT NULL DEFAULT txid_current(),
+  data jsonb NOT NULL,
+  PRIMARY KEY (relation, id, period WITHOUT OVERLAPS)
 );
-CREATE INDEX ON platform.activity(schema_name,table_name,at);
-ALTER TABLE platform.activity ENABLE ROW LEVEL SECURITY;
--- What happened, to whom it may be told: every column but the rows themselves. The rows hold
--- every column of the table, whatever its column grants say, so they are read through
--- platform.revisions, below, and from this table by its owner's members alone.
-GRANT SELECT (id,at,transaction_id,actor,actor_oid,schema_owner,relation,schema_name,table_name,operation)
-  ON platform.activity TO platform_users;
--- Only schema owners (or members inheriting the owner's rights) see revisions.
--- Letting all actors read their own entries would leak columns hidden by column GRANTs.
--- The policy runs as the reader, so it asks PostgreSQL and reads no catalog: pg_roles may be
--- hidden from the reader (`cli harden`). An owner that has been dropped is nobody's role.
-CREATE POLICY owner_reads ON platform.activity FOR SELECT TO platform_users
-  USING (pg_has_role(session_user,schema_owner,'USAGE'));
+CREATE INDEX versions_ended ON platform.versions (relation, upper(period));
+-- Nobody reads this table but through platform.row_versions, below.
+ALTER TABLE platform.versions ENABLE ROW LEVEL SECURITY;
 
--- A logged row, as the reader may read it: the columns they hold SELECT on, in the table the
+-- A kept row, as the reader may read it: the columns they hold SELECT on, in the table the
 -- row was in, and no others. Owning the schema is not a right on a column: a column that is
 -- withheld from a reader in the table is withheld from them in its history too. The
 -- table is the one the row was logged from, by its OID: a table that has been dropped has no
@@ -102,18 +97,41 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 GRANT EXECUTE ON FUNCTION platform.readable_row(oid, jsonb) TO platform_users;
 
--- The revisions a reader may read, with the rows cut down to the columns they may read. It
--- reads the log with its owner's rights, so it carries the log's own rule: a schema's
--- owners, asked of PostgreSQL as the policy above asks. A barrier, so that nothing the
--- reader writes into a query is run on a row before that rule has passed it.
-CREATE VIEW platform.revisions WITH (security_barrier) AS
-  SELECT a.id, a.at, a.transaction_id, a.actor, a.actor_oid, a.schema_owner, a.relation,
-         a.schema_name, a.table_name, a.operation,
-         platform.readable_row(a.relation, a.before_row) AS before_row,
-         platform.readable_row(a.relation, a.after_row) AS after_row
-    FROM platform.activity a
-   WHERE pg_has_role(session_user, a.schema_owner, 'USAGE');
-GRANT SELECT ON platform.revisions TO platform_users;
+-- Whether the reader may read a row of a table now. It is asked of the table itself, as the
+-- reader, so the table's row security and the reader's right on its key decide, and nothing
+-- the platform says.
+CREATE FUNCTION platform.sees_row(p_relation oid, p_id uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  key smallint;
+  found boolean;
+BEGIN
+  SELECT a.attnum INTO key FROM pg_attribute a
+   WHERE a.attrelid = p_relation AND a.attname = 'id' AND NOT a.attisdropped;
+  IF key IS NULL
+     OR NOT coalesce(has_schema_privilege(
+          (SELECT relnamespace FROM pg_class WHERE oid = p_relation), 'USAGE'), false)
+     OR NOT coalesce(has_column_privilege(p_relation, key, 'SELECT'), false) THEN
+    RETURN false;
+  END IF;
+  EXECUTE format('SELECT EXISTS (SELECT FROM %s WHERE id = $1)', p_relation::regclass)
+    INTO found USING p_id;
+  RETURN found;
+END $$;
+
+-- The versions a reader may read: those of the rows they may read now, and every version of
+-- a table they own, deleted rows' too; each cut to the columns they may read. It reads the
+-- versions with its owner's rights, and asks the rest as the reader. A barrier, so that
+-- nothing the reader writes into a query is run on a version before that rule has passed it.
+CREATE VIEW platform.row_versions WITH (security_barrier) AS
+  SELECT v.relation, n.nspname::text AS schema_name, c.relname::text AS table_name, v.id,
+         lower(v.period) AS since, upper(v.period) AS until, v.version, v.ended_by, v.ended_how,
+         v.transaction_id, platform.readable_row(v.relation, v.data) AS data
+    FROM platform.versions v
+    JOIN pg_class c ON c.oid = v.relation
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE pg_has_role(session_user, c.relowner, 'USAGE') OR platform.sees_row(v.relation, v.id);
+GRANT SELECT ON platform.row_versions TO platform_users;
 
 CREATE FUNCTION platform.stamp() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
@@ -129,26 +147,63 @@ BEGIN
     NEW.created_at := OLD.created_at;
     NEW.created_by := OLD.created_by;
     NEW.version := OLD.version+1;
+    -- A version lasts while it is the row: never no time at all, so its period is never empty.
+    NEW.updated_at := greatest(statement_timestamp(), OLD.updated_at + interval '1 microsecond');
+    NEW.updated_by := session_user;
+    RETURN NEW;
   END IF;
   NEW.updated_at := statement_timestamp();
   NEW.updated_by := session_user;
   RETURN NEW;
 END $$;
 
--- The ONLY elevated application function: it appends a trigger's actual OLD/NEW values.
--- It accepts no caller-supplied actor or target SQL. It cannot be called as an ordinary function.
-CREATE FUNCTION platform.record_change() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE owner_oid oid;
+-- The ONLY elevated function a write runs: it keeps the version the write ended, from the
+-- trigger's own OLD and NEW. It takes nothing from a caller, and cannot be called as a function.
+CREATE FUNCTION platform.keep_version() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  SELECT n.nspowner INTO STRICT owner_oid FROM pg_class c
-    JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=TG_RELID;
-  INSERT INTO platform.activity(actor,actor_oid,schema_owner,relation,schema_name,table_name,operation,before_row,after_row)
-  VALUES (session_user,(SELECT oid FROM pg_roles WHERE rolname=session_user),owner_oid,TG_RELID,
-          TG_TABLE_SCHEMA,TG_TABLE_NAME,TG_OP,
-          CASE WHEN TG_OP IN ('UPDATE','DELETE') THEN to_jsonb(OLD) END,
-          CASE WHEN TG_OP IN ('INSERT','UPDATE') THEN to_jsonb(NEW) END);
+  INSERT INTO platform.versions (relation, id, period, version, ended_by, ended_how, data)
+  VALUES (TG_RELID, OLD.id,
+          tstzrange(OLD.updated_at, CASE TG_OP WHEN 'UPDATE' THEN NEW.updated_at
+            ELSE greatest(statement_timestamp(), OLD.updated_at + interval '1 microsecond') END),
+          OLD.version, session_user, TG_OP, to_jsonb(OLD));
   RETURN NULL;
+END $$;
+
+-- TRUNCATE ends rows without a row trigger, so it would end them without their versions.
+CREATE FUNCTION platform.refuse_truncate() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  RAISE EXCEPTION 'TRUNCATE would end the rows of %.% without keeping their versions.',
+    TG_TABLE_SCHEMA, TG_TABLE_NAME
+    USING ERRCODE = '0A000', HINT = 'Delete the rows instead: each keeps its last version.';
+END $$;
+
+-- Any table keeps versions once it has a unique uuid id: this gives it the stamp it lacks and
+-- the triggers. Run by the table's owner, with the owner's privileges, as everything here is.
+CREATE FUNCTION platform.keep_versions(p_table regclass) RETURNS void
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM pg_attribute a JOIN pg_index i ON i.indrelid = a.attrelid
+     WHERE a.attrelid = p_table AND a.attname = 'id' AND NOT a.attisdropped
+       AND a.atttypid = 'uuid'::regtype AND i.indisunique AND i.indnatts = 1
+       AND i.indkey[0] = a.attnum AND i.indpred IS NULL) THEN
+    RAISE EXCEPTION '% has no unique uuid id, so its versions could not be told apart.', p_table
+      USING ERRCODE = '42P16', HINT = 'Give it an id uuid primary key first.';
+  END IF;
+  EXECUTE format('ALTER TABLE %s
+    ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    ADD COLUMN IF NOT EXISTS created_by text NOT NULL DEFAULT session_user,
+    ADD COLUMN IF NOT EXISTS updated_by text NOT NULL DEFAULT session_user,
+    ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 1', p_table);
+  EXECUTE format('CREATE OR REPLACE TRIGGER platform_stamp BEFORE INSERT OR UPDATE ON %s
+    FOR EACH ROW EXECUTE FUNCTION platform.stamp()', p_table);
+  EXECUTE format('CREATE OR REPLACE TRIGGER platform_versions AFTER UPDATE OR DELETE ON %s
+    FOR EACH ROW EXECUTE FUNCTION platform.keep_version()', p_table);
+  EXECUTE format('CREATE OR REPLACE TRIGGER platform_versions_truncate BEFORE TRUNCATE ON %s
+    FOR EACH STATEMENT EXECUTE FUNCTION platform.refuse_truncate()', p_table);
 END $$;
 
 -- All modeling executes with the caller's privileges. No privileged schema connection exists.
@@ -171,16 +226,13 @@ BEGIN
   )',schema_name,table_name);
   -- New tables start with RLS enabled and no policies: owners administer, everyone else denied.
   EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY',schema_name,table_name);
-  EXECUTE format('CREATE TRIGGER platform_stamp BEFORE INSERT OR UPDATE ON %I.%I
-    FOR EACH ROW EXECUTE FUNCTION platform.stamp()',schema_name,table_name);
-  EXECUTE format('CREATE TRIGGER platform_audit AFTER INSERT OR UPDATE OR DELETE ON %I.%I
-    FOR EACH ROW EXECUTE FUNCTION platform.record_change()',schema_name,table_name);
-  EXECUTE format('CREATE TRIGGER platform_audit_truncate AFTER TRUNCATE ON %I.%I
-    FOR EACH STATEMENT EXECUTE FUNCTION platform.record_change()',schema_name,table_name);
+  -- Every table keeps its versions from its first row.
+  PERFORM platform.keep_versions(format('%I.%I',schema_name,table_name)::regclass);
 END $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA platform FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION platform.stamp(),platform.record_change(),platform.create_table(text,text)
-  TO platform_users;
+GRANT EXECUTE ON FUNCTION platform.stamp(),platform.keep_version(),platform.refuse_truncate(),
+  platform.keep_versions(regclass),platform.create_table(text,text),
+  platform.readable_row(oid,jsonb),platform.sees_row(oid,uuid) TO platform_users;
 
 -- ---------------------------------------------------------------------------------------
 -- The caller's own roles and memberships.
@@ -255,10 +307,8 @@ $$;
 --
 -- Row security is forced on the table, so its owner is held to the same rules as
 -- everyone else: a member of platform_core reads and writes the metadata of the items they
--- may reach, and no more. The table carries no audit trigger — a revision is read by a
--- schema's owners, and the metadata of a column is not theirs to read by owning the
--- schema — so metadata is not in the activity log; its rows carry their own created_by,
--- updated_by and version.
+-- may reach, and no more. It keeps its versions as every table does, and a version is read
+-- by whoever may read its row now.
 --
 -- A row names its item by name, so a schema, a table or a column that is renamed by
 -- hand leaves its metadata behind, as unreachable as that of an item that was dropped: the old
@@ -388,8 +438,7 @@ CREATE INDEX item_metadata_item ON platform.item_metadata (schema_name, table_na
 COMMENT ON TABLE platform.item_metadata IS
   'What every schema, its tables and their columns are: one row for each key of each item.';
 -- The same stamp every table carries: who wrote it, when, and which version.
-CREATE TRIGGER platform_stamp BEFORE INSERT OR UPDATE ON platform.item_metadata
-  FOR EACH ROW EXECUTE FUNCTION platform.stamp();
+SELECT platform.keep_versions('platform.item_metadata');
 -- Forced: the owner of the table reads and writes by the same rules as everyone else.
 ALTER TABLE platform.item_metadata ENABLE ROW LEVEL SECURITY;
 ALTER TABLE platform.item_metadata FORCE ROW LEVEL SECURITY;
@@ -440,12 +489,12 @@ GRANT EXECUTE ON FUNCTION platform.metadata_relation(text,text), platform.metada
 -- columns. A column that is gone or renamed is read by nobody: a layout that names one is
 -- its maker's and the table owner's alone until it is mended.
 --
--- The table is named by its oid (regclass), as platform.activity names it: a renamed table
+-- The table is named by its oid (regclass), as platform.versions names it: a renamed table
 -- keeps its layouts, pg_dump writes the name, and nobody else has to carry rows they may not
 -- see. Roles are named by name, as every stamp is: a role's name is who it is here.
 --
--- Row security is forced, and the table carries no audit trigger, for item_metadata's reason:
--- a revision is read by the schema's owners, and a personal layout is nobody's but its maker's.
+-- Row security is forced, for item_metadata's reason, and a personal layout's versions are its
+-- maker's alone, as the layout is.
 
 -- The columns a definition names: every value of a key "column", wherever it is.
 CREATE FUNCTION platform.layout_columns(p_definition jsonb) RETURNS text[]
@@ -576,8 +625,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 COMMENT ON TABLE platform.layouts IS
   'The named ways a table is read: a grid, a gallery, a kanban, a form, a calendar.';
-CREATE TRIGGER platform_stamp BEFORE INSERT OR UPDATE ON platform.layouts
-  FOR EACH ROW EXECUTE FUNCTION platform.stamp();
+SELECT platform.keep_versions('platform.layouts');
 ALTER TABLE platform.layouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE platform.layouts FORCE ROW LEVEL SECURITY;
 
@@ -678,12 +726,15 @@ CREATE VIEW platform.catalog_tables WITH (security_invoker) AS
          has_table_privilege(c.oid, 'INSERT') AS can_insert,
          has_table_privilege(c.oid, 'UPDATE') AS can_update,
          has_table_privilege(c.oid, 'DELETE') AS can_delete,
-         has_table_privilege(c.oid, 'TRUNCATE') AND NOT c.system AS can_truncate,
+         has_table_privilege(c.oid, 'TRUNCATE') AND NOT c.system AND NOT k.keeps AS can_truncate,
+         k.keeps AS keeps_versions,
          pg_has_role(current_user, c.relowner, 'USAGE') AND NOT c.system AS can_alter,
          NOT c.system AND (
            has_table_privilege(c.oid, 'SELECT WITH GRANT OPTION, INSERT WITH GRANT OPTION, UPDATE WITH GRANT OPTION, DELETE WITH GRANT OPTION, TRUNCATE WITH GRANT OPTION, REFERENCES WITH GRANT OPTION, TRIGGER WITH GRANT OPTION')
            OR has_any_column_privilege(c.oid, 'SELECT WITH GRANT OPTION, INSERT WITH GRANT OPTION, UPDATE WITH GRANT OPTION, REFERENCES WITH GRANT OPTION')) AS can_grant
     FROM platform.catalog_relations c
+    CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM pg_trigger t WHERE t.tgrelid = c.oid
+      AND t.tgfoid = 'platform.keep_version()'::regprocedure) AS keeps) k
    WHERE has_any_column_privilege(c.oid, 'SELECT,INSERT,UPDATE')
       OR has_table_privilege(c.oid, 'DELETE,TRUNCATE')
       OR pg_has_role(current_user, c.relowner, 'USAGE');
@@ -859,7 +910,8 @@ CREATE VIEW platform.catalog_triggers WITH (security_invoker) AS
     FROM pg_trigger t
     JOIN platform.catalog_relations c ON c.oid = t.tgrelid
    WHERE NOT t.tgisinternal
-     AND t.tgfoid NOT IN ('platform.record_change()'::regprocedure, 'platform.stamp()'::regprocedure);
+     AND t.tgfoid NOT IN ('platform.keep_version()'::regprocedure, 'platform.stamp()'::regprocedure,
+                          'platform.refuse_truncate()'::regprocedure);
 
 -- What a view is, as PostgreSQL would write it again, and whether it reads as its caller.
 CREATE VIEW platform.catalog_views WITH (security_invoker) AS

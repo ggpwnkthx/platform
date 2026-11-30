@@ -51,18 +51,6 @@ export interface ReachInfo {
   truncate: boolean
   trigger: boolean
 }
-export interface ActivityInfo {
-  id: number
-  at: string
-  transaction_id: number
-  actor: string
-  schema_name: string
-  table_name: string
-  operation: string
-  before_row: Record<string, unknown> | null
-  after_row: Record<string, unknown> | null
-}
-
 /** The roles and memberships the caller may see: the platform's functions answer for them. */
 export async function roles(db: Db) {
   const found = await db.query<RoleInfo>(`
@@ -108,26 +96,68 @@ export async function reach(
   ])
   return result.rows
 }
-/** The revisions the caller may read, newest first: rows cut to the columns they may read. */
-export async function activity(
+/**
+ * A version of a row. The kept ones are those a write ended, with when, by whom and how; the
+ * current one is the row itself, which no write has ended (`until` is null).
+ */
+export interface VersionInfo {
+  schema: string
+  table: string
+  id: string
+  version: number
+  since: string
+  until: string | null
+  ended_by: string | null
+  ended_how: 'UPDATE' | 'DELETE' | null
+  /** The row as it was, cut to the columns the reader may read. */
+  data: Record<string, unknown>
+  /** The version that came after, where it is kept too: what the write changed it into. */
+  next: Record<string, unknown> | null
+}
+const versionColumns = `schema_name AS schema, table_name AS table, id::text AS id,
+  version::int AS version, since::text AS since, until::text AS until, ended_by, ended_how, data`
+
+/** The kept versions of one row that the reader may read, newest first. */
+export async function rowVersions(
   db: Db,
-  query: { schema: string; table?: string; row?: string; before?: number; limit?: number }
-): Promise<ActivityInfo[]> {
-  const result = await db.query<ActivityInfo>(
-    `SELECT id::int AS id, at::text AS at, transaction_id::text AS transaction_id, actor,
-            schema_name, table_name, operation, before_row, after_row
-       FROM platform.revisions
-      WHERE schema_name = $1 AND ($2::text IS NULL OR table_name = $2)
-        AND ($3::text IS NULL OR after_row->>'id' = $3 OR before_row->>'id' = $3)
-        AND ($4::bigint IS NULL OR id < $4)
-      ORDER BY id DESC LIMIT $5`,
-    [
-      query.schema,
-      query.table ?? null,
-      query.row ?? null,
-      query.before ?? null,
-      Math.min(query.limit ?? 100, 500),
-    ]
+  schema: string,
+  table: string,
+  id: string
+): Promise<VersionInfo[]> {
+  const result = await db.query<VersionInfo>(
+    `SELECT ${versionColumns}, lag(data) OVER (ORDER BY since DESC) AS next
+       FROM platform.row_versions
+      WHERE relation = to_regclass(format('%I.%I', $1::text, $2::text)) AND id = $3::uuid
+      ORDER BY since DESC`,
+    [schema, table, id]
+  )
+  return result.rows
+}
+
+/**
+ * The versions writes ended in a schema, newest first: what each was, and what it became where
+ * that is kept. A row's newest kept version became the row as it is now, which is its table's.
+ */
+export async function recentVersions(
+  db: Db,
+  schema: string,
+  only: { table?: string; limit?: number } = {}
+): Promise<VersionInfo[]> {
+  // The tables are named first, so that the barrier of the versions' view is passed only by
+  // the versions of these: a condition with a query in it would be held back behind it.
+  const tables = await db.query<{ oid: string }>(
+    `SELECT c.oid::text AS oid FROM pg_class c
+      WHERE c.relnamespace = to_regnamespace(quote_ident($1::text))
+        AND ($2::text IS NULL OR c.relname = $2::text)`,
+    [schema, only.table ?? null]
+  )
+  const result = await db.query<VersionInfo>(
+    `SELECT * FROM (
+       SELECT ${versionColumns},
+              lead(data) OVER (PARTITION BY relation, id ORDER BY since) AS next
+         FROM platform.row_versions WHERE relation = ANY ($1::oid[])) v
+      ORDER BY until DESC LIMIT $2`,
+    [`{${tables.rows.map((t) => t.oid).join(',')}}`, Math.min(only.limit ?? 100, 500)]
   )
   return result.rows
 }

@@ -1,4 +1,0 @@
-{
-  "apply": ["apply/schema.sql", "apply/demo.sql"],
-  "extensions": "extensions.tsx"
-}

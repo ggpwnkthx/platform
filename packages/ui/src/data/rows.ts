@@ -1,123 +1,80 @@
-import {
-  type Db,
-  deleteRow as writeDelete,
-  insertRow as writeInsert,
-  type LinkedRow,
-  linkedRows,
-  selectRow,
-  setLinks as writeLinks,
-  sqlState,
-  transaction,
-  updateRow as writeUpdate,
-} from '@platform/core'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { Column } from '../columns/types.ts'
-import { session } from '../session/session.ts'
-import { readable, useColumns } from './windows.ts'
+import { type Filter, namesOf, readGroups, selectRows } from '@platform/core'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useAge } from '../app/read.ts'
+import { type Signed, useSession } from '../session/session.ts'
+import { readable, type Row, searchable, type Table } from './table.ts'
 
-export { readable, useColumns, useRows, type RowsQuery } from './windows.ts'
-
-/** One row, as the reader may read it. */
-export function useRow(schema: string, table: string, id: string) {
-  const { db } = session.get()!
-  const columns = useColumns(`${schema}.${table}`)
-  return useQuery({
-    queryKey: ['row', session.age(), schema, table, id],
-    enabled: !!id && !!columns.data,
-    queryFn: async () => {
-      const found = await selectRow(db, schema, table, readable(columns.data ?? []), id)
-      if (!found)
-        throw new Error('No such row that you may read: it is gone, or a policy keeps it.')
-      return found
-    },
-  })
+export interface Asked {
+  filter: Filter
+  search: string
+  sort: string[]
+  group?: { column: string; key: string }
 }
+export const PAGE = 100
 
-/** The rows a row is linked to, as the links hold them. */
-export function useLinked(schema: string, table: string, column: Column, id: string) {
-  const { db, catalog } = session.get()!
-  const path = column.link?.path
-  return useQuery({
-    queryKey: ['linked', session.age(), schema, table, column.name, id],
-    queryFn: async () => (path ? await linkedRows(db, catalog, path, id) : ([] as LinkedRow[])),
-    enabled: !!path,
-  })
-}
+/** The read of a list: the readable columns, under the filter, the search and the sort. */
+export const rowQuery = (t: Table, asked: Asked) => ({
+  schema: t.schema,
+  table: t.table,
+  columns: readable(t).map((c) => c.name),
+  searchable: searchable(t),
+  filter: asked.filter,
+  reaches: t.reaches,
+  search: asked.search,
+  sort: asked.sort,
+  group: asked.group,
+  limit: PAGE,
+})
 
-/** What the form holds as the columns receive it: only what the reader may write and did change. */
-export function written(columns: Column[], data: Record<string, unknown>, previous?: Row) {
-  const text = (value: unknown) => JSON.stringify(value ?? null)
-  const same = (a: unknown, b: unknown) =>
-    text(a) === text(b) || (typeof a === 'string' && a === text(b))
-  const values: Record<string, unknown> = {}
-  const links: { path: NonNullable<Column['link']>['path']; ids: string[] }[] = []
-  for (const one of columns) {
-    const held = one.type.toColumn ? one.type.toColumn(data[one.name]) : data[one.name]
-    if (previous ? same(held, previous[one.name]) : held == null || same(held, [])) continue
-    if (one.link?.kind === 'links')
-      links.push({ path: one.link.path, ids: (held as unknown[]).map(String) })
-    else if (one.column && !one.system && !one.computed) values[one.name] = held
+/** The names of the rows a page's keys point at, by column and id. */
+async function namesFor(signed: Signed, t: Table, rows: Row[]) {
+  const out: Record<string, string> = {}
+  for (const c of readable(t).filter((one) => one.relation)) {
+    const ids = [
+      ...new Set(
+        rows
+          .map((r) => r[c.name])
+          .filter(Boolean)
+          .map(String)
+      ),
+    ]
+    if (!ids.length) continue
+    const r = c.relation!
+    for (const n of await namesOf(
+      signed.db,
+      signed.catalog,
+      r.target_schema,
+      r.target_table,
+      ids,
+      r.target_column
+    ))
+      out[`${c.name}:${n.id}`] = n.label
   }
-  return { values, links }
-}
-export type Row = Record<string, unknown>
-
-/** Writes a row: an insert, an update under the version the reader saw, and a delete. */
-export function useWrite(schema: string, table: string) {
-  const client = useQueryClient()
-  const { db } = session.get()!
-  const done = () => client.invalidateQueries({ queryKey: ['rows'] })
-  return {
-    insert: useMutation({
-      mutationFn: async (values: Record<string, unknown>) => {
-        await db.exclusive((one: Db) => writeInsert(one, schema, table, values))
-        done()
-      },
-    }),
-    update: useMutation({
-      mutationFn: async (values: Record<string, unknown>, previous: Row) => {
-        await db.exclusive((one: Db) =>
-          transaction(one, async () => {
-            const changed = await writeUpdate(
-              one,
-              schema,
-              table,
-              previous.id as string,
-              values,
-              previous.version as number
-            )
-            if (!changed)
-              throw new Error('PostgreSQL changed no row: a policy refused it, or the row is gone.')
-          })
-        )
-        done()
-      },
-    }),
-    remove: useMutation({
-      mutationFn: async (asked: { id: string; version?: number }) => {
-        await db.exclusive((one: Db) =>
-          transaction(one, async () => {
-            if (!(await writeDelete(one, schema, table, asked.id, asked.version)))
-              throw new Error(
-                `PostgreSQL deleted no row for ${asked.id}: it changed, or a policy refused it.`
-              )
-          })
-        )
-        done()
-      },
-    }),
-  }
+  return out
 }
 
-/** The links of a row, written as the reader saw them. */
-export function useLinks(path: NonNullable<Column['link']>['path'], id: string) {
-  const { db } = session.get()!
-  return useMutation({
-    mutationFn: async (ids: string[]) => {
-      await db.exclusive((one: Db) => transaction(one, () => writeLinks(one, path, id, ids)))
+/** The rows of a list, read in windows as the reader scrolls towards the end of them. */
+export function useRows(t: Table, asked: Asked) {
+  const signed = useSession()
+  const age = useAge()
+  return useInfiniteQuery({
+    queryKey: [age, 'rows', t.schema, t.table, asked],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const page = await selectRows(signed.db, { ...rowQuery(t, asked), offset: pageParam })
+      return { ...page, names: await namesFor(signed, t, page.rows as Row[]), offset: pageParam }
     },
+    getNextPageParam: (last) => (last.offset + PAGE < last.total ? last.offset + PAGE : undefined),
   })
 }
 
-/** Whether the database refused, and what it said. */
-export const refusal = (error: unknown) => sqlState(error)
+export const groupsOf = (signed: Signed, t: Table, column: string, asked: Asked) =>
+  readGroups(signed.db, {
+    schema: t.schema,
+    table: t.table,
+    column,
+    filter: asked.filter,
+    search: asked.search,
+    searchable: searchable(t),
+    reaches: t.reaches,
+  })

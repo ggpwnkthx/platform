@@ -1,0 +1,10 @@
+{
+  "name": "@platform/example-campaigns",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An advertising operation, written as PostgreSQL: the platform's example site.",
+  "dependencies": {
+    "@platform/ui": "workspace:*"
+  }
+}

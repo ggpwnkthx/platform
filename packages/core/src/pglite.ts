@@ -34,5 +34,19 @@ export const fromPglite = (db: PGlite): Db => ({
       rowCount: result.fields.length ? result.rows.length : (result.affectedRows ?? null),
     } satisfies Result<Row>
   },
-  exec: (text) => db.exec(text),
+  async exec(text) {
+    const notices: Notice[] = []
+    const results = await db.exec(text, {
+      parsers: pgliteParsers,
+      onNotice: (said) => notices.push(said),
+    })
+    return results.map((result, at) => ({
+      // What PostgreSQL said is the script's: it is told once, with the last statement.
+      notices: at === results.length - 1 ? notices : [],
+      rows: result.rows as Record<string, unknown>[],
+      fields: result.fields,
+      command: result.fields.length ? 'SELECT' : 'OK',
+      rowCount: result.fields.length ? result.rows.length : (result.affectedRows ?? null),
+    }))
+  },
 })

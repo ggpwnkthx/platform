@@ -28,25 +28,6 @@ export const layoutStatement = (relation: string, draft: LayoutDraft) => ({
   ],
 })
 
-/** The statement that changes a layout: the parts that changed, and the version it had. */
-export const layoutChangeStatement = (
-  id: string,
-  draft: LayoutDraft,
-  version: number | string
-) => ({
-  sql: `UPDATE platform.layouts
-         SET name = $1, kind = $2, shared_with = $3, definition = $4::jsonb
-       WHERE id = $5 AND version = $6`,
-  parameters: [
-    draft.name,
-    draft.kind ?? 'grid',
-    draft.shared_with ?? null,
-    JSON.stringify(draft.definition ?? {}),
-    id,
-    version,
-  ],
-})
-
 /** The statement that takes a layout away, under the version the reader saw. */
 export const layoutRemoveStatement = (id: string, version: number | string) => ({
   sql: `DELETE FROM platform.layouts WHERE id = $1 AND version = $2`,

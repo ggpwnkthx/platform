@@ -78,9 +78,7 @@ export function madeRelationStatement(draft: {
     .join(', ')}) VALUES (${places.join(', ')}) RETURNING "id"`
   const pointed = `UPDATE ${ident(draft.relation.schema, draft.relation.table)} SET ${ident(
     draft.relation.column
-  )} = (SELECT "id" FROM made) WHERE "id" = $${parameters.length + 1} AND "version" = $${
-    parameters.length + 2
-  }`
+  )} = (SELECT "id" FROM made) WHERE "id" = $${parameters.length + 1} AND "version" = $${parameters.length + 2}`
   return {
     sql: `WITH made AS (${made})\n${pointed}`,
     parameters: [...parameters, draft.relation.id, draft.relation.version],

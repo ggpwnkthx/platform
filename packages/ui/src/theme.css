@@ -1,0 +1,83 @@
+/* The theme's variables, as a file: theme.ts names the same colour and fonts. */
+:root {
+  --mantine-font-family: "Inter Variable", system-ui, sans-serif;
+  --mantine-font-family-headings: "Inter Variable", system-ui, sans-serif;
+  --mantine-font-family-monospace: "JetBrains Mono", ui-monospace, monospace;
+  --mantine-heading-font-weight: 600;
+  --mantine-radius-default: var(--mantine-radius-sm);
+  --mantine-primary-color-0: var(--mantine-color-indigo-0);
+  --mantine-primary-color-1: var(--mantine-color-indigo-1);
+  --mantine-primary-color-2: var(--mantine-color-indigo-2);
+  --mantine-primary-color-3: var(--mantine-color-indigo-3);
+  --mantine-primary-color-4: var(--mantine-color-indigo-4);
+  --mantine-primary-color-5: var(--mantine-color-indigo-5);
+  --mantine-primary-color-6: var(--mantine-color-indigo-6);
+  --mantine-primary-color-7: var(--mantine-color-indigo-7);
+  --mantine-primary-color-8: var(--mantine-color-indigo-8);
+  --mantine-primary-color-9: var(--mantine-color-indigo-9);
+  --mantine-primary-color-filled: var(--mantine-color-indigo-7);
+  --mantine-primary-color-filled-hover: var(--mantine-color-indigo-8);
+  --mantine-primary-color-light: var(--mantine-color-indigo-light);
+  --mantine-primary-color-light-hover: var(--mantine-color-indigo-light-hover);
+  --mantine-primary-color-light-color: var(--mantine-color-indigo-light-color);
+}
+
+/* In the light scheme, dimmed words and links still read at 4.5 to 1 on paper. */
+:root[data-mantine-color-scheme="light"],
+:host([data-mantine-color-scheme="light"]) {
+  --mantine-color-dimmed: var(--mantine-color-gray-7);
+  --mantine-color-anchor: var(--mantine-color-indigo-7);
+}
+
+/* The frame: a header, a pane and the page. Mantine's AppShell writes its sizes into a
+   <style>, so the frame is these few rules instead. */
+.frame {
+  display: grid;
+  grid-template-rows: 56px 1fr;
+  grid-template-columns: 260px 1fr;
+  height: 100vh;
+}
+.frame > header {
+  grid-column: 1 / -1;
+  border-bottom: 1px solid var(--mantine-color-gray-3);
+}
+.frame > nav {
+  border-right: 1px solid var(--mantine-color-gray-3);
+  overflow: auto;
+}
+.frame > main {
+  overflow: auto;
+  min-width: 0;
+}
+@media (max-width: 48em) {
+  .frame {
+    grid-template-columns: 1fr;
+  }
+  .frame > nav {
+    display: none;
+  }
+}
+.fill {
+  height: 100%;
+  min-height: 0;
+}
+.rdg {
+  block-size: 100%;
+  --rdg-font-size: var(--mantine-font-size-sm);
+}
+.rdg-cell[aria-readonly="true"] {
+  color: var(--mantine-color-gray-7);
+}
+.rdg-cell.staged {
+  background: var(--mantine-color-yellow-1);
+}
+.rdg-row.removed {
+  text-decoration: line-through;
+  background: var(--mantine-color-red-0);
+}
+.rdg-cell.chosen {
+  background: var(--mantine-color-indigo-1);
+}
+.diagram {
+  height: calc(100vh - 160px);
+}

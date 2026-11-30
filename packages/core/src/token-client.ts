@@ -86,6 +86,18 @@ export function fromPg(client: PgClient): Db {
           else resolve(Object.assign(result as Result<Row>, { notices }))
         })
       }),
-    exec: async (text) => client.query(text),
+    // The reader's own script: the simple protocol, so PostgreSQL splits it and answers each.
+    exec: (text) =>
+      new Promise<Result[]>((resolve, reject) => {
+        const notices: Notice[] = []
+        const heard: Heard = (said) => notices.push(said)
+        client.on?.('notice', heard)
+        client.query(text, (error, result) => {
+          client.off?.('notice', heard)
+          if (error) return reject(error)
+          const all = (Array.isArray(result) ? result : [result]) as Result[]
+          resolve(all.map((one, at) => ({ ...one, notices: at === all.length - 1 ? notices : [] })))
+        })
+      }),
   }
 }

@@ -141,6 +141,35 @@ export async function setLinks(
  * row is used to write its links, and never leaves the statement. The links are rows of
  * the join table, and the pair is unique, so a link written twice is one link.
  */
+/**
+ * The statement that makes a row with its links, as one statement: the new row's id never
+ * leaves it, and the links to it are written in the same breath. It is shown before it runs.
+ */
+export function insertWithLinksStatement(
+  schema: string,
+  table: string,
+  values: object,
+  links: { path: RelationPath; ids: string[] }[]
+): { sql: string; parameters: readonly unknown[] } {
+  const held = Object.entries(values)
+  const wanted = links.flatMap((link) =>
+    link.ids.filter(Boolean).map((one) => ({ path: link.path, one }))
+  )
+  const insert = held.length
+    ? sql`INSERT INTO ${sql.id(schema, table)} (${sql.join(held.map(([column]) => sql.id(column)))}) VALUES (${sql.join(held.map(([, value]) => sql.val(value)))})`
+    : sql`INSERT INTO ${sql.id(schema, table)} DEFAULT VALUES`
+  if (!wanted.length) return insert.compile(k)
+  const ctes = [sql`new_row AS (${insert} RETURNING id)`]
+  wanted.forEach(({ path, one }, at) => {
+    ctes.push(
+      sql`${sql.id(`link_${at + 1}`)} AS (INSERT INTO ${sql.id(path.schema, path.table)} (${sql.id(path.fk)}, ${sql.id(
+        path.target
+      )}) SELECT new_row.id, ${sql.val(one)} FROM new_row ON CONFLICT DO NOTHING)`
+    )
+  })
+  return sql`WITH ${sql.join(ctes)} SELECT 1`.compile(k)
+}
+
 export async function insertRowWithLinks(
   db: Db,
   schema: string,
@@ -148,37 +177,7 @@ export async function insertRowWithLinks(
   values: object,
   links: { path: RelationPath; ids: string[] }[]
 ): Promise<number> {
-  const columns = Object.keys(values)
-  const plain = async () => {
-    const into = k.withSchema(schema).insertInto(table)
-    const query = Object.keys(values).length ? into.values(values) : into.defaultValues()
-    return (await run(db, query)).rowCount ?? 0
-  }
-  if (!links.length) return plain()
-  const insert = sql`INSERT INTO ${sql.id(schema, table)} (${sql.join(
-    columns.map((column) => sql.id(column)),
-    sql.raw(', ')
-  )}) VALUES (${sql.join(
-    columns.map((column) => sql.val((values as Record<string, unknown>)[column])),
-    sql.raw(', ')
-  )}) RETURNING id`
-  const ctes = [sql`new_row AS (${insert})`]
-  let at = 0
-  for (const link of links)
-    for (const one of link.ids.filter((held) => held !== '')) {
-      at += 1
-      ctes.push(
-        sql`${sql.id(`link_${at}`)} AS (INSERT INTO ${sql.id(
-          link.path.schema,
-          link.path.table
-        )} (${sql.id(link.path.fk)}, ${sql.id(
-          link.path.target
-        )}) SELECT new_row.id, ${sql.val(one)} FROM new_row ON CONFLICT DO NOTHING)`
-      )
-    }
-  if (at === 0) return plain()
-  const statement = sql`WITH ${sql.join(ctes, sql.raw(', '))} SELECT 1`
-  const { sql: text, parameters } = statement.compile(k)
-  await db.query(text, [...parameters])
-  return 1
+  const statement = insertWithLinksStatement(schema, table, values, links)
+  const result = await db.query(statement.sql, [...statement.parameters])
+  return result.command === 'INSERT' ? (result.rowCount ?? 0) : 1
 }

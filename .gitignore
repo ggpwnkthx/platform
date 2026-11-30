@@ -1,12 +1,5 @@
-.dist
-.dist-published
 node_modules
+.dist*
+examples/*/.dist*
 test-results
 playwright-report
-.env
-.impeccable/
-.fallow/
-.spikes/
-# A local browser choice, when the branded Chrome is not installed.
-playwright.local.config.ts
-certs/

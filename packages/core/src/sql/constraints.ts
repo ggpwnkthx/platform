@@ -100,28 +100,6 @@ export const foreignKeyStatement = (
     onDeleteActions[onDelete] ?? 'RESTRICT'
   )}${keyWords(options)}`
 
-/** The rows already there, checked against a key or a check that was added NOT VALID. */
-export const validateConstraintStatement = (schema: string, table: string, name: string) =>
-  stmt`ALTER TABLE ${id(schema, table)} VALIDATE CONSTRAINT ${id(name)}`
-
-/**
- * An exclusion: no two rows may hold values the operators say collide, such as two bookings of
- * one room whose times overlap. The definition is the owner's own SQL, after EXCLUDE.
- */
-export function exclusionStatement(
-  schema: string,
-  table: string,
-  definition: string,
-  name?: string
-) {
-  const body = definition.trim()
-  if (!body)
-    throw new InvalidName('Say what may not collide: USING gist (room WITH =, during WITH &&).')
-  return stmt`ALTER TABLE ${id(schema, table)} ADD CONSTRAINT ${id(
-    name?.trim() || pgName(`${table}_excl`)
-  )} EXCLUDE ${sql.raw(body)}`
-}
-
 /** A column that may not be empty. */
 export const notNullStatement = (schema: string, table: string, column: string) =>
   stmt`ALTER TABLE ${id(schema, table)} ALTER COLUMN ${id(column)} SET NOT NULL`

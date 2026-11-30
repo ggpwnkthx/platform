@@ -1,5 +1,5 @@
 /** Public package/database version. Keep aligned with package.json and the installation SQL. */
-export const VERSION = '4.0.0'
+export const VERSION = '5.0.0'
 
 export interface Field {
   name: string
@@ -31,12 +31,14 @@ export function unchanged(result: Result): void {
 
 /**
  * The one seam to PostgreSQL. `query` runs exactly one statement with bound parameters (the
- * extended protocol, so a second statement smuggled into the text is refused by the server);
- * `exec` runs a script. Drivers are adapted to it in `token-client.ts` and `pglite.ts`.
+ * extended protocol, so a second statement smuggled into the text is refused by the server).
+ * `exec` runs a script the reader wrote themself (the simple protocol): PostgreSQL splits it
+ * into its statements, runs them as one implicit transaction unless the script says
+ * otherwise, and answers each. Drivers are adapted in `token-client.ts` and `pglite.ts`.
  */
 export interface Db {
   query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<Result<Row>>
-  exec?(script: string): Promise<unknown>
+  exec?(script: string): Promise<Result[]>
 }
 
 /**
@@ -64,8 +66,9 @@ export async function transaction<T>(db: Db, work: () => Promise<T>, dryRun = fa
   }
 }
 
-/** A script goes through `exec` where the driver has one. */
-export const script = (db: Db, text: string) => (db.exec ? db.exec(text) : db.query(text))
+/** A script goes through `exec` where the driver has one; one statement is all it is otherwise. */
+export const script = async (db: Db, text: string): Promise<Result[]> =>
+  db.exec ? db.exec(text) : [await db.query(text)]
 
 type PgError = Error & { code?: string; detail?: string; hint?: string }
 export const sqlState = (error: unknown): string | undefined =>

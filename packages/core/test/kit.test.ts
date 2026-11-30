@@ -20,6 +20,7 @@ import {
   qualified,
   sql,
   stmt,
+  text,
 } from '../src/sql/kit.ts'
 
 describe('the kit that writes the SQL', () => {
@@ -31,31 +32,31 @@ describe('the kit that writes the SQL', () => {
     expect(() => ident('a\0b')).toThrow(InvalidName)
   })
   test('a value is a number, a word in quotes, or nothing at all', () => {
-    expect(lit('hello').text).toBe("'hello'")
-    expect(lit("it's").text).toBe("'it''s'")
-    expect(lit(42).text).toBe('42')
-    expect(lit(1.5).text).toBe('1.5')
-    expect(lit(true).text).toBe('true')
-    expect(lit(null).text).toBe('NULL')
-    expect(lit(undefined).text).toBe('NULL')
-    expect(lit({ a: 1 }).text).toBe('\'{"a":1}\'')
+    expect(text(lit('hello'))).toBe("'hello'")
+    expect(text(lit("it's"))).toBe("'it''s'")
+    expect(text(lit(42))).toBe('42')
+    expect(text(lit(1.5))).toBe('1.5')
+    expect(text(lit(true))).toBe('true')
+    expect(text(lit(null))).toBe('NULL')
+    expect(text(lit(undefined))).toBe('NULL')
+    expect(text(lit({ a: 1 }))).toBe('\'{"a":1}\'')
   })
   test('a list is its parts, held together', () => {
-    expect(list([id('a'), id('b')]).text).toBe('"a", "b"')
-    expect(list([id('a'), id('b')], ' and ').text).toBe('"a" and "b"')
-    expect(list([]).text).toBe('')
+    expect(text(list([id('a'), id('b')]))).toBe('"a", "b"')
+    expect(text(list([id('a'), id('b')], ' and '))).toBe('"a" and "b"')
+    expect(text(list([]))).toBe('')
   })
   test('a statement is one text, and holds only what may be in it', () => {
     expect(stmt`ALTER TABLE ${id('newsroom', 'articles')} RENAME TO ${id('headlines')}`).toBe(
       'ALTER TABLE "newsroom"."articles" RENAME TO "headlines";'
     )
     expect(() => sql`SELECT ${'a bare string' as never}`).toThrow()
-    expect(sql.raw('TRUE').text).toBe('TRUE')
+    expect(text(sql.raw('TRUE'))).toBe('TRUE')
   })
   test('a role is a name, and PUBLIC is the world', () => {
-    expect(grantee('PUBLIC').text).toBe('PUBLIC')
-    expect(grantee('public').text).toBe('PUBLIC')
-    expect(grantee('newsroom_writer').text).toBe('"newsroom_writer"')
+    expect(text(grantee('PUBLIC'))).toBe('PUBLIC')
+    expect(text(grantee('public'))).toBe('PUBLIC')
+    expect(text(grantee('newsroom_writer'))).toBe('"newsroom_writer"')
     expect(() => grantee('  ')).toThrow(InvalidName)
   })
   test('a name PostgreSQL would give is cut on a character', () => {
@@ -66,13 +67,13 @@ describe('the kit that writes the SQL', () => {
 
 describe('a name the catalog wrote', () => {
   test('is written again as the platform’s own: every part quoted', () => {
-    expect(qualified('newsroom.articles_id_seq').text).toBe('"newsroom"."articles_id_seq"')
-    expect(qualified('newsroom.status').text).toBe('"newsroom"."status"')
+    expect(text(qualified('newsroom.articles_id_seq'))).toBe('"newsroom"."articles_id_seq"')
+    expect(text(qualified('newsroom.status'))).toBe('"newsroom"."status"')
   })
   test('is read as PostgreSQL wrote it, quoted or bare', () => {
-    expect(qualified('"My Schema"."my seq"').text).toBe('"My Schema"."my seq"')
-    expect(qualified('"a""b".c').text).toBe('"a""b"."c"')
-    expect(qualified('newsroom."my.type"').text).toBe('"newsroom"."my.type"')
+    expect(text(qualified('"My Schema"."my seq"'))).toBe('"My Schema"."my seq"')
+    expect(text(qualified('"a""b".c'))).toBe('"a""b"."c"')
+    expect(text(qualified('newsroom."my.type"'))).toBe('"newsroom"."my.type"')
   })
   test('that is not a name is refused', () => {
     expect(() => qualified('')).toThrow(InvalidName)
@@ -147,15 +148,15 @@ describe('the kinds of thing PostgreSQL keeps', () => {
     )
   })
   test('are named as a statement about them names them', () => {
-    expect(place({ kind: 'schema', name: 'newsroom' }).text).toBe('"newsroom"')
-    expect(place({ kind: 'table', schema: 'newsroom', name: 'articles' }).text).toBe(
+    expect(text(place({ kind: 'schema', name: 'newsroom' }))).toBe('"newsroom"')
+    expect(text(place({ kind: 'table', schema: 'newsroom', name: 'articles' }))).toBe(
       '"newsroom"."articles"'
     )
     expect(
-      place({ kind: 'trigger', schema: 'newsroom', table: 'articles', name: 'touch' }).text
+      text(place({ kind: 'trigger', schema: 'newsroom', table: 'articles', name: 'touch' }))
     ).toBe('"touch" ON "newsroom"."articles"')
     expect(
-      place({ kind: 'column', schema: 'newsroom', table: 'articles', name: 'title' }).text
+      text(place({ kind: 'column', schema: 'newsroom', table: 'articles', name: 'title' }))
     ).toBe('"newsroom"."articles"."title"')
   })
   test('are named by the platform, and a name is named once', () => {

@@ -1,10 +1,10 @@
 language js
 
-// Outside kit/: no element drawn by hand — <div>, <svg>, <my-element>.
+// Outside src/ui: no element drawn by hand — <div>, <svg>, <my-element>. Pages are Mantine components.
 or {
   JsxOpeningElement(name=$name),
   JsxSelfClosingElement(name=$name)
 } where {
   $name <: r"^[a-z].*",
-  register_diagnostic(span=$name, message="An element drawn by hand. Outside the kit a page is made of kit components only.", severity="error")
+  register_diagnostic(span=$name, message="An element drawn by hand. Outside src/ui a page is made of Mantine components only.", severity="error")
 }

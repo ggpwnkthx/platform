@@ -47,12 +47,14 @@ const read = async (db: Session) => {
           : 'Publish the matching interface.')
     )
   const catalog = await readCatalog(db)
-  return {
-    db,
-    identity,
-    catalog,
-    presentations: indexPresentations(await readPresentations(db)),
-  }
+  const presentations = indexPresentations(await readPresentations(db))
+  // The column each table is known by goes with the catalog, so every name read is that one.
+  catalog.display = Object.fromEntries(
+    Object.entries(presentations).flatMap(([key, p]) =>
+      p.displayColumn ? [[key, p.displayColumn]] : []
+    )
+  )
+  return { db, identity, catalog, presentations }
 }
 async function enter(role: string, token: string | null) {
   const db = startInPage

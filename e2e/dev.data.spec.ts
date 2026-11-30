@@ -1,0 +1,131 @@
+import { accessible, expect, run, signIn, test } from './fixtures.ts'
+
+test('the people PostgreSQL would let sign in are offered, and alice sees her tenants’ rows', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/advertisers')
+  const grid = page.getByRole('grid', { name: 'Rows of advertisers' })
+  await expect(grid.getByRole('row')).toHaveCount(3) // the header and two advertisers
+  await expect(grid).toContainText('Fernway Outfitters')
+  await expect(grid).not.toContainText('Blue Mesa Motors')
+  await accessible(page)
+})
+
+test('a cell is edited, staged, shown as an UPDATE under its version, and written', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/contracts')
+  const cell = page.getByRole('gridcell', { name: 'Spring outdoor push.' })
+  await cell.dblclick()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.type('Spring and summer outdoor push.')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status')).toContainText('One row is changed')
+  await page.getByRole('button', { name: 'Review statements' }).click()
+  await run(
+    page,
+    /UPDATE "campaigns"\."contracts" SET "notes" = \$1 WHERE "id" = \$2 AND "version" = \$3/
+  )
+  await expect(
+    page.getByRole('gridcell', { name: 'Spring and summer outdoor push.' })
+  ).toBeVisible()
+})
+
+test('a viewer is not shown the commercial terms', async ({ page }) => {
+  await signIn(page, 'carol@example.com', '/data/campaigns/objectives')
+  const grid = page.getByRole('grid', { name: 'Rows of objectives' })
+  await expect(grid).toContainText('Harbor new patients')
+  await expect(grid.getByRole('columnheader', { name: 'CPM' })).toHaveCount(0)
+})
+
+test('a contract is made with its tenant in one statement; one without is refused at commit', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/contracts/new')
+  await page.getByLabel('Label').fill('NW-2026-099 Winter')
+  await page.getByRole('combobox', { name: 'Tenants' }).click()
+  await page.getByRole('option', { name: 'Northwind', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Review the INSERT' }).click()
+  await run(page, /WITH new_row AS \(INSERT INTO "campaigns"\."contracts"/)
+  await expect(page.getByRole('grid', { name: 'Rows of contracts' })).toContainText(
+    'NW-2026-099 Winter'
+  )
+
+  await page.goto('/#/data/campaigns/contracts/new')
+  await page.getByLabel('Label').fill('Orphan')
+  await page.getByRole('button', { name: 'Review the INSERT' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Run', exact: true }).click()
+  const refusal = page.getByRole('dialog').getByRole('alert')
+  await expect(refusal).toContainText('A contract needs at least one tenant')
+  await expect(refusal).toContainText('23514')
+})
+
+test('a row shows its versions, and an old one is put back through the same statement', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
+  await page
+    .getByRole('row', { name: /Fernway trail awareness/ })
+    .getByRole('button', { name: /Open row/ })
+    .click()
+  await expect(page.getByLabel('Impressions owed')).toHaveValue('3000000')
+  await expect(page.getByText('version 3', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Put back version 1' }).click()
+  await expect(page.getByLabel('Impressions owed')).toHaveValue('2000000')
+  await page.getByRole('button', { name: 'Review the changes' }).click()
+  await run(page, /UPDATE "campaigns"\."objectives" SET .*"impressions_owed"/)
+  await expect(page.getByText('version 4', { exact: true })).toBeVisible()
+  await expect(page.getByText('version 3', { exact: true })).toBeVisible()
+  await accessible(page)
+})
+
+test('a row opens with its form and what stands on it, and is saved', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
+  await page
+    .getByRole('row', { name: /Fernway store visits/ })
+    .getByRole('button', { name: /Open row/ })
+    .click()
+  await expect(page.getByLabel('Name')).toHaveValue('Fernway store visits')
+  await expect(page.getByText('What stands on it')).toBeVisible()
+  await page.getByLabel('Name').fill('Fernway store visits, spring')
+  await page.getByRole('button', { name: 'Review the changes' }).click()
+  await run(page, /UPDATE "campaigns"\."objectives" SET "name" = \$1/)
+  await expect(page.getByText('Fernway store visits, spring').first()).toBeVisible()
+  await accessible(page)
+})
+
+test('a filter, a search and a grouping are said in the address and read by PostgreSQL', async ({
+  page,
+}) => {
+  const filter = encodeURIComponent(
+    JSON.stringify({
+      groups: [{ any: false, conditions: [{ column: 'ttl_unit', op: 'eq', value: 'months' }] }],
+    })
+  )
+  await signIn(page, 'bob@example.com', '/data/campaigns/audiences')
+  await page.goto(`/#/data/campaigns/audiences?filter=${filter}`)
+  await expect(page.getByRole('grid', { name: 'Rows of audiences' }).getByRole('row')).toHaveCount(
+    2
+  )
+  await page.goto('/#/data/campaigns/audiences?group=%22ttl_unit%22')
+  await expect(page.getByRole('button', { name: /weeks/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /months/ })).toContainText('1')
+})
+
+test('the gallery and the kanban draw the same rows', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/audiences')
+  await page.getByText('Gallery', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Open Trailhead visitors' })).toBeVisible()
+  await page.goto('/#/data/campaigns/audiences?kind=%22kanban%22&group=%22ttl_unit%22')
+  await expect(page.getByText('days', { exact: true })).toBeVisible()
+})
+
+test('a layout is saved as a shown INSERT into platform.layouts', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/markets')
+  await page.getByRole('button', { name: 'Save layout' }).click()
+  await page.getByLabel('Layout name').fill('Markets by title')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await run(page, /INSERT INTO platform\.layouts/)
+  await expect(page.getByRole('button', { name: 'Layouts (1)' })).toBeVisible()
+})

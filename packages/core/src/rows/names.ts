@@ -36,3 +36,30 @@ export async function namesOf(
   const names = new Map((found?.rows ?? []).map((row) => [row.id, row.label]))
   return wanted.map((one) => ({ id: one, label: names.get(one) ?? one }))
 }
+
+/** The rows of a table whose name holds the words asked: for choosing the row a key points at. */
+export async function findRows(
+  db: Db,
+  catalog: Catalog,
+  schema: string,
+  table: string,
+  words: string,
+  limit = 25,
+  column = 'id'
+): Promise<{ id: string; label: string }[]> {
+  const label = labelColumn(catalog, schema, table)
+  let query = k
+    .withSchema(schema)
+    .selectFrom(table)
+    .select([asText(column).as('id'), (label ? asText(label) : asText(column)).as('label')])
+    .orderBy(label ? asText(label) : asText(column))
+    .limit(limit)
+  const asked = words.trim()
+  if (asked)
+    query = query.where(
+      label ? asText(label) : asText(column),
+      'ilike',
+      `%${asked.replace(/([\\%_])/g, '\\$1')}%`
+    )
+  return (await run<{ id: string; label: string }>(db, query)).rows
+}

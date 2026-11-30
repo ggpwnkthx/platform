@@ -1,0 +1,3 @@
+{
+  "apply": ["apply/schema.sql", "apply/demo.sql"]
+}

@@ -1,57 +1,45 @@
-import { type ColumnInfo, parseCsv, systemColumns, toCsv } from '@platform/core'
+import { insertStatement, selectRows } from '@platform/core'
+import Papa from 'papaparse'
+import type { Statement } from '../change/change.ts'
+import type { Signed } from '../session/session.ts'
+import { download } from '../ui/download.ts'
+import type { Row, Table } from './table.ts'
 
-/**
- * CSV in and out, in the platform's own voice: a column is quoted where it holds a comma,
- * a quote or a line break (RFC 4180), and a value that is not text is written as JSON.
- */
-
-/** The rows of a CSV file, matched to the columns of the table they are for. */
-export interface Plan {
-  /** The header of the file, as it was written. */
-  header: string[]
-  /** The column of the table each column of the file is for, where one is named so. */
-  columns: (ColumnInfo | null)[]
-  /** The rows of the file, as the values the table would take. */
-  rows: Record<string, unknown>[]
-}
-
-/**
- * The most rows a file may hold. Past it, psql's `\copy` is the way: it is the tool for
- * a whole table, and the page is not.
- */
-export const limit = 1000
-
-/** The columns of a table that a file may fill: the ones the reader may write. */
-export const writable = (columns: ColumnInfo[]) =>
-  columns.filter(
-    (column) => column.can_insert && !column.generated && !systemColumns.includes(column.name)
-  )
-
-/**
- * The rows of a CSV file, matched to the columns of the table by their names. A column of
- * the file that names no column the reader may write is left out, and an empty cell is
- * left out too: the column's DEFAULT applies, as PostgreSQL has it.
- */
-export const planImport = (columns: ColumnInfo[], text: string): Plan => {
-  const parsed = parseCsv(text)
-  const header = parsed[0] ?? []
-  const may = writable(columns)
-  const matched = header.map(
-    (name) => may.find((column) => column.name === name.trim().toLowerCase()) ?? null
-  )
-  const values = parsed.slice(1).map((row) => {
-    const out: Record<string, unknown> = {}
-    matched.forEach((column, at) => {
-      if (!column) return
-      const cell = row[at]
-      if (cell === undefined || cell === '') return
-      out[column.name] = cell
-    })
-    return out
+/** The rows in view as a CSV file: the columns the reader may read, under the filter shown. */
+export async function exportCsv(signed: Signed, t: Table, query: Parameters<typeof selectRows>[1]) {
+  const { rows } = await selectRows(signed.db, { ...query, limit: 10_000, offset: 0 })
+  const columns = query.columns
+  const text = Papa.unparse({
+    fields: columns,
+    data: rows.map((row) =>
+      columns.map((c) => {
+        const v = (row as Row)[c]
+        return v !== null && typeof v === 'object' ? JSON.stringify(v) : v
+      })
+    ),
   })
-  return { header, columns: matched, rows: values }
+  download(`${t.schema}.${t.table}.csv`, text, 'text/csv')
 }
 
-/** The rows as a CSV file: the header first, and every row under it. */
-export const csvOf = (header: readonly string[], rows: readonly Record<string, unknown>[]) =>
-  toCsv(header, rows)
+/**
+ * A CSV file as INSERTs, one for each row, matched to the columns the reader may write by
+ * name. An empty cell gives nothing, so the column's default applies.
+ */
+export function importCsv(t: Table, text: string): { statements: Statement[]; skipped: string[] } {
+  const parsed = Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true })
+  if (parsed.data.length > 1000)
+    throw new Error('More than a thousand rows: load a file that large with psql’s \\copy.')
+  const writable = new Set(
+    t.columns.filter((c) => c.column?.can_insert && !c.computed && !c.system).map((c) => c.name)
+  )
+  const fields = parsed.meta.fields ?? []
+  return {
+    statements: parsed.data.map((record) => {
+      const values: Row = {}
+      for (const field of fields)
+        if (writable.has(field) && record[field] !== '') values[field] = record[field]
+      return insertStatement(t.schema, t.table, values)
+    }),
+    skipped: fields.filter((f) => !writable.has(f)),
+  }
+}

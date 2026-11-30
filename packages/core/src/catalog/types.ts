@@ -23,6 +23,8 @@ export interface TableInfo {
   can_update: boolean
   can_delete: boolean
   can_truncate: boolean
+  /** Whether the platform keeps the versions of its rows. */
+  keeps_versions: boolean
   can_alter: boolean
   can_grant: boolean
 }
@@ -188,5 +190,7 @@ export interface Catalog {
   objectGrants: ObjectGrantInfo[]
   /** The roles the caller may see: the people and the groups. */
   roles: RoleInfo[]
+  /** The column each table is known by, where its owner named one (`schema.table`). */
+  display?: Record<string, string>
 }
 export const systemSchema = 'platform'

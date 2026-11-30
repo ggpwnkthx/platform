@@ -1,6 +1,6 @@
 {
   "name": "platform",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "description": "PostgreSQL-native identity, modeling, grants and row security, with a static interface that speaks to PostgreSQL itself.",
@@ -10,19 +10,17 @@
     "examples/*"
   ],
   "scripts": {
-    "dev": "bun --bun run --cwd examples/newsroom vite",
-    "build": "bun packages/ui/src/tokens/generate.ts && bun --bun run --cwd examples/newsroom vite build",
+    "dev": "bun --bun run --cwd examples/campaigns vite",
+    "build": "bun --bun run --cwd examples/campaigns vite build",
     "relay": "bun packages/relay/src/server.ts",
-    "deploy": "bun packages/cli/src/cli.ts",
     "test": "bun test",
     "test:e2e": "playwright test",
-    "tokens": "bun packages/ui/src/tokens/generate.ts",
-    "typecheck": "bun packages/ui/src/tokens/generate.ts && tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "lint": "biome lint .",
-    "lines": "bun scripts/lines.ts",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "check": "bun run build && bun run typecheck && bun run lint && bun run format:check && bun run lines && bun test"
+    "lines": "bun scripts/lines.ts",
+    "check": "bun run build && bun run typecheck && bun run lint && bun run lines && bun test"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

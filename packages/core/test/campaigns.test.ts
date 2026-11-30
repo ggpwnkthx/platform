@@ -1,0 +1,194 @@
+import { beforeAll, describe, expect, test } from 'bun:test'
+import { type Db, sqlState } from '../src/index.ts'
+import { world } from './world.ts'
+
+type World = Awaited<ReturnType<typeof world>>
+let w: World
+beforeAll(async () => {
+  w = await world()
+})
+
+const count = async (db: Db, table: string) =>
+  (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM campaigns.${table}`)).rows[0]!.n
+const refusal = async (work: () => Promise<unknown>) => {
+  try {
+    await work()
+  } catch (error) {
+    return sqlState(error)
+  }
+  return null
+}
+
+describe('the campaigns example, as each person', () => {
+  test('a tenant is seen by its members, and a parent tenant sees its child', async () => {
+    expect(await count(await w.as('alice@example.com'), 'tenants')).toBe(2)
+    expect(await count(await w.as('bob@example.com'), 'tenants')).toBe(1)
+    expect(await count(await w.as('carol@example.com'), 'tenants')).toBe(1)
+  })
+
+  test('rows are inherited through their parent: advertiser, contract, objective, its audiences', async () => {
+    const alice = await w.as('alice@example.com')
+    expect(await count(alice, 'advertisers')).toBe(2)
+    expect(await count(alice, 'contracts')).toBe(2)
+    expect(await count(alice, 'objectives')).toBe(3)
+    expect(await count(alice, 'objective_audiences')).toBe(5)
+    const bob = await w.as('bob@example.com')
+    expect(await count(bob, 'objectives')).toBe(2)
+    expect(await count(bob, 'audiences')).toBe(2)
+  })
+
+  test('a viewer reads everything but the commercial terms', async () => {
+    const carol = await w.as('carol@example.com')
+    expect(await count(carol, 'objectives')).toBe(1)
+    expect(await refusal(() => carol.query('SELECT cpm FROM campaigns.objectives'))).toBe('42501')
+    expect(await refusal(() => carol.query('SELECT name FROM campaigns.objectives'))).toBeNull()
+  })
+
+  test('a budget is worked out from the impressions owed at the CPM', async () => {
+    const root = await w.root()
+    const { rows } = await root.query<{ budget: string; impressions_owed: number }>(
+      `SELECT budget, impressions_owed FROM campaigns.objectives WHERE name = 'Fernway store visits'`
+    )
+    expect(rows[0]).toEqual({ budget: '14400.00', impressions_owed: 800000 })
+  })
+
+  test('a new CPM re-prices the budget from the impressions owed', async () => {
+    const alice = await w.as('alice@example.com')
+    const { rows } = await alice.query<{ budget: string }>(
+      `UPDATE campaigns.objectives SET cpm = 10 WHERE name = 'Fernway store visits' RETURNING budget`
+    )
+    expect(rows[0]!.budget).toBe('8000.00')
+  })
+
+  test('a contract left without a tenant is refused when the transaction commits', async () => {
+    const alice = await w.as('alice@example.com')
+    await alice.query('BEGIN')
+    await alice.query(`INSERT INTO campaigns.contracts (label) VALUES ('orphan')`)
+    expect(await refusal(() => alice.query('COMMIT'))).toBe('23514')
+  })
+
+  test('a planner may report an issue with a place and change nothing else of it', async () => {
+    const alice = await w.as('alice@example.com')
+    const updated = await alice.query(
+      `UPDATE campaigns.geoframes SET issue_detail = 'Polygon misses the lot' WHERE external_id = 'FW~10001'`
+    )
+    expect(updated.rowCount).toBe(1)
+    expect(
+      await refusal(() =>
+        alice.query(`UPDATE campaigns.geoframes SET title = 'x' WHERE external_id = 'FW~10001'`)
+      )
+    ).toBe('42501')
+  })
+
+  test('a market title is unique within its advertiser', async () => {
+    const alice = await w.as('alice@example.com')
+    const refused = await refusal(() =>
+      alice.query(`INSERT INTO campaigns.markets (title, advertiser_id)
+                   SELECT 'Front Range', id FROM campaigns.advertisers WHERE title = 'Fernway Outfitters'`)
+    )
+    expect(refused).toBe('23505')
+  })
+})
+
+const versionsOf = async (db: Db, table: string, where: string) =>
+  (
+    await db.query<{ version: number; ended_how: string; data: Record<string, unknown> }>(
+      `SELECT version::int, ended_how, data FROM platform.row_versions
+        WHERE relation = 'campaigns.${table}'::regclass
+          AND id IN (SELECT id FROM campaigns.${table} WHERE ${where})
+        ORDER BY since`
+    )
+  ).rows
+
+describe('the versions every row keeps', () => {
+  test('an edit keeps the version it ends, and PostgreSQL keeps the versions apart', async () => {
+    const alice = await w.as('alice@example.com')
+    const kept = await versionsOf(alice, 'objectives', `name = 'Fernway trail awareness'`)
+    expect(kept.map((v) => [v.version, v.data.impressions_owed])).toEqual([
+      [1, 2000000],
+      [2, 2600000],
+    ])
+    // The temporal key: no second version of a row can claim a time another one holds.
+    const root = await w.root()
+    const overlapping = await refusal(() =>
+      root.query(`INSERT INTO platform.versions (relation, id, period, version, ended_by, ended_how, data)
+                  SELECT relation, id, period, 9, 'x', 'UPDATE', '{}' FROM platform.versions LIMIT 1`)
+    )
+    expect(overlapping).toBe('23P01')
+  })
+
+  test('nobody writes a version but the trigger', async () => {
+    const alice = await w.as('alice@example.com')
+    expect(
+      await refusal(() =>
+        alice.query(`INSERT INTO platform.versions (relation, id, period, version, ended_by, ended_how, data)
+                     VALUES ('campaigns.tags'::regclass, gen_random_uuid(), tstzrange(now(), null), 1, 'x', 'UPDATE', '{}')`)
+      )
+    ).toBe('42501')
+    expect(await refusal(() => alice.query('SELECT * FROM platform.versions'))).toBe('42501')
+  })
+
+  test('a reader sees the versions of the rows they may read, cut to their columns', async () => {
+    const carol = await w.as('carol@example.com')
+    const seen = await carol.query<{ data: Record<string, unknown> }>(
+      `SELECT data FROM platform.row_versions WHERE relation = 'campaigns.objectives'::regclass`
+    )
+    expect(seen.rows.length).toBeGreaterThan(0)
+    for (const { data } of seen.rows) {
+      expect(data).not.toHaveProperty('cpm')
+      expect(data).not.toHaveProperty('budget')
+      expect(data).toHaveProperty('impressions_owed')
+    }
+    const bob = await w.as('bob@example.com')
+    expect(await versionsOf(bob, 'objectives', `name = 'Fernway trail awareness'`)).toEqual([])
+    const all = await bob.query<{ name: string }>(
+      `SELECT DISTINCT data->>'name' AS name FROM platform.row_versions
+        WHERE relation = 'campaigns.objectives'::regclass`
+    )
+    expect(all.rows.map((r) => r.name)).toEqual(['Blue Mesa test drives'])
+  })
+
+  test('a removed row keeps its last version, which its table owners read', async () => {
+    const alice = await w.as('alice@example.com')
+    const removed = await alice.query<{ id: string }>(
+      `DELETE FROM campaigns.audiences WHERE name = 'Outdoor families' RETURNING id::text`
+    )
+    const id = removed.rows[0]!.id
+    const ask = `SELECT ended_how, ended_by, data->>'name' AS name FROM platform.row_versions
+                  WHERE relation = 'campaigns.audiences'::regclass AND id = '${id}'`
+    expect((await alice.query(ask)).rows).toEqual([])
+    const admin = await w.as('admin@example.com')
+    expect((await admin.query(ask)).rows).toEqual([
+      { ended_how: 'DELETE', ended_by: 'alice@example.com', name: 'Outdoor families' },
+    ])
+  })
+
+  test('TRUNCATE is refused: it would end rows without their versions', async () => {
+    const root = await w.root()
+    const refused = await root
+      .query('TRUNCATE campaigns.matchback_blacklists')
+      .then(() => null)
+      .catch((error: Error) => error.message)
+    expect(refused).toContain('without keeping their versions')
+  })
+
+  test('a table made another way can keep versions; one without a uuid id cannot', async () => {
+    const root = await w.root()
+    await root.query(
+      'CREATE TABLE campaigns.scratch (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), body text)'
+    )
+    await root.query(`SELECT platform.keep_versions('campaigns.scratch')`)
+    await root.query(`INSERT INTO campaigns.scratch (body) VALUES ('first')`)
+    await root.query(`UPDATE campaigns.scratch SET body = 'second'`)
+    const kept = await root.query<{ body: string; version: number }>(
+      `SELECT data->>'body' AS body, version::int FROM platform.versions
+        WHERE relation = 'campaigns.scratch'::regclass`
+    )
+    expect(kept.rows).toEqual([{ body: 'first', version: 1 }])
+    await root.query('CREATE TABLE campaigns.numbered (id int PRIMARY KEY)')
+    expect(
+      await refusal(() => root.query(`SELECT platform.keep_versions('campaigns.numbered')`))
+    ).toBe('42P16')
+    await root.query('DROP TABLE campaigns.scratch, campaigns.numbered')
+  })
+})

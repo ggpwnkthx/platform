@@ -1,4 +1,5 @@
 import { PGlite } from '@electric-sql/pglite'
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
 import type { Session } from './connect.ts'
@@ -30,7 +31,7 @@ export function inPage(files: string[]): InPage {
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('')
         .slice(0, 32)
-    const options = { parsers: pgliteParsers }
+    const options = { parsers: pgliteParsers, extensions: { btree_gist } }
     const pg = await PGlite.create(`idb://${key}`, options).catch(() => PGlite.create(options))
     for (const { name } of await indexedDB.databases().catch(() => []))
       if (name?.includes(`/${prefix}`) && !name.endsWith(`/${key}`)) indexedDB.deleteDatabase(name)
@@ -59,21 +60,32 @@ export function inPage(files: string[]): InPage {
     booted ??= boot()
     return booted
   }
+  // There is one session for everyone, so everything takes its turn on it: the work of one
+  // who has left finishes, and puts their role back, before the next one's session begins.
+  let turn: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(work: () => Promise<T>) => {
+    const result = turn.then(work)
+    turn = result.catch(() => undefined)
+    return result
+  }
   return {
     notice: 'PostgreSQL runs inside this page, with the site installed. Choose who to be.',
     people: async () => (await start()).people,
     async open(role): Promise<Session> {
       const { pg } = await start()
-      await pg.query('RESET SESSION AUTHORIZATION')
-      await pg.query(`SET SESSION AUTHORIZATION ${ident(role)}`)
-      const db: Db = fromPglite(pg)
-      // There is one session, so everything takes its turn on it.
-      let turn: Promise<unknown> = Promise.resolve()
-      const exclusive = <T>(work: (db: Db) => Promise<T>) => {
-        const result = turn.then(() => work(db))
-        turn = result.catch(() => undefined)
-        return result
+      const become = async () => {
+        await pg.query('RESET SESSION AUTHORIZATION')
+        await pg.query(`SET SESSION AUTHORIZATION ${ident(role)}`)
       }
+      await inTurn(become)
+      const db: Db = fromPglite(pg)
+      let open = true
+      const exclusive = <T>(work: (db: Db) => Promise<T>) =>
+        inTurn(async () => {
+          if (!open) throw new Error(`${role} has signed out.`)
+          await become()
+          return work(db)
+        })
       // The reader's own statements leave nothing of their session behind, as a login of their
       // own would not: a statement that left the session someone else's is undone and refused,
       // and DISCARD ALL clears settings, SET ROLE, prepared statements and temporary tables.
@@ -92,7 +104,9 @@ export function inPage(files: string[]): InPage {
             if (!still.rows[0]?.ok)
               throw Object.assign(
                 new Error(`${role} may not become another role's session: nothing was kept.`),
-                { code: '42501' }
+                {
+                  code: '42501',
+                }
               )
             if (!how.undo) await pg.query('COMMIT')
             return result
@@ -106,7 +120,9 @@ export function inPage(files: string[]): InPage {
         query: (text, params) => exclusive((one) => one.query(text, params)),
         exclusive,
         own,
-        close: async () => undefined,
+        close: async () => {
+          open = false
+        },
       }
     },
   }

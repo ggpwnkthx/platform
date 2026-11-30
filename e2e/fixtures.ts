@@ -1,0 +1,77 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, type Page, test as base } from '@playwright/test'
+
+/**
+ * Every check runs under the site's own Content-Security-Policy, and fails on any
+ * violation of it or any error the page reports.
+ */
+export const test = base.extend<{ watched: { violations: string[]; errors: string[] } }>({
+  watched: [
+    async ({ page }, use) => {
+      const watched = { violations: [] as string[], errors: [] as string[] }
+      await page.exposeFunction('reportViolation', (said: string) => watched.violations.push(said))
+      // Chrome's own editing in the SQL editor (a selection typed over) writes a style
+      // attribute inside the editor's shadow root; the policy blocks it and CodeMirror
+      // redraws the line. That one is the browser's and is let pass; any other fails.
+      // (The published site's policy blocks it too: the check is that nothing else is.)
+      await page.addInitScript(() =>
+        document.addEventListener('securitypolicyviolation', (e) => {
+          const target = e.target as Node | null
+          // A violation inside a shadow root is told of its host.
+          if (
+            e.violatedDirective === 'style-src-attr' &&
+            target instanceof Element &&
+            target.shadowRoot
+          )
+            return
+          ;(window as unknown as { reportViolation(s: string): void }).reportViolation(
+            `${e.violatedDirective} ${e.sourceFile}:${e.lineNumber}`
+          )
+        })
+      )
+      page.on('pageerror', (error) => watched.errors.push(String(error)))
+      await use(watched)
+      expect(watched.violations, 'Content-Security-Policy violations').toEqual([])
+      expect(watched.errors, 'errors the page reported').toEqual([])
+    },
+    { auto: true },
+  ],
+})
+export { expect }
+
+/** Signs in to the dev mode as one of the people it offers, at an address of the site. */
+export async function signIn(page: Page, person: string, at = '/') {
+  await page.goto(at === '/' ? '/' : `/#${at}`)
+  const menu = page.getByRole('button', { name: /^Signed in as/ })
+  await expect(menu.or(page.getByRole('heading', { name: 'Sign in' }))).toBeVisible()
+  if (await menu.isVisible()) {
+    await menu.click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  }
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await page.getByRole('button', { name: new RegExp(person) }).click()
+  await expect(page.getByRole('button', { name: `Signed in as ${person}` })).toBeVisible()
+  if (at !== '/') await page.goto(`/#${at}`)
+}
+
+/** The statement dialog: what will run, and the button that runs it. */
+export async function run(page: Page, expected: RegExp) {
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Statement').first()).toContainText(expected)
+  await dialog.getByRole('button', { name: 'Run', exact: true }).click()
+}
+
+/** axe over the page: no serious or critical violation. */
+export async function accessible(page: Page) {
+  const found = await new AxeBuilder({ page }).analyze()
+  const serious = found.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+  expect(
+    serious.map(
+      (v) =>
+        `${v.id}: ${v.nodes
+          .map((n) => n.target.join(' '))
+          .slice(0, 3)
+          .join(', ')}`
+    )
+  ).toEqual([])
+}

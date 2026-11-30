@@ -1,36 +1,50 @@
 {
   "name": "@platform/ui",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
-  "description": "The interface: a static site whose pages speak the database's protocol themselves.",
+  "description": "The interface: a static site whose pages speak PostgreSQL's protocol themselves, built on Mantine.",
   "license": "MIT",
   "exports": {
-    "./extensions": "./src/extensions.ts",
-    "./kit/jsx-runtime": "./src/kit/jsx-runtime.ts",
-    "./kit/jsx-dev-runtime": "./src/kit/jsx-dev-runtime.ts",
     "./vite": "./vite.ts"
   },
   "dependencies": {
+    "@codemirror/lang-sql": "6.10.0",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@dagrejs/dagre": "3.1.4",
     "@electric-sql/pglite": "0.6.1",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
+    "@mantine/core": "9.8.3",
+    "@mantine/dates": "9.8.3",
+    "@mantine/hooks": "9.8.3",
+    "@mantine/modals": "9.8.3",
+    "@mantine/notifications": "9.8.3",
+    "@mantine/spotlight": "9.8.3",
     "@neondatabase/serverless": "1.2.1",
     "@platform/core": "workspace:*",
-    "@tanstack/history": "1.162.5",
+    "@rjsf/core": "6.11.1",
+    "@rjsf/mantine": "6.11.1",
+    "@rjsf/utils": "6.11.1",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",
     "@vitejs/plugin-react": "6.3.0",
+    "@xyflow/react": "13.0.3",
+    "codemirror": "6.0.2",
+    "dayjs": "1.11.23",
     "lucide-react": "1.79.0",
+    "mantine-datatable": "9.8.5",
     "openid-client": "6.9.1",
+    "papaparse": "5.7.1",
     "react": "19.3.1",
     "react-data-grid": "7.0.0-beta.64",
     "react-dom": "19.3.1",
     "valibot": "1.5.0",
-    "vite": "8.3.8",
-    "yaml": "2.9.1"
+    "vite": "8.3.8"
   },
   "devDependencies": {
-    "@platform/relay": "workspace:*"
+    "@platform/relay": "workspace:*",
+    "@types/papaparse": "5.5.2"
   }
 }

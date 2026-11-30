@@ -1,0 +1,109 @@
+import { Button } from '@mantine/core'
+import { dropSchemaStatement, schemaStatement } from '@platform/core'
+import { useParams } from '@tanstack/react-router'
+import { nameOf } from '../app/names.ts'
+import { propose } from '../change/change.ts'
+import { objectGrants, schemaGrants } from '../kinds/access.ts'
+import { KindTable } from '../kinds/KindTable.tsx'
+import { tables, triggers } from '../kinds/model.ts'
+import { routines, sequences, types, views } from '../kinds/schema.ts'
+import { useSession } from '../session/session.ts'
+import { AskName } from '../ui/AskName.tsx'
+import { ButtonTo } from '../ui/links.tsx'
+import { Page } from '../ui/Page.tsx'
+import { Tabbed } from '../ui/Tabbed.tsx'
+
+/** A schema: what it holds, and who may reach it. */
+export function SchemaPage() {
+  const { schema } = useParams({ from: '/schemas/$schema' })
+  const signed = useSession()
+  const info = signed.catalog.schemas.find((s) => s.name === schema)
+  const where = { schema }
+  return (
+    <Page
+      title={nameOf(signed.presentations, schema)}
+      description={`Schema ${schema}, owned by ${info?.owner ?? 'a role you may not see'}.`}
+      actions={
+        <>
+          <ButtonTo to="/schemas/$schema/diagram" params={{ schema }} variant="default" size="xs">
+            Diagram
+          </ButtonTo>
+          {signed.identity.can_create_schema && (
+            <AskName
+              label="New schema"
+              field="The new schema’s name"
+              onName={(name) =>
+                propose({
+                  title: `Make schema ${name}`,
+                  statements: [schemaStatement(name)],
+                  model: true,
+                })
+              }
+            />
+          )}
+          {info?.can_alter && (
+            <Button
+              size="xs"
+              color="red"
+              variant="light"
+              onClick={() =>
+                propose({
+                  title: `Remove schema ${schema}`,
+                  statements: [dropSchemaStatement(schema)],
+                  model: true,
+                })
+              }
+            >
+              Remove schema
+            </Button>
+          )}
+        </>
+      }
+    >
+      <Tabbed
+        tabs={[
+          {
+            value: 'tables',
+            label: 'Tables',
+            content: () => <KindTable kind={tables} where={where} />,
+          },
+          {
+            value: 'types',
+            label: 'Types',
+            content: () => <KindTable kind={types} where={where} />,
+          },
+          {
+            value: 'views',
+            label: 'Views',
+            content: () => <KindTable kind={views} where={where} />,
+          },
+          {
+            value: 'routines',
+            label: 'Routines',
+            content: () => <KindTable kind={routines} where={where} />,
+          },
+          {
+            value: 'sequences',
+            label: 'Sequences',
+            content: () => <KindTable kind={sequences} where={where} />,
+          },
+          {
+            value: 'triggers',
+            label: 'Triggers',
+            content: () => <KindTable kind={triggers} where={where} />,
+          },
+          {
+            value: 'privileges',
+            label: 'Privileges',
+            content: () => <KindTable kind={schemaGrants} where={where} />,
+          },
+          {
+            value: 'grants',
+            label: 'Other grants',
+            content: () => <KindTable kind={objectGrants} where={where} />,
+          },
+        ]}
+      />
+    </Page>
+  )
+}

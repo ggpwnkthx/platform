@@ -1,18 +1,19 @@
 import { PGlite } from '@electric-sql/pglite'
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { type Db, ident } from '../src/index.ts'
 import { fromPglite, pgliteParsers } from '../src/pglite.ts'
 
 const text = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.url)).text()
 export const admin = 'admin@example.com'
 
-/** The newsroom example installed in a PostgreSQL of its own, in memory, as a deployment installs it. */
+/** The campaigns example installed in a PostgreSQL of its own, in memory, as a deployment installs it. */
 export async function world() {
-  const pg = await PGlite.create({ parsers: pgliteParsers })
+  const pg = await PGlite.create({ parsers: pgliteParsers, extensions: { btree_gist } })
   const db = fromPglite(pg)
   for (const file of [
     'migrations/0001_platform.sql',
-    'examples/newsroom/apply/schema.sql',
-    'examples/newsroom/apply/demo.sql',
+    'examples/campaigns/apply/schema.sql',
+    'examples/campaigns/apply/demo.sql',
   ])
     await pg.exec(await text(file))
   /** PGlite holds one session: become a person the way the dev mode does. */

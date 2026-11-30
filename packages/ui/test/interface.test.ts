@@ -1,141 +1,134 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { type Catalog, catalog, columnMetadata } from '@platform/core'
+import {
+  catalog,
+  columnMetadata,
+  indexPresentations,
+  presentations,
+  reachesOf,
+  sqlState,
+  tableColumns,
+  tableOf,
+} from '@platform/core'
 import { world } from '../../core/test/world.ts'
-import { defaultRuntimeConfig, headersFile } from '../src/config.ts'
-import { reachesOf, resolveColumns } from '../src/columns/resolve.ts'
-import { familyOf, palette, tone } from '../src/kit/palette.ts'
+import { runStatements } from '../src/change/run.ts'
+import { rowForm, rowStatements } from '../src/data/rowForm.ts'
+import type { Table } from '../src/data/table.ts'
+import { primaryColor } from '../src/theme.ts'
 
 let w: Awaited<ReturnType<typeof world>>
-let held: Catalog
 beforeAll(async () => {
   w = await world()
-  held = await catalog(await w.as('alice@example.com'))
 })
-const columnsOf = async (table: string) =>
-  resolveColumns(held, 'newsroom', table, await columnMetadata(w.db, 'newsroom', table))
 
-const source = join(import.meta.dir, '../src')
-const files = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)]
+/** The table as the data pages build it, for one person. */
+async function tableAs(person: string, name: string): Promise<Table> {
+  const db = await w.as(person)
+  const seen = await catalog(db)
+  const columns = tableColumns(
+    seen,
+    'campaigns',
+    name,
+    await columnMetadata(db, 'campaigns', name),
+    indexPresentations(await presentations(db))
   )
+  const info = tableOf(seen, 'campaigns', name)!
+  return {
+    schema: 'campaigns',
+    table: name,
+    columns,
+    reaches: reachesOf(seen, columns),
+    label: 'name',
+    mayInsert: info.can_insert,
+    mayUpdate: info.can_update,
+    mayDelete: info.can_delete,
+    keepsVersions: info.keeps_versions,
+    mayLink: Object.fromEntries(
+      columns
+        .filter((c) => c.link?.kind === 'links')
+        .map((c) => {
+          const join = tableOf(seen, c.link!.path.schema, c.link!.path.table)
+          return [c.name, !!join?.can_insert && !!join?.can_delete]
+        })
+    ),
+  }
+}
 
-describe('the columns of a table, as the interface meets them', () => {
-  test('a column is claimed by the type that fits it best', async () => {
-    const columns = Object.fromEntries((await columnsOf('articles')).map((f) => [f.name, f]))
-    expect(columns.title!.type.name).toBe('text')
-    expect(columns.title!.label).toBe('Headline')
-    expect(columns.status!.type.name).toBe('choice')
-    expect(columns.status!.choices).toEqual(['draft', 'review', 'published'])
-    expect(columns.section!.type.name).toBe('relation')
-    expect(columns.word_count!.type.name).toBe('integer')
-    expect(columns.word_count!.renderers.list?.renderer).toBe('reading-time')
-    expect(columns.version!.system).toBe(true)
+describe('a row’s form is drawn from its table’s columns and the reader’s rights', () => {
+  test('a planner may write the CPM; a viewer is not shown it at all', async () => {
+    const planner = rowForm(await tableAs('alice@example.com', 'objectives'), false)
+    expect(planner.schema.properties?.cpm).toBeDefined()
+    expect(planner.uiSchema.contract_id?.['ui:widget']).toBe('relation')
+    const viewer = rowForm(await tableAs('carol@example.com', 'objectives'), false)
+    expect(viewer.schema.properties?.cpm).toBeUndefined()
   })
-  test('PostgreSQL said what the reader may read and write, and the column carries the answer', async () => {
-    const columns = Object.fromEntries((await columnsOf('articles')).map((f) => [f.name, f]))
-    expect(columns.internal_notes!.column).toMatchObject({ can_select: false, can_update: false })
-    // The name of a column she may not read is not hers to learn: its metadata is not returned.
-    expect(columns.internal_notes!.label).toBe('internal_notes')
-    expect(columns.title!.column).toMatchObject({ can_select: true, can_update: true })
-    expect(columns.published_at!.column).toMatchObject({ can_select: true, can_update: false })
+
+  test('a link the reader may not write is shown and locked, and is never in the statements', async () => {
+    const t = await tableAs('alice@example.com', 'objectives')
+    expect(rowForm(t, false).uiSchema.tenants?.['ui:readonly']).toBe(true)
+    const before = { id: 'x', version: 1, name: 'a', tenants: [] }
+    const after = { ...before, tenants: ['y'] }
+    expect(rowStatements(t, before, after, 'x')).toEqual([])
   })
-  test('a join table is the rows a row is linked to; a key that points here is its children', async () => {
-    const columns = await columnsOf('articles')
-    const links = columns.find((f) => f.link?.kind === 'links')!
-    const children = columns.find((f) => f.link?.kind === 'children')!
-    expect(links).toMatchObject({ name: 'tags', virtual: true, column: null })
-    expect(links.link!.path).toMatchObject({
-      table: 'article_tags',
-      fk: 'article',
-      target: 'tag',
-      target_table: 'tags',
+
+  test('only what changed is written, under the version the reader saw', async () => {
+    const t = await tableAs('alice@example.com', 'objectives')
+    const [update] = rowStatements(
+      t,
+      { id: 'x', version: 4, name: 'a', cpm: '1.00' },
+      { id: 'x', version: 4, name: 'b', cpm: '1.00' },
+      'x'
+    )
+    expect(update).toEqual({
+      sql: 'UPDATE "campaigns"."objectives" SET "name" = $1 WHERE "id" = $2 AND "version" = $3',
+      parameters: ['b', 'x', 4],
+      changesARow: true,
     })
-    expect(children).toMatchObject({ name: 'corrections', virtual: true })
-    expect(children.link!.path).toMatchObject({ table: 'corrections', fk: 'article' })
-    // Neither is a column of the grid; both may be asked about in a filter.
-    expect(links.views.list).toBe('hide')
-    expect(links.type.operators).toEqual(['has_any', 'has_none', 'has_all'])
-    // A join table is a table like any other, and its keys are relations.
-    expect((await columnsOf('article_tags')).filter((f) => f.relation).map((f) => f.name)).toEqual([
-      'article',
-      'tag',
-    ])
-  })
-  test('the search and the conditions follow a relation by the name on the other side', async () => {
-    const reaches = reachesOf(held, await columnsOf('articles'))
-    expect(reaches.section).toMatchObject({ kind: 'column', table: 'sections', label: 'name' })
-    expect(reaches.tags).toMatchObject({ kind: 'rows', table: 'article_tags', label: 'name' })
   })
 })
 
-describe('the design system, as the build holds it', () => {
-  test('no colour, size or shadow is written where it is used: each is a token of DESIGN.md', () => {
-    const written = files(source)
-      // The token generator writes the tokens, and the kit measures where a popover stands:
-      // neither is a value written where it is used.
-      .filter(
-        (file) =>
-          /\.tsx?$/.test(file) &&
-          !/(theme|tokens)\.ts$/.test(file) &&
-          !file.endsWith('tokens/generate.ts') &&
-          !file.endsWith('kit/popover.ts')
-      )
-      .flatMap((file) =>
-        readFileSync(file, 'utf8')
-          .split('\n')
-          .filter(
-            (line) =>
-              /#[0-9a-f]{3,8}\b|\brgba?\(\s*\d|\b\d+(\.\d+)?px\b|fontSize:|fontWeight:|boxShadow: '[^n]/i.test(
-                line
-              ) &&
-              !/^\s*(\/\/|\*|\/\*)/.test(line) &&
-              !line.includes('#[0-9a-f]')
-          )
-          .map((line) => `${file.slice(source.length + 1)}: ${line.trim()}`)
-      )
-    expect(written).toEqual([])
+describe('the one way a change runs', () => {
+  test('a grant that changes nothing undoes the whole change', async () => {
+    const alice = await w.as('alice@example.com')
+    const code = await runStatements(alice, [
+      `UPDATE campaigns.markets SET status = false WHERE title = 'Front Range';`,
+      'GRANT SELECT ON campaigns.markets TO "bob@example.com";',
+    ]).then(() => null, sqlState)
+    expect(code).toBe('01007')
+    const kept = await alice.query<{ status: boolean }>(
+      `SELECT status FROM campaigns.markets WHERE title = 'Front Range'`
+    )
+    expect(kept.rows[0]!.status).toBe(true)
   })
-  test('the palette is the sixteen pinned families, and a colour outside it is drawn as the nearest', () => {
-    expect(Object.keys(palette).length).toBe(16)
-    expect(familyOf('steel')).toBe('steel')
-    expect(familyOf('#5379a0')).toBe('steel')
-    expect(familyOf('salmon')).toBe(null)
-    expect(tone('orange')).toMatchObject({ fill: '#f15a2b', text: '#ad401e' })
-  })
-})
 
-describe('the browser surface', () => {
-  const policy = (inPage: boolean) =>
-    headersFile(
+  test('a write of one row that changes none is a refusal', async () => {
+    const alice = await w.as('alice@example.com')
+    const code = await runStatements(alice, [
       {
-        ...defaultRuntimeConfig,
-        issuer: 'https://idp.example.com',
-        relay: 'wss://api.example.com/pg',
+        sql: 'UPDATE campaigns.markets SET status = false WHERE id = $1 AND version = $2',
+        parameters: ['00000000-0000-0000-0000-000000000000', 1],
+        changesARow: true,
       },
-      inPage
-    )
-  test('the published site runs its own scripts alone and reaches the issuer and the relay, nothing else', () => {
-    const headers = policy(false)
-    expect(headers).toContain(
-      "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://idp.example.com wss://api.example.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-    )
-    expect(headers).not.toContain('eval')
-    expect(headers).toContain('X-Content-Type-Options: nosniff')
-    expect(headers).toContain('Referrer-Policy: no-referrer')
+    ]).then(() => null, sqlState)
+    expect(code).toBe('P0002')
   })
-  test('only the dev mode, whose PostgreSQL is WebAssembly, may compile it', () => {
-    expect(policy(true)).toContain("script-src 'self' 'wasm-unsafe-eval';")
-  })
-  test('nothing is kept outside memory: no localStorage, no cookie, and a store of memory', () => {
-    const all = files(source)
-      .filter((file) => !file.endsWith('tokens/generate.ts'))
-      .map((file) => readFileSync(file, 'utf8'))
-      .join('\n')
-    expect(all).not.toMatch(/localStorage|document\.cookie/)
-    // The sign-in and the catalog are held in memory, and nowhere else.
-    expect(all).toContain('let signed: Signed | null = null')
-  })
+})
+
+test('the theme in TypeScript and the theme in CSS name the same primary colour', async () => {
+  const css = await Bun.file(new URL('../src/theme.css', import.meta.url)).text()
+  expect(css).toContain(`--mantine-primary-color-filled: var(--mantine-color-${primaryColor}-7)`)
+})
+
+test('the consistency rules are in force and cannot be silenced', async () => {
+  const biome = await Bun.file(new URL('../../../biome.json', import.meta.url)).json()
+  const plugins = (biome.plugins as { path: string }[]).map((p) => p.path)
+  expect(plugins).toEqual([
+    './packages/ui/rules/no-styling-props.grit',
+    './packages/ui/rules/no-intrinsic-elements.grit',
+  ])
+  for await (const file of new Bun.Glob('**/*.{ts,tsx}').scan({
+    cwd: new URL('../src', import.meta.url).pathname,
+  })) {
+    const text = await Bun.file(new URL(`../src/${file}`, import.meta.url)).text()
+    expect(text.includes('biome-ignore plugin')).toBe(false)
+  }
 })

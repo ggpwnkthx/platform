@@ -1,0 +1,31 @@
+import {
+  Anchor,
+  type AnchorProps,
+  Button,
+  type ButtonProps,
+  NavLink,
+  type NavLinkProps,
+} from '@mantine/core'
+import { createLink } from '@tanstack/react-router'
+import { type AnchorHTMLAttributes, forwardRef } from 'react'
+
+/**
+ * Mantine's links, as the router's: the address is typed, and the link is a real <a>.
+ * TanStack Router's own way of joining a component library to its links.
+ */
+type Native = AnchorHTMLAttributes<HTMLAnchorElement>
+export const NavLinkTo = createLink(
+  forwardRef<HTMLAnchorElement, NavLinkProps & Native>((props, ref) => (
+    <NavLink component="a" ref={ref} {...props} />
+  ))
+)
+export const ButtonTo = createLink(
+  forwardRef<HTMLAnchorElement, ButtonProps & Native>((props, ref) => (
+    <Button component="a" ref={ref} {...props} />
+  ))
+)
+export const AnchorTo = createLink(
+  forwardRef<HTMLAnchorElement, AnchorProps & Native>((props, ref) => (
+    <Anchor component="a" ref={ref} {...props} />
+  ))
+)

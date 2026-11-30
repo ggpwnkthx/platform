@@ -1,0 +1,186 @@
+import { beforeAll, describe, expect, test } from 'bun:test'
+import {
+  allOf,
+  catalog,
+  type Catalog,
+  type Db,
+  insertWithLinksStatement,
+  joinsOf,
+  linkedRows,
+  pointingRows,
+  readGroups,
+  reachesOf,
+  selectRows,
+  setLinks,
+  tableColumns,
+  transaction,
+} from '../src/index.ts'
+import { world } from './world.ts'
+
+let w: Awaited<ReturnType<typeof world>>
+let alice: Db
+let seen: Catalog
+beforeAll(async () => {
+  w = await world()
+  alice = await w.as('alice@example.com')
+  seen = await catalog(alice)
+})
+const columnsOf = (table: string) => tableColumns(seen, 'campaigns', table)
+const rowsOf = async (table: string, extra: Partial<Parameters<typeof selectRows>[1]> = {}) => {
+  const columns = columnsOf(table)
+  return selectRows(alice, {
+    schema: 'campaigns',
+    table,
+    columns: columns.filter((c) => c.column?.can_select).map((c) => c.name),
+    reaches: reachesOf(seen, columns),
+    limit: 100,
+    ...extra,
+  })
+}
+
+describe('a table’s columns, as the interface meets them', () => {
+  test('a join table is a link, its own column is what the link carries, and two to one table are told apart', () => {
+    const tags = joinsOf(seen, 'campaigns', 'audiences').find((j) => j.table === 'audience_tags')!
+    expect(tags.uniquePair).toBe(true)
+    expect(tags.payload).toEqual(['position'])
+    const links = columnsOf('markets')
+      .filter((c) => c.link?.kind === 'links')
+      .map((c) => [c.name, c.label])
+    expect(links).toEqual([
+      ['market_competitors', 'Market competitors'],
+      ['market_owned', 'Market owned'],
+    ])
+    expect(columnsOf('contracts').find((c) => c.name === 'tenants')?.link?.path.table).toBe(
+      'contract_tenants'
+    )
+  })
+
+  test('the rows that point at a row are its children, and a column is labelled in words', () => {
+    const objective = columnsOf('objectives')
+    expect(
+      columnsOf('contracts').find((c) => c.link?.kind === 'children' && c.name === 'objectives')
+    ).toBeDefined()
+    expect(objective.find((c) => c.name === 'contract_id')?.label).toBe('Contract')
+  })
+})
+
+describe('the rows of a table', () => {
+  test('the search finds a row by the name of the row its key points at', async () => {
+    const found = await rowsOf('objectives', {
+      search: 'Harbor Dental',
+      searchable: ['advertiser_id'],
+    })
+    expect(found.rows.map((r) => r.name)).toEqual(['Harbor new patients'])
+  })
+
+  test('a group of "any" asks one of its conditions, and two groups are both asked', async () => {
+    const any = await rowsOf('audiences', {
+      filter: {
+        groups: [
+          {
+            any: true,
+            conditions: [
+              { column: 'ttl_unit', op: 'eq', value: 'days' },
+              { column: 'ttl_length', op: 'eq', value: 6 },
+            ],
+          },
+        ],
+      },
+    })
+    expect(any.total).toBe(2)
+    const both = await rowsOf('audiences', {
+      filter: {
+        groups: [
+          { any: false, conditions: [{ column: 'ttl_unit', op: 'eq', value: 'months' }] },
+          { any: false, conditions: [{ column: 'name', op: 'contains', value: 'Outdoor' }] },
+        ],
+      },
+    })
+    expect(both.rows.map((r) => r.name)).toEqual(['Outdoor families'])
+  })
+
+  test('a condition crosses a join table: the contracts that have a tenant', async () => {
+    const northwind = (
+      await alice.query<{ id: string }>(
+        `SELECT id FROM campaigns.tenants WHERE role = 'tenant_northwind'`
+      )
+    ).rows[0]!.id
+    const found = await rowsOf('contracts', {
+      filter: allOf({ column: 'tenants', op: 'has_any', value: [northwind] }),
+    })
+    expect(found.rows.map((r) => r.label)).toEqual(['NW-2026-014 Fernway spring'])
+  })
+
+  test('PostgreSQL counts the groups under the reader’s own rights', async () => {
+    const mine = await readGroups(alice, {
+      schema: 'campaigns',
+      table: 'audiences',
+      column: 'ttl_unit',
+    })
+    expect(mine).toEqual([
+      { key: 'days', count: 1 },
+      { key: 'months', count: 2 },
+    ])
+    const bob = await w.as('bob@example.com')
+    expect(
+      await readGroups(bob, { schema: 'campaigns', table: 'audiences', column: 'ttl_unit' })
+    ).toEqual([
+      { key: 'months', count: 1 },
+      { key: 'weeks', count: 1 },
+    ])
+    alice = await w.as('alice@example.com')
+  })
+})
+
+describe('links and the rows that stand on a row', () => {
+  test('a row reads the rows it is linked to, with what each link carries', async () => {
+    const audience = (
+      await alice.query<{ id: string }>(
+        `SELECT id FROM campaigns.audiences WHERE name = 'Trailhead visitors'`
+      )
+    ).rows[0]!.id
+    const path = columnsOf('audiences').find((c) => c.name === 'tags')!.link!.path
+    const tags = await linkedRows(alice, seen, path, audience)
+    expect(tags.map((t) => [t.label, t.payload?.position])).toEqual([
+      ['hikers', 0],
+      ['loyalty', 1],
+    ])
+  })
+
+  test('a row is made with its links in one statement; links are written inside a transaction only', async () => {
+    const tenant = (
+      await alice.query<{ id: string }>(
+        `SELECT id FROM campaigns.tenants WHERE role = 'tenant_northwind'`
+      )
+    ).rows[0]!.id
+    const path = columnsOf('contracts').find((c) => c.name === 'tenants')!.link!.path
+    const made = insertWithLinksStatement(
+      'campaigns',
+      'contracts',
+      { label: 'Made with a tenant' },
+      [{ path, ids: [tenant] }]
+    )
+    expect(made.sql).toStartWith('WITH new_row AS (INSERT INTO "campaigns"."contracts"')
+    await transaction(alice, async () => void (await alice.query(made.sql, [...made.parameters])))
+    const id = (
+      await alice.query<{ id: string }>(
+        `SELECT id FROM campaigns.contracts WHERE label = 'Made with a tenant'`
+      )
+    ).rows[0]!.id
+    expect(setLinks(alice, path, id, [])).rejects.toThrow('inside a transaction')
+  })
+
+  test('what stands on a row: a contract’s objectives and contacts, and nothing it may not read', async () => {
+    const id = (
+      await alice.query<{ id: string }>(
+        `SELECT id FROM campaigns.contracts WHERE label LIKE 'NW-%'`
+      )
+    ).rows[0]!.id
+    const standing = await pointingRows(alice, seen, 'campaigns', 'contracts', id)
+    expect(standing.map((p) => [p.table, p.rows.length]).sort()).toEqual([
+      ['contract_contacts', 2],
+      ['contract_tenants', 1],
+      ['objectives', 2],
+    ])
+  })
+})

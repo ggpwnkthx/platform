@@ -78,14 +78,3 @@ export function objectGrantStatement(draft: ObjectGrantDraft, revoke = false) {
     ? stmt`REVOKE ${what} ON ${on} FROM ${who(draft.grantee)}`
     : stmt`GRANT ${what} ON ${on} TO ${who(draft.grantee)}${option(draft.grantable)}`
 }
-
-export function databaseGrantStatement(
-  database: string,
-  draft: { privileges: string[]; grantee: string | string[]; grantable?: boolean },
-  revoke = false
-) {
-  const what = privilegesOf(draft.privileges, databasePrivileges)
-  return revoke
-    ? stmt`REVOKE ${what} ON DATABASE ${id(database)} FROM ${who(draft.grantee)}`
-    : stmt`GRANT ${what} ON DATABASE ${id(database)} TO ${who(draft.grantee)}${option(draft.grantable)}`
-}

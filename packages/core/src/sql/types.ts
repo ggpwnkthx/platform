@@ -51,13 +51,3 @@ export function typeStatement(draft: TypeDraft) {
       throw new InvalidName('Choose what kind of type it is.')
   }
 }
-/** A word added to an enum, at its end or before another. PostgreSQL never takes one away. */
-export const enumValueStatement = (
-  schema: string,
-  name: string,
-  value: string,
-  before?: string | null
-) =>
-  stmt`ALTER TYPE ${id(schema, name)} ADD VALUE IF NOT EXISTS ${lit(named(value, 'value'))}${
-    before?.trim() ? sql` BEFORE ${lit(before.trim())}` : sql.raw('')
-  }`

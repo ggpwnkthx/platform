@@ -1,145 +1,111 @@
+import { type RawBuilder, sql as kysely } from 'kysely'
+import { k } from '../rows/k.ts'
+
 /**
- * The SQL the platform writes, as text: every name in it is quoted, every value an inlined
- * literal, so a statement can be shown before it runs, and run by whichever connection the
- * caller holds. No package: PostgreSQL's two quoting rules are a doubled `"` in a name and
- * a doubled `'` in a literal.
+ * The SQL the platform shows before it runs: Kysely's `sql` template, with its quoting of
+ * names (`sql.id`) and of literals (`sql.lit`). A statement of the model is never bound —
+ * PostgreSQL takes no parameters in DDL — so `stmt` refuses one that would be, and what is
+ * shown is the text that runs.
  */
-export class Sql {
-  constructor(readonly text: string) {}
+export type Sql = RawBuilder<unknown>
+
+export class InvalidName extends Error {
+  override name = 'InvalidName'
+  constructor(message = 'Not a valid PostgreSQL name') {
+    super(message)
+  }
 }
 
 /** Text that is SQL already: a keyword, or the owner's own words. */
-export const raw = (text: string) => new Sql(text)
-
-export class InvalidName extends Error {
-  constructor(message = 'Not a valid PostgreSQL name') {
-    super(message)
-    this.name = 'InvalidName'
-  }
-}
+export const raw = (text: string): Sql => kysely.raw(text)
 
 const bytes = (text: string) => new TextEncoder().encode(text).length
 
 /** A quoted identifier, or a qualified one. PostgreSQL holds names to 63 bytes. */
-export function id(...names: string[]) {
+export function id(...names: string[]): Sql {
   for (const name of names)
     if (!name || name.includes('\0') || bytes(name) > 63) throw new InvalidName()
-  return new Sql(names.map((name) => `"${name.replaceAll('"', '""')}"`).join('.'))
+  return kysely.id(...names)
 }
-export const ident = (...names: string[]) => id(...names).text
 
-/**
- * A value, as a literal: a number as itself, a word in quotes, and a thing that is neither
- * written as the JSON it is. A value is never bound here: the statement is shown as text,
- * and it is the text that runs.
- */
-export const lit = (value: unknown) => {
+/** A value as a literal. Anything that is not a scalar is written as the JSON it is. */
+export function lit(value: unknown): Sql {
   if (value === null || value === undefined) return raw('NULL')
-  if (typeof value === 'number') return raw(String(value))
   if (typeof value === 'bigint') return raw(value.toString())
-  if (typeof value === 'boolean') return raw(value ? 'true' : 'false')
-  const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
-  return raw(`'${text.replaceAll("'", "''")}'`)
+  if (typeof value === 'number' || typeof value === 'boolean') return kysely.lit(value)
+  return kysely.lit(typeof value === 'object' ? JSON.stringify(value) : String(value))
 }
 
 /** A list of fragments, held together by what separates them. */
-export const list = (items: Sql[], between = ', ') =>
-  raw(items.map((item) => item.text).join(between))
+export const list = (items: Sql[], between = ', '): Sql => kysely.join(items, raw(between))
 
 /** What a template may hold: a fragment, or nothing at all. */
 export type Part = Sql | '' | false | null | undefined
 
-export interface Builder {
-  (strings: TemplateStringsArray, ...parts: Part[]): Sql
-  /** Text that is SQL already. */
-  raw(text: string): Sql
+const isSql = (part: unknown): part is Sql =>
+  typeof part === 'object' &&
+  part !== null &&
+  (part as { isRawBuilder?: unknown }).isRawBuilder === true
+
+function template(strings: TemplateStringsArray, ...parts: Part[]): Sql {
+  for (const part of parts)
+    if (part && !isSql(part)) throw new TypeError('Only a name, a literal or SQL goes in')
+  return kysely(strings, ...parts.map((part) => (part ? part : raw(''))))
 }
 
-function template(strings: TemplateStringsArray, ...parts: Part[]) {
-  let text = strings[0]!
-  parts.forEach((part, at) => {
-    if (part && !(part instanceof Sql)) throw new TypeError('Only a name, a literal or SQL goes in')
-    text += (part ? part.text : '') + strings[at + 1]
-  })
-  return new Sql(text)
+export const sql = Object.assign(template, { raw })
+
+/** The text of a fragment. */
+export function text(fragment: Sql): string {
+  const compiled = fragment.compile(k)
+  if (compiled.parameters.length) throw new TypeError('A statement of the model binds nothing')
+  return compiled.sql
 }
 
-/** The SQL of a statement, as it is written: a template, and the text that is already SQL. */
-export const sql: Builder = Object.assign(template, { raw })
+/** A name as PostgreSQL would quote it. */
+export const ident = (...names: string[]) => text(id(...names))
 
 /** One statement, as text. */
 export const stmt = (strings: TemplateStringsArray, ...parts: Part[]) =>
-  `${sql(strings, ...parts).text};`
+  `${text(template(strings, ...parts))};`
 
 /** A role a privilege or a policy names, or PUBLIC when it names the world. */
-export function grantee(name: string) {
+export function grantee(name: string): Sql {
   const who = name.trim()
   if (!who) throw new InvalidName('Choose who receives it')
   return who.toLowerCase() === 'public' ? raw('PUBLIC') : id(who)
 }
 
-/**
- * A name PostgreSQL would give, held to the length it holds names to: 63 bytes, and not
- * one character more. A name cut here is cut on a character, as PostgreSQL's own is.
- */
+/** A name PostgreSQL would give, cut on a character to the 63 bytes it holds names to. */
 export function pgName(name: string): string {
-  if (bytes(name) <= 63) return name
   let out = ''
-  let used = 0
   for (const char of name) {
-    const size = bytes(char)
-    if (used + size > 63) break
+    if (bytes(out + char) > 63) break
     out += char
-    used += size
   }
   return out
 }
 
 /**
- * A name the catalog writes as a qualified one, written again as the platform's own: each
- * part read as PostgreSQL wrote it, and quoted as PostgreSQL would. The catalog's text is
- * never passed through: a name that is not one is refused.
+ * A name the catalog writes as a qualified one (`schema.name`, either part quoted),
+ * quoted again by the kit. The catalog's text is never passed through.
  */
-export function qualified(text: string, what = 'object') {
-  const parts = splitQualified(text.trim(), what)
-  return id(...parts)
-}
-
-/** The parts of a qualified name, as PostgreSQL wrote them: bare, or quoted with a doubled quote. */
-function splitQualified(text: string, what: string): string[] {
-  if (!text) throw new InvalidName(`Choose one of the schema's ${what}s`)
-  const parts: string[] = []
-  let at = 0
-  while (at < text.length) {
-    let part = ''
-    if (text[at] === '"') {
-      at++
-      while (at < text.length) {
-        if (text[at] !== '"') {
-          part += text[at]
-          at++
-          continue
-        }
-        if (text[at + 1] === '"') {
-          part += '"'
-          at += 2
-          continue
-        }
-        at++
-        break
-      }
-    } else {
-      while (at < text.length && text[at] !== '.') {
-        part += text[at]
-        at++
-      }
+export function qualified(written: string, what = 'object'): Sql {
+  const refused = () => new InvalidName(`Choose one of the schema's ${what}s`)
+  const parts = [...written.trim().matchAll(/"((?:[^"]|"")*)"|([^."]+)|(\.)/g)]
+  const names: string[] = []
+  let expectName = true
+  for (const [, quoted, bare, dot] of parts) {
+    if (dot) {
+      if (expectName) throw refused()
+      expectName = true
+      continue
     }
-    if (!part) throw new InvalidName(`Choose one of the schema's ${what}s`)
-    parts.push(part)
-    if (at >= text.length) break
-    if (text[at] !== '.') throw new InvalidName(`Choose one of the schema's ${what}s`)
-    at++
-    if (at >= text.length) throw new InvalidName(`Choose one of the schema's ${what}s`)
+    if (!expectName) throw refused()
+    names.push(quoted !== undefined ? quoted.replaceAll('""', '"') : bare!)
+    expectName = false
   }
-  return parts
+  if (!names.length || expectName || parts.map((p) => p[0]).join('') !== written.trim())
+    throw refused()
+  return id(...names)
 }

@@ -52,7 +52,9 @@ export type Filter = { groups: FilterGroup[] }
 /** A filter of one group, and every condition of it asked. */
 export const allOf = (
   ...conditions: { column: string; op: Operator; value: unknown }[]
-): Filter => ({ groups: [{ any: false, conditions }] })
+): Filter => ({
+  groups: [{ any: false, conditions }],
+})
 
 /**
  * How a row reaches the rows of a relation: through a column of its own, or through a

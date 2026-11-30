@@ -11,9 +11,6 @@ import { systemColumns } from './column.ts'
  * its item by name, so a rename carries it across in the same transaction.
  */
 
-/** Names the platform holds a meaning for: a table's own six columns, and its schema. */
-export const renameSchemaStatement = (from: string, to: string) =>
-  renameOf({ kind: 'schema', name: from }, to, 'schema')
 export const renameTableStatement = (schema: string, from: string, to: string, kind = 'r') =>
   renameOf({ kind: kindName(kind), schema, name: from }, to, 'table')
 export function renameColumnStatement(schema: string, table: string, from: string, to: string) {
@@ -23,17 +20,6 @@ export function renameColumnStatement(schema: string, table: string, from: strin
     throw new InvalidName(`${to} is a name every table holds already.`)
   return renameOf({ kind: 'column', schema, table, name: from }, to, 'column')
 }
-export const renameConstraintStatement = (
-  schema: string,
-  table: string,
-  from: string,
-  to: string
-) => renameOf({ kind: 'constraint', schema, table, name: from }, to, 'constraint')
-export const renameIndexStatement = (schema: string, from: string, to: string) =>
-  renameOf({ kind: 'index', schema, name: from }, to, 'index')
-export const renameRoleStatement = (from: string, to: string) =>
-  renameOf({ kind: 'role', name: from }, to, 'role')
-
 /** A schema that goes. PostgreSQL refuses while anything is left in it (RESTRICT). */
 export const dropSchemaStatement = (schema: string) => dropOf({ kind: 'schema', name: schema })
 

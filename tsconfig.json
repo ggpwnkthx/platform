@@ -15,15 +15,8 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "@platform/ui/kit"
+    "jsxImportSource": "react"
   },
-  "include": [
-    "packages/*/src",
-    "packages/*/test",
-    "packages/ui/vite.ts",
-    "examples",
-    "scripts",
-    "e2e"
-  ],
+  "include": ["packages/*/src", "packages/*/test", "packages/ui/vite.ts", "examples", "e2e"],
   "exclude": ["node_modules", "**/.dist"]
 }

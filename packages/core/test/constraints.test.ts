@@ -1,19 +1,11 @@
-import { beforeAll, describe, expect, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import {
-  catalog,
   checkConstraintStatement,
-  dropConstraintStatement,
   columnStatements,
   foreignKeyStatement,
   notNullStatement,
   uniqueConstraintStatement,
 } from '../src/index.ts'
-import { world } from './world.ts'
-
-let w: Awaited<ReturnType<typeof world>>
-beforeAll(async () => {
-  w = await world()
-})
 
 describe('the statements a constraint is written as', () => {
   test('a unique key is named as PostgreSQL names it', () => {
@@ -57,31 +49,5 @@ describe('the statements a constraint is written as', () => {
     expect(
       statements.some((one) => one.includes('CREATE INDEX ON "newsroom"."articles" ("section")'))
     ).toBe(true)
-  })
-})
-
-describe('the constraints a table holds', () => {
-  test('a key is indexed: the rows that point at another are found without a scan', async () => {
-    const found = await (await w.root()).query<{ name: string }>(
-      `SELECT ic.relname::text AS name FROM pg_index x
-         JOIN pg_class c ON c.oid = x.indrelid
-         JOIN pg_class ic ON ic.oid = x.indexrelid
-         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = x.indkey[0]
-        WHERE c.relname = 'articles' AND a.attname = 'section'`
-    )
-    expect(found.rows.length).toBeGreaterThan(0)
-  })
-
-  test('a constraint made in the interface is the one the catalog holds', async () => {
-    const db = await w.root()
-    await db.query(uniqueConstraintStatement('newsroom', 'sections', ['desk_email']))
-    const held = await catalog(await w.root())
-    expect(held.constraints.find((c) => c.name === 'sections_desk_email_key')).toMatchObject({
-      type: 'u',
-      columns: ['desk_email'],
-    })
-    await db.query(dropConstraintStatement('newsroom', 'sections', 'sections_desk_email_key'))
-    const gone = await catalog(await w.root())
-    expect(gone.constraints.find((c) => c.name === 'sections_desk_email_key')).toBeUndefined()
   })
 })

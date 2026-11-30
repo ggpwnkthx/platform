@@ -119,9 +119,6 @@ export function triggerStatement(draft: TriggerDraft) {
     when ? ` WHEN (${when})` : ''
   )} EXECUTE FUNCTION ${sql.raw(fn)}()`
 }
-export const enableTriggerStatement = (schema: string, table: string, name: string, on: boolean) =>
-  stmt`ALTER TABLE ${id(schema, table)} ${sql.raw(on ? 'ENABLE' : 'DISABLE')} TRIGGER ${id(name)}`
-
 export interface SequenceDraft {
   schema: string
   name: string
@@ -159,11 +156,3 @@ export const sequenceStatement = (draft: SequenceDraft) =>
   stmt`CREATE SEQUENCE ${id(draft.schema, named(draft.name, 'sequence'))}${sql.raw(
     sequenceWords(draft) ? ` ${sequenceWords(draft)}` : ''
   )}`
-export function alterSequenceStatement(
-  schema: string,
-  name: string,
-  draft: Omit<SequenceDraft, 'schema' | 'name'>
-) {
-  const words = sequenceWords(draft, true)
-  return words ? stmt`ALTER SEQUENCE ${id(schema, name)} ${sql.raw(words)}` : null
-}

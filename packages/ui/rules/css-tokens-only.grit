@@ -1,9 +1,0 @@
-language css
-
-// Every stylesheet but tokens.css: what draws is a token. A declaration of one of these
-// properties holds var(--…) and keywords, and nothing measured or coloured by hand.
-CssGenericProperty(name=$name, value=$value) as $declaration where {
-  $name <: r"(?i)^(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left))?(?:-(?:color|width|radius))?|border-(?:top|bottom)-(?:left|right)-radius|outline(?:-(?:color|width|offset))?|box-shadow|font(?:-(?:size|family|weight))?|line-height|letter-spacing|height|min-height|max-height|width|min-width|max-width|padding(?:-(?:top|right|bottom|left|inline|block))?|margin(?:-(?:top|right|bottom|left|inline|block))?|gap|row-gap|column-gap|inset|top|right|bottom|left|fill|stroke|transition|animation)$",
-  not $value <: r"(?is)^(?:\s|,|/|var\(--[a-z0-9-]+(?:,\s*[\w%.-]+)?\)|calc\((?:\s|[\d.*+\-]|var\(--[a-z0-9-]+\))+\)|linear-gradient\((?:\s|,|[\w%.]+|var\(--[a-z0-9-]+\))+\)|0|100%|100vh|1fr|auto|none|inherit|transparent|currentcolor|solid|minmax\(0, 1fr\))+$",
-  register_diagnostic(span=$declaration, message="A value written by hand. Outside tokens.css a colour, length, font or shadow is var(--token) from DESIGN.md.", severity="error")
-}

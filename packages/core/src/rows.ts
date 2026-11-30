@@ -9,11 +9,12 @@ import type { Filter, RelationReach } from './rows/query.ts'
 export {
   countLinked,
   insertRowWithLinks,
+  insertWithLinksStatement,
   linkedRows,
   setLinks,
 } from './rows/links.ts'
 export { linkedRowsOf } from './rows/page-links.ts'
-export { namesOf } from './rows/names.ts'
+export { findRows, namesOf } from './rows/names.ts'
 
 export interface RowQuery {
   schema: string
@@ -72,37 +73,20 @@ export async function selectRow(
   return found.rows[0] ?? null
 }
 
-// Writes carry no RETURNING: the right to write a column is not a right to read it back.
-export async function insertRow(db: Db, schema: string, table: string, values: object) {
-  const into = k.withSchema(schema).insertInto(table)
-  const query = Object.keys(values).length ? into.values(values) : into.defaultValues()
-  return (await run(db, query)).rowCount ?? 0
-}
-
-/** An update made from a row the reader opened is guarded by the version they saw. */
-export async function updateRow(
+/** Rows by their keys, with the columns the reader names: those they may read. */
+export async function rowsById(
   db: Db,
   schema: string,
   table: string,
-  id: string,
-  values: object,
-  version?: number | string
+  columns: string[],
+  ids: string[]
 ) {
-  if (!Object.keys(values).length) return 0
-  let query = k.withSchema(schema).updateTable(table).set(values).where('id', '=', id)
-  if (version !== undefined) query = query.where('version', '=', version)
-  return (await run(db, query)).rowCount ?? 0
-}
-export async function deleteRow(
-  db: Db,
-  schema: string,
-  table: string,
-  id: string,
-  version?: number | string
-) {
-  let query = k.withSchema(schema).deleteFrom(table).where('id', '=', id)
-  if (version !== undefined) query = query.where('version', '=', version)
-  return (await run(db, query)).rowCount ?? 0
+  if (!ids.length) return []
+  const found = await run(
+    db,
+    k.withSchema(schema).selectFrom(table).select(columns).where('id', 'in', ids)
+  )
+  return found.rows
 }
 
 /**

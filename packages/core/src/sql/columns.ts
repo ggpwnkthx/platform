@@ -1,4 +1,4 @@
-import { id, list, lit, pgName, sql, stmt } from './kit.ts'
+import { id, list, lit, pgName, sql, stmt, text } from './kit.ts'
 import { columnSql, type ColumnSpec, type OnDelete, onDeleteActions } from './column.ts'
 import { commentOn, dropOf, kindName } from './kinds.ts'
 import { columnTarget, columnViewsStatement, metadataStatement, renderersKey } from './metadata.ts'
@@ -61,29 +61,9 @@ export function columnStatements(
 export const createTableStatements = (schema: string, name: string): string[] => [
   stmt`SELECT platform.create_table(${lit(schema)}, ${lit(name)})`,
 ]
-export function tableStatements(
-  schema: string,
-  name: string,
-  note: string,
-  columns: readonly ColumnSpec[],
-  unique: readonly (readonly string[])[] = []
-): string[] {
-  const out = createTableStatements(schema, name)
-  const covered = coveredByUnique(unique)
-  // Relations come last: a table may point at itself, or at a column made after it.
-  for (const column of columns) out.push(...columnStatements(schema, name, column, false))
-  for (const column of columns)
-    if (column.relation) {
-      out.push(relationStatement(schema, name, column.name, column.relation, column.onDelete))
-      // The key is indexed, unless a unique index over the pair already serves the lookup.
-      if (!covered.has(column.name)) out.push(relationIndexStatement(schema, name, column.name))
-    }
-  // The pairs that are unique together: what makes a join table a link and not a copy.
-  for (const group of unique)
-    if (group.length > 1) out.push(uniqueIndexStatement(schema, name, [...group]))
-  if (note.trim()) out.push(commentTableStatement(schema, name, note))
-  return out
-}
+/** A table made another way keeps the versions of its rows from now on, as a new one does. */
+export const keepVersionsStatement = (schema: string, name: string) =>
+  stmt`SELECT platform.keep_versions(${lit(text(id(schema, name)))})`
 export const dropColumnStatement = (schema: string, table: string, column: string) =>
   dropOf({ kind: 'column', schema, table, name: column })
 /** The columns that are unique together: an index PostgreSQL holds, or a pair a join needs. */

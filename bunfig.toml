@@ -6,4 +6,4 @@ linker = "hoisted"
 [test]
 # The browser suite is Playwright's (`bun run test:e2e`), not Bun's.
 root = "packages"
-preload = ["./packages/ui/test/setup.ts"]
+preload = []

@@ -84,7 +84,12 @@ describe('what columns say', () => {
   test('views are read leniently and held to what a situation knows', () => {
     expect(
       parseViews({ list: false, row: 'readonly', filter: 'readonly', export: 'hide', junk: 3 })
-    ).toEqual({ list: 'hide', row: 'readonly', filter: 'show', export: 'hide' })
+    ).toEqual({
+      list: 'hide',
+      row: 'readonly',
+      filter: 'show',
+      export: 'hide',
+    })
     expect(parseViews(null)).toEqual({ list: 'show', row: 'show', filter: 'show' })
   })
   test('renderers are a name, or a name and its options', () => {

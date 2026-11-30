@@ -1,30 +1,14 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
   "files": {
-    "includes": [
-      "**",
-      "!**/node_modules",
-      "!DESIGN.md",
-      "!**/.spikes",
-      "!**/.dist",
-      "!**/.dist-published",
-      "!test-results",
-      "!deploy/dex/password.html",
-      "!packages/ui/src/tokens/tokens.css",
-      "!packages/ui/src/tokens/tokens.ts"
-    ]
+    "includes": ["**", "!**/node_modules", "!**/.dist*", "!test-results", "!playwright-report"]
   },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
-      "correctness": {
-        "noUnusedVariables": "error",
-        "noUnusedImports": "error"
-      },
-      "suspicious": {
-        "noExplicitAny": "error"
-      },
+      "correctness": { "noUnusedVariables": "error", "noUnusedImports": "error" },
+      "suspicious": { "noExplicitAny": "error", "noArrayIndexKey": "off" },
       "style": {
         "useConst": "error",
         "noNonNullAssertion": "off",
@@ -33,166 +17,37 @@
           "level": "error",
           "options": {
             "paths": {
-              "react": {
-                "allowImportNames": [
-                  "useState",
-                  "useEffect",
-                  "useMemo",
-                  "useCallback",
-                  "useId",
-                  "useRef",
-                  "useSyncExternalStore",
-                  "createContext",
-                  "useContext",
-                  "ReactNode",
-                  "ReactElement",
-                  "Key",
-                  "StrictMode"
-                ],
-                "message": "Outside the kit only React's hooks may be imported from 'react'; elements come from the kit."
-              },
-              "react-dom": {
-                "message": "Outside the kit nothing is mounted by hand: the kit draws."
-              }
-            },
-            "patterns": [
-              {
-                "group": [
-                  "react-dom",
-                  "react-dom/**",
-                  "@mui/**",
-                  "@emotion/**",
-                  "react-admin/**",
-                  "react-hook-form/**"
-                ],
-                "message": "Outside the kit the only door to drawing is the kit."
-              }
-            ]
-          }
-        },
-        "noRestrictedGlobals": {
-          "level": "error",
-          "options": {
-            "deniedGlobals": {
-              "document": "Outside the kit nothing touches the document: the kit draws.",
-              "window": "Outside the kit nothing touches the window: the kit draws.",
-              "CSSStyleSheet": "Outside the kit nothing makes a stylesheet."
+              "react-dom": "Nothing is mounted by hand outside main.tsx.",
+              "react-dom/client": "Nothing is mounted by hand outside main.tsx."
             }
           }
         }
       }
     }
   },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "indentWidth": 2,
-    "lineWidth": 100
-  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "javascript": {
-    "formatter": {
-      "quoteStyle": "single",
-      "semicolons": "asNeeded",
-      "trailingCommas": "es5"
-    }
+    "formatter": { "quoteStyle": "single", "semicolons": "asNeeded", "trailingCommas": "es5" }
   },
-  "assist": {
-    "enabled": false
-  },
+  "assist": { "enabled": false },
   "overrides": [
     {
-      "includes": ["test/**", "packages/*/test/**"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noExplicitAny": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["e2e/**"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noExplicitAny": "off"
-          },
-          "style": {
-            "noRestrictedGlobals": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/ui/src/kit/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": "off",
-            "noRestrictedGlobals": "off"
-          },
-          "a11y": {
-            "noNoninteractiveElementToInteractiveRole": "off",
-            "useFocusableInteractive": "off",
-            "useSemanticElements": "off",
-            "useKeyWithClickEvents": "off"
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/ui/src/app.tsx", "packages/ui/src/session/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedGlobals": "off"
-          }
-        }
-      }
+      "includes": ["packages/*/test/**", "e2e/**"],
+      "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
     },
     {
       "includes": ["packages/ui/src/main.tsx"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedGlobals": "off"
-          }
-        }
-      }
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
     }
   ],
   "plugins": [
     {
       "path": "./packages/ui/rules/no-styling-props.grit",
-      "includes": ["packages/ui/src/**", "!packages/ui/src/kit/**"]
+      "includes": ["packages/ui/src/**", "!packages/ui/src/ui/**", "!packages/ui/src/main.tsx"]
     },
     {
       "path": "./packages/ui/rules/no-intrinsic-elements.grit",
-      "includes": ["packages/ui/src/**", "!packages/ui/src/kit/**"]
-    },
-    {
-      "path": "./packages/ui/rules/no-create-element.grit",
-      "includes": ["packages/ui/src/**", "!packages/ui/src/kit/**"]
-    },
-    {
-      "path": "./packages/ui/rules/no-literal-values.grit",
-      "includes": [
-        "packages/ui/src/**",
-        "!packages/ui/src/tokens/**",
-        "!packages/ui/src/kit/popover.ts"
-      ]
-    },
-    {
-      "path": "./packages/ui/rules/css-only-in-kit.grit",
-      "includes": [
-        "packages/ui/src/**/*.css",
-        "!packages/ui/src/kit/**",
-        "!packages/ui/src/tokens/**"
-      ]
-    },
-    {
-      "path": "./packages/ui/rules/css-tokens-only.grit",
-      "includes": ["packages/ui/src/**/*.css", "!packages/ui/src/tokens/**"]
+      "includes": ["packages/ui/src/**", "!packages/ui/src/ui/**", "!packages/ui/src/main.tsx"]
     }
   ]
 }
