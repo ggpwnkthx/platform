@@ -55,13 +55,12 @@ export function ListViews<Row>(props: {
   onCollapse(): void
   /** The row that is opened in place, and where it is in the page. */
   expanded?: { row: Row; at: number } | null
-  /** How many rows there are, and the page that is shown. */
+  /** How many rows there are. */
   total: number | null
-  page: number
-  pages: number
-  /** The group that is open, and the page of it that is shown. */
-  group?: { key: string; page: number } | null
-  onTurnGroup(page: number): void
+  /** The group that is open: it reads its own rows. */
+  group?: { key: string } | null
+  /** Another window of rows is read when the reader scrolls towards the end of them. */
+  onMore?(): void
 }) {
   const { expanded, rows } = props
   return (
@@ -86,6 +85,7 @@ export function ListViews<Row>(props: {
         menu={props.menu}
         onNew={props.onNew}
         fresh={props.fresh}
+        onMore={props.onMore}
         at={props.at}
         onStep={props.onStep}
         onMove={props.onMove}
@@ -101,13 +101,7 @@ export function ListViews<Row>(props: {
           onClose={props.onCollapse}
         />
       ) : null}
-      <ListNote
-        total={props.total}
-        page={props.page}
-        group={props.group}
-        pages={props.pages}
-        onTurn={props.onTurnGroup}
-      />
+      <ListNote total={props.total} group={props.group} />
     </>
   )
 }

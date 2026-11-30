@@ -197,7 +197,8 @@ of, and it is honest about refusals rather than hiding them behind a policy laye
   may write it. A column the database computes itself — a generated column, an identity
   column — is shown and never offered as an input.
 - A row browser with named-operator filters, a case-insensitive search across the readable
-  columns, sorting, paging with a row count, and updates guarded by the version the reader saw.
+  columns, sorting, a row count with the rows read in windows as the reader scrolls towards
+  the end of them, and updates guarded by the version the reader saw.
 - A one-statement SQL page executing as the signed-in reader; native PostgreSQL checks every
   GRANT, REVOKE, CREATE ROLE, CREATE POLICY and DDL statement.
 - Transactional row revisions from database triggers, including direct SQL writes and TRUNCATE.

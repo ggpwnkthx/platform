@@ -80,6 +80,7 @@ export function Rows() {
           menu={list.menu}
           onNew={list.newRow}
           fresh={list.fresh}
+          onMore={list.onMore}
           widths={list.widths}
           onWidths={(widths) => list.say({ columns: list.resized(widths) })}
           onReorder={(source, target) => list.say({ columns: list.moved(source, target) })}
@@ -91,10 +92,7 @@ export function Rows() {
           onCollapse={list.moves.collapse}
           expanded={list.expanded}
           total={list.grouped ? (list.open ? list.total : null) : (list.rows.data?.total ?? null)}
-          page={list.page}
-          pages={list.pages}
-          group={list.grouped && list.open ? { key: list.open.key, page: list.ofGroup } : null}
-          onTurnGroup={list.moves.turnGroup}
+          group={list.grouped && list.open ? { key: list.open.key } : null}
         />
         <ListDialogs
           schema={list.schema}

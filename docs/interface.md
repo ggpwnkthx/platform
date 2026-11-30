@@ -11,7 +11,7 @@ schema in view is part of the address, and every link carries it.
 
 | Address                       | Page                                                                                                                                |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `#/newsroom.articles`         | The rows of a table: the columns in view, their order, width and hiding, the filter, the sort, the grouping, and the page           |
+| `#/newsroom.articles`         | The rows of a table: the columns in view, their order, width and hiding, the filter, the sort, and the grouping                     |
 | `#/newsroom.articles/<id>`    | One row: its fields, and the statement that writes it                                                                               |
 | `#/newsroom.articles/new`     | A new row: the form, and the INSERT that would write it                                                                             |
 | `#/schemas/newsroom`          | The schema: its own definition, its tables, types, views, routines, sequences, triggers, its privileges and its object grants       |
@@ -41,11 +41,10 @@ The working state of a list is said in the address, and is never saved by itself
 | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
 | What the rows are filtered by | `filter={"groups":[{"any":false,"conditions":[{"column":"status","op":"eq","value":"published"}]}]}` |
 | How they are sorted           | the arrangement's own `sort`, or `sort=-created_at` beside it                                        |
-| Which page of them is shown   | `page=2`                                                                                             |
 | Which view they are shown in  | `kind=grid`, `gallery`, `kanban` or `form`                                                           |
 | What the reader arranged      | `view={"columns":[…],"sort":[…],"filter":{…],"groupBy":"status"}`                                    |
 | What the reader looks for     | `search=budget`                                                                                      |
-| The group that is open        | `group={"key":"published","page":1}`                                                                 |
+| The group that is open        | `group={"key":"published"}`                                                                          |
 | The row opened in place       | `expanded=<id>`                                                                                      |
 
 The conditions of a filter are in groups: every group is asked, and within a group all of
@@ -57,9 +56,9 @@ A column of the arrangement carries its width, whether it is hidden, and whether
 pinned: a pinned column stays at the left of the grid, whatever is scrolled.
 
 The arrangement is JSON in the hash, percent-encoded: two conditions and seven columns are
-about 330 characters. A group that is open reads its own pages from PostgreSQL, and the
-table's own page is its own: the group's page is said in the group, and the table's in
-`page`.
+about 330 characters. The rows themselves are not in the address: they are read in
+windows, as the reader scrolls towards the end of them, and the count of them is said
+under the grid.
 
 ## The building blocks
 

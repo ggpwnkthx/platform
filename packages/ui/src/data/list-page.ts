@@ -31,10 +31,7 @@ export function useListPage() {
   guard.setStaged(staged.staged.size + staged.removed.size)
   const columns = useColumns(resource ?? '')
   // What the address says the list is: the arrangement, the filter, the sort, the page.
-  const { view, filter, asked, sort, page, kind, groupBy, open } = useListView(
-    search,
-    columns.data ?? []
-  )
+  const { view, filter, asked, sort, kind, groupBy, open } = useListView(search, columns.data ?? [])
   // The rows of the table, or the rows of the group that is open: a group reads its own
   // pages from PostgreSQL, and the table's own page is its own.
   const grouped = kind === 'grid' && !!groupBy
@@ -44,7 +41,6 @@ export function useListPage() {
     filter,
     search: asked,
     sort,
-    page,
     perPage: 25,
     grouped,
     open,
@@ -132,8 +128,11 @@ export function useListPage() {
     setStaged: staged.setStaged,
   })
   const total = rows.data?.total ?? 0
-  const ofGroup = open?.page ?? 1
-  const pages = Math.max(Math.ceil(total / 25), 1)
+  /** Another window of rows is read when the reader scrolls towards the end of them. */
+  const onMore = () => {
+    if (rows.isFetchingNextPage) return
+    void rows.fetchNextPage()
+  }
   return {
     resource,
     schema,
@@ -145,7 +144,6 @@ export function useListPage() {
     filter,
     asked,
     sort,
-    page,
     open,
     grouped,
     rows,
@@ -184,8 +182,7 @@ export function useListPage() {
     runIt: staged.runIt,
     expanded,
     total,
-    ofGroup,
-    pages,
+    onMore,
     widths: toWidths(view),
     resized: (widths: ColumnWidths) => resized(view, widths).columns,
     moved: (source: string, target: string) => moved(view, source, target).columns,

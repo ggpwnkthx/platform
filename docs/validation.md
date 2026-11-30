@@ -158,7 +158,9 @@ Playwright 1.65.1 and PGlite 0.5.17.
 | The groups of a filter | A group of "all" asks every condition of it; a group of "any" asks one of them; two groups are asked together. Three tests in the core, and the browser reads the rows of each                                    |
 | The range of cells     | Two cells chosen with the shift key, four with the shift key and the arrows; the range copied as TSV, one line for each row of it, and pasted into two rows as two version-guarded UPDATEs, shown before they run |
 | The menu of a cell     | The value the cell holds in PostgreSQL's own words, a value set to nothing — which is not the same as an empty one — and the change forgotten. The menu opens with the context menu of the browser                |
-| The suite as a whole   | 123 scenarios passed: 102 in Chromium against the dev mode, 6 in Chromium against the published site, 11 in Firefox against the dev mode and 6 in Firefox against the published site                              |
+| A new row in the grid  | The first line of the grid is where a new row is written, and what it holds is staged as an INSERT, shown with its values before it runs                                                                          |
+| The rows in windows    | The first window of the rows, and another as the reader scrolls towards the end of what is read: the grid grows, and the count of the rows is said under it                                                       |
+| The suite as a whole   | 124 scenarios passed: 101 in Chromium against the dev mode, 6 in Chromium against the published site, 11 in Firefox against the dev mode and 6 in Firefox against the published site                              |
 
 The words were brought up to the code as well: `PRODUCT.md` still said that the published
 site is served with `'unsafe-inline'` in its styles, and that the fourth remake was

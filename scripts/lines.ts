@@ -87,9 +87,9 @@ export const areas: Area[] = [
     // thirteenth and the fourteenth added the column's own menu, the links of a row
     // chosen in the grid, and the cell of a column the grid does not draw. The fifteenth
     // added the range of cells: chosen, copied and pasted. The sixteenth added the groups
-    // of a filter, the seventeenth the menu of a cell, and the eighteenth the line of a
-    // new row.
-    ceiling: 6820,
+    // of a filter, the seventeenth the menu of a cell, the eighteenth the line of a new
+    // row, and the nineteenth the rows read in windows.
+    ceiling: 6828,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.

@@ -42,29 +42,30 @@ against a guess of 500 to 1,000 for the controls alone.
 
 ### What is not built, and why
 
-Five of the ten stand as the plan left them, each a feature of its own: range selection
+Five of the ten stood as the plan left them, each a feature of its own: range selection
 and paste as TSV (280 lines); rows read in windows as the grid scrolls (150); filter groups
 with AND and OR (170); a column's label menu — the raw value, copy, clear to null, undo —
 and "Set to null" told apart from empty (60); a new row as a staged line in the grid (40).
-The tenth, previous and next in the expanded row, was already there: the expanded row has
-it. And the table's own page carries the privileges held on that table, which is the matrix
-of a table rather than of a role — the role's matrix is the one built above. The plan's
-recommendation stands: none of the rest is built without a word, and each fits the
-mechanisms this remake built.
+All five are built now, in the rounds below. The tenth, previous and next in the expanded
+row, was already there: the expanded row has it. And the table's own page carries the
+privileges held on that table, which is the matrix of a table rather than of a role — the
+role's matrix is the one built above.
 
 ### The round after that
 
-Two of them are built now: a range of cells, chosen with the shift key and copied as TSV and
-pasted as a change that is staged; and a filter's groups, where all of a group's conditions
-are asked or any one of them is. The rest are named in the report below.
-
-A cell has a menu of its own as well: the value it holds in PostgreSQL's own words, a copy
-of it, a value set to nothing — which is not the same as an empty one — and the change
-forgotten. The menu opens with the browser's own context menu, or with the key that opens
-a menu everywhere else.
+Five of them are built now: a range of cells, chosen with the shift key and copied as TSV and
+pasted as a change that is staged; a filter's groups, where all of a group's conditions are
+asked or any one of them is; a cell's own menu, with the value it holds in PostgreSQL's own
+words, a copy of it, a value set to nothing — which is not the same as an empty one — and
+the change forgotten; a new row made in the grid, staged as an INSERT; and the rows read in
+windows, as the reader scrolls towards the end of them.
 
 And a new row is made in the grid: the first line of it is where the reader writes one,
 and what they write is staged as an INSERT, shown before it runs like any other change.
+
+And the rows are read in windows: the first window, and another as the reader scrolls
+towards the end of what is read. The count of them is said under the grid, and the pager is
+gone: the rows of a table are read as they are needed, and not a page at a time.
 
 ### The counts, after this round
 
@@ -84,11 +85,11 @@ changed together, and the words that follow them — are in them.
 
 |                              |     Before |        Now |
 | ---------------------------- | ---------: | ---------: |
-| Interface                    |     10,483 |     11,423 |
+| Interface                    |     10,483 |     11,380 |
 | Core                         |      4,071 |      4,127 |
 | CSS                          |      1,217 |      1,221 |
-| Tests                        |      6,602 |      6,820 |
-| **Own source, with its CSS** | **16,977** | **17,985** |
+| Tests                        |      6,602 |      6,822 |
+| **Own source, with its CSS** | **16,977** | **17,942** |
 
 The counts are the tree at the end of this round, by `bun run lines`: the range of cells,
 the groups of a filter, the menu of a cell, and the words that follow them are in them.

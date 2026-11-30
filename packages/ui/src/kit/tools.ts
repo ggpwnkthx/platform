@@ -23,4 +23,15 @@ export interface GridTools<Row> {
   onNew?(): void
   /** The row that is being made: it is the last line of the grid, and it is not a row yet. */
   fresh?: Row | null
+  /** Another window of rows is read when the reader scrolls towards the end of them. */
+  onMore?(): void
+}
+
+/**
+ * The grid's scroll: another window of rows is read when the reader nears the end of
+ * what is read.
+ */
+export const readMore = (event: { currentTarget: HTMLElement }, more?: () => void) => {
+  const el = event.currentTarget
+  if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) more?.()
 }

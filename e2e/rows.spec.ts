@@ -1,14 +1,27 @@
-/** Rows, as the administrator: read in pages, and written under their version. */
+/** Rows, as the administrator: read in windows, and written under their version. */
 import { cell, expect, go, rows, signInAs, statement, test, values } from './support.ts'
 
 test.describe.configure({ mode: 'serial' })
 
-test('the rows of a table are read, in pages', async ({ app }) => {
+test('the rows of a table are read, in windows', async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
-  await expect(app.getByText(/rows · page 1/)).toBeVisible()
+  // The count of the rows is said, and the rows are read under it.
+  await expect(app.getByText(/\d+ rows/)).toBeVisible()
   await expect(await cell(app, 0, 'Headline')).not.toBeEmpty()
+  // Another window is read when the reader scrolls towards the end of what is read.
+  const height = async () =>
+    app
+      .locator('.rdg')
+      .first()
+      .evaluate((el) => (el as HTMLElement).scrollHeight)
+  const before = await height()
+  await app
+    .locator('.rdg')
+    .first()
+    .evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+  await expect.poll(height).toBeGreaterThan(before)
 })
 
 test("a row is opened, and its fields are the table's own", async ({ app }) => {

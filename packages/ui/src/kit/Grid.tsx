@@ -14,7 +14,7 @@ import { CellMenu, useCellMenu } from './CellMenu.tsx'
 import { gridColumns } from './GridColumns.tsx'
 import { useGridRange } from './GridRange.ts'
 import type { Group, Slot } from './slot.ts'
-import type { GridTools } from './tools.ts'
+import { type GridTools, readMore } from './tools.ts'
 
 export type { Column } from './column.ts'
 export type { Group, Slot } from './slot.ts'
@@ -50,8 +50,7 @@ export function Grid<Row>(
   }
 ) {
   const groups = props.groups ?? []
-  // The rows as they are shown: a head for each group, and the open group's own rows
-  // under the head of that group. A closed group shows nothing but its head.
+  // The rows as they are shown: a head for each group, and the open group's own rows.
   const slots: Slot<Row>[] = []
   /** The row each slot holds, by the slot's own number: the head of a group holds none. */
   const held: number[] = []
@@ -137,6 +136,8 @@ export function Grid<Row>(
     headerRowHeight: props.rowHeight ?? 40,
     defaultColumnOptions: { resizable: true, sortable: true, draggable: true },
     'aria-label': 'Rows',
+    // The rows are read in windows: the reader scrolls towards the end of them.
+    onScroll: (event: { currentTarget: HTMLElement }) => readMore(event, props.onMore),
     // The line of a new row is not a row of the table: it is marked as its own.
     rowClass: (row: Slot<Row>) => ('new' in row ? 'kit-newrow' : undefined),
     columnWidths: props.widths,

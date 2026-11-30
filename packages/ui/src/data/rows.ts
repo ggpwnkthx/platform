@@ -1,94 +1,21 @@
 import {
   type Db,
   deleteRow as writeDelete,
-  type Filter,
   insertRow as writeInsert,
   type LinkedRow,
   linkedRows,
   selectRow,
-  selectRows,
   setLinks as writeLinks,
   sqlState,
   transaction,
   updateRow as writeUpdate,
 } from '@platform/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { columnsOfTable, reachesOf } from '../columns/resolve.ts'
 import type { Column } from '../columns/types.ts'
 import { session } from '../session/session.ts'
+import { readable, useColumns } from './windows.ts'
 
-/**
- * The rows of a table, as the address asks for them. Each is ordinary SQL run as the
- * reader: PostgreSQL decides what is read and what is written, writes carry no RETURNING, and
- * an update is guarded by the version the reader saw.
- */
-export interface RowsQuery {
-  schema: string
-  table: string
-  filter?: Filter
-  /** What the reader is looking for, across the columns they may read. */
-  search?: string
-  sort?: string[]
-  page: number
-  perPage: number
-  /** The group whose rows are read: the column, and the key of the group. */
-  group?: { column: string; key: string }
-  /** Whether the rows are read at all: a closed group is read by no query. */
-  enabled?: boolean
-}
-
-/** The columns of a table, as the catalog and their own metadata describe them. */
-export function useColumns(resource: string) {
-  const { db, catalog, presentations } = session.get()!
-  return useQuery({
-    queryKey: ['columns', session.age(), resource],
-    queryFn: () => columnsOfTable(db, catalog, presentations, resource),
-  })
-}
-
-/** The columns of the table, as the reader may read them. */
-export const readable = (columns: Column[]) =>
-  columns.filter((one) => one.column?.can_select).map((one) => one.name)
-
-/** The rows of a table, and the count of them under the same predicate. */
-export function useRows(query: RowsQuery) {
-  const { db, catalog } = session.get()!
-  const columns = useColumns(`${query.schema}.${query.table}`)
-  return useQuery({
-    queryKey: [
-      'rows',
-      session.age(),
-      query.schema,
-      query.table,
-      query.filter,
-      query.search,
-      query.sort,
-      query.page,
-      query.perPage,
-      query.group,
-    ],
-    // The rows are read with the columns the catalog holds: a list read before them would
-    // be read with none.
-    enabled: query.enabled !== false && !!columns.data,
-    queryFn: async () => {
-      const held = columns.data ?? []
-      const found = await selectRows(db, {
-        schema: query.schema,
-        table: query.table,
-        columns: readable(held),
-        searchable: readable(held),
-        filter: query.filter ?? { groups: [] },
-        search: query.search ?? '',
-        reaches: reachesOf(catalog, held),
-        group: query.group,
-        sort: query.sort ?? [],
-        limit: query.perPage,
-        offset: (query.page - 1) * query.perPage,
-      })
-      return { rows: found.rows, total: found.total }
-    },
-  })
-}
+export { readable, useColumns, useRows, type RowsQuery } from './windows.ts'
 
 /** One row, as the reader may read it. */
 export function useRow(schema: string, table: string, id: string) {

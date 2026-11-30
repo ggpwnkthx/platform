@@ -27,8 +27,8 @@ import { Database } from './surfaces/Database.tsx'
 import { session, signOut, useSigned } from './session/session.ts'
 
 /**
- * The address of a list: what it filters by, how it is sorted, and which page of the rows is
- * shown. It is said in the hash, in the address's own words, and nowhere else.
+ * The address of a list: what it filters by, how it is sorted, and what the reader has
+ * arranged. It is said in the hash, in the address's own words, and nowhere else.
  */
 export const listSearch = v.object({
   /** What the rows are filtered by. */
@@ -36,18 +36,14 @@ export const listSearch = v.object({
   /** What the reader is looking for, across the columns they may read. */
   search: v.optional(v.string()),
   sort: v.optional(v.string()),
-  page: v.optional(v.number()),
   /** Which row of the page a form holds. */
   at: v.optional(v.number()),
   /** The row opened in place, by its key. */
   expanded: v.optional(v.string()),
   /** The kind of view the rows are shown in: a grid, a gallery, a kanban, a form. */
   kind: v.optional(v.string()),
-  /**
-   * The group that is open, and the page of it that is shown: the group reads its own
-   * pages, and the table's own page is its own.
-   */
-  group: v.optional(v.object({ key: v.string(), page: v.optional(v.number()) })),
+  /** The group that is open: it reads its own rows. */
+  group: v.optional(v.object({ key: v.string() })),
   /** What the reader arranged: the columns, the sort, the filter, the grouping. */
   view: v.optional(v.record(v.string(), v.unknown())),
 })

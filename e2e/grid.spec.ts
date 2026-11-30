@@ -86,7 +86,7 @@ test('a column is pinned, and it stays at the left', async ({ app }) => {
   expect(decodeURIComponent(app.url())).toContain('pinned')
 })
 
-test('a group is opened, and it reads its own pages', async ({ app }) => {
+test('a group is opened, and it reads its own rows', async ({ app }) => {
   await go(app, '/newsroom.articles')
   await signInAs(app, 'admin@example.com')
   await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
@@ -106,13 +106,8 @@ test('a group is opened, and it reads its own pages', async ({ app }) => {
   await expect(app.locator('.kit-note').first()).toContainText('published: 36 rows')
   // The rows are the group's own: every one of them is published.
   await expect(await cellOf(app, 'status')).toContainText('published')
-  // The group is in the address, with the page of it that is shown.
+  // The group is in the address, with its own rows.
   expect(decodeURIComponent(app.url())).toContain('"key":"published"')
-  // The group has pages of its own: the table's page is not the group's.
-  const first = await (await cellOf(app, 'Headline')).textContent()
-  await app.getByRole('button', { name: 'Next page' }).click()
-  await expect(app.locator('.kit-note').first()).toContainText('page 2')
-  await expect.poll(async () => await (await cellOf(app, 'Headline')).textContent()).not.toBe(first)
 })
 
 test('a row is opened in place, and the reader steps through the page', async ({ app }) => {

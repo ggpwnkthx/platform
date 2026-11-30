@@ -50,6 +50,8 @@ export function Views<Row>(props: {
   onNew?(): void
   /** The row that is being made: it is the last line of the grid. */
   fresh?: Row | null
+  /** Another window of rows is read when the reader scrolls towards the end of them. */
+  onMore?(): void
 }) {
   const { kind, rows } = props
   if (kind === 'gallery') {
@@ -93,6 +95,7 @@ export function Views<Row>(props: {
       menu={props.menu}
       onNew={props.onNew}
       fresh={props.fresh}
+      onMore={props.onMore}
     />
   )
 }
