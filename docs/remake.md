@@ -278,6 +278,20 @@ the reader's and is nowhere else.
   16px apart, and the header of a page is the design's 64px.
 - **The sign-in is a page of its own**, with the frame's own main: it is a landmark as every
   other page is, and the people it offers wrap on a narrow screen.
+- **The relay holds TLS, and speaks PostgreSQL's protocol to PostgreSQL.** It answers on one
+  path, `/pg`, and on no other; it opens the browser's session with TLS, and connects to
+  PostgreSQL in TLS with the protocol's own ALPN, checking PostgreSQL's certificate against
+  the authority it is given. There is no way to turn that off: the token travels on that
+  connection. It reads the startup packet itself, so it knows the role and the database, and
+  it answers the OAuth challenge itself, so it knows the token is one PostgreSQL will accept
+  and how long it lives. The environment names PostgreSQL the way PostgreSQL names it —
+  `PGHOST`, `PGPORT`, `PGDATABASE`, `PGSSLROOTCERT` — and the relay's own are
+  `RELAY_ORIGINS`, `RELAY_TLS_CERT`, `RELAY_TLS_KEY` and the rest. Every origin in
+  `RELAY_ORIGINS` is an exact https origin.
+- **A timeout is said after the login, not in the startup packet.** The packet admits only
+  the few fields PostgreSQL's own protocol names — `user`, `database`, `application_name` and
+  `client_encoding` — so `statement_timeout` and `idle_in_transaction_session_timeout` are
+  said as statements of the session, once it is open.
 - **`bun run lines` counts CSS**, and holds each area to a ceiling.
 
 ## 3.0.0: the application layer

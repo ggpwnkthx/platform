@@ -170,15 +170,16 @@ HTTPS for the interface and for Dex, and expose the interface only through an HT
 proxy or ingress; PUBLIC_URL itself does not enable an HTTPS listener. Do not log WebSocket
 payloads or proxy request bodies: the `/pg` stream carries tokens, statements and rows.
 
-The relay connects to PostgreSQL in TLS with RELAY_UPSTREAM_TLS=verify, with which it opens
-that connection in TLS from its first byte and checks PostgreSQL's certificate, and in plain
-TCP with RELAY_UPSTREAM_TLS=off. Unless PostgreSQL is on the relay's own machine the relay
-does not start until it is told which. The
+The relay connects to PostgreSQL in TLS, always: it opens that connection in TLS from its
+first byte, with the protocol's own ALPN, and checks PostgreSQL's certificate against the
+authority it is given in PGSSLROOTCERT. There is no way to turn that off, because the token
+the relay carries is the only way in, and it travels on that connection. The relay does not
+start without a certificate of its own, and PostgreSQL's rules must say `hostssl`, so that a
+token is refused when it is sent in the clear.
+The
 browser cannot negotiate PostgreSQL's TLS inside the stream, so DATABASE_SSL does not apply to
-the interface's connections: the relay's own setting does. In the clear, run the relay next to
-PostgreSQL or on a private network you trust: the same host, the same pod network, a service
-mesh with mTLS, or a tunnel. The encryption between the browser and the relay is the
-deployment's WSS. CLI connections are unaffected and still require verified PostgreSQL TLS in
+the interface's connections: the relay's own certificate does. CLI connections are unaffected
+and still require verified PostgreSQL TLS in
 production. `doctor` says when the server's TLS is off, and when a rule takes a token with or
 without it (`host`, where `hostssl` would refuse one sent in the clear).
 
@@ -200,12 +201,12 @@ asks no third party for anything at runtime.
 
 A WebSocket from any Origin but the site's own is refused with 403, so another site's page
 cannot open a database session through a visitor's browser. The relay refuses to start at all
-without that list, unless RELAY_ALLOW_ANY_ORIGIN=1 says that the edge in front of it checks the
-origin itself: an unchecked origin is a decision, and it is said out loud. A CORS policy does
+without that list, and every origin in it is an exact https origin: an unchecked origin is a
+decision, and it is said out loud. A CORS policy does
 not do it, because a WebSocket handshake is not subject to one. What an unchecked origin gives
 another site is small: the token lives in the page's memory and not in a cookie, so a session
 opened from elsewhere has nothing to log in with. Each open WebSocket is one database
-session, and the relay counts them: RELAY_SESSIONS_PER_ADDRESS and RELAY_SESSIONS_PER_ROLE
+session, and the relay counts them: RELAY_PER_IP and RELAY_PER_ROLE
 say how many one address, and one role, may hold at once. A session has no PostgreSQL
 connection until it has sent a startup packet, and one that opens with anything else (a
 request for TLS inside the stream, a cancel) is refused. Behind an edge the address the relay
@@ -213,9 +214,11 @@ sees is the edge's, so how many sessions an address may hold open is also capped
 in front of the relay (20 in the shipped Traefik and ingress files), how many a role may hold
 by the role's CONNECTION LIMIT in PostgreSQL, and a login that stalls is closed by PostgreSQL's
 `authentication_timeout`. A relay exposed with no edge in front of it relies on the relay's own
-cap: set RELAY_SESSIONS_PER_ADDRESS, and `max_connections` is then the last ceiling.
-Each login asks for the site's `statementTimeoutMs` as `statement_timeout`,
-which a reader may change on their own session: PostgreSQL lets every role set it, so an
+cap: set RELAY_PER_IP, and `max_connections` is then the last ceiling.
+Each login asks for the site's `statementTimeoutMs` as `statement_timeout`, which is said
+after the login is open, because the startup packet admits only the few fields PostgreSQL's
+own protocol names, and a timeout is not one of them. A reader may change
+it on their own session: PostgreSQL lets every role set it, so an
 `ALTER ROLE ... SET` is a default too, and not a ceiling. What a reader cannot change is how
 many sessions their role holds: a role's CONNECTION LIMIT (`ALTER ROLE … CONNECTION LIMIT`)
 is PostgreSQL's own count, across every relay. See [interface](interface.md) for the whole

@@ -17,8 +17,12 @@ frontend/backend protocol themselves. It is published to a CDN as files. In a br
 protocol travels over a WebSocket to the relay, a forwarder in front of PostgreSQL's port:
 
 ```
-page (wire protocol) -> wss://api.example.com -> relay (Origin check, first packet) -> PostgreSQL
+page (wire protocol) -> wss://api.example.com/pg -> relay (Origin check, first packet)
+                                                            -> PostgreSQL (TLS, ALPN)
 ```
+
+The relay holds the browser's TLS and speaks PostgreSQL's protocol to PostgreSQL itself: it
+reads the startup packet, answers the OAuth challenge, and carries the rest of the bytes.
 
 The page opens one login when the reader signs in, with the reader's own token, and keeps it
 open while they work. It runs parameterized SQL on it, one statement per query, always
@@ -95,8 +99,8 @@ Our own code is what no package does for it.
   `data/` is the reads and the address's own state; `surfaces/` are the pages; `session/` is
   the sign-in (openid-client), the connection (Neon's serverless driver over a WebSocket) and
   the dev mode's in-page PostgreSQL. `vite.ts` is the site build.
-- `packages/relay` — the WebSocket in front of PostgreSQL's port. No dependency. It holds no
-  credentials and reads nothing but the first packet, which must be a login.
+- `packages/relay` — the WebSocket in front of PostgreSQL's port. It holds no credentials and
+  reads nothing but the first packet, which must be a login, and the login that follows it.
 - `packages/cli` — `bun run deploy`: the local stack and Kubernetes.
 - `examples/newsroom` — a site folder. It is content: `platform.json`, the SQL it applies,
   and the renderers it adds.

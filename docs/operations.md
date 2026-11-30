@@ -163,27 +163,35 @@ local stack only.
 PLATFORM_SITE=examples/newsroom bun run deploy local up
 ```
 
-| Action                   | What it does                                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `up`                     | Builds the images, starts PostgreSQL, Dex and the edge, installs the database, starts the relay, builds and serves the site |
-| `init`                   | The same, stopping once the database is installed                                                                           |
-| `build`, `validate`      | Builds the images; checks the Compose file                                                                                  |
-| `status`, `logs`, `down` | `compose ps`, `logs`, `down`, with what follows passed on                                                                   |
-| `psql`                   | psql beside the server, through its socket, as its superuser                                                                |
+| Action                   | What it does                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `up`                     | Builds the images and the site, starts PostgreSQL, Dex, the edge, the relay and the site, installs the database |
+| `init`                   | The same, stopping once the database is installed                                                               |
+| `build`, `validate`      | Builds the images; checks the Compose file                                                                      |
+| `status`, `logs`, `down` | `compose ps`, `logs`, `down`, with what follows passed on                                                       |
+| `psql`                   | psql beside the server, through its socket, as its superuser                                                    |
 
 Docker Compose and Podman Compose are detected; `--engine=podman` chooses. Settings come
 from the environment, then `.env`; the first run writes `.env` for its owner alone, with
 PLATFORM_ADMIN_PASSWORD generated. Only its bcrypt hash is given to Dex.
 
-| Setting                                                       | Default                      |                                                           |
-| ------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------- |
-| PLATFORM_DOMAIN                                               | `localhost`                  | The deployment's name; each service is a sub-domain of it |
-| PLATFORM_IDP_HOST, _API_HOST, _DB_HOST, _APP_HOST             | `idp`, `api`, `db`, `app`    | The sub-domains                                           |
-| PLATFORM_SITE                                                 | none                         | A site folder to install, build and serve                 |
-| PLATFORM_PUBLIC_URL                                           | none                         | The address of a site published elsewhere                 |
-| PLATFORM_ADMIN                                                | `admin@<domain>`             | The administrator, as the token names them                |
-| EDGE_PORT, EDGE_TLS_PORT, POSTGRES_PORT, DEX_PORT, RELAY_PORT | 8080, 4433, 5432, 5556, 8081 | Ports on this machine                                     |
-| DEX_LOCAL_ADMIN                                               | `1` on localhost             | Whether Dex keeps the one password account                |
+The stack holds TLS: the relay holds it for the browser, and PostgreSQL speaks it to the
+relay. The certificates are made on the first run and kept in `certs/`: `ca.crt` is the
+authority that signed them, `server.crt` and `server.key` are the certificate the stack
+answers on, for `localhost`, `idp.<domain>`, `api.<domain>`, `app.<domain>`, `db.<domain>`,
+`postgres` and `relay`. The browser is told to trust `certs/ca.crt`, or it will refuse the
+address. The names `idp.<domain>`, `api.<domain>` and `app.<domain>` must resolve to this
+machine: the command prints the line to add to the hosts file.
+
+| Setting                                            | Default                   |                                                           |
+| -------------------------------------------------- | ------------------------- | --------------------------------------------------------- |
+| PLATFORM_DOMAIN                                    | `localhost`               | The deployment's name; each service is a sub-domain of it |
+| PLATFORM_IDP_HOST, _API_HOST, _DB_HOST, _APP_HOST  | `idp`, `api`, `db`, `app` | The sub-domains                                           |
+| PLATFORM_SITE                                      | none                      | A site folder to install, build and serve                 |
+| PLATFORM_PUBLIC_URL                                | none                      | The address of a site published elsewhere                 |
+| PLATFORM_ADMIN                                     | `admin@<domain>`          | The administrator, as the token names them                |
+| EDGE_TLS_PORT, POSTGRES_PORT, DEX_PORT, RELAY_PORT | 4433, 5432, 5556, 8081    | Ports on this machine                                     |
+| DEX_LOCAL_ADMIN                                    | `1` on localhost          | Whether Dex keeps the one password account                |
 
 Installing is one psql transaction beside the server: the migration, the SQL files the
 site's `platform.json` lists (or `deploy/sql/administrator.sql` where there is no site),
@@ -198,14 +206,27 @@ count across every relay; PostgreSQL's `authentication_timeout` closes a login t
 
 `bun run relay`, or the `relay` target of the Dockerfile. It reads its environment:
 
-| Setting                                             |                                                                                                                            |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| RELAY_UPSTREAM                                      | `host:port` of PostgreSQL. Default `127.0.0.1:5432`                                                                        |
-| RELAY_UPSTREAM_TLS                                  | `verify` or `off`. Required unless the upstream is on this machine; `off` is for a network you trust with a token          |
-| RELAY_UPSTREAM_CA                                   | A certificate authority file, with `verify`                                                                                |
-| RELAY_ORIGINS                                       | The origins that may open a session: the site's. Required, unless RELAY_ALLOW_ANY_ORIGIN=1 says the edge checks the origin |
-| RELAY_PORT, RELAY_TLS_CERT, RELAY_TLS_KEY           | Where it listens, and its own certificate                                                                                  |
-| RELAY_SESSIONS_PER_ADDRESS, RELAY_SESSIONS_PER_ROLE | How many sessions one address, and one role, may hold. 0, no limit, by default                                             |
+| Setting                                          |                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| PGHOST, PGPORT, PGDATABASE                       | PostgreSQL's own names: where it is, on which port, and the database a session opens              |
+| PGSSLROOTCERT                                    | The authority that signed PostgreSQL's certificate, when it is not one the system knows           |
+| RELAY_ORIGINS                                    | The origins that may open a session: the site's. Required, and every one is an exact https origin |
+| RELAY_TLS_CERT, RELAY_TLS_KEY                    | The relay's own certificate, for the browser. Required                                            |
+| RELAY_BIND, RELAY_PORT                           | Where it listens. `127.0.0.1` and `8081` by default                                               |
+| RELAY_MAX_SESSIONS, RELAY_PER_IP, RELAY_PER_ROLE | How many sessions there are, one address may hold, and one role may hold                          |
+| RELAY_SESSION_SECONDS                            | How long a session may last. 900 by default                                                       |
+| RELAY_ALLOWED_ROLES                              | The roles the relay will ask for. Empty means any role PostgreSQL will authorize                  |
+| RELAY_METRICS_BIND, RELAY_METRICS_PORT           | Where the metrics are served. `127.0.0.1` and `9091` by default                                   |
+| RELAY_LOG_LEVEL                                  | How much the relay says about what it is doing. `info` by default                                 |
+
+The relay speaks PostgreSQL's protocol to PostgreSQL itself, over TLS with the protocol's own
+ALPN: it reads the startup packet, answers the OAuth challenge and carries the token on. So
+PostgreSQL must serve TLS, and the relay must be given the authority that signed its
+certificate. The browser's side is TLS as well: the relay holds it, and the certificate it
+serves is its own.
+
+The relay answers on one path, `/pg`. Every other path is a 404, and the paths `/health` and
+`/ready` say whether it is up and whether it is ready to carry a session.
 
 ## Kubernetes
 
@@ -227,7 +248,7 @@ deploy/k8s/ingress.yaml is an example of an ingress for the relay, with the sess
 
 ```bash
 cd examples/newsroom
-PLATFORM_ISSUER=https://idp.platform.example.com PLATFORM_RELAY_URL=wss://api.platform.example.com \
+PLATFORM_ISSUER=https://idp.platform.example.com PLATFORM_RELAY_URL=wss://api.platform.example.com/pg \
   bun --bun x vite build
 ```
 
