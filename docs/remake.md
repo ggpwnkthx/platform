@@ -37,16 +37,18 @@ against a guess of 500 to 1,000 for the controls alone.
 | A table of the rows that point at a row, in its form | Keystone, Directus | The row's aside says what stands on it: the children of every relation that points at it, each opening where it is met. A row the reader may not read is not named.                                                                                                                |
 | Revisions with before and after                      | Directus, NocoDB   | The row's aside says what was done to it: each revision, and for each the columns it changed, what they were and what they became.                                                                                                                                                 |
 | A matrix of every table's privileges for one role    | Directus           | A third tab on a role's page: every table of every schema, a mark for each privilege — the whole of it, some of it, or none of it — and the row policies that bind the role. PostgreSQL's own answer (`platform.reach`), so a right held through a group or through PUBLIC counts. |
+| The chosen rows edited together                      | Directus           | The bar of the chosen rows offers it: one form, one value, and every chosen row that does not hold it yet is changed. The change is staged like any other, one version-guarded UPDATE for each row, and the statements are shown in the bar under the grid before they run.        |
 
 ### What is not built, and why
 
-Seven of the ten stand as the plan left them, each a feature of its own: range selection
+Five of the ten stand as the plan left them, each a feature of its own: range selection
 and paste as TSV (280 lines); rows read in windows as the grid scrolls (150); filter groups
-with AND and OR (170); the chosen rows edited together (80); a column's label menu — the
-raw value, copy, clear to null, undo — and "Set to null" told apart from empty (60); a new
-row as a staged line in the grid (40); previous and next in the expanded row (20, and the
-expanded row already steps through the page). The plan's recommendation stands: none is
-built without a word, and each fits the mechanisms this remake built.
+with AND and OR (170); a column's label menu — the raw value, copy, clear to null, undo —
+and "Set to null" told apart from empty (60); a new row as a staged line in the grid (40).
+Two more are already here: previous and next in the expanded row, which the expanded row
+has, and the privilege matrix of a table, which the table's own page has. The plan's
+recommendation stands: none of the rest is built without a word, and each fits the
+mechanisms this remake built.
 
 ### The counts, after this round
 

@@ -171,6 +171,12 @@ where PostgreSQL lets the reader; the tables the reader may reach by size, with 
 ANALYZE and REINDEX where they own it or hold MAINTAIN; and the extensions the server offers,
 installed, updated and removed by whoever PostgreSQL lets.
 
+The bar of the chosen rows offers three things: the rows are taken away, the choice is
+forgotten, and the rows are **changed together** — one form, one value, and every chosen
+row that does not hold it yet is changed. The change is staged like any other change in
+the list, one version-guarded UPDATE for each row, and the statements are shown in the bar
+under the grid before they run.
+
 The grid names the rows a row is linked to, and the row's form holds them as a chooser
 that keeps the ones it has. A row pointed at is met where the row that points at it is: it
 opens in a drawer over the page, with the fields the reader may read.

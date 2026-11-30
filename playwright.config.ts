@@ -30,7 +30,7 @@ export default defineConfig({
     {
       name: 'dev',
       testMatch:
-        /(model|column|definition|linked|rows|reader|access|grid|guard|chosen|layouts|links|relations|pointing|revisions|matrix|views|surfaces|sql|database|csv|people|tools|a11y|security|census)\.spec\.ts/,
+        /(model|column|definition|linked|rows|reader|access|grid|guard|chosen|layouts|links|relations|pointing|revisions|matrix|together|views|surfaces|sql|database|csv|people|tools|a11y|security|census)\.spec\.ts/,
       use: { baseURL: 'http://localhost:5179' },
     },
     {

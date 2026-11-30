@@ -3,7 +3,17 @@ import { useState } from 'react'
 import { run } from './run.ts'
 import { session } from '../session/session.ts'
 import type { ColumnInfo } from '@platform/core'
-import { type Linked, type Removed, type Staged, changed, removals, statements } from './staging.ts'
+import {
+  type Edit,
+  type Linked,
+  type Removed,
+  type Staged,
+  changed,
+  parse,
+  removals,
+  stage,
+  statements,
+} from './staging.ts'
 
 /**
  * The links of the table: where a link is written, and what each row is linked to now.
@@ -82,6 +92,34 @@ export function useStaged(schema: string, table: string) {
     column: string,
     typed: unknown
   ) => setStaged(changed(rows, columns, staged, row, column, typed))
+  /**
+   * The chosen rows are changed together: the same value on each of them. A row that
+   * already holds the value is not changed, and holds no statement.
+   */
+  const editTogether = (
+    rows: Record<string, unknown>[],
+    columns: { name: string; column?: ColumnInfo | null }[],
+    values: Record<string, unknown>,
+    chosen: ReadonlySet<string>
+  ) => {
+    let next = staged
+    for (const row of rows) {
+      const id = String(row.id ?? '')
+      if (!chosen.has(id)) continue
+      const edits: Edit[] = []
+      for (const [name, typed] of Object.entries(values)) {
+        const column = columns.find((one) => one.name === name)
+        if (!column) continue
+        edits.push({
+          row: row as never,
+          column: name,
+          value: column.column ? parse(column.column, typed) : typed,
+        })
+      }
+      next = stage(next, edits)
+    }
+    setStaged(next)
+  }
   /** The links of a row are chosen: the rows it is linked to, and the ones it is not. */
   const link = (rowId: string, column: string, ids: string[]) => {
     const next = new Map(linked)
@@ -113,6 +151,7 @@ export function useStaged(schema: string, table: string) {
     changes,
     runIt,
     edit,
+    editTogether,
     link,
     take,
     clear,

@@ -3,6 +3,7 @@ import { catalog, columnMetadata } from '@platform/core'
 import { world } from '../../core/test/world.ts'
 import { resolveColumns } from '../src/columns/resolve.ts'
 import { changeOf } from '../src/data/change.ts'
+import { stage, statements } from '../src/data/staging.ts'
 
 /**
  * The change a row's form holds: what it would write, and when it may not write it.
@@ -89,5 +90,30 @@ describe('the change a form holds', () => {
     })
     expect(change!.statements).toHaveLength(1)
     expect(change!.statements[0]!.sql).toContain('DELETE FROM "newsroom"."article_tags"')
+  })
+})
+
+describe('the change the chosen rows hold together', () => {
+  test('one value, on every row that does not hold it yet', () => {
+    const rows = [
+      { id: 'one', version: 2, status: 'draft' },
+      { id: 'two', version: 3, status: 'review' },
+    ]
+    const staged = stage(new Map(), [
+      { row: rows[0] as never, column: 'status', value: 'published' },
+      { row: rows[1] as never, column: 'status', value: 'published' },
+    ])
+    // The row that already holds the value is not changed, and holds no statement.
+    const changed = statements('newsroom', 'articles', staged)
+    expect(changed).toHaveLength(2)
+    expect(changed[0]!.sql).toContain('"status" = $1')
+    expect(changed[0]!.parameters).toEqual(['published', 'one', 2])
+    expect(changed[0]!.sql).toContain('"version" = $3')
+  })
+  test('a row that already holds the value is not changed at all', () => {
+    const row = { id: 'one', version: 2, status: 'published' }
+    const staged = stage(new Map(), [{ row: row as never, column: 'status', value: 'published' }])
+    expect(staged.size).toBe(0)
+    expect(statements('newsroom', 'articles', staged)).toHaveLength(0)
   })
 })

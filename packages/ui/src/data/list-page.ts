@@ -143,6 +143,7 @@ export function useListPage() {
     setDropping,
     change,
     take: staged.take,
+    editTogether: staged.editTogether,
     clear: staged.clear,
     runIt: staged.runIt,
     expanded,

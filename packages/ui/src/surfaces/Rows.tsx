@@ -51,7 +51,11 @@ export function Rows() {
         {list.chosen.size ? (
           <Selection
             count={list.chosen.size}
+            columns={list.columns}
             onTake={() => list.take(list.rows.data?.rows ?? [])}
+            onChange={(values) =>
+              list.editTogether(list.rows.data?.rows ?? [], list.columns, values, list.chosen)
+            }
             onClear={() => list.setChosen(new Set())}
           />
         ) : null}
