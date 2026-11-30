@@ -208,6 +208,10 @@ ol {
 .kit-cell--staged {
   background: var(--color-orange-wash);
 }
+/* A range of cells, chosen to be copied. */
+.kit-cell--range {
+  background: var(--color-signal-blue-wash);
+}
 /* The bar of the chosen rows, above the grid. */
 .kit-selection {
   display: flex;

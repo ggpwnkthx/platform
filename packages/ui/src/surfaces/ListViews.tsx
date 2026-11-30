@@ -26,6 +26,13 @@ export function ListViews<Row>(props: {
   /** The rows that are chosen, and how the choice is changed. */
   selected?: ReadonlySet<string>
   onSelect?(ids: ReadonlySet<string>): void
+  /**
+   * A range of cells may be chosen: a rectangle, copied as TSV, and pasted as a change
+   * that is staged.
+   */
+  range?: {
+    write(cells: { row: Row; column: string; text: string }[]): void
+  }
   widths?: ColumnWidths
   onWidths?(widths: ColumnWidths): void
   onReorder?(source: string, target: string): void
@@ -69,6 +76,7 @@ export function ListViews<Row>(props: {
         widths={props.widths}
         onWidths={props.onWidths}
         onReorder={props.onReorder}
+        range={props.range}
         at={props.at}
         onStep={props.onStep}
         onMove={props.onMove}

@@ -74,6 +74,7 @@ export function Rows() {
           onEdit={list.change}
           selected={list.chosen}
           onSelect={list.setChosen}
+          range={{ write: list.paste }}
           widths={list.widths}
           onWidths={(widths) => list.say({ columns: list.resized(widths) })}
           onReorder={(source, target) => list.say({ columns: list.moved(source, target) })}

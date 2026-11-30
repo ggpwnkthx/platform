@@ -90,6 +90,9 @@ export function useListPage() {
     }
     staged.edit(rows.data?.rows ?? [], known, row, column, typed)
   }
+  /** A range of cells is pasted: each is a change, staged as any other edit. */
+  const paste = (cells: { row: Record<string, unknown>; column: string; text: string }[]) =>
+    staged.paste(known, cells)
   // The row opened in place: it is one of the rows the page holds.
   const expandedAt = held.findIndex(
     (row) => String((row as Record<string, unknown>).id ?? '') === (search.expanded ?? '')
@@ -142,6 +145,7 @@ export function useListPage() {
     dropping,
     setDropping,
     change,
+    paste,
     take: staged.take,
     editTogether: staged.editTogether,
     clear: staged.clear,

@@ -1,6 +1,6 @@
 /** The grid: a cell is edited, the change is staged, and the statement is shown before it runs. */
 import type { Page } from '@playwright/test'
-import { expect, go, rows, signInAs, statement, test, values } from './support.ts'
+import { expect, go, rows, signInAs, statement, test, values, cell } from './support.ts'
 
 /** The rows of the grid that are rows of the table, and not the head of a group. */
 const data = (page: Page) =>
@@ -133,4 +133,30 @@ test('a row is opened in place, and the reader steps through the page', async ({
   await expect(app.locator('.kit-expanded')).toContainText('1 of')
   await app.getByRole('button', { name: 'Next' }).click()
   await expect(app.locator('.kit-expanded')).toContainText('2 of')
+})
+
+test('a range of cells is chosen, copied, and pasted as a change that is staged', async ({
+  app,
+}) => {
+  await go(app, '/newsroom.articles')
+  await signInAs(app, 'admin@example.com')
+  await expect(rows(app).first()).toBeVisible({ timeout: 30_000 })
+  // The cell that is active is the anchor; the shift key extends the range to another.
+  await (await cell(app, 0, 'Headline')).click()
+  await (await cell(app, 1, 'Headline')).click({ modifiers: ['Shift'] })
+  // The range is drawn: the cells it covers are marked.
+  await expect(app.locator('.kit-cell--range')).toHaveCount(2)
+  // The shift key and the arrows extend it over another column.
+  await app.keyboard.press('Shift+ArrowRight')
+  await expect(app.locator('.kit-cell--range')).toHaveCount(4)
+  // The range is copied as TSV: one line for each row of it.
+  await app.keyboard.press('Control+C')
+  const copied = await app.evaluate(() => navigator.clipboard.readText())
+  expect(copied.split('\n')).toHaveLength(2)
+  expect(copied).toContain('\t')
+  // The paste is a change to each cell of the range, staged and not written.
+  await (await cell(app, 3, 'Headline')).click()
+  await app.keyboard.press('Control+V')
+  await expect.poll(() => statement(app)).toContain('UPDATE')
+  await expect.poll(() => values(app)).toContain(copied.split('\n')[0]!.split('\t')[0]!)
 })

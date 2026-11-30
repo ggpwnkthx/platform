@@ -93,6 +93,27 @@ export function useStaged(schema: string, table: string) {
     typed: unknown
   ) => setStaged(changed(rows, columns, staged, row, column, typed))
   /**
+   * A range of cells is pasted: each is a change to a cell, measured against the row as
+   * it was read, and staged as any other edit. A cell that holds the value already is
+   * not changed at all.
+   */
+  const paste = (
+    columns: ColumnInfo[],
+    cells: { row: Record<string, unknown>; column: string; text: string }[]
+  ) => {
+    const edits: Edit[] = []
+    for (const cell of cells) {
+      const column = columns.find((one) => one.name === cell.column)
+      if (!column) continue
+      edits.push({
+        row: cell.row as never,
+        column: cell.column,
+        value: column ? parse(column, cell.text) : cell.text,
+      })
+    }
+    if (edits.length) setStaged(stage(staged, edits))
+  }
+  /**
    * The chosen rows are changed together: the same value on each of them. A row that
    * already holds the value is not changed, and holds no statement.
    */
@@ -151,6 +172,7 @@ export function useStaged(schema: string, table: string) {
     changes,
     runIt,
     edit,
+    paste,
     editTogether,
     link,
     take,

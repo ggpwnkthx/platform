@@ -2,24 +2,20 @@
 import {
   type CalculatedColumn,
   type CellMouseArgs,
-  type ColSpanArgs,
-  type Column as GridColumn,
   type ColumnWidths,
   DataGrid,
+  type DataGridHandle,
   type RowsChangeData,
 } from 'react-data-grid'
+import { useRef } from 'react'
 import 'react-data-grid/lib/styles.css'
-import { Editor } from './Editor.tsx'
-import { Locked } from './icons.tsx'
-import { GroupHead } from './GroupHead.tsx'
-import { pickerColumn } from './Picker.tsx'
+import { gridColumns } from './GridColumns.tsx'
+import { useRange } from './Range.tsx'
 import type { Group, Slot } from './slot.ts'
 
 export type { Column } from './column.ts'
 export type { Group, Slot } from './slot.ts'
 import type { Column } from './column.ts'
-import { Gutter } from './Gutter.tsx'
-import { Head } from './Head.tsx'
 
 export function Grid<Row>(props: {
   columns: Column<Row>[]
@@ -50,108 +46,82 @@ export function Grid<Row>(props: {
   selected?: ReadonlySet<string>
   onSelect?(ids: ReadonlySet<string>): void
   rowHeight?: number
+  /**
+   * A range of cells may be chosen: a rectangle, copied as TSV, and pasted as a change
+   * that is staged. The grid has none of it, and the kit draws it.
+   */
+  range?: {
+    /** The pasted values: a change to a cell, staged as any other edit. */
+    write(cells: { row: Row; column: string; text: string }[]): void
+  }
 }) {
   const groups = props.groups ?? []
   // The rows as they are shown: a head for each group, and the open group's own rows
   // under the head of that group. A group that is closed shows nothing but its head.
   const slots: Slot<Row>[] = []
+  /** The row each slot holds, by the slot's own number: the head of a group holds none. */
+  const held: number[] = []
   let at = 0
+  let rowAt = 0
   for (const group of groups) {
     slots.push({ group, at: 0 })
+    held.push(-1)
     if (group.key !== props.openGroup) continue
-    for (const row of props.rows) slots.push({ row, at: ++at })
+    for (const row of props.rows) {
+      slots.push({ row, at: ++at })
+      held.push(rowAt++)
+    }
   }
-  if (!groups.length) for (const row of props.rows) slots.push({ row, at: ++at })
+  if (!groups.length)
+    for (const row of props.rows) {
+      slots.push({ row, at: ++at })
+      held.push(rowAt++)
+    }
   // The picker: the column that chooses rows, at the left of the grid.
-  const picker = pickerColumn<Row>({
-    rows: slots,
-    keyOf: props.getKey,
-    selected: props.selected,
-    onSelect: props.onSelect,
-  })
   // The first column that holds a row's own: the head of a group is drawn there. The
   // gutter and the picker are not a row's own: they hold its number and its choice.
   const first = (props.gutter ? 1 : 0) + (props.onSelect ? 1 : 0)
-  // The gutter: the row's number, at the left of the grid.
-  const gutter: GridColumn<Slot<Row>> = {
-    key: '#',
-    name: '#',
-    width: 56,
-    frozen: true,
-    resizable: false,
-    renderCell: ({ row, rowIdx }) =>
-      'group' in row ? null : (
-        <Gutter at={slots[rowIdx]?.at ?? 0} onOpen={() => props.onOpen?.(row.row)} />
+  const columns = gridColumns<Row>({
+    columns: props.columns,
+    rows: slots,
+    first,
+    gutter: props.gutter,
+    getKey: props.getKey,
+    onOpen: props.onOpen,
+    onGroup: props.onGroup,
+    openGroup: props.openGroup,
+    selected: props.selected,
+    onSelect: props.onSelect,
+  })
+  // The range: a rectangle of cells, copied and pasted. The grid holds none of it, and
+  // the kit draws it.
+  const grid = useRef<DataGridHandle | null>(null)
+  const range = useRange<Slot<Row>>({
+    grid,
+    enabled: !!props.range,
+    rowCount: slots.length,
+    first,
+    last: first + props.columns.length - 1,
+    read: (rowIdx, idx) => {
+      const row = props.rows[held[rowIdx] ?? -1]
+      const column = props.columns[idx - first]
+      if (!row || !column) return ''
+      return column.text?.(row) ?? ''
+    },
+    write: (cells) =>
+      props.range?.write(
+        cells.flatMap((cell) => {
+          const row = props.rows[held[cell.rowIdx] ?? -1]
+          const column = props.columns[cell.idx - first]
+          // A column the reader may not write is not written: the paste does not reach
+          // past what PostgreSQL lets this person do.
+          if (!row || !column?.editable) return []
+          return [{ row, column: column.key, text: cell.text }]
+        })
       ),
-  }
-  const columns: GridColumn<Slot<Row>>[] = props.columns.map((column, index) => ({
-    key: column.key,
-    name: column.name,
-    width: column.width,
-    frozen: column.pinned ? ('start' as const) : (false as const),
-    resizable: true,
-    sortable: false,
-    editable: !!column.editable,
-    // The row is read again while the cell is edited: the edit is kept, not thrown away.
-    editorOptions: { closeOnExternalRowChange: false },
-    // The head of a group says what it is, and holds the width of the row beneath it.
-    colSpan: (args: ColSpanArgs<Slot<Row>, unknown>) =>
-      index === first && args.type === 'ROW' && 'group' in args.row
-        ? props.columns.length
-        : undefined,
-    // A cell that is changed and not written is marked: the reader sees what is held.
-    cellClass: (slot) => {
-      const row = (slot as { row?: Record<string, unknown> }).row
-      const staged = row?.__staged as Record<string, unknown> | undefined
-      return staged && column.key in staged ? 'kit-cell--staged' : undefined
-    },
-    renderCell: ({ row }) => {
-      if (!('group' in row))
-        return (
-          <>
-            {column.cell(row.row)}
-            {column.locked ? <Locked /> : null}
-          </>
-        )
-      if (index !== first) return null
-      return (
-        <GroupHead
-          name={row.group.key}
-          count={row.group.count}
-          open={row.group.key === props.openGroup}
-          onOpen={() => props.onGroup?.(row.group)}
-        />
-      )
-    },
-    renderHeaderCell: column.menu?.length ? () => <Head column={column} /> : undefined,
-    renderEditCell: column.editable
-      ? (args) => {
-          if ('group' in args.row) return null
-          const slot = args.row
-          const close = () => args.onClose(true, false)
-          if (!column.edit)
-            return (
-              <Editor
-                row={slot.row}
-                column={args.column}
-                onChange={(row) => args.onRowChange({ ...slot, row }, false)}
-                onClose={args.onClose}
-              />
-            )
-          return column.edit({
-            row: slot.row as Record<string, unknown>,
-            value: (slot.row as Record<string, unknown>)[column.key],
-            // The value is committed as soon as it is set: the change is staged, and the
-            // cell is closed.
-            set: (value: unknown) =>
-              args.onRowChange({ ...slot, row: { ...slot.row, [column.key]: value } }, true),
-            close,
-          })
-        }
-      : undefined,
-  }))
+  })
   const shared = {
-    columns: [...(props.gutter ? [gutter] : []), ...(props.onSelect ? [picker] : []), ...columns],
+    columns,
     rows: slots,
     getRowKey: (row: Slot<Row>) =>
       'group' in row ? `group:${row.group.key}` : props.getKey(row.row),
@@ -182,11 +152,17 @@ export function Grid<Row>(props: {
         props.onEdit?.(row.row, column, (row.row as Record<string, unknown>)[column])
       }
     },
+    // The range: the keys that extend it, the mouse that chooses it, and the cell that
+    // draws it.
+    onCellKeyDown: range.grid.onCellKeyDown,
+    onCellMouseDown: range.grid.onCellMouseDown,
+    onActivePositionChange: range.grid.onActivePositionChange,
+    renderers: props.range ? range.grid.renderers : undefined,
     className: 'rdg',
   }
   return (
-    <div className="kit-grid">
-      <DataGrid {...shared} />
+    <div className="kit-grid" {...range.wrapper}>
+      <DataGrid ref={grid} {...shared} />
     </div>
   )
 }

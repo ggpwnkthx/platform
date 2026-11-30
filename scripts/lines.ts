@@ -49,10 +49,11 @@ export const areas: Area[] = [
   // slice gave the column its own menu, and the row its links in the grid. The fourteenth
   // slice gave the chooser and the menu their own keys, the row its aside — what points at
   // it, and what was done to it — a role its matrix of privileges, and the chosen rows a
-  // change they share. The ceiling is the
+  // change they share. The fifteenth gave the grid a range of cells: chosen with the
+  // shift key, copied as TSV, and pasted as a change that is staged. The ceiling is the
   // count the remake ends at: the kit is 2,300 of these lines, and it is the part a later
   // slice pays for twice if the kit is ever replaced.
-  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 10483 },
+  { name: 'interface', dir: 'packages/ui/src', pattern: SOURCE, ceiling: 10807 },
   // Core holds the table of kinds now, and the table is paid back when the kinds become
   // data: the ceiling comes down again when they do. A row made as it is linked is what
   // the ninth slice added to it. The model of a table — its columns, its constraints, its
@@ -65,9 +66,9 @@ export const areas: Area[] = [
     dir: '.',
     pattern: SOURCE,
     only: /^(packages\/ui\/vite\.ts|examples\/.*\.tsx?|scripts\/.*\.ts|playwright\.config\.ts)$/,
-    ceiling: 446,
+    ceiling: 447,
   },
-  { name: 'CSS', dir: '.', pattern: STYLE, ceiling: 1217 },
+  { name: 'CSS', dir: '.', pattern: STYLE, ceiling: 1221 },
   {
     name: 'tests',
     dir: '.',
@@ -80,8 +81,9 @@ export const areas: Area[] = [
     // the design's own tokens, and axe reads every surface. The guard against leaving
     // with a change staged and the choice of rows are what the twelfth slice added. The
     // thirteenth and the fourteenth added the column's own menu, the links of a row
-    // chosen in the grid, and the cell of a column the grid does not draw.
-    ceiling: 6602,
+    // chosen in the grid, and the cell of a column the grid does not draw. The fifteenth
+    // added the range of cells: chosen, copied and pasted.
+    ceiling: 6633,
   },
   // The SQL holds the layouts and the guard that clears them, and the example's own
   // objects beside its tables: the count the remake ends at, plus what the example holds.

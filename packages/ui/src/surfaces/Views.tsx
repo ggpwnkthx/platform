@@ -37,6 +37,13 @@ export function Views<Row>(props: {
   /** The rows that are chosen, and how the choice is changed. */
   selected?: ReadonlySet<string>
   onSelect?(ids: ReadonlySet<string>): void
+  /**
+   * A range of cells may be chosen: a rectangle, copied as TSV, and pasted as a change
+   * that is staged.
+   */
+  range?: {
+    write(cells: { row: Row; column: string; text: string }[]): void
+  }
 }) {
   const { kind, rows } = props
   if (kind === 'gallery') {
@@ -76,6 +83,7 @@ export function Views<Row>(props: {
       widths={props.widths}
       onWidths={props.onWidths}
       onReorder={props.onReorder}
+      range={props.range}
     />
   )
 }

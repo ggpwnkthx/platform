@@ -13,6 +13,11 @@ export const test = base.extend<{ app: Page }>({
     if (!shared) {
       // The page is made in a context of its own: the accessibility checks need one.
       const context = await browser.newContext()
+      // A range of cells is copied and pasted through the browser's own clipboard: the
+      // page is given the permission to read it and to write it, where the browser knows
+      // how.
+      if (browser.browserType().name() === 'chromium')
+        await context.grantPermissions(['clipboard-read', 'clipboard-write'])
       shared = await context.newPage()
       shared.on('console', (message) => {
         if (message.type() === 'error') errors.push(message.text().slice(0, 300))
