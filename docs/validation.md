@@ -64,15 +64,16 @@ The round that closed the plan's open decision and built three of the features i
 unbuilt was verified with the same tools: Bun 1.4.5, Chromium and Firefox 159, Playwright
 1.65.1 and PGlite 0.5.17.
 
-| Check                         | Result                                                                                                                                                                                                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run check`               | Passed: the site builds, the source typechecks, lints, is formatted, every file is within 200 lines, and every area holds its ceiling                                                                                                                                   |
-| `bun test`                    | 180 tests passed, 0 failed, 640 assertions, across 33 files, and one skipped: the token login against a real PostgreSQL 18, which the checks run                                                                                                                        |
-| The kit's own keys            | The chooser opens with the arrow keys, the walked-to choice is said with `aria-activedescendant`, and the menu walks its own items; every surface is read by axe in Chromium and in Firefox, and the policy is checked as the headers and as the events the page raises |
-| The rows that point at a row  | A section says which articles are filed under it, and an article says which corrections point at it; a row that may not be read is not named, and the row that points at it opens from the aside                                                                        |
-| The revisions of a row        | The row's aside says what was done to it, and for each revision the columns it changed, what they were and what they became                                                                                                                                             |
-| A role's matrix of privileges | Every table of every schema, a mark for each privilege — the whole of it, some of it, or none of it — and the row policies that bind the role; the answer is PostgreSQL's own                                                                                           |
-| The deployment's files        | The Kubernetes manifests render, every document in them is a Kubernetes object with a kind and a name, and the Compose file parses and holds the stack the deployment starts                                                                                            |
+| Check                            | Result                                                                                                                                                                                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`                  | Passed: the site builds, the source typechecks, lints, is formatted, every file is within 200 lines, and every area holds its ceiling                                                                                                                                   |
+| `bun test`                       | 183 tests passed, 0 failed, 651 assertions, across 32 files, and one skipped: the token login against a real PostgreSQL 18, which the checks run                                                                                                                        |
+| The kit's own keys               | The chooser opens with the arrow keys, the walked-to choice is said with `aria-activedescendant`, and the menu walks its own items; every surface is read by axe in Chromium and in Firefox, and the policy is checked as the headers and as the events the page raises |
+| The rows that point at a row     | A section says which articles are filed under it, and an article says which corrections point at it; a row that may not be read is not named, and the row that points at it opens from the aside                                                                        |
+| The revisions of a row           | The row's aside says what was done to it, and for each revision the columns it changed, what they were and what they became                                                                                                                                             |
+| A role's matrix of privileges    | Every table of every schema, a mark for each privilege — the whole of it, some of it, or none of it — and the row policies that bind the role; the answer is PostgreSQL's own                                                                                           |
+| The chosen rows changed together | One form, one value, and every chosen row that does not hold it yet is changed: one version-guarded UPDATE for each row, shown in the bar under the grid before they run                                                                                                |
+| The deployment's files           | The Kubernetes manifests render, every document in them is a Kubernetes object with a kind and a name, and the Compose file parses and holds the stack the deployment starts                                                                                            |
 
 Three defects were found by the checks while this round was made, and are fixed:
 
@@ -86,6 +87,9 @@ Three defects were found by the checks while this round was made, and are fixed:
 - **A row's change did not say which rows pointed at it, nor what had been done to it.**
   Both are in the row's aside now, and the aside is a file of its own, so the row's page
   stays within the two hundred lines a file may hold.
+- **A row that already holds the value is not changed by the change made to the rows
+  chosen together.** It holds no statement, and the reader is not asked to run one that
+  would change nothing.
 
 ### The crash in Firefox, and what it was
 
