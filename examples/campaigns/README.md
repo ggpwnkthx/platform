@@ -103,11 +103,11 @@ Two of the external IDs show the two forms a place can have: an ESQID
 - Audience tags use an ordered join table. Market titles are unique per advertiser.
   Other rules use checks, generated columns, and triggers.
 
-The SQL is in [`apply/`](apply): [roles](apply/roles.sql),
-[core](apply/campaigns.sql), [audiences](apply/audiences.sql),
-[places](apply/places.sql), [measurement](apply/measurement.sql),
-[views](apply/views.sql), and the [rows](apply/demo.sql). See
-[applying SQL](../../docs/apply.md) for a server install and
+The SQL is in [`sql/`](sql): [roles](sql/roles.sql),
+[core](sql/campaigns.sql), [audiences](sql/audiences.sql),
+[places](sql/places.sql), [measurement](sql/measurement.sql),
+[views](sql/views.sql), and the [rows](sql/demo.sql). See
+[applying SQL](../../docs/sql.md) for a server install and
 [static hosting](../../deploy/cdn/README.md) for building the browser site.
 
 ## The site's own drawing of a column
@@ -148,7 +148,7 @@ and [writing a column the site's own way](../../docs/interface.md#write-a-column
 ## Places drawn with PostGIS
 
 A place's boundary is a PostGIS `geometry(MultiPolygon, 4326)`, created by
-[`apply/places.sql`](apply/places.sql). PostgreSQL holds it to a valid shape and works
+[`sql/places.sql`](sql/places.sql). PostgreSQL holds it to a valid shape and works
 out the acres it covers on the ground, as a generated column. A data provider sends a
 place as a GeoJSON FeatureCollection, and `campaigns_places.boundary_of` makes one
 boundary of it: the demonstration rows are loaded through it.

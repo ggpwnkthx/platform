@@ -3,7 +3,7 @@
 --
 -- Run once, as the server's superuser, after migrations/0001_platform.sql and before the
 -- schemas:
---   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f apply/roles.sql ...
+--   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f sql/roles.sql ...
 --
 -- The operation is four schemas, and each has an owner group of its own, so that each may
 -- be administered on its own:

@@ -1,12 +1,12 @@
 {
-  "apply": [
-    "apply/roles.sql",
-    "apply/campaigns.sql",
-    "apply/audiences.sql",
-    "apply/places.sql",
-    "apply/measurement.sql",
-    "apply/views.sql",
-    "apply/demo.sql"
+  "sql": [
+    "sql/roles.sql",
+    "sql/campaigns.sql",
+    "sql/audiences.sql",
+    "sql/places.sql",
+    "sql/measurement.sql",
+    "sql/views.sql",
+    "sql/demo.sql"
   ],
   "extensions": "extensions.tsx",
   "pglite": "pglite.ts"

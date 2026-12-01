@@ -1,13 +1,13 @@
 # Applying site SQL
 
-A site is a directory with a `platform.json` and a `vite.config.ts`. The `apply`
+A site is a directory with a `platform.json` and a `vite.config.ts`. The `sql`
 array lists the site's SQL files in order. The development build applies the Platform
 migration and these files to PGlite. On a server, the operator applies the files
 explicitly with `psql`. Building the production site leaves the database untouched.
 
 ```json
 {
-  "apply": ["apply/roles.sql", "apply/core.sql", "apply/views.sql", "apply/demo.sql"]
+  "sql": ["sql/roles.sql", "sql/core.sql", "sql/views.sql", "sql/demo.sql"]
 }
 ```
 
@@ -39,13 +39,13 @@ suite. Live PostgreSQL and issuer setup are covered separately in
    ```bash
    PGOPTIONS='-c deployment.admin=admin@example.com' \
      psql -d platform -1 -v ON_ERROR_STOP=1 \
-       -f examples/campaigns/apply/roles.sql \
-       -f examples/campaigns/apply/campaigns.sql \
-       -f examples/campaigns/apply/audiences.sql \
-       -f examples/campaigns/apply/places.sql \
-       -f examples/campaigns/apply/measurement.sql \
-       -f examples/campaigns/apply/views.sql \
-       -f examples/campaigns/apply/demo.sql
+       -f examples/campaigns/sql/roles.sql \
+       -f examples/campaigns/sql/campaigns.sql \
+       -f examples/campaigns/sql/audiences.sql \
+       -f examples/campaigns/sql/places.sql \
+       -f examples/campaigns/sql/measurement.sql \
+       -f examples/campaigns/sql/views.sql \
+       -f examples/campaigns/sql/demo.sql
    ```
 
    Replace the example administrator with the identity for the test deployment.

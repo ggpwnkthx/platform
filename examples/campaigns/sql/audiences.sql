@@ -6,7 +6,7 @@
 -- that is seen through the core's objectives. The boundary is a real one: this schema has
 -- an owner group of its own, and its rows are the audiences team's.
 --
--- Run once, as the server's superuser, after apply/roles.sql and apply/campaigns.sql.
+-- Run once, as the server's superuser, after sql/roles.sql and sql/campaigns.sql.
 
 CREATE SCHEMA campaigns_audiences AUTHORIZATION campaigns_audiences_admins;
 COMMENT ON SCHEMA campaigns_audiences IS 'The audiences an objective runs against, and what they are built from.';

@@ -7,8 +7,8 @@
 -- is a real one: this schema has an owner group of its own, and its rows are the
 -- measurement team's.
 --
--- Run once, as the server's superuser, after apply/roles.sql, apply/campaigns.sql and
--- apply/audiences.sql.
+-- Run once, as the server's superuser, after sql/roles.sql, sql/campaigns.sql and
+-- sql/audiences.sql.
 
 CREATE SCHEMA campaigns_measurement AUTHORIZATION campaigns_measurement_admins;
 COMMENT ON SCHEMA campaigns_measurement IS 'The matchbacks: what an objective sold, measured.';

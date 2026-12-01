@@ -34,7 +34,7 @@ examples assume the dedicated empty database is named `platform`.
    A failure rolls back the transaction. The installer initializes a dedicated empty
    database. A successful installation has no down migration.
 
-3. Verify the marker, then [apply the site's SQL](apply.md) if needed.
+3. Verify the marker, then [apply the site's SQL](sql.md) if needed.
 
    ```bash
    psql -d platform -c 'SELECT version FROM platform.installation;'

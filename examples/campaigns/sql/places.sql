@@ -6,7 +6,7 @@
 -- seen through it. The boundary is a real one: this schema has an owner group of its own,
 -- and its rows are the ones that curate the provider's data.
 --
--- Run once, as the server's superuser, after apply/roles.sql and apply/campaigns.sql.
+-- Run once, as the server's superuser, after sql/roles.sql and sql/campaigns.sql.
 
 -- PostGIS: the server must have it, and only a superuser may create it. It is everyone's
 -- to use, in the public schema.

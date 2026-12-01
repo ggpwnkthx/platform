@@ -19,13 +19,13 @@ export async function world() {
   const db = fromPglite(pg)
   for (const file of [
     'migrations/0001_platform.sql',
-    'examples/campaigns/apply/roles.sql',
-    'examples/campaigns/apply/campaigns.sql',
-    'examples/campaigns/apply/audiences.sql',
-    'examples/campaigns/apply/places.sql',
-    'examples/campaigns/apply/measurement.sql',
-    'examples/campaigns/apply/views.sql',
-    'examples/campaigns/apply/demo.sql',
+    'examples/campaigns/sql/roles.sql',
+    'examples/campaigns/sql/campaigns.sql',
+    'examples/campaigns/sql/audiences.sql',
+    'examples/campaigns/sql/places.sql',
+    'examples/campaigns/sql/measurement.sql',
+    'examples/campaigns/sql/views.sql',
+    'examples/campaigns/sql/demo.sql',
   ])
     await pg.exec(await text(file))
   /** PGlite holds one session: become a person the way the dev mode does. */

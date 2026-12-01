@@ -34,6 +34,6 @@ site needs a PostgreSQL database, an OAuth issuer, and the TLS relay.
 - [Interface](docs/interface.md) for data, modeling, permissions, and SQL workflows.
 - [Architecture](docs/architecture.md) for the browser, relay, database, and code layout.
 - [Privileges](docs/access.md) and [security](docs/security.md) for the access model.
-- [Applying SQL](docs/apply.md), [operations](docs/operations.md), and
+- [Applying SQL](docs/sql.md), [operations](docs/operations.md), and
   [static hosting](deploy/cdn/README.md) for deployment.
 - [Validation](docs/validation.md) for local checks and integration-test scope.

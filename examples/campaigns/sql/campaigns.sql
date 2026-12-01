@@ -25,10 +25,10 @@
 --   User, Permission, TokenGrant          LOGIN roles, GRANT, and the sign-in through Dex
 --   SavedQuery                            the platform's own saved layouts
 --
--- Run once, as the server's superuser, after migrations/0001_platform.sql and apply/roles.sql:
---   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f apply/roles.sql \
---     -f apply/campaigns.sql -f apply/audiences.sql -f apply/places.sql \
---     -f apply/measurement.sql -f apply/demo.sql
+-- Run once, as the server's superuser, after migrations/0001_platform.sql and sql/roles.sql:
+--   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f sql/roles.sql \
+--     -f sql/campaigns.sql -f sql/audiences.sql -f sql/places.sql \
+--     -f sql/measurement.sql -f sql/demo.sql
 
 CREATE SCHEMA campaigns AUTHORIZATION campaigns_admins;
 COMMENT ON SCHEMA campaigns IS 'Tenants, advertisers, contracts and the objectives they deliver.';

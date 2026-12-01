@@ -22,7 +22,7 @@ const root = import.meta.dirname
 const repository = join(root, '../..')
 
 interface SiteFolder {
-  apply?: string[]
+  sql?: string[]
   extensions?: string
   /** A module of the dev mode alone: its `extensions` are given to PGlite, beside btree_gist. */
   pglite?: string
@@ -47,7 +47,7 @@ function platformSite(dir: string, inPage: boolean): Plugin {
   const source = () => {
     const lines = folder.extensions ? [`import ${from(folder.extensions)}`] : []
     if (!inPage) return [...lines, 'export const startInPage = null'].join('\n')
-    const files = [join(repository, 'migrations/0001_platform.sql'), ...(folder.apply ?? [])]
+    const files = [join(repository, 'migrations/0001_platform.sql'), ...(folder.sql ?? [])]
     return [
       ...lines,
       `import { inPage } from ${JSON.stringify(join(root, 'dev/inpage.ts'))}`,
