@@ -1,4 +1,4 @@
-import { PGlite } from '@electric-sql/pglite'
+import { type Extensions, PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
@@ -8,12 +8,12 @@ import { choose, type Person } from './Choose.tsx'
 
 /**
  * The dev mode: PostgreSQL 18 inside the page (PGlite), installed with the real migration and
- * the SQL files the site's folder applies. The page is the identity provider here: choosing a
- * person makes the one session theirs, and every grant, row policy and trigger applies to
- * them as it would on a server. It is never part of a published build: `vite.ts` imports it
+ * the SQL files the site's folder applies, with the PGlite extensions the site gives it. The
+ * page is the identity provider here: choosing a person makes the one session theirs, and
+ * every grant, row policy and trigger applies to them as it would on a server. It is never part of a published build: `vite.ts` imports it
  * in the development mode alone, and nothing in `src` may import it (biome.json).
  */
-export function inPage(files: string[]): InPage {
+export function inPage(files: string[], extensions: Extensions = {}): InPage {
   const prefix = 'platform-dev-'
   const boot = async () => {
     // What is installed names the database, so a change to any of it starts a fresh one.
@@ -24,7 +24,8 @@ export function inPage(files: string[]): InPage {
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('')
         .slice(0, 32)
-    const options = { parsers: pgliteParsers, extensions: { btree_gist } }
+    // The site's own extensions are PGlite's to load; `CREATE EXTENSION` in its SQL installs them.
+    const options = { parsers: pgliteParsers, extensions: { btree_gist, ...extensions } }
     const pg = await PGlite.create(`idb://${key}`, options).catch(() => PGlite.create(options))
     for (const { name } of await indexedDB.databases().catch(() => []))
       if (name?.includes(`/${prefix}`) && !name.endsWith(`/${key}`)) indexedDB.deleteDatabase(name)

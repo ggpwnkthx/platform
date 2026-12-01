@@ -24,6 +24,19 @@ const repository = join(root, '../..')
 interface SiteFolder {
   apply?: string[]
   extensions?: string
+  /** A module of the dev mode alone: its `extensions` are given to PGlite, beside btree_gist. */
+  pglite?: string
+}
+
+/**
+ * The PGlite extensions a site depends on, as packages of their own (`@electric-sql/pglite-postgis`).
+ * Each finds its files beside itself, as PGlite does, so none may be pre-bundled.
+ */
+function pglitePackages(dir: string): string[] {
+  const read = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+  return Object.keys({ ...read.dependencies, ...read.devDependencies }).filter((name) =>
+    name.startsWith('@electric-sql/pglite-')
+  )
 }
 
 /** `virtual:platform-site`: the site's extensions and, in the dev mode alone, PostgreSQL. */
@@ -38,8 +51,9 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     return [
       ...lines,
       `import { inPage } from ${JSON.stringify(join(root, 'dev/inpage.ts'))}`,
+      folder.pglite ? `import { extensions } from ${from(folder.pglite)}` : 'const extensions = {}',
       ...files.map((file, at) => `import sql${at} from ${from(file, '?raw')}`),
-      `export const startInPage = inPage([${files.map((_, at) => `sql${at}`).join(', ')}])`,
+      `export const startInPage = inPage([${files.map((_, at) => `sql${at}`).join(', ')}], extensions)`,
     ].join('\n')
   }
   return {
@@ -75,7 +89,7 @@ export const site =
       alias: { '@rjsf/validator-ajv8': join(root, 'src/form/no-validator.ts') },
     },
     // PGlite finds its own WebAssembly beside itself; pre-bundling would move it away.
-    optimizeDeps: { exclude: ['@electric-sql/pglite'] },
+    optimizeDeps: { exclude: ['@electric-sql/pglite', ...pglitePackages(dir)] },
     build: {
       outDir: join(dir, process.env.PLATFORM_DIST ?? '.dist'),
       emptyOutDir: true,
