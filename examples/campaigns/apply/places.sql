@@ -1,12 +1,16 @@
 -- Campaigns: the places, written as PostgreSQL.
 --
--- The places an advertiser is in and the competitors it watches beside them, drawn as
--- GeoJSON. The places themselves are shared by every tenant, and come from a data
+-- The places an advertiser is in and the competitors it watches beside them, drawn with
+-- PostGIS. The places themselves are shared by every tenant, and come from a data
 -- provider; the markets belong to an advertiser, which is in the core schema, so they are
 -- seen through it. The boundary is a real one: this schema has an owner group of its own,
 -- and its rows are the ones that curate the provider's data.
 --
 -- Run once, as the server's superuser, after apply/roles.sql and apply/campaigns.sql.
+
+-- PostGIS: the server must have it, and only a superuser may create it. It is everyone's
+-- to use, in the public schema.
+CREATE EXTENSION IF NOT EXISTS postgis;
 
 CREATE SCHEMA campaigns_places AUTHORIZATION campaigns_places_admins;
 COMMENT ON SCHEMA campaigns_places IS 'The places an advertiser is in, and the competitors it watches.';
@@ -15,7 +19,7 @@ COMMENT ON SCHEMA campaigns_places IS 'The places an advertiser is in, and the c
 SET ROLE campaigns_places_admins;
 
 -- ---------------------------------------------------------------------------------------
--- Geoframes: places, drawn as GeoJSON. Shared; a planner may only report an issue.
+-- Geoframes: places, drawn as one boundary each. Shared; a planner may only report an issue.
 SELECT platform.create_table('campaigns_places', 'geoframes');
 ALTER TABLE campaigns_places.geoframes
   ADD COLUMN external_id text NOT NULL UNIQUE
@@ -27,18 +31,21 @@ ALTER TABLE campaigns_places.geoframes
   ADD COLUMN city text,
   ADD COLUMN state text,
   ADD COLUMN zip_code text,
-  ADD COLUMN polygon jsonb NOT NULL CONSTRAINT geoframes_polygon_check CHECK (
-    polygon ->> 'type' = 'FeatureCollection'
-    AND jsonb_typeof(polygon -> 'features') = 'array'
-    AND jsonb_array_length(polygon -> 'features') > 0),
+  ADD COLUMN boundary geometry(MultiPolygon, 4326) NOT NULL
+    CONSTRAINT geoframes_boundary_check CHECK (ST_IsValid(boundary)),
+  ADD COLUMN acres numeric GENERATED ALWAYS AS (
+    round((ST_Area(boundary::geography) / 4046.8564224)::numeric, 2)) STORED,
   ADD COLUMN issue_detail text,
   ADD COLUMN label text GENERATED ALWAYS AS (
     title || ' - ' || coalesce(street, '') || ', ' || coalesce(city, '') || ', '
       || coalesce(state, '') || ' ' || coalesce(zip_code, '')) STORED;
 COMMENT ON COLUMN campaigns_places.geoframes.external_id IS
   'An ESQID (EF~17672, 01~00027) or a Placekey (222-222@5r6-t8m-73q): six groups of three or four characters.';
+COMMENT ON COLUMN campaigns_places.geoframes.boundary IS
+  'The ground the place covers: one or more polygons, in longitude and latitude (WGS 84).';
 COMMENT ON COLUMN campaigns_places.geoframes.issue_detail IS 'What is wrong with the polygon, for the data provider.';
 CREATE INDEX ON campaigns_places.geoframes (state, city);
+CREATE INDEX ON campaigns_places.geoframes USING gist (boundary);
 CREATE POLICY everyone ON campaigns_places.geoframes USING (true);
 CREATE FUNCTION campaigns_places.tidy_address() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -51,6 +58,13 @@ BEGIN
 END $$;
 CREATE TRIGGER tidy BEFORE INSERT OR UPDATE ON campaigns_places.geoframes
   FOR EACH ROW EXECUTE FUNCTION campaigns_places.tidy_address();
+-- A provider sends a place as a GeoJSON FeatureCollection: its polygons are one boundary.
+CREATE FUNCTION campaigns_places.boundary_of(collection jsonb) RETURNS geometry
+LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT ST_Multi(ST_Collect(ARRAY(
+    SELECT ST_GeomFromGeoJSON(feature -> 'geometry')
+      FROM jsonb_array_elements(collection -> 'features') AS feature)))
+$$;
 
 -- Markets: an advertiser's own places and its competitors'. The advertiser is in the core
 -- schema, and its own policy says whose rows it is.
@@ -110,5 +124,8 @@ INSERT INTO platform.item_metadata (scope, schema_name, table_name, column_name,
 VALUES
   ('schema', 'campaigns_places', NULL, NULL, 'display_name', '"Places"'),
   ('column', 'campaigns_places', 'geoframes', 'external_id', 'display_name', '"External ID"'),
-  ('column', 'campaigns_places', 'geoframes', 'polygon', 'views', '{"list": "hide", "row": "show", "filter": "hide"}'),
+  -- A boundary is drawn by the site's own renderer: a thumbnail in a list, a drawing and its
+  -- GeoJSON in a row. Where the site has none, it is drawn as GeoJSON.
+  ('column', 'campaigns_places', 'geoframes', 'boundary', 'views', '{"list": "show", "row": "show", "filter": "hide"}'),
+  ('column', 'campaigns_places', 'geoframes', 'boundary', 'renderers', '{"list": "shape", "row": {"renderer": "shape", "options": {"size": "large"}}}'),
   ('column', 'campaigns_places', 'geoframes', 'label', 'views', '{"list": "hide", "row": "readonly", "filter": "show"}');

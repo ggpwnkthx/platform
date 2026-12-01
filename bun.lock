@@ -18,10 +18,13 @@
       "name": "@platform/example-campaigns",
       "version": "0.5.0",
       "dependencies": {
+        "@mantine/core": "9.8.3",
         "@platform/ui": "workspace:*",
+        "react": "19.3.1",
       },
       "devDependencies": {
         "@electric-sql/pglite": "0.6.1",
+        "@electric-sql/pglite-postgis": "0.3.1",
         "@platform/core": "workspace:*",
       },
     },
@@ -135,6 +138,8 @@
     "@dagrejs/graphlib": ["@dagrejs/graphlib@4.0.8", "", {}, "sha512-B3G85dH8UebW+r2leKKmYp+YwzJnjCqT1eqDq04BtAbRa5ULgCQuVfsqEQsw+s4dvC01QEw9PE2QX1g7KWDATQ=="],
 
     "@electric-sql/pglite": ["@electric-sql/pglite@0.6.1", "", {}, "sha512-vdKk6mgzw8uqouCyPa20eNhPafF1OI5LXTvdWBj2plJhDHT2j5ohDdVdZUClJrWwU5MZZB018z68qZec/JmjRw=="],
+
+    "@electric-sql/pglite-postgis": ["@electric-sql/pglite-postgis@0.3.1", "", { "peerDependencies": { "@electric-sql/pglite": "0.6.1" } }, "sha512-i8MuvJzss9/WzeRx76ztjNr8rrvmPCdkzgq0EBTXDQeuw2XkS1rdizIWul7JurGymdMgWfB7+oGQYZ688ouobQ=="],
 
     "@emnapi/core": ["@emnapi/core@2.0.0-beta.2", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A=="],
 

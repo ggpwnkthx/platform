@@ -5,10 +5,13 @@
   "type": "module",
   "description": "An advertising operation, written as PostgreSQL: the platform's example site.",
   "dependencies": {
-    "@platform/ui": "workspace:*"
+    "@mantine/core": "9.8.3",
+    "@platform/ui": "workspace:*",
+    "react": "19.3.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-postgis": "0.3.1",
     "@platform/core": "workspace:*"
   }
 }

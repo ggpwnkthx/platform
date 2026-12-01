@@ -1,5 +1,6 @@
 import { registerRenderers } from '@platform/ui/renderers'
-import { registerWidgets, targetPicker } from '@platform/ui/site'
+import { registerTypes, registerWidgets, targetPicker } from '@platform/ui/site'
+import { shape } from './shape.tsx'
 
 /**
  * The campaigns' own renderers and widgets. A column's metadata names a renderer by name,
@@ -29,7 +30,17 @@ const how = (said: unknown): string => {
     .join(' ')
 }
 
+/**
+ * PostGIS's geometry, read as GeoJSON: the interface edits it as JSON, PostgreSQL reads the
+ * GeoJSON written back, and a filter asks only whether there is one. Its text is not words.
+ */
+registerTypes({
+  geometry: { kind: 'json', read: 'jsonb', operators: ['is_null', 'not_null'] },
+})
+
 registerRenderers({
+  /** A place's boundary: a thumbnail in a list, a drawing and its GeoJSON in a row. */
+  shape,
   /** An audience's rule, as the audience team reads it: "visit_count is at least 2". */
   rule: ({ value }) => {
     if (value === null || value === undefined) return 'no rule'

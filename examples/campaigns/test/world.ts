@@ -1,5 +1,6 @@
 import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
+import { extensions } from '../pglite.ts'
 import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
 
@@ -11,7 +12,10 @@ const text = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.
  * lists them.
  */
 export async function world() {
-  const pg = await PGlite.create({ parsers: pgliteParsers, extensions: { btree_gist } })
+  const pg = await PGlite.create({
+    parsers: pgliteParsers,
+    extensions: { btree_gist, ...extensions },
+  })
   const db = fromPglite(pg)
   for (const file of [
     'migrations/0001_platform.sql',

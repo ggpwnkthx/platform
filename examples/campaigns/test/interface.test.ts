@@ -5,8 +5,10 @@ import {
   catalog,
   columnMetadata,
   indexPresentations,
+  operatorsOf,
   presentations,
   reachesOf,
+  selectRow,
   selectRows,
   sqlState,
   tableColumns,
@@ -14,6 +16,8 @@ import {
 } from '@platform/core'
 import {
   importCsv,
+  readable,
+  reads,
   rowForm,
   rowStatements,
   runStatements,
@@ -23,7 +27,7 @@ import {
 import { rendererOf } from '@platform/ui/renderers'
 import { siteWidgets } from '@platform/ui/site'
 // The site's own renderers, as the site plugin imports them.
-import '../extensions.ts'
+import '../extensions.tsx'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -170,6 +174,96 @@ describe('the site’s own renderers', () => {
   test('the site draws its own many-to-many picker, and the interface keeps its own', () => {
     expect(siteWidgets().links).toBeDefined()
     expect(siteWidgets().relation).toBeUndefined()
+  })
+})
+
+describe('a type an extension brings: PostGIS’s geometry', () => {
+  const place = 'EF~34273'
+  const read = async (person: string) => {
+    const t = await tableAs(person, 'geoframes', 'campaigns_places')
+    const db = await w.as(person)
+    const [found] = (
+      await selectRows(db, {
+        schema: t.schema,
+        table: t.table,
+        columns: readable(t).map((c) => c.name),
+        read: reads(t),
+        filter: {
+          groups: [{ any: false, conditions: [{ column: 'external_id', op: 'eq', value: place }] }],
+        },
+        limit: 1,
+      })
+    ).rows
+    return { t, db, row: found as Record<string, unknown> }
+  }
+
+  test('a boundary is read as GeoJSON, drawn as JSON, and asked of only whether it is there', async () => {
+    const { t, row } = await read('carol@example.com')
+    const boundary = t.columns.find((c) => c.name === 'boundary')!
+    expect([boundary.kind, boundary.read]).toEqual(['json', 'jsonb'])
+    expect(operatorsOf(boundary)).toEqual(['is_null', 'not_null'])
+    expect((row.boundary as { type: string }).type).toBe('MultiPolygon')
+    // A list draws a thumbnail and a row a drawing: the site's renderer, as its metadata says.
+    expect(
+      rendererOf(boundary, 'list')?.renderer({
+        value: row.boundary,
+        column: boundary,
+        row,
+        options: {},
+      })
+    ).toBeTruthy()
+    expect(
+      rendererOf(boundary, 'list')?.renderer({
+        value: 'not a shape',
+        column: boundary,
+        row,
+        options: {},
+      })
+    ).toBeNull()
+    expect(rowForm(t, false).uiSchema.boundary?.['ui:widget']).toBe('rendered')
+  })
+
+  test('the GeoJSON written back is the boundary PostgreSQL keeps, and what is not one is refused', async () => {
+    const { t, db, row } = await read('admin@example.com')
+    const square = {
+      type: 'MultiPolygon',
+      coordinates: [
+        [
+          [
+            [-112.3, 33.46],
+            [-112.299, 33.46],
+            [-112.299, 33.461],
+            [-112.3, 33.461],
+            [-112.3, 33.46],
+          ],
+        ],
+      ],
+    }
+    const id = String(row.id)
+    await runStatements(db, rowStatements(t, row, { ...row, boundary: square }, id))
+    const kept = await selectRow(
+      db,
+      t.schema,
+      t.table,
+      ['boundary', 'acres', 'version'],
+      id,
+      reads(t)
+    )
+    expect((kept!.boundary as typeof square).coordinates).toEqual(square.coordinates)
+    // PostGIS works the area out on the ground: a thousandth of a degree square, there.
+    expect(Number(kept!.acres)).toBeCloseTo(2.55, 1)
+    const line = {
+      type: 'LineString',
+      coordinates: [
+        [0, 0],
+        [1, 1],
+      ],
+    }
+    const refused = await runStatements(
+      db,
+      rowStatements(t, kept!, { ...kept, boundary: line }, id)
+    ).then(() => null, sqlState)
+    expect(refused).toBe('22023')
   })
 })
 
