@@ -33,8 +33,9 @@ staticClients:
   - id: platform-psql
     name: psql
     public: true
-    # Dex sends a device sign-in back to itself, at the issuer's own path.
-    redirectURIs: ['{{ getenv "DEX_ISSUER" "http://idp.localhost:8080" }}/device/callback']
+    # Dex sends a device sign-in back to itself, and names the callback by its path alone:
+    # the issuer's path, here none, and /device/callback. A full URL is refused.
+    redirectURIs: ['/device/callback']
 
 # Upstream sign-in systems. The claim PostgreSQL matches against a role name is the email a
 # connector reports, so only add connectors you trust to vouch for every address they return.

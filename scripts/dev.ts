@@ -284,7 +284,8 @@ try {
       '  - id: platform-psql',
       '    name: psql',
       '    public: true',
-      `    redirectURIs: [${yaml(`${issuer}/device/callback`)}]`,
+      // Dex names its device callback by its path alone (deploy/dex/config.yaml.tmpl).
+      "    redirectURIs: ['/device/callback']",
       // The accounts are rows of Dex's `password` table, kept by the sync below.
       'enablePasswordDB: true',
       '',
