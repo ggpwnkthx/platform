@@ -16,6 +16,7 @@
     "relay": "bun packages/relay/src/server.ts",
     "test": "bun test",
     "test:e2e": "playwright test",
+    "manual:capture": "playwright test -c playwright.manual.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint .",
     "format": "biome format --write .",

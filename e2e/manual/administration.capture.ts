@@ -1,0 +1,78 @@
+import { expect, signIn } from '../fixtures.ts'
+import { chapter, test } from './shoot.ts'
+
+const shot = chapter('administration')
+
+test('the overview, as the administrator and as a planner', async ({ page }) => {
+  await signIn(page, 'admin@example.com', '/admin')
+  await expect(page.getByText('Operator of the platform')).toBeVisible()
+  await shot(page, '01-overview-admin')
+  await signIn(page, 'alice@example.com', '/admin')
+  await expect(page.getByText('1 people who sign in, 3 groups.')).toBeVisible()
+  await shot(page, '02-overview-alice')
+})
+
+test('roles', async ({ page }) => {
+  await signIn(page, 'admin@example.com', '/admin/roles')
+  const roles = page.getByRole('grid', { name: 'Roles' })
+  await expect(roles.getByRole('row', { name: /campaigns_viewers/ })).toBeVisible()
+  await shot(page, '03-roles')
+
+  await roles
+    .getByRole('row', { name: /campaigns_viewers/ })
+    .getByRole('gridcell', { name: 'group' })
+    .click()
+  const drawer = page.getByRole('dialog', { name: 'campaigns_viewers' })
+  await expect(drawer.getByRole('grid', { name: 'What this role holds' })).toContainText(
+    'objectives'
+  )
+  await shot(page, '04-role-holds')
+  await drawer.getByRole('tab', { name: 'Members' }).click()
+  await expect(drawer.getByRole('grid', { name: 'Members' })).toContainText('carol@example.com')
+  await shot(page, '05-role-members', { of: drawer, height: 440 })
+  await drawer.getByRole('tab', { name: 'Default grants' }).click()
+  await expect(drawer.getByText('Default grants', { exact: true }).last()).toBeVisible()
+  await shot(page, '06-role-default-grants', { of: drawer, height: 440 })
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+
+  // A planner sees only the roles that are hers.
+  await signIn(page, 'alice@example.com', '/admin/roles')
+  await expect(roles.getByRole('row', { name: /tenant_northwind/ })).toBeVisible()
+  await shot(page, '07-roles-alice')
+})
+
+test('schemas, the diagram, storage and extensions', async ({ page }) => {
+  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns')
+  const tables = page.getByRole('grid', { name: 'Tables' })
+  await expect(tables).toContainText('objectives')
+  await shot(page, '08-schema')
+  await page.getByRole('tab', { name: 'Routines' }).click()
+  await expect(page.getByRole('grid', { name: 'Routines' })).toContainText('give_access')
+  await shot(page, '09-schema-routines')
+  await page.getByRole('tab', { name: 'Privileges' }).click()
+  await expect(page.getByRole('grid', { name: 'Privileges on the schema' })).toContainText(
+    'campaigns_viewers'
+  )
+  await shot(page, '10-schema-privileges')
+
+  await page.getByRole('link', { name: 'Diagram' }).click()
+  await expect(page.locator('.react-flow__node')).toHaveCount(12)
+  await expect(page.locator('.react-flow__edge').first()).toBeAttached()
+  await shot(page, '11-diagram')
+
+  const pane = page.getByRole('navigation', { name: 'Pane' })
+  await pane.getByRole('link', { name: 'Storage' }).click()
+  const sizes = page.getByRole('grid', { name: 'Tables by size' })
+  await expect(sizes).toContainText('campaigns_places.geoframes')
+  await shot(page, '12-storage')
+  await sizes.getByRole('button', { name: 'Change table campaigns.objectives' }).click()
+  const upkeep = page.getByRole('dialog', { name: 'Change table campaigns.objectives' })
+  await expect(upkeep.getByRole('button', { name: 'Review statements' })).toBeVisible()
+  await shot(page, '13-storage-upkeep', { of: upkeep, height: 200 })
+  await upkeep.getByRole('button', { name: 'Cancel' }).click()
+
+  await pane.getByRole('link', { name: 'Extensions' }).click()
+  await expect(page.getByRole('grid', { name: 'Extensions' })).toContainText('postgis')
+  await shot(page, '14-extensions')
+})

@@ -1,0 +1,64 @@
+import { expect } from '../fixtures.ts'
+import { chapter, test } from './shoot.ts'
+
+const shot = chapter('getting-started')
+/** The top of the pane, where the schemas and tables are listed. */
+const pane = { x: 0, y: 56, width: 260, height: 420 }
+/** The right of the header, with the menu of the person signed in open under it. */
+const account = { x: 1000, y: 0, width: 400, height: 150 }
+
+test('getting started', async ({ page }) => {
+  // The development site's sign-in: one button for each demo person.
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /carol@example\.com/ })).toBeVisible()
+  await shot(page, '01-sign-in')
+
+  // The first page after signing in: the first table you may read.
+  await page.getByRole('button', { name: /alice@example\.com/ }).click()
+  const grid = page.getByRole('grid', { name: 'Rows of advertisers' })
+  await expect(grid.getByRole('row')).toHaveCount(6)
+  await shot(page, '02-layout')
+
+  // The schema picker in the pane.
+  await page.getByRole('combobox', { name: 'Schema' }).click()
+  const choices = page.getByRole('listbox')
+  await expect(choices.getByRole('option', { name: 'Places' })).toBeVisible()
+  await shot(page, '03-schema-picker', { clip: pane })
+  await page.keyboard.press('Escape')
+
+  // The link tables, folded away under the tables.
+  const nav = page.getByRole('navigation', { name: 'Pane' })
+  await nav.getByRole('button', { name: 'Link tables' }).click()
+  await expect(nav.getByRole('link', { name: 'Contract tenants' })).toBeVisible()
+  await shot(page, '04-link-tables', { clip: pane })
+
+  // The Views section.
+  await page.getByRole('link', { name: 'Views' }).click()
+  await expect(page.getByRole('link', { name: 'Views' })).toHaveAttribute('aria-current', 'page')
+  // A view keeps no order of its own: it is sorted by its path, so the image is the same each time.
+  await page
+    .getByRole('navigation', { name: 'Pane' })
+    .getByRole('link', { name: 'Tenant paths' })
+    .click()
+  await page.goto('/#/data/campaigns/tenant_paths?sort=%5B%22path%22%5D')
+  await expect(
+    page.getByRole('grid', { name: 'Rows of tenant_paths' }).getByRole('row')
+  ).toHaveCount(3)
+  await shot(page, '05-views')
+
+  // The command palette.
+  await page.keyboard.press('ControlOrMeta+K')
+  const find = page.getByRole('textbox', { name: 'Find' })
+  await expect(find).toBeVisible()
+  await find.fill('markets')
+  await expect(page.getByRole('dialog').getByText('Rows of campaigns_places.markets')).toBeVisible()
+  await shot(page, '06-command-palette', { of: page.getByRole('dialog') })
+  await page.getByRole('dialog').getByText('Rows of campaigns_places.markets').click()
+  await expect(page.getByRole('grid', { name: 'Rows of markets' })).toBeVisible()
+
+  // Who is signed in, and signing out.
+  await page.getByRole('button', { name: 'Signed in as alice@example.com' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
+  await shot(page, '07-account-menu', { clip: account })
+})
