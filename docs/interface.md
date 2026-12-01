@@ -13,13 +13,23 @@ for all pages.
 | `#/data/campaigns/objectives` | Table data in a grid, gallery, or kanban. |
 | `#/data/campaigns/objectives/<id>` | Row form, related rows, and row history. |
 | `#/data/campaigns/objectives/new` | Form for a new row. |
-| `#/schemas/campaigns` | Schema objects and grants. |
-| `#/schemas/campaigns/diagram` | Tables and foreign keys. |
-| `#/schemas/campaigns/tables/objectives` | Columns, indexes, constraints, privileges, policies, and triggers. |
-| `#/roles`, `#/roles/<role>` | Roles, memberships, default grants, and effective table privileges. |
-| `#/versions/campaigns` | Recent visible row history across a schema. |
-| `#/database` | Sessions, table sizes, and extensions. |
+| `#/admin` | Administration overview: who you are, the server, and counts of what it holds. |
+| `#/admin/sessions` | Who is connected and what they run. |
+| `#/admin/roles?role=<role>` | The roles, and one of them over the list: what it holds on each table, its members, its default grants. |
+| `#/admin/schemas/campaigns` | Schema objects and grants. |
+| `#/admin/schemas/campaigns?table=objectives&part=policies` | A table over its schema: columns, constraints, indexes, privileges, row security, and triggers. |
+| `#/admin/schemas/campaigns/diagram` | Tables and foreign keys. |
+| `#/admin/storage` | Table sizes, dead rows, VACUUM, ANALYZE, and REINDEX. |
+| `#/admin/extensions` | Extensions offered and installed. |
 | `#/sql` | PostgreSQL script editor and results. |
+
+The header's modules are Tables, Views, SQL, and Admin. Tables and Views
+share the `#/data/…` addresses; which module is current follows what the relation is.
+The Tables pane lists a schema's tables with its join tables folded under "Join
+tables"; the Views pane lists its views, plain and materialized.
+The Admin pane groups the administration into the server (sessions, storage,
+extensions), access (roles), and each schema's model. The addresses from before it —
+`#/database`, `#/roles/<role>`, and `#/schemas/…` — lead to the same pages under it.
 
 ## Browse and edit rows
 
@@ -37,8 +47,17 @@ Row forms are generated from catalog metadata. A foreign key can offer a searcha
 reference and a join table can offer a multi-select. Read-only fields remain visible
 where the caller may read them. On a versioned row, edits use the version the reader
 saw. Loading an earlier version fills the writable form fields. Saving it is an
-ordinary reviewed update. The Versions page can also propose an insert to restore a
-deleted row when the reader has access to the history and may insert into the table.
+ordinary reviewed update.
+
+## Lists of the administration and answers to SQL
+
+The lists under Admin and the rows a statement returns on the SQL page are drawn in the
+same grid as table rows, under the same controls: search, filter groups, columns (shown,
+hidden, pinned, resized, reordered), sort by the headings, group by a column whose values
+repeat, and CSV export of the rows in view. These rows are already read, so the controls
+work on them in the browser rather than asking PostgreSQL again. Each Admin list keeps its
+column arrangement in this browser between visits; search, filter, sort, and grouping last
+for the visit. Saved layouts, gallery, and kanban stay with table rows.
 
 ## Change the model or permissions
 
