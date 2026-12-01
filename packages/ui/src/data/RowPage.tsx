@@ -78,7 +78,7 @@ function RowForm({ t, row, id }: { t: Table; row: Row; id: string | null }) {
   const navigate = useNavigate()
   const [value, setValue] = useState<Row>(row)
   useEffect(() => setValue(row), [row])
-  const form = rowForm(t, id === null)
+  const form = rowForm(t, id === null, value)
   const statements = rowStatements(t, row, value, id)
   const dirty = id === null || statements.length > 0
   const back = () =>

@@ -11,6 +11,7 @@ import {
 } from 'react-data-grid'
 import { useMemo } from 'react'
 import { ChoiceEditor, yesNo } from '../ui/editors.tsx'
+import { drawnBy } from './renderers.ts'
 import { staging, useStaged } from './staging.ts'
 import type { Row, Table } from './table.ts'
 
@@ -87,16 +88,20 @@ export function Grid(props: {
               : renderTextEditor,
           renderCell: ({ row }: { row: Row }) => {
             const value = row[c.name]
-            if (c.relation && value) return props.names[`${c.name}:${value}`] ?? shown(value)
-            if (c.kind === 'boolean')
-              return value === null || value === undefined ? '' : value ? 'yes' : 'no'
-            if (value === null || value === undefined)
-              return (
-                <Text span c="dimmed" size="sm">
-                  —
-                </Text>
-              )
-            return shown(value)
+            // The column's own renderer draws the cell, when the site has one for it.
+            const drawn = drawnBy(c, 'list', value, row, () => {
+              if (c.relation && value) return props.names[`${c.name}:${value}`] ?? shown(value)
+              if (c.kind === 'boolean')
+                return value === null || value === undefined ? '' : value ? 'yes' : 'no'
+              if (value === null || value === undefined)
+                return (
+                  <Text span c="dimmed" size="sm">
+                    —
+                  </Text>
+                )
+              return shown(value)
+            })
+            return drawn
           },
         }
       })

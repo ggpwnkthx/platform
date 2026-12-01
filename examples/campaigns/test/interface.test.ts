@@ -11,13 +11,10 @@ import {
   tableColumns,
   tableOf,
 } from '@platform/core'
-import {
-  importCsv,
-  rowForm,
-  rowStatements,
-  runStatements,
-  type Table,
-} from '@platform/ui/testing'
+import { importCsv, rowForm, rowStatements, runStatements, type Table } from '@platform/ui/testing'
+import { rendererOf } from '@platform/ui/renderers'
+// The site's own renderers, as the site plugin imports them.
+import '../extensions.ts'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -73,8 +70,7 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
       const t = await tableAs('alice@example.com', one.name, one.schema)
       const form = rowForm(t, false)
       for (const [name, field] of Object.entries(form.schema.properties ?? {})) {
-        if (typeof typeOf(field) !== 'string')
-          without.push(`${one.schema}.${one.name}.${name}`)
+        if (typeof typeOf(field) !== 'string') without.push(`${one.schema}.${one.name}.${name}`)
       }
     }
     expect(without).toEqual([])
@@ -116,6 +112,35 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
       parameters: ['b', 'x', 4],
       changesARow: true,
     })
+  })
+})
+
+describe('the site’s own renderers', () => {
+  test('a column that names a renderer is drawn by the site’s own', async () => {
+    const t = await tableAs('alice@example.com', 'audiences', 'campaigns_audiences')
+    const column = t.columns.find((c) => c.name === 'data_filter')!
+    expect(column.renderers?.list?.renderer).toBe('rule')
+    const drawn = rendererOf(column, 'list')
+    expect(drawn).toBeDefined()
+    expect(
+      drawn!.renderer({
+        value: { visit_count: { '>=': 2 } },
+        column,
+        row: {},
+        options: drawn!.choice.options,
+      })
+    ).toBe('visit_count is at least 2')
+  })
+
+  test('a renderer nobody has is drawn as it always was', async () => {
+    const t = await tableAs('alice@example.com', 'audiences', 'campaigns_audiences')
+    const column = t.columns.find((c) => c.name === 'data_filter')!
+    expect(
+      rendererOf(
+        { ...column, renderers: { list: { renderer: 'nobody has this', options: {} } } },
+        'list'
+      )
+    ).toBeUndefined()
   })
 })
 

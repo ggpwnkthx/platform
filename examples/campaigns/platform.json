@@ -7,5 +7,6 @@
     "apply/measurement.sql",
     "apply/views.sql",
     "apply/demo.sql"
-  ]
+  ],
+  "extensions": "extensions.ts"
 }

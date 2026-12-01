@@ -125,6 +125,13 @@ test('a JSON column of a row is drawn by the JSON editor, and not complained abo
   await expect(page.getByText('Unknown field type')).toHaveCount(0)
 })
 
+test('a column the site draws its own way is drawn by the site', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
+  const grid = page.getByRole('grid', { name: 'Rows of audiences' })
+  await expect(grid).toContainText('visit_count is at least 2')
+  await expect(grid).not.toContainText('"visit_count"')
+})
+
 test('the gallery and the kanban draw the same rows', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
   await page.getByText('Gallery', { exact: true }).click()

@@ -1,9 +1,11 @@
 import { JsonInput, MultiSelect, Select } from '@mantine/core'
-import { findRows, namesOf, type RelationPath } from '@platform/core'
+import { findRows, namesOf, type RelationPath, type TableColumn } from '@platform/core'
 import type { WidgetProps } from '@rjsf/utils'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSession } from '../session/session.ts'
+import { rendererFor } from './renderers.ts'
+import type { Row } from './table.ts'
 
 /**
  * The inputs a row's form needs beside Mantine's own: a row a key points at, the rows a
@@ -102,4 +104,45 @@ function JsonWidget(props: WidgetProps) {
   )
 }
 
-export const widgets = { relation: RelationWidget, links: LinksWidget, json: JsonWidget }
+/**
+ * A value the site's own renderer draws, in a row's form. The renderer is asked for by
+ * name; a name the site does not have, or a renderer that draws nothing, leaves the value
+ * as it is: the field is only shown, and showing it wrongly is worse than showing it
+ * plainly. A value that may be written is written through the renderer: it is given the
+ * writing, and a renderer that does not write leaves the value alone.
+ */
+function RenderedWidget(props: WidgetProps) {
+  const said = props.options as {
+    renderer?: string
+    options?: Record<string, unknown>
+    column?: TableColumn
+    row?: Row
+  }
+  const value = props.value
+  const plain = (
+    <>
+      {value === null || value === undefined
+        ? ''
+        : typeof value === 'object'
+          ? JSON.stringify(value)
+          : String(value)}
+    </>
+  )
+  const renderer = rendererFor(said.renderer)
+  if (!renderer || !said.column) return plain
+  const drawn = renderer({
+    value,
+    column: said.column,
+    row: said.row ?? {},
+    options: said.options ?? {},
+    write: props.readonly ? undefined : (next: unknown) => props.onChange(next),
+  })
+  return <>{drawn === null || drawn === undefined ? plain : drawn}</>
+}
+
+export const widgets = {
+  relation: RelationWidget,
+  links: LinksWidget,
+  json: JsonWidget,
+  rendered: RenderedWidget,
+}

@@ -44,10 +44,44 @@ CSV export uses the current query and caps the result at 10,000 rows. CSV import
 matches writable column names and previews one insert per row, up to 1,000 rows.
 
 Row forms are generated from catalog metadata. A foreign key can offer a searchable
-reference and a join table can offer a multi-select. Read-only fields remain visible
+reference and a join table can offer a multi-select. A JSON column is drawn by a JSON
+editor, and the document is kept as it is. Read-only fields remain visible
 where the caller may read them. On a versioned row, edits use the version the reader
 saw. Loading an earlier version fills the writable form fields. Saving it is an
 ordinary reviewed update.
+
+## Draw a column the site's own way
+
+A column's metadata may name a renderer for each situation the column is drawn in:
+
+```sql
+INSERT INTO platform.item_metadata (scope, schema_name, table_name, column_name, key, value)
+VALUES ('column', 'campaigns_audiences', 'audiences', 'data_filter', 'renderers', '{"list": "rule"}');
+```
+
+The interface asks for a renderer by name and never needs to know what it is. The
+site gives the interface its own renderers in the module its `platform.json` names:
+
+```ts
+import { registerRenderers } from '@platform/ui/renderers'
+
+registerRenderers({
+  rule: ({ value }) =>
+    Object.entries(value as Record<string, unknown>)
+      .map(([field, said]) => `${field} ${JSON.stringify(said)}`)
+      .join(', '),
+})
+```
+
+A renderer is given the value, the column that holds it, the row it is in, and what
+the metadata says of the renderer itself. It draws the value and nothing else: the
+list is drawn by it, in the grid and in the gallery, and a value in a row form that
+the reader may not write is drawn by it as well. A value that is written keeps its
+input, for a renderer draws and does not edit.
+
+A name the site does not have is not an error: the value is drawn as the interface
+has always drawn it. The interface never shows its own ignorance in the reader's
+data, and what a column looks like is the site's own business.
 
 ## Lists of the administration and answers to SQL
 

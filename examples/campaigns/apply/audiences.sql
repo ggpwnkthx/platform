@@ -138,4 +138,9 @@ VALUES
   ('schema', 'campaigns_audiences', NULL, NULL, 'display_name', '"Audiences"'),
   ('column', 'campaigns_audiences', 'audiences', 'ttl_length', 'display_name', '"Time to live"'),
   ('column', 'campaigns_audiences', 'audiences', 'ttl_unit', 'display_name', '"Unit"'),
-  ('column', 'campaigns_audiences', 'audiences', 'last_device_count', 'views', '{"list": "show", "row": "readonly", "filter": "show"}');
+  ('column', 'campaigns_audiences', 'audiences', 'last_device_count', 'views', '{"list": "show", "row": "readonly", "filter": "show"}'),
+  -- The rules an audience is built from are the site's own words, drawn by the site's own
+  -- renderer: the interface asks for a renderer by name and draws the rule as it is when
+  -- the site has none.
+  ('column', 'campaigns_audiences', 'audiences', 'data_filter', 'renderers', '{"list": "rule"}'),
+  ('column', 'campaigns_audiences', 'audiences', 'demographic_filter', 'renderers', '{"list": "rule"}');

@@ -34,7 +34,7 @@ into `config.json` (`src/config.ts`).
 | `src/app/` | Shell, sign-in screen, and routes. |
 | `src/session/` | OAuth sign-in, the relay connection, and the `InPage` contract the dev mode fills. |
 | `src/pages/` | Database, schema, table, roles, versions, diagram, and SQL pages. |
-| `src/data/` | Row grid, cards, row forms, staged edits, and CSV import. |
+| `src/data/` | Row grid, cards, row forms, staged edits, CSV import, and the renderers a site gives the interface. |
 | `src/kinds/` | Columns, policies, grants, roles and other objects described as data. |
 | `src/change/` | The dialog that shows a change's SQL and values, and runs it. |
 | `src/form/` | Schema-driven forms. Validation is left to PostgreSQL. |
@@ -43,6 +43,31 @@ into `config.json` (`src/config.ts`).
 
 Two lint rules in `rules/` keep pages consistent: outside `src/ui`, no intrinsic
 elements and no `className`, `style` or similar props.
+
+## A site's own renderers
+
+A column's metadata may name a renderer for each situation the column is drawn in.
+The site gives the interface its renderers in the module its `platform.json` names
+(`extensions`), and the interface asks for one by name:
+
+```ts
+import { registerRenderers } from '@platform/ui/renderers'
+
+registerRenderers({
+  /** An audience's rule, as the audience team reads it: "visit_count is at least 2". */
+  rule: ({ value }) =>
+    Object.entries(value as Record<string, unknown>)
+      .map(([field, said]) => `${field} ${how(said)}`)
+      .join(', '),
+})
+```
+
+The list is drawn by the renderer — in the grid and in the gallery — and a value in
+a row form that the reader may not write is drawn by it as well. A renderer for a
+column that may be written is that column's input: it is given the writing, and
+writes through it. A name the site does not have is not an error: the value is
+drawn as the interface has always drawn it.
+
 
 ## Tests
 

@@ -1,8 +1,10 @@
 import { Badge, Card, Group, Menu, ScrollArea, Stack, Text, UnstyledButton } from '@mantine/core'
 import { updateStatement } from '@platform/core'
+import type { ReactNode } from 'react'
 import { useRead } from '../app/read.ts'
 import { propose } from '../change/change.ts'
 import { Empty, Loaded } from '../ui/Page.tsx'
+import { drawnBy } from './renderers.ts'
 import { type Asked, groupsOf, useRows } from './rows.ts'
 import { readable, type Row, type Table } from './table.ts'
 
@@ -85,12 +87,14 @@ function RowCard({
                   ? 'yes'
                   : 'no'
                 : shown(v)
-          return text ? (
+          // The column's own renderer draws the value, when the site has one for it.
+          const content: ReactNode = drawnBy(c, 'list', v, row, () => text)
+          return content ? (
             <Text key={c.name} size="xs" lineClamp={1}>
               <Text span c="dimmed" size="xs">
                 {c.label}:{' '}
               </Text>
-              {text}
+              {content}
             </Text>
           ) : null
         })}

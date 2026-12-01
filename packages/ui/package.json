@@ -7,6 +7,7 @@
   "license": "MIT",
   "exports": {
     "./vite": "./vite.ts",
+    "./renderers": "./src/data/renderers.ts",
     "./testing": "./testing.ts"
   },
   "dependencies": {

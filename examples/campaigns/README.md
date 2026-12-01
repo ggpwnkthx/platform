@@ -110,6 +110,28 @@ The SQL is in [`apply/`](apply): [roles](apply/roles.sql),
 [applying SQL](../../docs/apply.md) for a server install and
 [static hosting](../../deploy/cdn/README.md) for building the browser site.
 
+## The site's own drawing of a column
+
+An audience is built from rules, and the rules are held as JSON documents. The
+site draws them in its own words — `visit_count is at least 2` — through a renderer
+of its own, in [`extensions.ts`](extensions.ts):
+
+```ts
+registerRenderers({
+  /** An audience's rule, as the audience team reads it: "visit_count is at least 2". */
+  rule: ({ value }) =>
+    Object.entries(value as Record<string, unknown>)
+      .map(([field, said]) => `${field} ${how(said)}`)
+      .join(', '),
+})
+```
+
+The audience's metadata names that renderer for the list, and the interface asks
+for it by name. A name the site does not have is not an error: the document is
+drawn as the interface has always drawn it.
+
+See [drawing a column the site’s own way](../../docs/interface.md#draw-a-column-the-sites-own-way).
+
 ## The tests
 
 The tests that read these rows live here, in [`test/`](test): the example's own rules and

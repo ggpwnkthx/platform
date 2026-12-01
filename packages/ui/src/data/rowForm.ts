@@ -7,6 +7,7 @@ import {
 } from '@platform/core'
 import type { Statement } from '../change/change.ts'
 import type { Schema, UiSchema } from '../form/Form.tsx'
+import { rendererOf } from './renderers.ts'
 import type { Row, Table } from './table.ts'
 
 /**
@@ -70,7 +71,11 @@ function fieldOf(c: TableColumn): { schema: Schema; ui: UiSchema } {
   }
 }
 
-export function rowForm(t: Table, made: boolean): { schema: Schema; uiSchema: UiSchema } {
+export function rowForm(
+  t: Table,
+  made: boolean,
+  row: Row = {}
+): { schema: Schema; uiSchema: UiSchema } {
   const properties: Record<string, Schema> = {}
   const uiSchema: UiSchema = { 'ui:order': formColumns(t, made).map((c) => c.name) }
   const required: string[] = []
@@ -81,6 +86,18 @@ export function rowForm(t: Table, made: boolean): { schema: Schema; uiSchema: Ui
       c.views.row === 'readonly' ||
       (c.link && !t.mayLink[c.name]) ||
       (c.column && !(made ? c.column.can_insert : c.column.can_update))
+    // A value the site draws its own way is drawn by the site's renderer. A value that is
+    // written is written through it: a renderer draws, and it may write too.
+    const drawn = rendererOf(c, 'row')
+    if (drawn) {
+      ui['ui:widget'] = 'rendered'
+      ui['ui:options'] = {
+        renderer: drawn.choice.renderer,
+        options: drawn.choice.options,
+        column: c,
+        row,
+      }
+    }
     if (locked) ui['ui:readonly'] = true
     properties[c.name] = schema
     uiSchema[c.name] = ui
