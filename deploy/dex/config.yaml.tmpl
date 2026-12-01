@@ -29,7 +29,7 @@ staticClients:
     name: Platform console
     public: true
     redirectURIs: ['{{ getenv "PLATFORM_PUBLIC_ORIGIN" "http://localhost:8080" }}/']
-  # psql, other libpq 18 clients and `platform token`: a public client, device authorization.
+  # psql and other libpq 18 clients: a public client, device authorization.
   - id: platform-psql
     name: psql
     public: true
@@ -53,7 +53,7 @@ staticClients:
 
 # Local development only: the one account with a password. It is the break-glass
 # administrator: the person who installs the database and gets in when nothing else does.
-# The deployment CLI generates its password and passes the hash; nothing is built in.
+# Supply its bcrypt hash through DEX_ADMIN_HASH.
 # Every other account comes from a connector above: an identity provider that vouches for
 # the addresses it returns. Nobody else gets a password here.
 enablePasswordDB: true

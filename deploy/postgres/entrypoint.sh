@@ -5,17 +5,18 @@
 #   PLATFORM_OIDC_CLAIM    Token claim that must equal the PostgreSQL role name. Default: email.
 #   PLATFORM_OIDC_JWKS_URL Optional. Where this server fetches the issuer's discovery document
 #                          when the issuer's own URL is not reachable from here.
+#   PLATFORM_OIDC_CA       Optional. PEM certificate for the issuer's private CA.
 #   PLATFORM_ADMIN         Optional. The person who installs and administers this server, as the
 #                          claim names them: admin@example.com. A new cluster is given that role,
 #                          a superuser with no password, who signs in with a token like anyone
 #                          else. Without it the only administrator is this container's own socket.
-#   PLATFORM_HBA_HOST      host (default) or hostssl. Use hostssl wherever TLS is configured.
+#   PLATFORM_HBA_HOST      hostssl (default) or host for a plaintext test environment.
 #   PLATFORM_TOKEN_ONLY_FROM
 #                          Optional. Comma-separated CIDR blocks, such as the network of the
 #                          WebSocket relay the interface reaches PostgreSQL through. From them
 #                          PLATFORM_ADMIN does not log in at all: a token that names the
 #                          administrator is not a way in through the interface.
-#   PLATFORM_ADMIN_FROM    Optional. Comma-separated CIDR blocks: the operators' own networks.
+#   PLATFORM_ADMIN_FROM    Required with PLATFORM_ADMIN. Comma-separated operator CIDR blocks.
 #                          With it PLATFORM_ADMIN logs in from those and from nowhere else, so
 #                          a network nobody thought of is not a way in for the administrator.
 #   PLATFORM_HBA_DATABASES Optional. Comma-separated names of the databases a token opens over
@@ -29,7 +30,7 @@ set -eu
 
 issuer=${PLATFORM_OIDC_ISSUER:?PLATFORM_OIDC_ISSUER must name the OpenID Connect issuer}
 claim=${PLATFORM_OIDC_CLAIM:-email}
-host=${PLATFORM_HBA_HOST:-host}
+host=${PLATFORM_HBA_HOST:-hostssl}
 superuser=${POSTGRES_USER:-postgres}
 admin=${PLATFORM_ADMIN:-}
 
@@ -42,6 +43,10 @@ for value in "$issuer" "$claim" "$superuser" "$admin" "${PLATFORM_OIDC_JWKS_URL:
   case $value in *[[:space:]\"\'\\,]*) echo "Unsupported character in: $value" >&2; exit 1 ;; esac
 done
 case $host in host|hostssl) ;; *) echo "PLATFORM_HBA_HOST must be host or hostssl" >&2; exit 1 ;; esac
+if [ -n "${PLATFORM_OIDC_CA:-}" ]; then
+  install -m 0644 "$PLATFORM_OIDC_CA" /usr/local/share/ca-certificates/platform-issuer.crt
+  update-ca-certificates
+fi
 # The databases a token opens. Each name is quoted, so that one spelled like a keyword of the
 # rules is a name; `all` alone is the keyword.
 named=${PLATFORM_HBA_DATABASES:-${POSTGRES_DB:-all}}
@@ -79,6 +84,10 @@ for block in $(printf '%s' "${PLATFORM_ADMIN_FROM:-}" | tr ',' ' '); do
   admin_from="$admin_from$host   all  \"$admin\"      $block  oauth issuer=\"$issuer\" scope=\"\"
 "
 done
+if [ -n "$admin" ] && [ -z "$admin_from" ]; then
+  echo "PLATFORM_ADMIN requires PLATFORM_ADMIN_FROM to restrict network superuser access" >&2
+  exit 1
+fi
 if [ -n "$admin_from" ]; then
   admin_from="$admin_from$host   all  \"$admin\"      all  reject
 "

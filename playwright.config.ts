@@ -23,13 +23,13 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `cd ${site} && ${build('development', '.dist-dev')} && bun ../../e2e/serve.ts .dist-dev 4173`,
+      command: `cd ${site} && ${build('development', '.dist-dev')} && bun ../../deploy/cdn/serve.ts .dist-dev 4173`,
       url: 'http://localhost:4173/config.json',
       timeout: 180_000,
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: `cd ${site} && ${build('production', '.dist')} && bun ../../e2e/serve.ts .dist 4174`,
+      command: `cd ${site} && ${build('production', '.dist')} && bun ../../deploy/cdn/serve.ts .dist 4174`,
       url: 'http://localhost:4174/config.json',
       timeout: 180_000,
       reuseExistingServer: !process.env.CI,

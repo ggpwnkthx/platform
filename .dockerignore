@@ -1,0 +1,12 @@
+.git
+node_modules
+**/node_modules
+**/.dist*
+test-results
+playwright-report
+.env
+.env.*
+**/.env
+**/.env.*
+**/certs
+**/*.key

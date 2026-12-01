@@ -17,6 +17,13 @@
     "jsx": "react-jsx",
     "jsxImportSource": "react"
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/ui/vite.ts", "examples", "e2e"],
+  "include": [
+    "packages/*/src",
+    "packages/*/test",
+    "packages/ui/vite.ts",
+    "examples",
+    "e2e",
+    "deploy/cdn/serve.ts"
+  ],
   "exclude": ["node_modules", "**/.dist"]
 }

@@ -1,0 +1,30 @@
+# Requires Gateway API v1.5 or newer and a controller with TLSRoute passthrough.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: platform-relay
+  namespace: ${NAMESPACE}
+spec:
+  gatewayClassName: ${GATEWAY_CLASS}
+  listeners:
+    - name: relay
+      hostname: "${RELAY_HOST}"
+      protocol: TLS
+      port: 443
+      tls:
+        mode: Passthrough
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: platform-relay
+  namespace: ${NAMESPACE}
+spec:
+  parentRefs:
+    - name: platform-relay
+      sectionName: relay
+  hostnames: ["${RELAY_HOST}"]
+  rules:
+    - backendRefs:
+        - name: platform-relay
+          port: 8081

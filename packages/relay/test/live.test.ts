@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect } from 'bun:test'
 import { Client, neonConfig, type ClientConfig } from '@neondatabase/serverless'
 import { withToken } from '@platform/core/token-client'
@@ -11,9 +12,10 @@ test.skipIf(!process.env.TEST_RELAY_URL)(
     neonConfig.wsProxy = () => endpoint.host + endpoint.pathname
     neonConfig.useSecureWebSocket = true
     neonConfig.pipelineConnect = false
+    const ca = process.env.TEST_RELAY_CA ? readFileSync(process.env.TEST_RELAY_CA) : undefined
     neonConfig.webSocketConstructor = class extends DriverSocket {
       constructor(url: string) {
-        super(url, undefined, process.env.TEST_ORIGIN)
+        super(url, ca, process.env.TEST_ORIGIN)
       }
     }
     const TokenClient = withToken(Client)

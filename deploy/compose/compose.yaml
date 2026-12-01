@@ -1,82 +1,57 @@
+# Local Campaigns stack. The only published ports listen on the host loopback.
 services:
-  # PostgreSQL 18 with the token validator. No login has a password: over the network a token
-  # is the only way in, and the server's own superuser is reached through its socket alone.
   postgres:
     build: ../postgres
     image: platform-postgres:local
     environment:
       POSTGRES_DB: platform
       POSTGRES_USER: postgres
-      # The issuer, on the deployment's own name for Dex, on the port the edge answers on.
-      # It is the same address everywhere: the browser, this container and the tools.
+      PGOPTIONS: -c deployment.admin=${PLATFORM_ADMIN:-admin@example.test}
       PLATFORM_OIDC_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
-      PLATFORM_TOKEN_ONLY_FROM: 10.89.71.0/24
-      # The server speaks TLS, because the relay does: it connects with the protocol's own
-      # ALPN and checks the certificate. The certificate is the local stack's own.
+      PLATFORM_OIDC_CA: /etc/certs/ca.crt
       PLATFORM_TLS_CERT: /etc/certs/server.crt
       PLATFORM_TLS_KEY: /etc/certs/server.key
-      # Only a session over TLS may open a database: the token travels inside it.
       PLATFORM_HBA_HOST: hostssl
-    # The edge shares this container's network namespace, so the issuer's name is the
-    # loopback here, and the edge answers for it.
     extra_hosts:
       - "${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:127.0.0.1"
     networks: [default, relay]
     ports:
-      # PostgreSQL, on its own name: db.<domain> answers on the default port.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
-      # The edge, below: the only part of the stack that answers on the network, so the
-      # only part that is published. It answers TLS, because the relay holds TLS for the
-      # browser now: the ports are the operator's to choose, and are never 80 or 443, for a
-      # rootless container cannot bind those. The port inside is the port outside, so that
-      # one address is the same everywhere.
       - "127.0.0.1:${EDGE_TLS_PORT:-4433}:${EDGE_TLS_PORT:-4433}"
     volumes:
-      # Not the volume a PostgreSQL 16 stack used: that one is left as it was.
       - data18:/var/lib/postgresql
-      # The server's own socket, shared with the installer and with nothing else.
-      - socket:/var/run/postgresql
-      # The certificate the server answers with, and the authority that signed it.
       - ${PLATFORM_CERTIFICATES:-./certs}:/etc/certs:ro
+      - ../../migrations/0001_platform.sql:/site-sql/platform.sql:ro
+      - ../../examples/campaigns/apply/schema.sql:/site-sql/schema.sql:ro
+      - ../../examples/campaigns/apply/demo.sql:/site-sql/demo.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-site.sh:ro
     healthcheck:
-      test: [CMD-SHELL, "pg_isready -U postgres -d platform"]
+      test:
+        - CMD-SHELL
+        - >-
+          psql -X -U postgres -d platform -Atqc
+          "SELECT current_setting('listen_addresses') <> '' AND EXISTS (SELECT FROM platform.installation)"
+          | grep -qx t
       interval: 3s
       timeout: 3s
       retries: 20
-  # The one issuer PostgreSQL trusts. Upstream sign-in systems are connectors in its config.
-  # An issuer has a single URL, which the browser and PostgreSQL must both be able to open. On a
-  # developer's machine that is localhost, so Dex joins PostgreSQL's network namespace, where
-  # localhost reaches it too. A real deployment gives Dex an HTTPS name instead.
+
   dex:
-    # By digest as well as by tag: a tag can be moved to other content, a digest cannot.
     image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
     command: [dex, serve, /etc/dex/config.yaml]
     network_mode: service:postgres
     environment:
-      # The issuer, on the deployment's own name for Dex, on the port the edge answers on.
-      # It is the same address the browser and PostgreSQL use: the tokens carry it, and
-      # PostgreSQL compares it with what it was told.
       DEX_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
       DEX_HTTP_PORT: ${DEX_PORT:-5556}
-      PLATFORM_PUBLIC_ORIGIN: ${PLATFORM_PUBLIC_ORIGIN:-http://localhost:5173}
-      # The one account with a password: the break-glass administrator. It is a second,
-      # weaker sign-in system, so it belongs to a development stack: a deployment on a name
-      # of its own must say DEX_LOCAL_ADMIN=1 to have one at all. Everybody else
-      # signs in through a connector, an identity provider that vouches for its addresses.
-      DEX_LOCAL_ADMIN: "${DEX_LOCAL_ADMIN:-}"
-      # Who that is: the deployment's own administrator, on its own domain.
-      DEX_ADMIN_EMAIL: ${PLATFORM_ADMIN:-admin@localhost}
-      DEX_ADMIN_HASH: ${DEX_ADMIN_HASH:-}
+      PLATFORM_PUBLIC_ORIGIN: https://${PLATFORM_APP_HOST:-app}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
+      DEX_LOCAL_ADMIN: "1"
+      DEX_ADMIN_EMAIL: ${PLATFORM_ADMIN:-admin@example.test}
+      DEX_ADMIN_HASH: ${DEX_ADMIN_HASH:?Set DEX_ADMIN_HASH to a bcrypt hash for the local account}
     volumes:
       - ../dex/config.yaml.tmpl:/etc/dex/config.yaml:ro
-      # The sign-in form, with the administrator's address filled in: Dex's own, with that
-      # one change, over the image's.
-      - ../dex/password.html:/srv/dex/web/templates/password.html:ro
+      - ../dex/password.html.tmpl:/srv/dex/web/templates/password.html:ro
       - dex:/var/dex
-    # No extra hosts here: a container that joins another's network namespace may not
-    # carry them. Dex does not need the name: the browser and PostgreSQL open the issuer.
     tmpfs: [/tmp]
-    depends_on: [postgres]
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -85,93 +60,65 @@ services:
     build:
       context: ../..
       target: site
+      args:
+        PLATFORM_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
+        PLATFORM_RELAY_URL: wss://${PLATFORM_API_HOST:-api}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}/pg
     image: platform-site:local
-    command: [packages/cli/src/serve.ts, /site, "8080"]
-    volumes:
-      # The files `vite build` wrote into the site's folder on this machine, read and never
-      # written. A deployment that chose no site never starts this service.
-      - ${PLATFORM_SITE_DIST:-.}:/site:ro
-    # Not published: the edge, below, is how the site is reached, by its own name.
-    restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-  # The edge: the only part of the stack that answers on the network's usual ports. It
-  # shares PostgreSQL's network namespace, where Dex lives too, so that the issuer's name
-  # is the loopback there and PostgreSQL fetches the issuer's keys through the edge.
+
   edge:
     image: docker.io/library/traefik:v3.5@sha256:16acb89c6db341182970d6fdafece31303b0a380a8ed7aa51682e225229bf1d2
     network_mode: service:postgres
     command:
-      # The same port inside and out, so that one address is the same everywhere.
       - --entryPoints.websecure.address=:${EDGE_TLS_PORT:-4433}
       - --providers.file.filename=/etc/traefik/dynamic.yaml
-      # The relay answers with TLS, and the edge checks the certificate: the local stack's
-      # own authority is the one it trusts.
       - --serversTransport.rootCAs=/etc/certs/ca.crt
-      - --accessLog=false
     environment:
       PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
       PLATFORM_IDP_HOST: ${PLATFORM_IDP_HOST:-idp}
       PLATFORM_API_HOST: ${PLATFORM_API_HOST:-api}
-      # The site the deployment chose, if it chose one, and the name it answers on.
-      PLATFORM_SITE: ${PLATFORM_SITE:-}
       PLATFORM_APP_HOST: ${PLATFORM_APP_HOST:-app}
       DEX_PORT: ${DEX_PORT:-5556}
       RELAY_PORT: ${RELAY_PORT:-8081}
     volumes:
       - ../traefik/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
-      # The certificate the edge answers with, and the authority that signed it.
       - ${PLATFORM_CERTIFICATES:-./certs}:/etc/certs:ro
-    # Not the relay: the edge is started before it, with Dex, and answers for the relay
-    # once the relay is there.
-    depends_on: [postgres]
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-  # Carries each session to PostgreSQL, and answers the OAuth challenge itself: the relay
-  # holds TLS for the browser and speaks PostgreSQL's protocol to the database.
+
   relay:
     build:
       context: ../..
       target: relay
     image: platform-relay:local
     environment:
-      # PostgreSQL, over TLS: the relay verifies the certificate and speaks the protocol's
-      # own ALPN. The authority that signed it is the local stack's own.
       PGHOST: postgres
-      PGPORT: 5432
-      PGDATABASE: ${POSTGRES_DB:-platform}
+      PGDATABASE: platform
       PGSSLROOTCERT: /etc/certs/ca.crt
-      # The relay's own certificate, for the browser's session.
       RELAY_TLS_CERT: /etc/certs/server.crt
       RELAY_TLS_KEY: /etc/certs/server.key
       RELAY_PORT: ${RELAY_PORT:-8081}
-      # The edge reaches the relay by its name, so the relay listens on every address of
-      # the container: the loopback of a container is its own, and nothing else.
       RELAY_BIND: 0.0.0.0
-      # The only origin allowed to open a session: the address the site is served from.
-      RELAY_ORIGINS: ${PLATFORM_PUBLIC_ORIGIN:-https://localhost:${EDGE_TLS_PORT:-4433}}
+      # Traefik enforces the per-client limit. It is the peer the relay sees.
+      RELAY_PER_IP: "32"
+      RELAY_ORIGINS: https://${PLATFORM_APP_HOST:-app}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
     volumes:
       - ${PLATFORM_CERTIFICATES:-./certs}:/etc/certs:ro
     networks: [relay]
-    # Not published: the edge, above, is how the relay is reached, by its own name.
     depends_on:
       postgres:
         condition: service_healthy
-    restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+
 networks:
   default: {}
-  # PostgreSQL and the relay. Its address range is the one PostgreSQL lets no administrator in from.
-  relay:
-    ipam:
-      config:
-        - subnet: 10.89.71.0/24
+  relay: {}
 volumes:
   data18:
-  socket:
   dex:

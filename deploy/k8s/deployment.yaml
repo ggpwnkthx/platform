@@ -24,7 +24,7 @@ spec:
         # relay holds TLS for the browser and speaks PostgreSQL's protocol to the database.
         - name: relay
           image: ${IMAGE}
-          ports: [{ containerPort: 8081 }]
+          ports: [{ name: relay, containerPort: 8081 }]
           env:
             # PostgreSQL, over TLS: the relay verifies the certificate, and speaks the
             # protocol's own ALPN. The name is the authority the certificate is for.
@@ -38,15 +38,14 @@ spec:
             # The relay's own certificate, for the browser's session.
             - { name: RELAY_TLS_CERT, value: "/etc/platform/tls.crt" }
             - { name: RELAY_TLS_KEY, value: "/etc/platform/tls.key" }
+            - { name: RELAY_BIND, value: "0.0.0.0" }
             - { name: RELAY_PORT, value: "8081" }
             # The only origin allowed to open a session: the address of the site on the CDN.
             - { name: RELAY_ORIGINS, value: "${ORIGIN}" }
-            # The relay counts and caps what it may. How many sessions one address may hold
-            # is the ingress's to cap (see ingress.yaml), how many one role may hold is
-            # PostgreSQL's (ALTER ROLE ... CONNECTION LIMIT, or `connections` in a manifest),
-            # and a login that stalls is closed by PostgreSQL's authentication_timeout.
+            # The relay sees the gateway's address when the controller proxies TCP.
+            # Its own limits are per pod. Set database-wide limits on PostgreSQL roles.
             - { name: RELAY_MAX_SESSIONS, value: "32" }
-            - { name: RELAY_PER_IP, value: "8" }
+            - { name: RELAY_PER_IP, value: "32" }
             - { name: RELAY_PER_ROLE, value: "4" }
             - { name: RELAY_SESSION_SECONDS, value: "900" }
           volumeMounts:
@@ -62,7 +61,7 @@ spec:
           livenessProbe:
             httpGet: { path: /health, port: 8081, scheme: HTTPS }
           readinessProbe:
-            httpGet: { path: /health, port: 8081, scheme: HTTPS }
+            httpGet: { path: /ready, port: 8081, scheme: HTTPS }
       volumes:
         # The relay's certificate, and the authority that signed PostgreSQL's. Both are the
         # operator's: the first is for the name the pages open their sessions on, the second
@@ -71,10 +70,7 @@ spec:
           secret:
             secretName: platform-relay-tls
 ---
-# The Service in front of the relay. The address the pages open their sessions through is
-# yours to choose: put this service behind an ingress, a load balancer or a tunnel that
-# serves TLS. deploy/k8s/ingress.yaml is an example of one, and it names the host and the
-# certificate to use.
+# The Gateway TLSRoute passes TLS through to this Service.
 apiVersion: v1
 kind: Service
 metadata:

@@ -3,3 +3,5 @@ node_modules
 examples/*/.dist*
 test-results
 playwright-report
+.env
+deploy/compose/certs/
