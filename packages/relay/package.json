@@ -6,9 +6,7 @@
   "description": "The WebSocket in front of PostgreSQL's port: the protocol's own OAuth, and nothing else.",
   "license": "MIT",
   "exports": {
-    ".": "./src/server.ts",
-    "./testkit": "./test/testkit.ts",
-    "./upstream": "./test/upstream.ts"
+    ".": "./src/server.ts"
   },
   "dependencies": {
     "@platform/core": "workspace:*"
