@@ -23,8 +23,11 @@ RUN curl -fsSL -o validator.tar.gz \
  && make USE_PGXS=1 with_llvm=no install DESTDIR=/out
 
 FROM docker.io/library/postgres:${POSTGRES_VERSION}@${POSTGRES_DIGEST}
+# PostGIS, from the PostgreSQL project's own packages the image is built on: a site's SQL may
+# CREATE EXTENSION postgis, as the campaigns example does. Nothing installs it by itself.
 RUN apt-get -o APT::Sandbox::User=root update \
  && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends ca-certificates libcurl4t64 \
+      "postgresql-${PG_MAJOR}-postgis-3" \
  && rm -rf /var/lib/apt/lists/* \
  && install -d -o postgres -g postgres -m 0700 /etc/platform
 COPY --from=validator /out/usr/lib/postgresql/ /usr/lib/postgresql/
