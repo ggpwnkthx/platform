@@ -30,6 +30,11 @@
  *
  *   podman exec -it platform-dev-postgres psql -U postgres platform
  *
+ * Dex's pages are the site's, as its platform.json says (`dex`): each file of its `web` folder
+ * is mounted over Dex's own at the same path, as the Compose stack's image copies them, and
+ * its name, theme, logo and `extra` are the configuration's `frontend`. Dex reads them when it
+ * starts: restart `bun run dev` to see a change.
+ *
  * SIGINT or SIGTERM stops the interface, the relay, Dex and then PostgreSQL, and exits.
  *
  *   PLATFORM_ADMIN         The administrator's role, as Dex names them. Default: git's user.email.
@@ -39,7 +44,15 @@
  *   PLATFORM_DEV_PORT      The interface's port. Default: 5173.
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 const repository = join(import.meta.dirname, '..')
@@ -229,6 +242,13 @@ try {
   // (deploy/sql/administrator.sql), which lets them make roles and admit them to the platform.
   const folder = JSON.parse(readFileSync(join(siteDir, 'platform.json'), 'utf8')) as {
     sql?: string[]
+    dex?: {
+      web?: string
+      name?: string
+      theme?: string
+      logo?: string
+      extra?: Record<string, string>
+    }
   }
   const files = [
     join(repository, 'migrations/0001_platform.sql'),
@@ -256,6 +276,25 @@ try {
   )
 
   const yaml = (value: string) => JSON.stringify(value)
+  // Dex's pages: the platform's password form, then each file of the site's `web` folder over
+  // Dex's own at the same path (a mount for each, for a folder would hide the rest of Dex's).
+  const web = folder.dex?.web ? join(siteDir, folder.dex.web) : null
+  const webFiles = web
+    ? readdirSync(web, { recursive: true, encoding: 'utf8' })
+        .map((file) => [file, join(web, file)] as const)
+        .filter(([, path]) => statSync(path).isFile())
+    : []
+  const pages = new Map([
+    ['templates/password.html', join(repository, 'deploy/dex/password.html.tmpl')],
+    ...webFiles,
+  ])
+  const theme = folder.dex?.theme ?? 'light'
+  if (!['light', 'dark'].includes(theme) && !(web && existsSync(join(web, 'themes', theme))))
+    throw new Error(
+      `platform.json names the Dex theme ${theme}, which ${web}/themes does not hold.`
+    )
+  // The site's values for the templates, and the stack's own: where the site is.
+  const extra = { ...folder.dex?.extra, site: origin }
   writeFileSync(
     join(state, 'dex.yaml'),
     [
@@ -287,6 +326,14 @@ try {
       "    redirectURIs: ['/device/callback']",
       // The accounts are rows of Dex's `password` table, kept by the sync below.
       'enablePasswordDB: true',
+      'frontend:',
+      // Without a folder Dex serves the pages built into it, and the theme's files go unread.
+      '  dir: /srv/dex/web',
+      `  issuer: ${yaml(folder.dex?.name ?? 'dex')}`,
+      `  theme: ${yaml(theme)}`,
+      `  logoURL: ${yaml(folder.dex?.logo ?? 'theme/logo.png')}`,
+      '  extra:',
+      ...Object.entries(extra).map(([key, value]) => `    ${yaml(key)}: ${yaml(value)}`),
       '',
     ].join('\n')
   )
@@ -304,6 +351,7 @@ try {
     `${join(state, 'dex.yaml')}:/etc/dex/config.yaml:ro`,
     '--volume',
     `${socket}:/var/run/postgresql`,
+    ...[...pages].flatMap(([file, path]) => ['--volume', `${path}:/srv/dex/web/${file}:ro`]),
     dexImage,
     'dex',
     'serve',
