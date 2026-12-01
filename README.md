@@ -20,10 +20,25 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open the URL printed by Vite and choose one of the Campaigns demo roles. The example
-runs PostgreSQL in the browser using PGlite and loads its schema and sample data on
-first use. It stores data in IndexedDB when available and initializes a fresh local
-database when the installation SQL changes. Stop the server with Ctrl+C.
+`bun run dev` runs the site against a real stack, with Podman (or Docker, with
+`PLATFORM_CONTAINER=docker`): PostgreSQL from `deploy/postgres` on `127.0.0.1:5432`, Dex
+on `http://idp.localhost:5556`, the relay, and the interface at
+`https://app.localhost:5173/`. Its certificates are made once in `.dev/certs`; trust
+`ca.crt` in your browser or accept the warning. The server gets the Campaigns data but
+none of the example people: its one person is the administrator, `PLATFORM_ADMIN` or
+else your `git config user.email`, who makes everyone else on the Roles page. Dex keeps
+its storage in a `dex` database on the same server, and while `bun run dev` runs, every
+login role is a Dex account with the development password `platform`
+(`PLATFORM_DEV_PASSWORD`): a person made on the Roles page can sign in seconds later.
+PostgreSQL itself has no passwords: it accepts Dex's tokens, and
+the container's socket is the operator's way in,
+`podman exec -it platform-dev-postgres psql -U postgres platform`. Ctrl+C or SIGTERM stops
+everything; the containers are removed with their data, and the next start installs afresh.
+
+`bun run dev:ui` serves the interface alone, with no containers: PostgreSQL runs in the
+browser using PGlite. Open the URL printed by Vite and choose one of the Campaigns demo
+roles. It stores data in IndexedDB when available and initializes a fresh local database
+when the installation SQL changes.
 
 `bun run build` writes the publishable site to `examples/campaigns/.dist`. A published
 site needs a PostgreSQL database, an OAuth issuer, and the TLS relay.

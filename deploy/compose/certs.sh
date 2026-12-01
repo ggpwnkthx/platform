@@ -15,7 +15,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN=Platform local CA'
   -keyout "$dir/ca.key" -out "$dir/ca.crt"
 openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$app" \
   -keyout "$dir/server.key" -out "$dir/server.csr"
-printf 'subjectAltName=DNS:%s,DNS:%s,DNS:%s,DNS:postgres,DNS:relay\nextendedKeyUsage=serverAuth\n' \
+printf 'subjectAltName=DNS:%s,DNS:%s,DNS:%s,DNS:postgres,DNS:relay,DNS:localhost\nextendedKeyUsage=serverAuth\n' \
   "$app" "$api" "$idp" > "$dir/server.ext"
 openssl x509 -req -in "$dir/server.csr" -CA "$dir/ca.crt" -CAkey "$dir/ca.key" \
   -CAcreateserial -days 30 -extfile "$dir/server.ext" -out "$dir/server.crt"

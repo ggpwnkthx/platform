@@ -44,6 +44,10 @@ prints the URL. Choose a demo identity after opening it.
 | `bob@example.com` | Planner access for Contoso, separate from Northwind. |
 | `carol@example.com` | Viewer access for Northwind West, with commercial terms omitted by column privileges. |
 
+These people exist only in the page. `bun run dev` installs the same SQL on a real
+server without them: its one person is the administrator you name, who signs in
+through Dex and makes everyone else on the Roles page.
+
 A reader sees a tenant when they are a member of that tenant's group, or of a group
 above it: Northwind sees Northwind West, and Northwind West does not see Northwind. The
 tenant that holds a row is the only thing that grants it.

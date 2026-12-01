@@ -10,7 +10,8 @@
     "examples/*"
   ],
   "scripts": {
-    "dev": "bun --bun run --cwd examples/campaigns vite",
+    "dev": "bun scripts/dev.ts",
+    "dev:ui": "bun --bun run --cwd examples/campaigns vite",
     "build": "bun --bun run --cwd examples/campaigns vite build",
     "relay": "bun packages/relay/src/server.ts",
     "test": "bun test",

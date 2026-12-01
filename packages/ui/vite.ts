@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
-import type { Plugin, UserConfig } from 'vite'
+import type { Plugin, ServerOptions, UserConfig } from 'vite'
 import { headersFile, runtimeConfigFrom } from './src/config.ts'
 
 /**
@@ -13,7 +13,9 @@ import { headersFile, runtimeConfigFrom } from './src/config.ts'
  *
  * `vite` serves the dev mode (PostgreSQL inside the page, installed with the folder's SQL),
  * `vite build` writes the published site into the folder's `.dist`, and
- * `vite build --mode development` writes the dev mode as files.
+ * `vite build --mode development` writes the dev mode as files. `vite --mode server` serves
+ * the site as it is published, against a real issuer and relay: `bun run dev` runs it so
+ * (scripts/dev.ts), with the environment `devServer` reads.
  *
  * The dev mode is the code in `dev/`, and only the development mode brings it in: every other
  * mode builds a site without it, so a mode named anything else cannot publish it by mistake.
@@ -103,9 +105,24 @@ export const site =
       // Nothing is inlined as a data: address: the headers let the pages load 'self' alone.
       assetsInlineLimit: 0,
     },
-    server: { fs: { allow: [repository, dirname(dir)] } },
+    server: { fs: { allow: [repository, dirname(dir)] }, ...devServer(process.env) },
     preview: { headers: previewHeaders(mode === 'development') },
   })
+
+/**
+ * The dev server of `bun run dev`: over TLS, for the relay takes https origins alone, and
+ * carrying the relay's path on to the relay, so the site's own origin is the relay's address.
+ */
+function devServer(env: Record<string, string | undefined>): ServerOptions {
+  const relay = env.PLATFORM_DEV_RELAY
+  if (!relay) return {}
+  const file = (name: string) => readFileSync(env[name] ?? `${name} is not set`, 'utf8')
+  const ca = file('PLATFORM_DEV_TLS_CA')
+  return {
+    https: { cert: file('PLATFORM_DEV_TLS_CERT'), key: file('PLATFORM_DEV_TLS_KEY') },
+    proxy: { '/pg': { target: relay, ws: true, secure: true, ca } },
+  }
+}
 
 /** `vite preview` serves the built site with the headers a CDN would be given. */
 function previewHeaders(inPage: boolean) {
