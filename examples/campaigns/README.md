@@ -19,6 +19,25 @@ opening it.
 | `bob@example.com` | Planner access for Contoso, separate from Northwind. |
 | `carol@example.com` | Viewer access for Northwind West, with commercial terms omitted by column privileges. |
 
+## The demonstration rows
+
+The rows are the real ones. The advertisers, their markets, the places those
+markets hold and the competitors they watch beside them, and the shapes of those
+places are taken from the Keystone project this example is modelled on — the
+advertisers with the accounts they are bought on, the places with their addresses
+and their polygons, and the two places a data provider has an issue with. The
+contracts, the objectives and their terms, the audiences and the matchbacks are
+written for the demo, but they hang on those rows: every objective belongs to an
+advertiser that really runs the places its audiences are built from.
+
+So the demo shows what the rules do on rows that look like the ones an agency
+would have: eight advertisers across three tenants, ten markets, sixty-six places,
+nine objectives with two of them still waiting for a CPM, and four of them changed
+after they were made, keeping the terms they ended.
+
+Two of the external IDs show the two forms a place can have: an ESQID
+(`EF~34273`, `01~00027`) and a Placekey (`222-222@5r6-t8m-73q`).
+
 ## Rules in the database
 
 - A NOLOGIN group represents each tenant. Row policies use its membership, and
