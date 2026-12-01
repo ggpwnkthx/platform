@@ -20,9 +20,12 @@ import type { Kind, Place } from './kind.ts'
 export function KindTable<Row, Form extends object>({
   kind,
   where,
+  fill,
 }: {
   kind: Kind<Row, Form>
   where: Place
+  /** Takes the height its parent has left: the only list on its page. */
+  fill?: boolean
 }) {
   const signed = useSession()
   const rows = useRead(['kind', kind.noun, where], (s) => kind.read(s.db, where, s))
@@ -32,7 +35,7 @@ export function KindTable<Row, Form extends object>({
   const may = kind.may ?? {}
   const actions = !!(kind.change || kind.remove)
   return (
-    <Stack gap="xs">
+    <Stack gap="xs" flex={fill ? 1 : undefined} mih={fill ? 0 : undefined}>
       <Stack gap={0}>
         <Title order={2} size="h4">
           {kind.title}
@@ -48,6 +51,7 @@ export function KindTable<Row, Form extends object>({
           <Records<Row>
             label={kind.title}
             remember={kind.noun}
+            fill={fill}
             empty={`No ${kind.noun} here`}
             rows={records}
             rowKey={(row) => kind.key(row)}

@@ -68,6 +68,8 @@ export function Records<Row>(props: {
   empty: string
   /** What may be done besides, at the end of the controls. */
   tools?: ReactNode
+  /** Takes the height its parent has left, rather than its rows' up to a screenful. */
+  fill?: boolean
 }) {
   const { columns, rows } = props
   const [search, setSearch] = useState('')
@@ -139,9 +141,10 @@ export function Records<Row>(props: {
       'text/csv'
     )
   }
-  const grid = (list: readonly Row[]) => (
+  const grid = (list: readonly Row[], fill?: boolean) => (
     <RecordGrid
       {...props}
+      fill={fill}
       rows={list}
       arrangement={arrangement}
       onArrange={setArranged}
@@ -150,7 +153,7 @@ export function Records<Row>(props: {
     />
   )
   return (
-    <Stack gap="xs">
+    <Stack gap="xs" flex={props.fill ? 1 : undefined} mih={props.fill ? 0 : undefined}>
       <Group gap="xs" wrap="wrap">
         <SearchBox value={search} onChange={setSearch} />
         <FilterButton fields={fields} filter={filter} onChange={setFilter} />
@@ -182,6 +185,10 @@ export function Records<Row>(props: {
             </Accordion.Item>
           ))}
         </Accordion>
+      ) : props.fill ? (
+        <Stack flex={1} mih={240}>
+          {grid(shown, true)}
+        </Stack>
       ) : (
         grid(shown)
       )}
@@ -208,6 +215,7 @@ function RecordGrid<Row>(props: {
   onArrange: (next: Arranged[]) => void
   sort: string[]
   onSort: (sort: string[]) => void
+  fill?: boolean
 }) {
   const { arrangement, first } = props
   const columns = useMemo<Column<Row>[]>(() => {
@@ -263,8 +271,13 @@ function RecordGrid<Row>(props: {
       rows={props.rows}
       getRowKey={props.rowKey}
       rowHeight={ROW}
-      // As tall as its rows, up to a screenful; past that it scrolls on its own.
-      style={{ blockSize: Math.min(ROW * (Math.max(props.rows.length, 2) + 1) + 2, 520) }}
+      // As tall as its rows, up to a screenful; past that it scrolls on its own. A grid that
+      // fills takes its parent's height from the style sheet instead.
+      style={
+        props.fill
+          ? undefined
+          : { blockSize: Math.min(ROW * (Math.max(props.rows.length, 2) + 1) + 2, 520) }
+      }
       renderers={{
         noRowsFallback: (
           <Text size="sm" c="dimmed" p="xs" ta="center" className="records-empty">

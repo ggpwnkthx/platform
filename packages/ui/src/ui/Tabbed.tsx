@@ -5,8 +5,11 @@ import type { ReactNode } from 'react'
 /** A page too long to read at once, in tabs. The tab is in the address: it is the reader's. */
 export function Tabbed({
   tabs,
+  fill,
 }: {
   tabs: { value: string; label: string; content: () => ReactNode }[]
+  /** Takes the height its parent has left, and gives it to the open tab. */
+  fill?: boolean
 }) {
   const search = useSearch({ strict: false }) as { tab?: string }
   const navigate = useNavigate()
@@ -15,6 +18,7 @@ export function Tabbed({
     <Tabs
       value={tab}
       keepMounted={false}
+      className={fill ? 'tabs-fill' : undefined}
       onChange={(value) =>
         void navigate({
           to: '.',

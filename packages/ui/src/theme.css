@@ -64,6 +64,20 @@
   height: 100%;
   min-height: 0;
 }
+/* Tabs that fill their parent, and give the open tab what is left under the tabs. The closed
+   tabs keep Mantine's own display: none, which is written on the element and wins. */
+.tabs-fill {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.tabs-fill > [role="tabpanel"] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 .rdg {
   block-size: 100%;
   --rdg-font-size: var(--mantine-font-size-sm);
