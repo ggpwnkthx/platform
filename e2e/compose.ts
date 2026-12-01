@@ -44,7 +44,7 @@ try {
   await expect(page.getByRole('button', { name: `Signed in as ${role}` })).toBeVisible({
     timeout: 15000,
   })
-  await expect(page.getByText('Fernway trail awareness', { exact: true })).toBeVisible()
+  await expect(page.getByText('Mor Furniture Phoenix spring', { exact: true })).toBeVisible()
 
   const result = Bun.spawnSync(['bun', 'test', 'packages/relay/test/live.test.ts'], {
     stdout: 'inherit',

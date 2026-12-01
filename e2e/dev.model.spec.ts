@@ -34,7 +34,7 @@ test('the SQL page runs a script as one transaction and shows each answer', asyn
   )
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByRole('table', { name: 'Rows of statement 1' })).toContainText(
-    'Blue Mesa Motors'
+    'Oklahoma Mattress Ventures'
   )
   await expect(page.getByRole('table', { name: 'Rows of statement 2' })).toContainText('1')
   await editor.click()
@@ -69,7 +69,9 @@ test('the database, the versions and the schema pages are drawn', async ({ page 
   await expect(page.getByRole('table', { name: 'Sessions' })).toBeVisible()
   await page.goto('/#/versions/campaigns')
   await expect(page.getByRole('heading', { name: 'Versions' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Fernway trail awareness' }).first()).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: 'Mor Furniture Phoenix spring' }).first()
+  ).toBeVisible()
   await page.goto('/#/schemas/campaigns?tab=routines')
   await expect(page.getByRole('table', { name: 'Routines' })).toContainText('price_objective')
   await accessible(page)

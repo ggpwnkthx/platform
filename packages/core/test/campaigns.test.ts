@@ -28,18 +28,18 @@ describe('the campaigns example, as each person', () => {
 
   test('rows are inherited through their parent: advertiser, contract, objective, its audiences', async () => {
     const alice = await w.as('alice@example.com')
-    expect(await count(alice, 'advertisers')).toBe(2)
-    expect(await count(alice, 'contracts')).toBe(2)
-    expect(await count(alice, 'objectives')).toBe(3)
-    expect(await count(alice, 'objective_audiences')).toBe(5)
+    expect(await count(alice, 'advertisers')).toBe(5)
+    expect(await count(alice, 'contracts')).toBe(3)
+    expect(await count(alice, 'objectives')).toBe(6)
+    expect(await count(alice, 'objective_audiences')).toBe(8)
     const bob = await w.as('bob@example.com')
-    expect(await count(bob, 'objectives')).toBe(2)
-    expect(await count(bob, 'audiences')).toBe(2)
+    expect(await count(bob, 'objectives')).toBe(3)
+    expect(await count(bob, 'audiences')).toBe(3)
   })
 
   test('a viewer reads everything but the commercial terms', async () => {
     const carol = await w.as('carol@example.com')
-    expect(await count(carol, 'objectives')).toBe(1)
+    expect(await count(carol, 'objectives')).toBe(3)
     expect(await refusal(() => carol.query('SELECT cpm FROM campaigns.objectives'))).toBe('42501')
     expect(await refusal(() => carol.query('SELECT name FROM campaigns.objectives'))).toBeNull()
   })
@@ -47,7 +47,7 @@ describe('the campaigns example, as each person', () => {
   test('a budget is worked out from the impressions owed at the CPM', async () => {
     const root = await w.root()
     const { rows } = await root.query<{ budget: string; impressions_owed: number }>(
-      `SELECT budget, impressions_owed FROM campaigns.objectives WHERE name = 'Fernway store visits'`
+      `SELECT budget, impressions_owed FROM campaigns.objectives WHERE name = 'Mor Furniture Portland trail'`
     )
     expect(rows[0]).toEqual({ budget: '14400.00', impressions_owed: 800000 })
   })
@@ -55,7 +55,7 @@ describe('the campaigns example, as each person', () => {
   test('a new CPM re-prices the budget from the impressions owed', async () => {
     const alice = await w.as('alice@example.com')
     const { rows } = await alice.query<{ budget: string }>(
-      `UPDATE campaigns.objectives SET cpm = 10 WHERE name = 'Fernway store visits' RETURNING budget`
+      `UPDATE campaigns.objectives SET cpm = 10 WHERE name = 'Mor Furniture Portland trail' RETURNING budget`
     )
     expect(rows[0]!.budget).toBe('8000.00')
   })
@@ -70,12 +70,12 @@ describe('the campaigns example, as each person', () => {
   test('a planner may report an issue with a place and change nothing else of it', async () => {
     const alice = await w.as('alice@example.com')
     const updated = await alice.query(
-      `UPDATE campaigns.geoframes SET issue_detail = 'Polygon misses the lot' WHERE external_id = 'FW~10001'`
+      `UPDATE campaigns.geoframes SET issue_detail = 'Polygon misses the lot' WHERE external_id = 'EF~34273'`
     )
     expect(updated.rowCount).toBe(1)
     expect(
       await refusal(() =>
-        alice.query(`UPDATE campaigns.geoframes SET title = 'x' WHERE external_id = 'FW~10001'`)
+        alice.query(`UPDATE campaigns.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`)
       )
     ).toBe('42501')
   })
@@ -84,7 +84,7 @@ describe('the campaigns example, as each person', () => {
     const alice = await w.as('alice@example.com')
     const refused = await refusal(() =>
       alice.query(`INSERT INTO campaigns.markets (title, advertiser_id)
-                   SELECT 'Front Range', id FROM campaigns.advertisers WHERE title = 'Fernway Outfitters'`)
+                   SELECT 'Mor Furniture - Phoenix', id FROM campaigns.advertisers WHERE title = 'Mor Furniture'`)
     )
     expect(refused).toBe('23505')
   })
@@ -103,7 +103,7 @@ const versionsOf = async (db: Db, table: string, where: string) =>
 describe('the versions every row keeps', () => {
   test('an edit keeps the version it ends, and PostgreSQL keeps the versions apart', async () => {
     const alice = await w.as('alice@example.com')
-    const kept = await versionsOf(alice, 'objectives', `name = 'Fernway trail awareness'`)
+    const kept = await versionsOf(alice, 'objectives', `name = 'Mor Furniture Phoenix spring'`)
     expect(kept.map((v) => [v.version, v.data.impressions_owed])).toEqual([
       [1, 2000000],
       [2, 2600000],
@@ -140,18 +140,18 @@ describe('the versions every row keeps', () => {
       expect(data).toHaveProperty('impressions_owed')
     }
     const bob = await w.as('bob@example.com')
-    expect(await versionsOf(bob, 'objectives', `name = 'Fernway trail awareness'`)).toEqual([])
+    expect(await versionsOf(bob, 'objectives', `name = 'Mor Furniture Phoenix spring'`)).toEqual([])
     const all = await bob.query<{ name: string }>(
       `SELECT DISTINCT data->>'name' AS name FROM platform.row_versions
         WHERE relation = 'campaigns.objectives'::regclass`
     )
-    expect(all.rows.map((r) => r.name)).toEqual(['Blue Mesa test drives'])
+    expect(all.rows.map((r) => r.name)).toEqual(['Rent King Lakeland clearance'])
   })
 
   test('a removed row keeps its last version, which its table owners read', async () => {
     const alice = await w.as('alice@example.com')
     const removed = await alice.query<{ id: string }>(
-      `DELETE FROM campaigns.audiences WHERE name = 'Outdoor families' RETURNING id::text`
+      `DELETE FROM campaigns.audiences WHERE name = 'Phoenix new movers' RETURNING id::text`
     )
     const id = removed.rows[0]!.id
     const ask = `SELECT ended_how, ended_by, data->>'name' AS name FROM platform.row_versions
@@ -159,7 +159,7 @@ describe('the versions every row keeps', () => {
     expect((await alice.query(ask)).rows).toEqual([])
     const admin = await w.as('admin@example.com')
     expect((await admin.query(ask)).rows).toEqual([
-      { ended_how: 'DELETE', ended_by: 'alice@example.com', name: 'Outdoor families' },
+      { ended_how: 'DELETE', ended_by: 'alice@example.com', name: 'Phoenix new movers' },
     ])
   })
 

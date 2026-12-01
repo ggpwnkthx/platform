@@ -5,9 +5,9 @@ test('the people PostgreSQL would let sign in are offered, and alice sees her te
 }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/advertisers')
   const grid = page.getByRole('grid', { name: 'Rows of advertisers' })
-  await expect(grid.getByRole('row')).toHaveCount(3) // the header and two advertisers
-  await expect(grid).toContainText('Fernway Outfitters')
-  await expect(grid).not.toContainText('Blue Mesa Motors')
+  await expect(grid.getByRole('row')).toHaveCount(6) // the header and five advertisers
+  await expect(grid).toContainText('Mor Furniture')
+  await expect(grid).not.toContainText('Oklahoma Mattress Ventures')
   await accessible(page)
 })
 
@@ -15,10 +15,10 @@ test('a cell is edited, staged, shown as an UPDATE under its version, and writte
   page,
 }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/contracts')
-  const cell = page.getByRole('gridcell', { name: 'Spring outdoor push.' })
+  const cell = page.getByRole('gridcell', { name: 'Spring push in Phoenix and Portland.' })
   await cell.dblclick()
   await page.keyboard.press('ControlOrMeta+A')
-  await page.keyboard.type('Spring and summer outdoor push.')
+  await page.keyboard.type('Spring and summer push in Phoenix and Portland.')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status')).toContainText('One row is changed')
   await page.getByRole('button', { name: 'Review statements' }).click()
@@ -27,14 +27,14 @@ test('a cell is edited, staged, shown as an UPDATE under its version, and writte
     /UPDATE "campaigns"\."contracts" SET "notes" = \$1 WHERE "id" = \$2 AND "version" = \$3/
   )
   await expect(
-    page.getByRole('gridcell', { name: 'Spring and summer outdoor push.' })
+    page.getByRole('gridcell', { name: 'Spring and summer push in Phoenix and Portland.' })
   ).toBeVisible()
 })
 
 test('a viewer is not shown the commercial terms', async ({ page }) => {
   await signIn(page, 'carol@example.com', '/data/campaigns/objectives')
   const grid = page.getByRole('grid', { name: 'Rows of objectives' })
-  await expect(grid).toContainText('Harbor new patients')
+  await expect(grid).toContainText('Spencer holiday appliance run')
   await expect(grid.getByRole('columnheader', { name: 'CPM' })).toHaveCount(0)
 })
 
@@ -66,7 +66,7 @@ test('a row shows its versions, and an old one is put back through the same stat
 }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
   await page
-    .getByRole('row', { name: /Fernway trail awareness/ })
+    .getByRole('row', { name: /Mor Furniture Phoenix spring/ })
     .getByRole('button', { name: /Open row/ })
     .click()
   await expect(page.getByLabel('Impressions owed')).toHaveValue('3000000')
@@ -83,15 +83,15 @@ test('a row shows its versions, and an old one is put back through the same stat
 test('a row opens with its form and what stands on it, and is saved', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
   await page
-    .getByRole('row', { name: /Fernway store visits/ })
+    .getByRole('row', { name: /Mor Furniture Portland trail/ })
     .getByRole('button', { name: /Open row/ })
     .click()
-  await expect(page.getByLabel('Name')).toHaveValue('Fernway store visits')
+  await expect(page.getByLabel('Name')).toHaveValue('Mor Furniture Portland trail')
   await expect(page.getByText('What stands on it')).toBeVisible()
-  await page.getByLabel('Name').fill('Fernway store visits, spring')
+  await page.getByLabel('Name').fill('Mor Furniture Portland trail, spring')
   await page.getByRole('button', { name: 'Review the changes' }).click()
   await run(page, /UPDATE "campaigns"\."objectives" SET "name" = \$1/)
-  await expect(page.getByText('Fernway store visits, spring').first()).toBeVisible()
+  await expect(page.getByText('Mor Furniture Portland trail, spring').first()).toBeVisible()
   await accessible(page)
 })
 
@@ -106,17 +106,17 @@ test('a filter, a search and a grouping are said in the address and read by Post
   await signIn(page, 'bob@example.com', '/data/campaigns/audiences')
   await page.goto(`/#/data/campaigns/audiences?filter=${filter}`)
   await expect(page.getByRole('grid', { name: 'Rows of audiences' }).getByRole('row')).toHaveCount(
-    2
+    3
   )
   await page.goto('/#/data/campaigns/audiences?group=%22ttl_unit%22')
   await expect(page.getByRole('button', { name: /weeks/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /months/ })).toContainText('1')
+  await expect(page.getByRole('button', { name: /months/ })).toContainText('2')
 })
 
 test('the gallery and the kanban draw the same rows', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/audiences')
   await page.getByText('Gallery', { exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Open Trailhead visitors' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Mor Furniture store visitors/ })).toBeVisible()
   await page.goto('/#/data/campaigns/audiences?kind=%22kanban%22&group=%22ttl_unit%22')
   await expect(page.getByText('days', { exact: true })).toBeVisible()
 })

@@ -91,12 +91,12 @@ describe('the one way a change runs', () => {
   test('a grant that changes nothing undoes the whole change', async () => {
     const alice = await w.as('alice@example.com')
     const code = await runStatements(alice, [
-      `UPDATE campaigns.markets SET status = false WHERE title = 'Front Range';`,
+      `UPDATE campaigns.markets SET status = false WHERE title = 'Mor Furniture - Phoenix';`,
       'GRANT SELECT ON campaigns.markets TO "bob@example.com";',
     ]).then(() => null, sqlState)
     expect(code).toBe('01007')
     const kept = await alice.query<{ status: boolean }>(
-      `SELECT status FROM campaigns.markets WHERE title = 'Front Range'`
+      `SELECT status FROM campaigns.markets WHERE title = 'Mor Furniture - Phoenix'`
     )
     expect(kept.rows[0]!.status).toBe(true)
   })
