@@ -7,7 +7,7 @@ explicitly with `psql`. Building the production site leaves the database untouch
 
 ```json
 {
-  "apply": ["apply/schema.sql", "apply/demo.sql"]
+  "apply": ["apply/roles.sql", "apply/core.sql", "apply/views.sql", "apply/demo.sql"]
 }
 ```
 
@@ -30,11 +30,17 @@ suite. Live PostgreSQL and issuer setup are covered separately in
    ```bash
    PGOPTIONS='-c deployment.admin=admin@example.com' \
      psql -d platform -1 -v ON_ERROR_STOP=1 \
-       -f examples/campaigns/apply/schema.sql -f examples/campaigns/apply/demo.sql
+       -f examples/campaigns/apply/roles.sql \
+       -f examples/campaigns/apply/campaigns.sql \
+       -f examples/campaigns/apply/audiences.sql \
+       -f examples/campaigns/apply/places.sql \
+       -f examples/campaigns/apply/measurement.sql \
+       -f examples/campaigns/apply/views.sql \
+       -f examples/campaigns/apply/demo.sql
    ```
 
    Replace the example administrator with the identity for the test deployment.
-   Both files run in one transaction and a failure rolls them back. To discard a
+   The files run in one transaction and a failure rolls them back. To discard a
    successful example installation, retire the disposable database and review its
    cluster-wide example roles before removing them.
 
@@ -53,6 +59,13 @@ key, version counter, stamps, and row security. Define column types, constraints
 foreign keys, grants, and policies in ordinary SQL. Use `platform.keep_versions` to
 attach history to a compatible existing table. That function installs the history
 triggers. Review role ownership and access separately.
+
+A site may hold more than one schema, and the split may follow ownership: each schema
+has an owner group of its own, and the owner may change its own tables and not the
+others'. Keys and row policies may cross the boundary — a policy in one schema may read
+the tables of another, and the reader's own rights decide what it sees — so the schemas
+that hold what is shared come first, and the views, which may read across several,
+come after them.
 
 Site SQL is written to initialize a database. Changes to an existing site need
 explicit SQL that applies to its current schema. Use `INSERT` for imports that run

@@ -108,7 +108,7 @@ describe('access, as PostgreSQL answers it', () => {
     const code = await refusal(() =>
       runAll(alice, [
         grantStatement({
-          schema: 'campaigns',
+          schema: 'campaigns_places',
           table: 'markets',
           privileges: ['SELECT'],
           grantee: 'bob@example.com',

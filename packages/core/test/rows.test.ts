@@ -25,11 +25,15 @@ beforeAll(async () => {
   alice = await w.as('alice@example.com')
   seen = await catalog(alice)
 })
-const columnsOf = (table: string) => tableColumns(seen, 'campaigns', table)
-const rowsOf = async (table: string, extra: Partial<Parameters<typeof selectRows>[1]> = {}) => {
-  const columns = columnsOf(table)
+const columnsOf = (table: string, schema = 'campaigns') => tableColumns(seen, schema, table)
+const rowsOf = async (
+  table: string,
+  extra: Partial<Parameters<typeof selectRows>[1]> = {},
+  schema = 'campaigns'
+) => {
+  const columns = columnsOf(table, schema)
   return selectRows(alice, {
-    schema: 'campaigns',
+    schema,
     table,
     columns: columns.filter((c) => c.column?.can_select).map((c) => c.name),
     reaches: reachesOf(seen, columns),
@@ -40,10 +44,12 @@ const rowsOf = async (table: string, extra: Partial<Parameters<typeof selectRows
 
 describe('a table’s columns, as the interface meets them', () => {
   test('a join table is a link, its own column is what the link carries, and two to one table are told apart', () => {
-    const tags = joinsOf(seen, 'campaigns', 'audiences').find((j) => j.table === 'audience_tags')!
+    const tags = joinsOf(seen, 'campaigns_audiences', 'audiences').find(
+      (j) => j.table === 'audience_tags'
+    )!
     expect(tags.uniquePair).toBe(true)
     expect(tags.payload).toEqual(['position'])
-    const links = columnsOf('markets')
+    const links = columnsOf('markets', 'campaigns_places')
       .filter((c) => c.link?.kind === 'links')
       .map((c) => [c.name, c.label])
     expect(links).toEqual([
@@ -74,28 +80,36 @@ describe('the rows of a table', () => {
   })
 
   test('a group of "any" asks one of its conditions, and two groups are both asked', async () => {
-    const any = await rowsOf('audiences', {
-      filter: {
-        groups: [
-          {
-            any: true,
-            conditions: [
-              { column: 'ttl_unit', op: 'eq', value: 'days' },
-              { column: 'ttl_length', op: 'eq', value: 6 },
-            ],
-          },
-        ],
+    const any = await rowsOf(
+      'audiences',
+      {
+        filter: {
+          groups: [
+            {
+              any: true,
+              conditions: [
+                { column: 'ttl_unit', op: 'eq', value: 'days' },
+                { column: 'ttl_length', op: 'eq', value: 6 },
+              ],
+            },
+          ],
+        },
       },
-    })
+      'campaigns_audiences'
+    )
     expect(any.total).toBe(2)
-    const both = await rowsOf('audiences', {
-      filter: {
-        groups: [
-          { any: false, conditions: [{ column: 'ttl_unit', op: 'eq', value: 'months' }] },
-          { any: false, conditions: [{ column: 'name', op: 'contains', value: 'Phoenix' }] },
-        ],
+    const both = await rowsOf(
+      'audiences',
+      {
+        filter: {
+          groups: [
+            { any: false, conditions: [{ column: 'ttl_unit', op: 'eq', value: 'months' }] },
+            { any: false, conditions: [{ column: 'name', op: 'contains', value: 'Phoenix' }] },
+          ],
+        },
       },
-    })
+      'campaigns_audiences'
+    )
     expect(both.rows.map((r) => r.name)).toEqual(['Phoenix new movers'])
   })
 
@@ -116,7 +130,7 @@ describe('the rows of a table', () => {
 
   test('PostgreSQL counts the groups under the reader’s own rights', async () => {
     const mine = await readGroups(alice, {
-      schema: 'campaigns',
+      schema: 'campaigns_audiences',
       table: 'audiences',
       column: 'ttl_unit',
     })
@@ -127,7 +141,11 @@ describe('the rows of a table', () => {
     ])
     const bob = await w.as('bob@example.com')
     expect(
-      await readGroups(bob, { schema: 'campaigns', table: 'audiences', column: 'ttl_unit' })
+      await readGroups(bob, {
+        schema: 'campaigns_audiences',
+        table: 'audiences',
+        column: 'ttl_unit',
+      })
     ).toEqual([
       { key: 'months', count: 2 },
       { key: 'weeks', count: 1 },
@@ -140,10 +158,11 @@ describe('links and the rows that stand on a row', () => {
   test('a row reads the rows it is linked to, with what each link carries', async () => {
     const audience = (
       await alice.query<{ id: string }>(
-        `SELECT id FROM campaigns.audiences WHERE name = 'Mor Furniture store visitors'`
+        `SELECT id FROM campaigns_audiences.audiences WHERE name = 'Mor Furniture store visitors'`
       )
     ).rows[0]!.id
-    const path = columnsOf('audiences').find((c) => c.name === 'tags')!.link!.path
+    const path = columnsOf('audiences', 'campaigns_audiences').find((c) => c.name === 'tags')!.link!
+      .path
     const tags = await linkedRows(alice, seen, path, audience)
     expect(tags.map((t) => [t.label, t.payload?.position])).toEqual([
       ['sofa', 0],

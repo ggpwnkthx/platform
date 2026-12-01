@@ -22,8 +22,7 @@ services:
       - data18:/var/lib/postgresql
       - ${PLATFORM_CERTIFICATES:-./certs}:/etc/certs:ro
       - ../../migrations/0001_platform.sql:/site-sql/platform.sql:ro
-      - ../../examples/campaigns/apply/schema.sql:/site-sql/schema.sql:ro
-      - ../../examples/campaigns/apply/demo.sql:/site-sql/demo.sql:ro
+      - ../../examples/campaigns/apply:/site-sql:ro
       - ./init.sh:/docker-entrypoint-initdb.d/10-site.sh:ro
     healthcheck:
       test:

@@ -5,16 +5,39 @@ advertisers, contracts, objectives, audiences, geoframes, markets, and matchback
 The database holds the site's access rules and constraints, so they apply to all
 clients.
 
+## The schemas
+
+The operation is four schemas, and each has an owner group of its own, so that each
+may be administered on its own. The split is by ownership, not by vocabulary: the
+core holds what the whole operation shares, and the others hold what a team owns.
+
+| Schema | Owner | Holds |
+| --- | --- | --- |
+| `campaigns` | `campaigns_admins` | The tenants, the advertisers, the contracts and the objectives: the hub everything else hangs off. |
+| `campaigns_audiences` | `campaigns_audiences_admins` | The audiences, their types, their sources, and their tags. |
+| `campaigns_places` | `campaigns_places_admins` | The places, and the markets that hold them. |
+| `campaigns_measurement` | `campaigns_measurement_admins` | The address lists and the matchbacks: what a campaign sold. |
+
+The boundaries are real: a key may cross them, and a row policy in one schema may read
+the tables of another, but each schema's owner may change its own tables and not the
+others'. The core is shared: the audiences schema points at the core's advertisers and
+objectives, the places schema at the core's advertisers, and the measurement schema at
+the core's objectives and the audiences schema's audiences.
+
+There is no CRM schema, because the model has no CRM tables: the clients are the
+advertisers, their people are the contracts' contacts, and their places are in the
+places schema.
+
 ## Run the example
 
 Follow the [repository quick start](../../README.md#try-the-example). The browser
-loads `apply/schema.sql` and `apply/demo.sql` in the order listed in
-[`platform.json`](platform.json). Vite prints the URL. Choose a demo identity after
-opening it.
+loads the SQL files in the order listed in [`platform.json`](platform.json): the
+roles, then each schema, then the views, then the demonstration rows. Vite prints the
+URL. Choose a demo identity after opening it.
 
 | Role | Demonstrates |
 | --- | --- |
-| `admin@example.com` | Administrative membership and model ownership through `campaigns_admins`. |
+| `admin@example.com` | Administrative membership and model ownership through the four schemas' owner groups. |
 | `alice@example.com` | Planner access for Northwind and its child tenant, Northwind West. |
 | `bob@example.com` | Planner access for Contoso, separate from Northwind. |
 | `carol@example.com` | Viewer access for Northwind West, with commercial terms omitted by column privileges. |
@@ -22,6 +45,25 @@ opening it.
 A reader sees a tenant when they are a member of that tenant's group, or of a group
 above it: Northwind sees Northwind West, and Northwind West does not see Northwind. The
 tenant that holds a row is the only thing that grants it.
+
+## Saying who is in a tenant
+
+Two PostgreSQL groups answer two different questions, and both are ordinary roles:
+
+| Group | Question |
+| --- | --- |
+| `tenant_northwind`, `tenant_contoso`, `tenant_northwind_west` | Whose rows may this person see? |
+| `campaigns_planners`, `campaigns_viewers` | What may this person do with them? |
+
+Putting a person in a tenant is a `GRANT`: `GRANT tenant_northwind TO "dana@example.com"`.
+The administrators hold each of these groups with the right to admit others, so the Roles
+page (Admin, Roles, the group, Members) can add and remove people, and so
+`campaigns.give_access('Northwind', 'dana@example.com')` can do both at once — the
+tenant and the rights, in one call, from the SQL page. `campaigns.tenant_members` says
+who is in which tenant, in the example's words.
+
+The rights are the person's, not the tenant's: someone who plans for one tenant plans
+for every tenant they are in. Only the rows are a tenant's.
 
 ## The demonstration rows
 
@@ -61,6 +103,9 @@ Two of the external IDs show the two forms a place can have: an ESQID
 - Audience tags use an ordered join table. Market titles are unique per advertiser.
   Other rules use checks, generated columns, and triggers.
 
-The SQL is in [the schema](apply/schema.sql). See [applying SQL](../../docs/apply.md)
-for a server install and [static hosting](../../deploy/cdn/README.md) for building
-the browser site.
+The SQL is in [`apply/`](apply): [roles](apply/roles.sql),
+[core](apply/campaigns.sql), [audiences](apply/audiences.sql),
+[places](apply/places.sql), [measurement](apply/measurement.sql),
+[views](apply/views.sql), and the [rows](apply/demo.sql). See
+[applying SQL](../../docs/apply.md) for a server install and
+[static hosting](../../deploy/cdn/README.md) for building the browser site.

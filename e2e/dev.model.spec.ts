@@ -1,12 +1,12 @@
 import { accessible, expect, run, signIn, test } from './fixtures.ts'
 
 test('a table’s model: a column is added as an ALTER TABLE the owner runs', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns?table=markets')
+  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns_places?table=markets')
   await expect(page.getByRole('grid', { name: 'Columns' })).toContainText('advertiser_id')
   await page.getByRole('button', { name: 'Add column' }).click()
   await page.getByLabel('Name').first().fill('region')
   await page.getByRole('button', { name: 'Review statements' }).click()
-  await run(page, /ALTER TABLE "campaigns"\."markets" ADD COLUMN "region" text/)
+  await run(page, /ALTER TABLE "campaigns_places"\."markets" ADD COLUMN "region" text/)
   await expect(page.getByRole('grid', { name: 'Columns' })).toContainText('region')
   await accessible(page)
 })
@@ -50,10 +50,22 @@ test('the SQL page runs a script as one transaction and shows each answer', asyn
   await expect(page.getByRole('alert')).toContainText('42501')
 })
 
-test('the schema diagram draws every table and the keys between them', async ({ page }) => {
+test('the schema diagram draws every table and the keys between them, across the schemas', async ({
+  page,
+}) => {
   await signIn(page, 'admin@example.com', '/admin/schemas/campaigns/diagram')
-  await expect(page.locator('.react-flow__node')).toHaveCount(22)
+  // The core's own tables, and the tables of the other schemas that reach it.
+  await expect(page.locator('.react-flow__node')).toHaveCount(12)
+  await expect(
+    page.locator('.react-flow__node', { hasText: 'campaigns_audiences.audiences' })
+  ).toBeVisible()
   await expect(page.locator('.react-flow__edge').first()).toBeAttached()
+
+  // And the other way about: the audiences schema reaches into the core.
+  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns_audiences/diagram')
+  await expect(
+    page.locator('.react-flow__node', { hasText: 'campaigns.advertisers' })
+  ).toBeVisible()
 })
 
 test('the command palette finds a table and goes to it', async ({ page }) => {
@@ -109,8 +121,11 @@ test('the administration and its sections are drawn', async ({ page }) => {
   await page.goBack()
   await expect(drawer).toHaveCount(0)
   await expect(page.getByRole('grid', { name: 'Roles' })).toBeVisible()
-  // The model is a section of it too: a table opens over its schema.
+  // The model is a section of it too: a table opens over its schema. The operation is
+  // four schemas, and each is administered on its own.
   await pane.getByRole('link', { name: 'Campaigns', exact: true }).click()
+  await expect(page.getByRole('grid', { name: 'Tables' })).toContainText('objectives')
+  await pane.getByRole('link', { name: 'Places', exact: true }).click()
   await page.getByRole('grid', { name: 'Tables' }).getByRole('link', { name: 'markets' }).click()
   await expect(
     page.getByRole('dialog', { name: 'Markets' }).getByRole('grid', { name: 'Columns' })

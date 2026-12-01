@@ -5,13 +5,22 @@ import { fromPglite, pgliteParsers } from '../dev/pglite.ts'
 
 const text = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.url)).text()
 
-/** The campaigns example installed in a PostgreSQL of its own, in memory, as a deployment installs it. */
+/**
+ * The campaigns example installed in a PostgreSQL of its own, in memory, as a deployment
+ * installs it: the migration, then the example's own SQL files, in the order the site
+ * lists them.
+ */
 export async function world() {
   const pg = await PGlite.create({ parsers: pgliteParsers, extensions: { btree_gist } })
   const db = fromPglite(pg)
   for (const file of [
     'migrations/0001_platform.sql',
-    'examples/campaigns/apply/schema.sql',
+    'examples/campaigns/apply/roles.sql',
+    'examples/campaigns/apply/campaigns.sql',
+    'examples/campaigns/apply/audiences.sql',
+    'examples/campaigns/apply/places.sql',
+    'examples/campaigns/apply/measurement.sql',
+    'examples/campaigns/apply/views.sql',
     'examples/campaigns/apply/demo.sql',
   ])
     await pg.exec(await text(file))

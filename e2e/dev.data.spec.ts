@@ -103,26 +103,26 @@ test('a filter, a search and a grouping are said in the address and read by Post
       groups: [{ any: false, conditions: [{ column: 'ttl_unit', op: 'eq', value: 'months' }] }],
     })
   )
-  await signIn(page, 'bob@example.com', '/data/campaigns/audiences')
-  await page.goto(`/#/data/campaigns/audiences?filter=${filter}`)
+  await signIn(page, 'bob@example.com', '/data/campaigns_audiences/audiences')
+  await page.goto(`/#/data/campaigns_audiences/audiences?filter=${filter}`)
   await expect(page.getByRole('grid', { name: 'Rows of audiences' }).getByRole('row')).toHaveCount(
     3
   )
-  await page.goto('/#/data/campaigns/audiences?group=%22ttl_unit%22')
+  await page.goto('/#/data/campaigns_audiences/audiences?group=%22ttl_unit%22')
   await expect(page.getByRole('button', { name: /weeks/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /months/ })).toContainText('2')
 })
 
 test('the gallery and the kanban draw the same rows', async ({ page }) => {
-  await signIn(page, 'alice@example.com', '/data/campaigns/audiences')
+  await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
   await page.getByText('Gallery', { exact: true }).click()
   await expect(page.getByRole('button', { name: /Mor Furniture store visitors/ })).toBeVisible()
-  await page.goto('/#/data/campaigns/audiences?kind=%22kanban%22&group=%22ttl_unit%22')
+  await page.goto('/#/data/campaigns_audiences/audiences?kind=%22kanban%22&group=%22ttl_unit%22')
   await expect(page.getByText('days', { exact: true })).toBeVisible()
 })
 
 test('a layout is saved as a shown INSERT into platform.layouts', async ({ page }) => {
-  await signIn(page, 'alice@example.com', '/data/campaigns/markets')
+  await signIn(page, 'alice@example.com', '/data/campaigns_places/markets')
   await page.getByRole('button', { name: 'Save layout' }).click()
   await page.getByLabel('Layout name').fill('Markets by title')
   await page.getByRole('button', { name: 'Next' }).click()
@@ -138,8 +138,7 @@ test('tables and views are kept apart, and the join tables are folded away', asy
   await expect(pane.getByRole('link', { name: 'Advertisers' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'New row' })).toHaveCount(0)
 
-  await pane.getByRole('link', { name: 'Audience labels' }).click()
-  await expect(page.getByRole('link', { name: 'Views' })).toHaveAttribute('aria-current', 'page')
+  await expect(pane.getByRole('link', { name: 'Audience labels' })).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Tables' }).click()
   await expect(page.getByRole('link', { name: 'Tables' })).toHaveAttribute('aria-current', 'page')

@@ -8,8 +8,8 @@ beforeAll(async () => {
   w = await world()
 })
 
-const count = async (db: Db, table: string) =>
-  (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM campaigns.${table}`)).rows[0]!.n
+const count = async (db: Db, relation: string) =>
+  (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${relation}`)).rows[0]!.n
 const refusal = async (work: () => Promise<unknown>) => {
   try {
     await work()
@@ -21,25 +21,25 @@ const refusal = async (work: () => Promise<unknown>) => {
 
 describe('the campaigns example, as each person', () => {
   test('a tenant is seen by its members, and a parent tenant sees its child', async () => {
-    expect(await count(await w.as('alice@example.com'), 'tenants')).toBe(2)
-    expect(await count(await w.as('bob@example.com'), 'tenants')).toBe(1)
-    expect(await count(await w.as('carol@example.com'), 'tenants')).toBe(1)
+    expect(await count(await w.as('alice@example.com'), 'campaigns.tenants')).toBe(2)
+    expect(await count(await w.as('bob@example.com'), 'campaigns.tenants')).toBe(1)
+    expect(await count(await w.as('carol@example.com'), 'campaigns.tenants')).toBe(1)
   })
 
   test('rows are inherited through their parent: advertiser, contract, objective, its audiences', async () => {
     const alice = await w.as('alice@example.com')
-    expect(await count(alice, 'advertisers')).toBe(5)
-    expect(await count(alice, 'contracts')).toBe(3)
-    expect(await count(alice, 'objectives')).toBe(6)
-    expect(await count(alice, 'objective_audiences')).toBe(8)
+    expect(await count(alice, 'campaigns.advertisers')).toBe(5)
+    expect(await count(alice, 'campaigns.contracts')).toBe(3)
+    expect(await count(alice, 'campaigns.objectives')).toBe(6)
+    expect(await count(alice, 'campaigns_audiences.objective_audiences')).toBe(8)
     const bob = await w.as('bob@example.com')
-    expect(await count(bob, 'objectives')).toBe(3)
-    expect(await count(bob, 'audiences')).toBe(3)
+    expect(await count(bob, 'campaigns.objectives')).toBe(3)
+    expect(await count(bob, 'campaigns_audiences.audiences')).toBe(3)
   })
 
   test('a viewer reads everything but the commercial terms', async () => {
     const carol = await w.as('carol@example.com')
-    expect(await count(carol, 'objectives')).toBe(3)
+    expect(await count(carol, 'campaigns.objectives')).toBe(3)
     expect(await refusal(() => carol.query('SELECT cpm FROM campaigns.objectives'))).toBe('42501')
     expect(await refusal(() => carol.query('SELECT name FROM campaigns.objectives'))).toBeNull()
   })
@@ -70,12 +70,14 @@ describe('the campaigns example, as each person', () => {
   test('a planner may report an issue with a place and change nothing else of it', async () => {
     const alice = await w.as('alice@example.com')
     const updated = await alice.query(
-      `UPDATE campaigns.geoframes SET issue_detail = 'Polygon misses the lot' WHERE external_id = 'EF~34273'`
+      `UPDATE campaigns_places.geoframes SET issue_detail = 'Polygon misses the lot' WHERE external_id = 'EF~34273'`
     )
     expect(updated.rowCount).toBe(1)
     expect(
       await refusal(() =>
-        alice.query(`UPDATE campaigns.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`)
+        alice.query(
+          `UPDATE campaigns_places.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`
+        )
       )
     ).toBe('42501')
   })
@@ -83,7 +85,7 @@ describe('the campaigns example, as each person', () => {
   test('a market title is unique within its advertiser', async () => {
     const alice = await w.as('alice@example.com')
     const refused = await refusal(() =>
-      alice.query(`INSERT INTO campaigns.markets (title, advertiser_id)
+      alice.query(`INSERT INTO campaigns_places.markets (title, advertiser_id)
                    SELECT 'Mor Furniture - Phoenix', id FROM campaigns.advertisers WHERE title = 'Mor Furniture'`)
     )
     expect(refused).toBe('23505')
@@ -93,7 +95,9 @@ describe('the campaigns example, as each person', () => {
 describe('the tenancy of the campaigns example', () => {
   const label = async (db: Db, contract: string) =>
     (
-      await db.query<{ label: string }>(`SELECT label FROM campaigns.contracts WHERE label = '${contract}'`)
+      await db.query<{ label: string }>(
+        `SELECT label FROM campaigns.contracts WHERE label = '${contract}'`
+      )
     ).rows
 
   test('a planner claims a contract they wrote, for a tenant they are in', async () => {
@@ -157,16 +161,18 @@ describe('the tenancy of the campaigns example', () => {
     expect(await titles()).toEqual(['Northwind', 'Northwind West'])
     const carol = await w.as('carol@example.com')
     expect(
-      (await carol.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
-        (r) => r.title
-      )
+      (
+        await carol.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
+      ).rows.map((r) => r.title)
     ).toEqual(['Northwind West'])
   })
 
   test('a tenant may not be given a role the deployment shares', async () => {
     const admin = await w.as('admin@example.com')
     const refused = await refusal(() =>
-      admin.query(`INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'campaigns_planners')`)
+      admin.query(
+        `INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'campaigns_planners')`
+      )
     )
     expect(refused).toBe('23514')
   })
@@ -179,24 +185,100 @@ describe('the tenancy of the campaigns example', () => {
     await root.query(`GRANT tenant_contoso TO tenant_northwind`)
     const bob = await w.as('bob@example.com')
     expect(
-      (await bob.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
-        (r) => r.title
-      )
+      (
+        await bob.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
+      ).rows.map((r) => r.title)
     ).toEqual(['Contoso'])
     const alice = await w.as('alice@example.com')
     expect(
-      (await alice.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
-        (r) => r.title
-      )
+      (
+        await alice.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
+      ).rows.map((r) => r.title)
     ).toEqual(['Northwind', 'Northwind West'])
     const root2 = await w.root()
     await root2.query(`REVOKE tenant_contoso FROM tenant_northwind`)
   })
 
+  test('an administrator may say who is in a tenant', async () => {
+    const admin = await w.as('admin@example.com')
+    // The tenant's group is a PostgreSQL group: putting a person in it is a GRANT, and the
+    // administrators hold that right. Holding a tenant brings its sub-tenants with it.
+    await admin.query(`GRANT tenant_northwind TO "bob@example.com"`)
+    try {
+      const bob = await w.as('bob@example.com')
+      expect(
+        (
+          await bob.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
+        ).rows.map((r) => r.title)
+      ).toEqual(['Contoso', 'Northwind', 'Northwind West'])
+    } finally {
+      const admin2 = await w.as('admin@example.com')
+      await admin2.query(`REVOKE tenant_northwind FROM "bob@example.com"`)
+    }
+    const bob2 = await w.as('bob@example.com')
+    expect(
+      (
+        await bob2.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
+      ).rows.map((r) => r.title)
+    ).toEqual(['Contoso'])
+  })
+
+  test('an administrator gives a person a tenant, and the rights they have there', async () => {
+    const root = await w.root()
+    await root.query(`CREATE ROLE "erin@example.com" LOGIN`)
+    await root.query(`GRANT platform_users TO "erin@example.com"`)
+    const admin = await w.as('admin@example.com')
+    await admin.query(`SELECT campaigns.give_access('Northwind', 'erin@example.com', 'viewer')`)
+    try {
+      const erin = await w.as('erin@example.com')
+      expect(
+        (
+          await erin.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
+        ).rows.map((r) => r.title)
+      ).toEqual(['Northwind', 'Northwind West'])
+      // A viewer reads the rows of that tenant, but not the commercial terms.
+      expect(
+        (await erin.query(`SELECT count(name)::int AS n FROM campaigns.objectives`)).rows[0]!.n
+      ).toBe(6)
+      const refused = await refusal(() => erin.query(`SELECT cpm FROM campaigns.objectives`))
+      expect(refused).toBe('42501')
+    } finally {
+      const admin2 = await w.as('admin@example.com')
+      await admin2.query(`REVOKE tenant_northwind FROM "erin@example.com"`)
+      await admin2.query(`REVOKE campaigns_viewers FROM "erin@example.com"`)
+      const root2 = await w.root()
+      await root2.query(`DROP ROLE "erin@example.com"`)
+    }
+  })
+
+  test('a planner may not give anyone a tenant', async () => {
+    const alice = await w.as('alice@example.com')
+    const refused = await refusal(() =>
+      alice.query(`SELECT campaigns.give_access('Northwind', 'bob@example.com')`)
+    )
+    expect(refused).toBe('42501')
+  })
+
+  test('the people in a tenant are the ones PostgreSQL holds, and the view says whose', async () => {
+    const admin = await w.as('admin@example.com')
+    const all = await admin.query<{ tenant: string; member: string }>(
+      `SELECT tenant, member FROM campaigns.tenant_members ORDER BY tenant, member`
+    )
+    expect(all.rows).toContainEqual({ tenant: 'Northwind', member: 'alice@example.com' })
+    expect(all.rows).toContainEqual({ tenant: 'Contoso', member: 'bob@example.com' })
+    expect(all.rows).toContainEqual({ tenant: 'Northwind West', member: 'carol@example.com' })
+    // A reader sees the memberships they may see: their own, and no one else's.
+    const bob = await w.as('bob@example.com')
+    const seen = await bob.query<{ tenant: string; member: string }>(
+      `SELECT tenant, member FROM campaigns.tenant_members ORDER BY tenant, member`
+    )
+    expect(seen.rows).toEqual([{ tenant: 'Contoso', member: 'bob@example.com' }])
+  })
+
   test('a matchback left without an objective is refused when the transaction commits', async () => {
     const bob = await w.as('bob@example.com')
     await bob.query('BEGIN')
-    await bob.query(`INSERT INTO campaigns.matchbacks (name) VALUES ('orphan')`)
+    await bob.query(`INSERT INTO campaigns_measurement.matchbacks (name) VALUES ('orphan')`)
     expect(await refusal(() => bob.query('COMMIT'))).toBe('23514')
   })
 })
@@ -233,7 +315,7 @@ describe('the versions every row keeps', () => {
     expect(
       await refusal(() =>
         alice.query(`INSERT INTO platform.versions (relation, table_key, id, period, version, ended_by, ended_how, data)
-                     VALUES ('campaigns.tags'::regclass, gen_random_uuid(), gen_random_uuid(), tstzrange(now(), null), 1, 'x', 'UPDATE', '{}')`)
+                     VALUES ('campaigns_audiences.tags'::regclass, gen_random_uuid(), gen_random_uuid(), tstzrange(now(), null), 1, 'x', 'UPDATE', '{}')`)
       )
     ).toBe('42501')
     expect(await refusal(() => alice.query('SELECT * FROM platform.versions'))).toBe('42501')
@@ -262,11 +344,11 @@ describe('the versions every row keeps', () => {
   test('a removed row keeps its last version, which its table owners read', async () => {
     const alice = await w.as('alice@example.com')
     const removed = await alice.query<{ id: string }>(
-      `DELETE FROM campaigns.audiences WHERE name = 'Phoenix new movers' RETURNING id::text`
+      `DELETE FROM campaigns_audiences.audiences WHERE name = 'Phoenix new movers' RETURNING id::text`
     )
     const id = removed.rows[0]!.id
     const ask = `SELECT ended_how, ended_by, data->>'name' AS name FROM platform.row_versions
-                  WHERE relation = 'campaigns.audiences'::regclass AND id = '${id}'`
+                  WHERE relation = 'campaigns_audiences.audiences'::regclass AND id = '${id}'`
     expect((await alice.query(ask)).rows).toEqual([])
     const admin = await w.as('admin@example.com')
     expect((await admin.query(ask)).rows).toEqual([
@@ -277,7 +359,7 @@ describe('the versions every row keeps', () => {
   test('TRUNCATE is refused: it would end rows without their versions', async () => {
     const root = await w.root()
     const refused = await root
-      .query('TRUNCATE campaigns.matchback_blacklists')
+      .query('TRUNCATE campaigns_measurement.matchback_blacklists')
       .then(() => null)
       .catch((error: Error) => error.message)
     expect(refused).toContain('without keeping their versions')
