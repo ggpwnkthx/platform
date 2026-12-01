@@ -1,5 +1,5 @@
 -- PostgreSQL 18+. Run once, as the database administrator, in a NEW database.
--- Installs Platform 0.5.0 in a dedicated empty database.
+-- Installs Platform 0.5.1 in a dedicated empty database.
 --
 -- Everything the platform keeps in a database is made here, in the order it depends on
 -- itself: the reserved roles; the platform's own schema, with its marker, the versions every
@@ -51,10 +51,10 @@ ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 -- The marker: the one version this database holds. The interface and the operator's tools
 -- are built for one version, and refuse an installation of another.
 CREATE TABLE platform.installation (
-  version text PRIMARY KEY CONSTRAINT installation_version_check CHECK (version = '0.5.0'),
+  version text PRIMARY KEY CONSTRAINT installation_version_check CHECK (version = '0.5.1'),
   installed_at timestamptz NOT NULL DEFAULT now()
 );
-INSERT INTO platform.installation VALUES ('0.5.0', now());
+INSERT INTO platform.installation VALUES ('0.5.1', now());
 GRANT SELECT ON platform.installation TO platform_users;
 
 -- Versions: every row keeps the versions it had. PostgreSQL has no system time of its own (its

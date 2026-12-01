@@ -40,7 +40,7 @@ examples assume the dedicated empty database is named `platform`.
    psql -d platform -c 'SELECT version FROM platform.installation;'
    ```
 
-   The interface expects `0.5.0`. For a deployment without site SQL, the optional
+   The interface expects `0.5.1`. For a deployment without site SQL, the optional
    [administrator bootstrap](../deploy/sql/administrator.sql) grants the specified
    login role role-management privileges, Platform administration, and database
    `CREATE`. Review those privileges before applying it as the cluster administrator.
