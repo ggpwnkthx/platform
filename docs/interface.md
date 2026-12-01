@@ -26,7 +26,8 @@ for all pages.
 The header's modules are Tables, Views, SQL, and Admin. Tables and Views
 share the `#/data/…` addresses; which module is current follows what the relation is.
 The Tables pane lists a schema's tables with its link tables folded under "Link
-tables"; the Views pane lists its views, plain and materialized.
+tables"; the Views pane lists its views, plain and materialized, apart from a view that
+takes new rows as a table does (see below), which is listed with the tables.
 The Admin pane groups the administration into the server (sessions, storage,
 extensions), access (roles), and each schema's model. The addresses from before it —
 `#/database`, `#/roles/<role>`, and `#/schemas/…` — lead to the same pages under it.
@@ -38,6 +39,11 @@ preferences. Filters support groups with all or any conditions. The grid reads 1
 rows at a time. It supports in-place edits, paste, fill, and column arrangement.
 Edits are staged until the reader reviews and runs the SQL. The gallery shows cards.
 The kanban groups them by a column and proposes an update when a card moves.
+
+A view's rows may be changed and removed where the reader holds the privilege. New rows
+are added to tables. A view with an enabled `INSTEAD OF INSERT` trigger was written to
+take them, as those of `deploy/dex/manage.sql` were: it takes new rows, and is listed
+with the tables rather than the views.
 
 Saved layouts can be private or shared according to [database policies](access.md).
 CSV export uses the current query and caps the result at 10,000 rows. CSV import

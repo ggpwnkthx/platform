@@ -9,7 +9,7 @@ import {
   tableColumns,
   tableOf,
 } from '@platform/core'
-import { isView, labelOf } from '../app/names.ts'
+import { labelOf, listedAsView } from '../app/names.ts'
 import { useRead } from '../app/read.ts'
 import type { Signed } from '../session/session.ts'
 import type { Field } from './records.ts'
@@ -42,8 +42,9 @@ export async function readTable(signed: Signed, schema: string, table: string): 
     columns,
     reaches: reachesOf(signed.catalog, columns),
     label: labelOf(signed, schema, table),
-    // Rows are added to tables, not through their views, though PostgreSQL may allow it.
-    mayInsert: !!info?.can_insert && !isView(info),
+    // Rows are added to tables, not through their views, though PostgreSQL may allow it: a
+    // view takes them only when it was written to, with a trigger INSTEAD OF the insert.
+    mayInsert: !!info?.can_insert && !listedAsView(signed.catalog, info),
     mayUpdate: !!info?.can_update,
     mayDelete: !!info?.can_delete,
     keepsVersions: !!info?.keeps_versions,
