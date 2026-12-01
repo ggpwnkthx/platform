@@ -1,6 +1,6 @@
-# Platform 5.0.0 validation
+# Platform 0.5.0 validation
 
-5.0.0 — versions kept for every table on PostgreSQL's temporal key, the interface rebuilt on Mantine and the packages beside it, the relay kept whole, and
+0.5.0 — versions kept for every table on PostgreSQL's temporal key, the interface rebuilt on Mantine and the packages beside it, the relay kept whole, and
 a new example built from a Keystone project — was checked with Bun 1.4.4, PGlite 0.6.1
 (PostgreSQL compiled to WebAssembly), Playwright 1.65.1 driving Google Chrome for Testing 158,
 and axe-core. No live database and no Dex were reached: the container registries were not

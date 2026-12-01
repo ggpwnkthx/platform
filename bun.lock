@@ -18,14 +18,14 @@
     },
     "examples/campaigns": {
       "name": "@platform/example-campaigns",
-      "version": "5.0.0",
+      "version": "0.5.0",
       "dependencies": {
         "@platform/ui": "workspace:*",
       },
     },
     "packages/core": {
       "name": "@platform/core",
-      "version": "5.0.0",
+      "version": "0.5.0",
       "dependencies": {
         "kysely": "0.29.9",
       },
@@ -35,7 +35,7 @@
     },
     "packages/relay": {
       "name": "@platform/relay",
-      "version": "5.0.0",
+      "version": "0.5.0",
       "dependencies": {
         "@platform/core": "workspace:*",
       },
@@ -45,7 +45,7 @@
     },
     "packages/ui": {
       "name": "@platform/ui",
-      "version": "5.0.0",
+      "version": "0.5.0",
       "dependencies": {
         "@codemirror/lang-sql": "6.10.0",
         "@codemirror/state": "6.7.6",

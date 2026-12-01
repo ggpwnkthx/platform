@@ -84,7 +84,7 @@ the platform keeps versions from its first row; one made by hand starts when its
 `platform.keep_versions('schema.table')` (the Model page offers it), which needs a unique uuid
 `id`. The project does not install a superuser event trigger to intercept all DDL.
 `psql -f deploy/sql/doctor.sql` names the tables that keep no versions and the tables owned by
-a person rather than a group. (The deployment files were outside the 5.0.0 rebuild: the guard
+a person rather than a group. (The deployment files were outside the 0.5.0 rebuild: the guard
 and the doctor must be taught the new trigger names, `platform_versions` and
 `platform_versions_truncate`, before they are used with it.)
 
@@ -248,7 +248,7 @@ administrator's password in `.env`, and gives Dex its hash alone.
 
 ## The fifth rebuild
 
-5.0.0 rebuilt the interface on packages (Mantine, React JSON Schema Form, react-data-grid,
+0.5.0 rebuilt the interface on packages (Mantine, React JSON Schema Form, react-data-grid,
 CodeMirror, React Flow) and kept the relay whole. What changed at the boundary:
 
 - **The policy is unchanged**: `script-src 'self'` and `style-src 'self'`, no `'unsafe-inline'`.

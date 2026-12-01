@@ -2,7 +2,7 @@
 
 The operator's tools are standard ones: psql for everything done to a database, Compose and
 kubectl for what runs, Vite for the site. The deployment files (`deploy/`) are kept beside
-this repository and are not part of 5.0.0's rebuild.
+this repository and are not part of 0.5.0's rebuild.
 
 ## Database installation
 
@@ -163,7 +163,7 @@ local stack only.
 ## The local stack and Kubernetes
 
 The Compose stack, the Kubernetes manifests and the PostgreSQL and Dex images live in the
-deployment folder (`deploy/`), outside this rebuild; 5.0.0 removed the `bun run deploy`
+deployment folder (`deploy/`), outside this rebuild; 0.5.0 removed the `bun run deploy`
 command that drove them. Start them with `docker compose` and `kubectl apply -k`, and install
 a database with psql as above.
 

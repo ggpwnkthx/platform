@@ -1,9 +1,9 @@
 # What the remakes replaced
 
 Platform was rebuilt on other people's packages three times now: the plumbing in 2.3.0, the
-application layer in 3.0.0, and the interface again in 5.0.0. The premise did not change.
+application layer in 3.0.0, and the interface again in 0.5.0. The premise did not change.
 
-## 5.0.0: the interface on packages, the relay kept whole
+## 0.5.0: the interface on packages, the relay kept whole
 
 The brief: as little of the platform as is reasonable is our own code, the interface is
 consistent by construction, the relay stays, and a new example is made from a Keystone
@@ -34,7 +34,7 @@ The relay is unchanged, file for file, with its tests.
 By `bun run lines`, the newline count of TypeScript, CSS and SQL, formatted by Biome at the
 project's own 100 columns.
 
-|                          | 4.0.0 (as received) |      5.0.0 |   Change |
+|                          | 4.0.0 (as received) |      0.5.0 |   Change |
 | ------------------------ | ------------------: | ---------: | -------: |
 | Relay                    |               1,463 |      1,463 |        — |
 | Core                     |               4,127 |      4,123 |      −0% |
@@ -46,7 +46,7 @@ project's own 100 columns.
 
 Stated plainly, **this is over the plan.** The plan said about 5,500 lines, with 7,000 as the
 ceiling, on a relay of about 200 lines. Keeping the relay whole, as asked, puts 1,263 lines
-back, so the like-for-like ceiling is about 8,300; 5.0.0 is 11,921, versions included. The miss is in two places:
+back, so the like-for-like ceiling is about 8,300; 0.5.0 is 11,921, versions included. The miss is in two places:
 
 - **The core was kept, not rebuilt.** Its catalog questions, row queries and statements are
   the product's own logic and no package does them; only the quoting kit, the splitter and the
@@ -78,7 +78,7 @@ back, so the like-for-like ceiling is about 8,300; 5.0.0 is 11,921, versions inc
   `#/versions/<schema>`, and a row's versions can be put back into its form.
 - **The example's revisions are versions.** `objective_revisions` and its lock are gone; the
   terms are on the objective, and each change of them is a version.
-- **The version is 5.0.0**, and the migration's marker says so: install a new database. It
+- **The version is 0.5.0**, and the migration's marker says so: install a new database. It
   needs `btree_gist`, a contrib module PostgreSQL ships, for the temporal key.
 
 ### Decisions and their evidence
