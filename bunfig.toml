@@ -7,4 +7,6 @@ linker = "hoisted"
 # The browser suite is Playwright's (`bun run test:e2e`), not Bun's.
 root = "."
 pathIgnorePatterns = ["**/e2e/**"]
-preload = []
+# The site plugin of `@platform/ui/vite` writes `virtual:platform-site`; the tests are no
+# site, so the module is the published one.
+preload = ["./packages/ui/test/preload.ts"]
