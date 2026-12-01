@@ -1,3 +1,4 @@
+import { valueParsers } from './parsers.ts'
 import type { Db, Notice, Result } from './db.ts'
 
 /**
@@ -43,13 +44,9 @@ export function withToken<C extends AnyClient>(Base: C): C {
 }
 
 /** Dates and times stay as PostgreSQL wrote them; a bigint is a number while it safely can be. */
-const asWritten = new Set([1082, 1083, 1114, 1184, 1266, 1700, 1115, 1182, 1185, 1231])
 export const typeParsers = (types: { getTypeParser(oid: number, format?: string): unknown }) => ({
   getTypeParser(oid: number, format?: string) {
-    if (asWritten.has(oid)) return (value: string) => value
-    if (oid === 20)
-      return (value: string) => (Number.isSafeInteger(Number(value)) ? Number(value) : value)
-    return types.getTypeParser(oid, format)
+    return valueParsers[oid] ?? types.getTypeParser(oid, format)
   },
 })
 

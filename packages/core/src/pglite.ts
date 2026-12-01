@@ -1,12 +1,8 @@
 import type { PGlite } from '@electric-sql/pglite'
 import type { Db, Notice, Result } from './db.ts'
 
-const asWritten = [1082, 1083, 1114, 1184, 1266, 1700, 1115, 1182, 1185, 1231]
-/** The parsers that make PGlite read values as the page's driver does. */
-export const pgliteParsers: Record<number, (text: string) => unknown> = {
-  ...Object.fromEntries(asWritten.map((oid) => [oid, (text: string) => text])),
-  20: (text) => (Number.isSafeInteger(Number(text)) ? Number(text) : text),
-}
+import { valueParsers as pgliteParsers } from './parsers.ts'
+export { pgliteParsers }
 const command = (text: string) => {
   const words = text
     .replace(/--[^\n]*\n/g, ' ')
