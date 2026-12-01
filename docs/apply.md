@@ -1,39 +1,9 @@
-# Applying SQL to a deployment
+# Applying site SQL
 
-Everything applied to a database is a SQL file, run by psql. There is no manifest format and
-no command of the platform's own between the file and PostgreSQL: what the file says is what
-runs, as the person who runs it, and PostgreSQL refuses what they may not do.
-
-## The files
-
-| File                                                | What it is                                                           | Who runs it                                           |
-| --------------------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| `migrations/0001_platform.sql`                      | The platform itself: its roles, its schema, its views of the catalog | The database's administrator, once, in a new database |
-| `<site>/apply/*.sql`                                | A site's own schema and rows, listed in its `platform.json`          | The server's superuser, once                          |
-| `deploy/models/crm.sql`                             | A CRM model with real foreign keys, as an example of a larger schema | Whoever is to own the schema                          |
-| `deploy/sql/administrator.sql`                      | The administrator of a deployment that applies no site               | The server's superuser                                |
-| `deploy/sql/harden.sql`, `guard.sql`, `restore.sql` | Hide the role catalogs; guard row security; put the default back     | The cluster superuser                                 |
-| `deploy/sql/doctor.sql`                             | What a deployment has left open. Changes nothing                     | Anyone; a superuser is told everything                |
-
-```bash
-psql -1 -v ON_ERROR_STOP=1 -f migrations/0001_platform.sql
-PGOPTIONS='-c deployment.admin=admin@example.com' \
-  psql -1 -v ON_ERROR_STOP=1 -f examples/campaigns/apply/schema.sql -f examples/campaigns/apply/demo.sql
-```
-
-`-1` runs the files in one transaction: a refusal leaves the database as it was. To try a
-file and change nothing, run it inside a transaction that is rolled back:
-
-```bash
-(echo 'BEGIN;'; cat examples/campaigns/apply/schema.sql; echo 'ROLLBACK;') | psql -v ON_ERROR_STOP=1
-```
-
-The files are written to run once. They do not converge a database that already holds part
-of what they say; write the difference as SQL of your own.
-
-## A site folder
-
-A site is a folder with a `platform.json`:
+A site is a directory with a `platform.json` and a `vite.config.ts`. The `apply`
+array lists the site's SQL files in order. The development build applies the Platform
+migration and these files to PGlite. On a server, the operator applies the files
+explicitly with `psql`. Building the production site leaves the database untouched.
 
 ```json
 {
@@ -41,41 +11,52 @@ A site is a folder with a `platform.json`:
 }
 ```
 
-`apply` lists the SQL files the folder applies, in order. The same files are run by the local
-stack as it installs itself, installed in the page by the dev mode, and asked questions of by
-the tests. A `vite.config.ts` of two lines builds the site
-([interface](interface.md)).
+See [Campaigns](../examples/campaigns) for a working site directory. Its Vite config
+imports `site` from `@platform/ui/vite` and exports `site(import.meta.dirname)`. The
+site plugin also recognizes an optional `extensions` path and imports that module for
+side effects in both modes.
 
-A site's files name the deployment's administrator as `current_setting('deployment.admin')`,
-which `PGOPTIONS='-c deployment.admin=…'` sets and the local stack sets from PLATFORM_ADMIN.
+## Apply the Campaigns example to a server
 
-## Writing a schema as SQL
+This is a reference procedure. The example SQL is exercised in PGlite by the test
+suite. Live PostgreSQL and issuer setup are covered separately in
+[operations](operations.md).
 
-A table is made by the platform's function, so that it carries its identity, its stamps,
-its triggers and its row security; everything else is PostgreSQL's own DDL:
+1. Install Platform in a dedicated empty database using the
+   [installation procedure](operations.md#install-the-database).
+2. As a cluster administrator, point `psql` at that database from the repository root.
+   This command creates roles and installs the example schema and sample data.
 
-```sql
-CREATE SCHEMA campaigns;                                         -- a schema
-SELECT platform.create_table('campaigns', 'markets');         -- a table
-ALTER TABLE campaigns.markets ADD COLUMN title text NOT NULL;    -- a column
-GRANT USAGE ON SCHEMA campaigns TO campaigns_viewers;
-GRANT SELECT (id, title) ON TABLE campaigns.markets TO campaigns_viewers;
-CREATE POLICY live ON campaigns.markets FOR SELECT TO campaigns_viewers USING (status);
-INSERT INTO platform.item_metadata (scope, schema_name, table_name, column_name, key, value)
-VALUES ('table', 'campaigns', 'markets', NULL, 'display_name', '"Markets"');
-```
+   ```bash
+   PGOPTIONS='-c deployment.admin=admin@example.com' \
+     psql -d platform -1 -v ON_ERROR_STOP=1 \
+       -f examples/campaigns/apply/schema.sql -f examples/campaigns/apply/demo.sql
+   ```
 
-The interface writes the same statements, and shows them before it runs them: a change made
-there can be copied into a file.
+   Replace the example administrator with the identity for the test deployment.
+   Both files run in one transaction and a failure rolls them back. To discard a
+   successful example installation, retire the disposable database and review its
+   cluster-wide example roles before removing them.
 
-## Importing existing rows
+3. Verify the installation and sample table as the administrator.
 
-Create the schemas and tables as their intended owner, then load rows with
-PostgreSQL's `COPY`. Decide which `LOGIN` roles correspond to any external identities before
-copying `created_by` and `updated_by`. `COPY` is an INSERT, so a load keeps no versions; the
-rows' first versions are what it loads. To keep historical stamps, a table owner may disable
-the `platform_stamp` trigger for the load, inside one transaction, and enable it before it
-commits; do not present imported history as newly authenticated events. A loaded table that
-was made by hand keeps versions once its owner runs `platform.keep_versions`. Loading
-`updated_at` values from the future would hold a row's next versions to start after them. New tables have row security on and no policies: define memberships, grants and
-policies before admitting ordinary users.
+   ```bash
+   psql -d platform -c 'SELECT version FROM platform.installation;' \
+                    -c 'SELECT count(*) FROM campaigns.objectives;'
+   ```
+
+## Write an application schema
+
+Create schemas and tables under the roles that should own them. Use
+`platform.create_table(schema_name, table_name)` for a table with the standard UUID
+key, version counter, stamps, and row security. Define column types, constraints,
+foreign keys, grants, and policies in ordinary SQL. Use `platform.keep_versions` to
+attach history to a compatible existing table. That function installs the history
+triggers. Review role ownership and access separately.
+
+Site SQL is written to initialize a database. Changes to an existing site need
+explicit SQL that applies to its current schema. Use `INSERT` for imports that run
+under row policies. PostgreSQL accepts `COPY FROM` or `\copy` for a role with write
+access only when row security does not apply to that role. Imports through the
+standard insert trigger receive new stamps. Historical row versions begin when
+those rows are subsequently changed.
