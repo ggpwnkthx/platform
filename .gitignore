@@ -4,4 +4,5 @@ examples/*/.dist*
 test-results
 playwright-report
 .env
+.env.*
 deploy/compose/certs/
