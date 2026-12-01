@@ -117,6 +117,44 @@ read with `useTargetRows`, which reads them as the reader may read them.
 A widget the site does not have is not an error either: the field is drawn as the
 interface has always drawn it.
 
+## A type an extension brings
+
+The interface knows PostgreSQL's own types. A type an extension brings — PostGIS's
+`geometry`, say — is drawn as text until the site says what it is. The site says it
+once, by the type's name, in the same module as its renderers:
+
+```ts
+import { registerTypes } from '@platform/ui/site'
+
+registerTypes({
+  geometry: { kind: 'json', read: 'jsonb', operators: ['is_null', 'not_null'] },
+})
+```
+
+- `kind` is the interface's own kind its values are treated as: `json` draws them with
+  the JSON editor, and a list neither searches nor groups by them.
+- `read` is a type its values are read as, by a cast PostgreSQL has: a geometry read as
+  `jsonb` is GeoJSON. A value is written as it is, and the type's own input reads it —
+  PostGIS reads GeoJSON text — so a value that is not one is refused by PostgreSQL.
+- `operators` are the conditions a filter offers on it. A filter of another kind's
+  conditions would ask of the type's text, which is seldom what anyone means.
+
+The name matches the type however the catalog writes it: `geometry(MultiPolygon,4326)`
+and `public.geometry` are both a `geometry`; a list of them is not. A column of the
+type may still name a renderer of the site's own, as any column may.
+
+The development site runs PostgreSQL in the page, and an extension must be there too.
+The module `platform.json` names as `pglite` gives PGlite its extensions, and the site's
+SQL creates them as a server's would:
+
+```ts
+import { postgis } from '@electric-sql/pglite-postgis'
+
+export const extensions = { postgis }
+```
+
+The module is part of the development site alone; the published site never carries it.
+
 ## Lists of the administration and answers to SQL
 
 The lists under Admin and the rows a statement returns on the SQL page are drawn in the

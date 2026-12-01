@@ -71,7 +71,7 @@ The rows are the real ones. The advertisers, their markets, the places those
 markets hold and the competitors they watch beside them, and the shapes of those
 places are taken from the Keystone project this example is modelled on — the
 advertisers with the accounts they are bought on, the places with their addresses
-and their polygons, and the two places a data provider has an issue with. The
+and their boundaries, and the two places a data provider has an issue with. The
 contracts, the objectives and their terms, the audiences and the matchbacks are
 written for the demo, but they hang on those rows: every objective belongs to an
 advertiser that really runs the places its audiences are built from.
@@ -114,7 +114,7 @@ The SQL is in [`apply/`](apply): [roles](apply/roles.sql),
 
 An audience is built from rules, and the rules are held as JSON documents. The
 site draws them in its own words — `visit_count is at least 2` — through a renderer
-of its own, in [`extensions.ts`](extensions.ts):
+of its own, in [`extensions.tsx`](extensions.tsx):
 
 ```ts
 registerRenderers({
@@ -144,6 +144,35 @@ registerWidgets({
 
 See [drawing a column the site's own way](../../docs/interface.md#draw-a-column-the-sites-own-way)
 and [writing a column the site's own way](../../docs/interface.md#write-a-column-the-sites-own-way).
+
+## Places drawn with PostGIS
+
+A place's boundary is a PostGIS `geometry(MultiPolygon, 4326)`, created by
+[`apply/places.sql`](apply/places.sql). PostgreSQL holds it to a valid shape and works
+out the acres it covers on the ground, as a generated column. A data provider sends a
+place as a GeoJSON FeatureCollection, and `campaigns_places.boundary_of` makes one
+boundary of it: the demonstration rows are loaded through it.
+
+The interface does not know PostGIS. The site says what a geometry is, once, in
+[`extensions.tsx`](extensions.tsx): it is read as GeoJSON, edited as JSON, and a filter
+asks only whether there is one. PostGIS reads the GeoJSON written back, and refuses
+what is not a boundary.
+
+```ts
+registerTypes({
+  geometry: { kind: 'json', read: 'jsonb', operators: ['is_null', 'not_null'] },
+})
+```
+
+The boundary's metadata names the site's [`shape`](shape.tsx) renderer: a thumbnail
+in a list, and in a row a drawing with its GeoJSON beneath, written where the reader may
+write it. It is drawn as it lies, with no map beneath it, so the page loads nothing
+from anywhere else.
+
+The development site runs PostGIS in the page as well: [`pglite.ts`](pglite.ts) gives
+PGlite the extension, and the places file creates it as it would on a server. It is a
+large download, made once; the published site never carries it. See
+[a type an extension brings](../../docs/interface.md#a-type-an-extension-brings).
 
 ## The tests
 

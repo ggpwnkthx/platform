@@ -14,7 +14,9 @@ export default site(import.meta.dirname)
 ```
 
 `platform.json` lists the SQL files the development site applies after the platform
-migration (`apply`) and, optionally, a module of site extensions (`extensions`). See
+migration (`apply`) and, optionally, a module of site extensions (`extensions`) and a
+module of the development site alone that gives PGlite the PostgreSQL extensions the
+site's SQL creates (`pglite`). See
 [the Campaigns example](../../examples/campaigns).
 
 | Command, in the site's folder | Result |
@@ -86,6 +88,11 @@ registerWidgets({
 every column the reader may search, and tells two rows apart that are named alike.
 A site that wants a picker of another shape writes a widget of its own and reads
 the rows with `useTargetRows`.
+
+A type an extension brings — PostGIS's `geometry` — is said once by its name, with
+`registerTypes` from `@platform/ui/site`: the interface's kind its values are treated
+as, a type they are read as by a cast PostgreSQL has, and the conditions a filter
+offers on it. See [a type an extension brings](../../docs/interface.md#a-type-an-extension-brings).
 
 ## Tests
 

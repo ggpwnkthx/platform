@@ -10,7 +10,9 @@ and issuer integration, has to be verified in the target environment. See
 
 ## Install the database
 
-Use PostgreSQL 18 or newer with `btree_gist` available. Before running the installer,
+Use PostgreSQL 18 or newer with `btree_gist` available. A site may need more: the
+Campaigns example creates PostGIS, which the [PostgreSQL image](../deploy/postgres/Dockerfile)
+carries. Before running the installer,
 confirm the target and server version with a cluster administrator connection. The
 examples assume the dedicated empty database is named `platform`.
 

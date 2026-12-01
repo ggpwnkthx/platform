@@ -18,7 +18,9 @@ side effects in both modes. A site's extensions module may give the interface th
 site's own [renderers](interface.md#draw-a-column-the-sites-own-way) and
 [widgets](interface.md#write-a-column-the-sites-own-way), by name, with
 `registerRenderers` from `@platform/ui/renderers` and `registerWidgets` from
-`@platform/ui/site`.
+`@platform/ui/site`, and say what the [types an extension brings](interface.md#a-type-an-extension-brings)
+are with `registerTypes`. An optional `pglite` path names a module of the development
+site alone, whose `extensions` PGlite loads, so that the site's SQL may create them.
 
 ## Apply the Campaigns example to a server
 
@@ -27,7 +29,10 @@ suite. Live PostgreSQL and issuer setup are covered separately in
 [operations](operations.md).
 
 1. Install Platform in a dedicated empty database using the
-   [installation procedure](operations.md#install-the-database).
+   [installation procedure](operations.md#install-the-database). The example's places
+   are PostGIS geometry: the server must have PostGIS available, as the
+   [PostgreSQL image](../deploy/postgres/Dockerfile) does, and the places file
+   creates it.
 2. As a cluster administrator, point `psql` at that database from the repository root.
    This command creates roles and installs the example schema and sample data.
 
