@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
 
-/** The frame of every page: the header, the pane, the page. The only layout written by hand. */
-export const Frame = (props: { header: ReactNode; pane: ReactNode; children: ReactNode }) => (
-  <div className="frame">
+/**
+ * The frame of every page: the header, the pane, the page. The only layout written by hand.
+ * A page with nothing to list beside it has no pane, and the page takes its width.
+ */
+export const Frame = (props: { header: ReactNode; pane?: ReactNode; children: ReactNode }) => (
+  <div className={props.pane ? 'frame' : 'frame bare'}>
     <header>{props.header}</header>
-    <nav aria-label="Pane">{props.pane}</nav>
+    {props.pane && <nav aria-label="Pane">{props.pane}</nav>}
     <main>{props.children}</main>
   </div>
 )
@@ -17,4 +20,8 @@ export const Fill = ({ children, label }: { children: ReactNode; label?: string 
 )
 export const DiagramArea = ({ children }: { children: ReactNode }) => (
   <div className="diagram">{children}</div>
+)
+/** Cards, as many to a row as fit: a responsive grid without the style element Mantine's would add. */
+export const Tiles = ({ children }: { children: ReactNode }) => (
+  <div className="tiles">{children}</div>
 )

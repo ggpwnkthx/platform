@@ -5,19 +5,20 @@ import {
   createRouter,
   Navigate,
   Outlet,
+  useParams,
+  useSearch,
 } from '@tanstack/react-router'
 import { operators } from '@platform/core'
 import * as v from 'valibot'
 import { ListPage } from '../data/ListPage.tsx'
 import { RowPage } from '../data/RowPage.tsx'
-import { VersionsPage } from '../pages/VersionsPage.tsx'
-import { DatabasePage } from '../pages/DatabasePage.tsx'
-import { DiagramPage } from '../pages/DiagramPage.tsx'
-import { RolePage, RolesPage } from '../pages/RolesPage.tsx'
-import { SchemaPage } from '../pages/SchemaPage.tsx'
+import { ExtensionsPage, OverviewPage, SessionsPage, StoragePage } from '../admin/AdminPages.tsx'
+import { DiagramPage } from '../admin/DiagramPage.tsx'
+import { RolesPage } from '../admin/RolesPage.tsx'
+import { SchemaPage } from '../admin/SchemaPage.tsx'
 import { SqlPage } from '../pages/SqlPage.tsx'
-import { TablePage } from '../pages/TablePage.tsx'
 import { useSigned } from '../session/session.ts'
+import { tablesOf } from './names.ts'
 import { Shell } from './Shell.tsx'
 import { SignIn } from './SignIn.tsx'
 
@@ -38,7 +39,14 @@ const root = createRootRoute({ component: Root })
 
 function Home() {
   const signed = useSigned()
-  const first = signed?.catalog.tables.find((t) => t.can_select && t.schema !== 'platform')
+  const catalog = signed?.catalog
+  const first =
+    catalog?.schemas
+      .filter((s) => s.name !== 'platform')
+      .map((s) => tablesOf(catalog, s.name))
+      .flatMap(({ main, joins }) => [...main, ...joins])
+      .find((t) => t.can_select) ??
+    catalog?.tables.find((t) => t.can_select && t.schema !== 'platform')
   return first ? (
     <Navigate to="/data/$schema/$table" params={{ schema: first.schema, table: first.name }} />
   ) : (
@@ -74,6 +82,21 @@ const listSearch = v.object({
 })
 export type ListSearch = v.InferOutput<typeof listSearch>
 const tabSearch = v.object({ tab: v.optional(v.string()) })
+const roleSearch = v.object({ role: v.optional(v.string()) })
+const schemaSearch = v.object({
+  tab: v.optional(v.string()),
+  table: v.optional(v.string()),
+  part: v.optional(v.string()),
+})
+const databaseSearch = v.object({ tab: v.optional(v.string()), role: v.optional(v.string()) })
+
+/** Where the Database page's tabs went in the administration. */
+const databaseTabs = {
+  sessions: '/admin/sessions',
+  roles: '/admin/roles',
+  tables: '/admin/storage',
+  extensions: '/admin/extensions',
+} as const
 
 const routes = [
   createRoute({ getParentRoute: () => root, path: '/', component: Home }),
@@ -84,32 +107,87 @@ const routes = [
     component: ListPage,
   }),
   createRoute({ getParentRoute: () => root, path: '/data/$schema/$table/$id', component: RowPage }),
+  createRoute({ getParentRoute: () => root, path: '/admin', component: OverviewPage }),
+  createRoute({ getParentRoute: () => root, path: '/admin/sessions', component: SessionsPage }),
   createRoute({
     getParentRoute: () => root,
-    path: '/schemas/$schema',
-    validateSearch: tabSearch,
+    path: '/admin/roles',
+    validateSearch: roleSearch,
+    component: RolesPage,
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/admin/schemas/$schema',
+    validateSearch: schemaSearch,
     component: SchemaPage,
   }),
   createRoute({
     getParentRoute: () => root,
-    path: '/schemas/$schema/diagram',
+    path: '/admin/schemas/$schema/diagram',
     component: DiagramPage,
+  }),
+  createRoute({ getParentRoute: () => root, path: '/admin/storage', component: StoragePage }),
+  createRoute({ getParentRoute: () => root, path: '/admin/extensions', component: ExtensionsPage }),
+  // The addresses the model, the roles and the database had before the administration.
+  createRoute({
+    getParentRoute: () => root,
+    path: '/schemas/$schema',
+    validateSearch: tabSearch,
+    component: function Schema() {
+      const { schema } = useParams({ from: '/schemas/$schema' })
+      const { tab } = useSearch({ from: '/schemas/$schema' })
+      return <Navigate to="/admin/schemas/$schema" params={{ schema }} search={{ tab }} replace />
+    },
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/schemas/$schema/diagram',
+    component: function Diagram() {
+      const { schema } = useParams({ from: '/schemas/$schema/diagram' })
+      return <Navigate to="/admin/schemas/$schema/diagram" params={{ schema }} replace />
+    },
   }),
   createRoute({
     getParentRoute: () => root,
     path: '/schemas/$schema/tables/$table',
     validateSearch: tabSearch,
-    component: TablePage,
+    component: function Table() {
+      const { schema, table } = useParams({ from: '/schemas/$schema/tables/$table' })
+      const { tab } = useSearch({ from: '/schemas/$schema/tables/$table' })
+      return (
+        <Navigate
+          to="/admin/schemas/$schema"
+          params={{ schema }}
+          search={{ table, part: tab }}
+          replace
+        />
+      )
+    },
   }),
-  createRoute({ getParentRoute: () => root, path: '/roles', component: RolesPage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/roles',
+    component: () => <Navigate to="/admin/roles" replace />,
+  }),
   createRoute({
     getParentRoute: () => root,
     path: '/roles/$role',
-    validateSearch: tabSearch,
-    component: RolePage,
+    component: function Role() {
+      const { role } = useParams({ from: '/roles/$role' })
+      return <Navigate to="/admin/roles" search={{ role }} replace />
+    },
   }),
-  createRoute({ getParentRoute: () => root, path: '/versions/$schema', component: VersionsPage }),
-  createRoute({ getParentRoute: () => root, path: '/database', component: DatabasePage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/database',
+    validateSearch: databaseSearch,
+    component: function Database() {
+      const { tab, role } = useSearch({ from: '/database' })
+      const to = databaseTabs[tab as keyof typeof databaseTabs]
+      if (to === '/admin/roles') return <Navigate to={to} search={{ role }} replace />
+      return <Navigate to={to ?? '/admin'} replace />
+    },
+  }),
   createRoute({ getParentRoute: () => root, path: '/sql', component: SqlPage }),
 ] as const
 

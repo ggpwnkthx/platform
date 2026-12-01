@@ -18,12 +18,19 @@ export const nameOf = (
   presentationOf(presentations, schema, table, column).displayName ??
   humanized(column ?? table ?? schema)
 
-/** The tables a schema's rows are kept in, before its join tables and its views. */
-export const tablesFirst = (catalog: Catalog, schema: string) => {
-  const all = catalog.tables.filter((t) => t.schema === schema)
-  const aside = (t: (typeof all)[number]) => t.kind !== 'r' || isJoinTable(catalog, schema, t.name)
-  return { main: all.filter((t) => !aside(t)), aside: all.filter(aside) }
+/** Whether a relation is a view, plain or materialized, rather than a table. */
+export const isView = (t: { kind: string }) => t.kind === 'v' || t.kind === 'm'
+
+/** The tables a schema's rows are kept in, apart from its join tables; its views are elsewhere. */
+export const tablesOf = (catalog: Catalog, schema: string) => {
+  const all = catalog.tables.filter((t) => t.schema === schema && !isView(t))
+  const join = (t: (typeof all)[number]) => isJoinTable(catalog, schema, t.name)
+  return { main: all.filter((t) => !join(t)), joins: all.filter(join) }
 }
+
+/** A schema's views. */
+export const viewsOf = (catalog: Catalog, schema: string) =>
+  catalog.tables.filter((t) => t.schema === schema && isView(t))
 
 /** The column a row of a table is known by. */
 export const labelOf = (signed: Signed, schema: string, table: string) =>

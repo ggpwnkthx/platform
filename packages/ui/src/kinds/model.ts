@@ -70,6 +70,11 @@ export const tables: Kind<
   read: async (_db, where, signed) =>
     signed.catalog.tables.filter((t) => t.schema === where.schema),
   key: (row) => row.name,
+  open: (row) => ({
+    to: '/admin/schemas/$schema',
+    params: { schema: row.schema },
+    search: (prev: Record<string, unknown>) => ({ ...prev, table: row.name, part: undefined }),
+  }),
   columns: [
     { key: 'name', title: 'Table' },
     { key: 'owner', title: 'Owner' },

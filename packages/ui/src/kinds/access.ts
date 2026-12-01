@@ -380,6 +380,7 @@ export const roles: Kind<RoleInfo, RoleForm> = {
   note: 'A person is a role that signs in; a group is one that does not. Nobody has a password.',
   read: async (db) => (await readRoles(db)).roles,
   key: (row) => row.name,
+  open: (row) => ({ to: '/admin/roles', search: { role: row.name } }),
   columns: [
     { key: 'name', title: 'Role' },
     { key: 'login', title: 'Kind', render: (row) => (row.login ? 'person' : 'group') },

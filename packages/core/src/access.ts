@@ -134,31 +134,3 @@ export async function rowVersions(
   )
   return result.rows
 }
-
-/**
- * The versions writes ended in a schema, newest first: what each was, and what it became where
- * that is kept. A row's newest kept version became the row as it is now, which is its table's.
- */
-export async function recentVersions(
-  db: Db,
-  schema: string,
-  only: { table?: string; limit?: number } = {}
-): Promise<VersionInfo[]> {
-  // The tables are named first, so that the barrier of the versions' view is passed only by
-  // the versions of these: a condition with a query in it would be held back behind it.
-  const tables = await db.query<{ oid: string }>(
-    `SELECT c.oid::text AS oid FROM pg_class c
-      WHERE c.relnamespace = to_regnamespace(quote_ident($1::text))
-        AND ($2::text IS NULL OR c.relname = $2::text)`,
-    [schema, only.table ?? null]
-  )
-  const result = await db.query<VersionInfo>(
-    `SELECT * FROM (
-       SELECT ${versionColumns},
-              lead(data) OVER (PARTITION BY relation, id ORDER BY since) AS next
-         FROM platform.row_versions WHERE relation = ANY ($1::oid[])) v
-      ORDER BY until DESC LIMIT $2`,
-    [`{${tables.rows.map((t) => t.oid).join(',')}}`, Math.min(only.limit ?? 100, 500)]
-  )
-  return result.rows
-}

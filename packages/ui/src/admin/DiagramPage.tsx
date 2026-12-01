@@ -51,7 +51,7 @@ const system = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated
 
 /** A schema's tables and the keys between them, laid out by dagre. */
 export function DiagramPage() {
-  const { schema } = useParams({ from: '/schemas/$schema/diagram' })
+  const { schema } = useParams({ from: '/admin/schemas/$schema/diagram' })
   const { catalog, presentations } = useSession()
   const navigate = useNavigate()
   const { nodes, edges } = useMemo(() => {
@@ -101,7 +101,7 @@ export function DiagramPage() {
       description={
         <>
           Each arrow is a foreign key. Open a table to change it, or go back to{' '}
-          <Link to="/schemas/$schema" params={{ schema }}>
+          <Link to="/admin/schemas/$schema" params={{ schema }}>
             the schema
           </Link>
           .
@@ -118,8 +118,9 @@ export function DiagramPage() {
           nodesConnectable={false}
           onNodeDoubleClick={(_e, node) =>
             void navigate({
-              to: '/schemas/$schema/tables/$table',
-              params: { schema, table: node.id },
+              to: '/admin/schemas/$schema',
+              params: { schema },
+              search: { table: node.id },
             })
           }
           aria-label={`Diagram of ${schema}`}

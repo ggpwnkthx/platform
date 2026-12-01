@@ -1,6 +1,6 @@
 import { Button } from '@mantine/core'
 import { dropSchemaStatement, schemaStatement } from '@platform/core'
-import { useParams } from '@tanstack/react-router'
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { nameOf } from '../app/names.ts'
 import { propose } from '../change/change.ts'
 import { objectGrants, schemaGrants } from '../kinds/access.ts'
@@ -12,10 +12,20 @@ import { AskName } from '../ui/AskName.tsx'
 import { ButtonTo } from '../ui/links.tsx'
 import { Page } from '../ui/Page.tsx'
 import { Tabbed } from '../ui/Tabbed.tsx'
+import { TableDrawer } from './TableDrawer.tsx'
 
-/** A schema: what it holds, and who may reach it. */
+/** A schema: what it holds, and who may reach it; a table chosen in it over the list. */
 export function SchemaPage() {
-  const { schema } = useParams({ from: '/schemas/$schema' })
+  const { schema } = useParams({ from: '/admin/schemas/$schema' })
+  const { table, part } = useSearch({ from: '/admin/schemas/$schema' })
+  const navigate = useNavigate()
+  const close = () =>
+    void navigate({
+      to: '/admin/schemas/$schema',
+      params: { schema },
+      search: (prev) => ({ ...prev, table: undefined, part: undefined }),
+      replace: true,
+    })
   const signed = useSession()
   const info = signed.catalog.schemas.find((s) => s.name === schema)
   const where = { schema }
@@ -25,7 +35,12 @@ export function SchemaPage() {
       description={`Schema ${schema}, owned by ${info?.owner ?? 'a role you may not see'}.`}
       actions={
         <>
-          <ButtonTo to="/schemas/$schema/diagram" params={{ schema }} variant="default" size="xs">
+          <ButtonTo
+            to="/admin/schemas/$schema/diagram"
+            params={{ schema }}
+            variant="default"
+            size="xs"
+          >
             Diagram
           </ButtonTo>
           {signed.identity.can_create_schema && (
@@ -104,6 +119,7 @@ export function SchemaPage() {
           },
         ]}
       />
+      {table && <TableDrawer schema={schema} table={table} part={part} onClose={close} />}
     </Page>
   )
 }

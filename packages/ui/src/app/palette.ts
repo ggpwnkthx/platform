@@ -23,34 +23,40 @@ export function usePalette(): SpotlightActionData[] {
       id: `model:${t.schema}.${t.name}`,
       label: `${t.schema}.${t.name}`,
       description: 'Columns, keys, privileges and policies',
-      onClick: go(`/schemas/${t.schema}/tables/${t.name}`),
+      onClick: go(`/admin/schemas/${t.schema}?table=${encodeURIComponent(t.name)}`),
     })),
     ...schemasOf(catalog).flatMap((s) => [
       {
         id: `schema:${s.name}`,
         label: `Schema ${s.name}`,
         description: 'Its tables, types, views and routines',
-        onClick: go(`/schemas/${s.name}`),
+        onClick: go(`/admin/schemas/${s.name}`),
       },
       {
         id: `diagram:${s.name}`,
         label: `Diagram of ${s.name}`,
         description: 'Its tables and the keys between them',
-        onClick: go(`/schemas/${s.name}/diagram`),
+        onClick: go(`/admin/schemas/${s.name}/diagram`),
       },
     ]),
     ...catalog.roles.map((r) => ({
       id: `role:${r.name}`,
       label: r.name,
       description: r.login ? 'A person' : 'A group',
-      onClick: go(`/roles/${encodeURIComponent(r.name)}`),
+      onClick: go(`/admin/roles?role=${encodeURIComponent(r.name)}`),
     })),
     { id: 'sql', label: 'SQL', description: 'Run a statement as yourself', onClick: go('/sql') },
-    {
-      id: 'database',
-      label: 'Database',
-      description: 'Sessions, sizes, extensions',
-      onClick: go('/database'),
-    },
+    ...[
+      ['admin', 'Admin', 'Who you are, on which server, and what it holds', '/admin'],
+      ['sessions', 'Sessions', 'Who is connected and what they run', '/admin/sessions'],
+      ['roles', 'Roles', 'People, groups and what they hold', '/admin/roles'],
+      ['storage', 'Storage', 'Table sizes, dead rows and upkeep', '/admin/storage'],
+      ['extensions', 'Extensions', 'What the server offers', '/admin/extensions'],
+    ].map(([id, label, description, to]) => ({
+      id: `admin:${id}`,
+      label: label!,
+      description,
+      onClick: go(to!),
+    })),
   ]
 }

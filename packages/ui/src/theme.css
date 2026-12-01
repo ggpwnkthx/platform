@@ -37,6 +37,9 @@
   grid-template-columns: 260px 1fr;
   height: 100vh;
 }
+.frame.bare {
+  grid-template-columns: 1fr;
+}
 .frame > header {
   grid-column: 1 / -1;
   border-bottom: 1px solid var(--mantine-color-gray-3);
@@ -80,4 +83,15 @@
 }
 .diagram {
   height: calc(100vh - 160px);
+}
+
+/* The administration's overview: its sections as tiles, as many to a row as fit. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--mantine-spacing-md);
+}
+/* A grid with no rows says so across its width, under its headings. */
+.records-empty {
+  grid-column: 1 / -1;
 }
