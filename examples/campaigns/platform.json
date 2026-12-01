@@ -9,5 +9,6 @@
     "sql/demo.sql"
   ],
   "extensions": "extensions/extensions.tsx",
-  "pglite": "dev/pglite.ts"
+  "pglite": "dev/pglite.ts",
+  "pgliteSql": ["dev/people.sql"]
 }

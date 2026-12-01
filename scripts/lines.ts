@@ -14,6 +14,7 @@ const areas: Record<string, string[]> = {
   'Platform SQL': ['migrations/*.sql'],
   'Example (SQL and site)': [
     'examples/campaigns/sql/*.sql',
+    'examples/campaigns/dev/*.sql',
     'examples/campaigns/*.{ts,json}',
     'examples/campaigns/dev/*.ts',
   ],

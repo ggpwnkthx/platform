@@ -30,10 +30,12 @@ places schema.
 
 ## Run the example
 
-Follow the [repository quick start](../../README.md#try-the-example). The browser
-loads the SQL files in the order listed in [`platform.json`](platform.json): the
-roles, then each schema, then the views, then the demonstration rows. Vite prints the
-URL. Choose a demo identity after opening it.
+Follow the [repository quick start](../../README.md#try-the-example). With
+`bun run dev:ui`, the browser loads the SQL files in the order listed in
+[`platform.json`](platform.json): the roles, then each schema, then the views, then
+the demonstration rows, and then the example people of
+[`dev/people.sql`](dev/people.sql) and the contracts' contacts that name them. Vite
+prints the URL. Choose a demo identity after opening it.
 
 | Role | Demonstrates |
 | --- | --- |

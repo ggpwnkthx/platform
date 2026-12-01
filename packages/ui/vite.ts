@@ -26,6 +26,8 @@ interface SiteFolder {
   extensions?: string
   /** A module of the dev mode alone: its `extensions` are given to PGlite, beside btree_gist. */
   pglite?: string
+  /** SQL for PGlite alone, after `sql`: the example people a server is not given. */
+  pgliteSql?: string[]
 }
 
 /**
@@ -47,7 +49,11 @@ function platformSite(dir: string, inPage: boolean): Plugin {
   const source = () => {
     const lines = folder.extensions ? [`import ${from(folder.extensions)}`] : []
     if (!inPage) return [...lines, 'export const startInPage = null'].join('\n')
-    const files = [join(repository, 'migrations/0001_platform.sql'), ...(folder.sql ?? [])]
+    const files = [
+      join(repository, 'migrations/0001_platform.sql'),
+      ...(folder.sql ?? []),
+      ...(folder.pgliteSql ?? []),
+    ]
     return [
       ...lines,
       `import { inPage } from ${JSON.stringify(join(root, 'dev/inpage.ts'))}`,

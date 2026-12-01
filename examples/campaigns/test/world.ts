@@ -9,7 +9,7 @@ const text = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.
 /**
  * The campaigns example installed in a PostgreSQL of its own, in memory, as a deployment
  * installs it: the migration, then the example's own SQL files, in the order the site
- * lists them.
+ * lists them, and then the people the dev mode is given (`pgliteSql`).
  */
 export async function world() {
   const pg = await PGlite.create({
@@ -26,6 +26,7 @@ export async function world() {
     'examples/campaigns/sql/measurement.sql',
     'examples/campaigns/sql/views.sql',
     'examples/campaigns/sql/demo.sql',
+    'examples/campaigns/dev/people.sql',
   ])
     await pg.exec(await text(file))
   /** PGlite holds one session: become a person the way the dev mode does. */

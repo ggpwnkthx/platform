@@ -45,16 +45,7 @@ SELECT c.id, t.id FROM campaigns.contracts c JOIN campaigns.tenants t ON t.role 
   WHEN c.label LIKE 'NWW-%' THEN 'tenant_northwind_west'
   ELSE 'tenant_contoso' END;
 
-INSERT INTO campaigns.contract_contacts (contract_id, person, duty)
-SELECT c.id, p.person, p.duty FROM campaigns.contracts c
-  JOIN (VALUES
-    ('NW-2026-014 Mor Furniture spring', 'alice@example.com', 'project manager'),
-    ('NW-2026-014 Mor Furniture spring', 'carol@example.com', 'designer'),
-    ('NW-2026-021 Closets Portland', 'alice@example.com', 'ad ops'),
-    ('NWW-2026-003 Spencer holiday run', 'alice@example.com', 'project manager'),
-    ('NWW-2026-003 Spencer holiday run', 'carol@example.com', 'ad ops'),
-    ('CT-2026-101 Mattress launch', 'bob@example.com', 'project manager')
-  ) AS p(label, person, duty) ON p.label = c.label;
+-- The contracts' contacts are people: dev/people.sql gives the dev mode its own.
 
 -- Budgets are left out: the trigger works each one out from the impressions and the CPM.
 INSERT INTO campaigns.objectives (name, contract_id, advertiser_id, insight_prefix, cpm,
