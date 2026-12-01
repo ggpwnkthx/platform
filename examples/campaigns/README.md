@@ -19,6 +19,10 @@ opening it.
 | `bob@example.com` | Planner access for Contoso, separate from Northwind. |
 | `carol@example.com` | Viewer access for Northwind West, with commercial terms omitted by column privileges. |
 
+A reader sees a tenant when they are a member of that tenant's group, or of a group
+above it: Northwind sees Northwind West, and Northwind West does not see Northwind. The
+tenant that holds a row is the only thing that grants it.
+
 ## The demonstration rows
 
 The rows are the real ones. The advertisers, their markets, the places those
@@ -40,10 +44,18 @@ Two of the external IDs show the two forms a place can have: an ESQID
 
 ## Rules in the database
 
-- A NOLOGIN group represents each tenant. Row policies use its membership, and
-  related rows can inherit visibility through their foreign keys.
-- A deferred constraint trigger requires every contract to have at least one tenant
-  at commit.
+- A NOLOGIN group represents each tenant. `campaigns.reader_tenants()` says which
+  tenants a reader may see: the ones whose group they are in, and the sub-tenants of
+  those, which the tenants table's own `parent_id` names. Every row policy asks that one
+  function, and related rows inherit visibility through their foreign keys.
+- A tenant's role must be a group of its own. It cannot be one of the deployment's shared
+  groups, or every member of that group would hold the tenant.
+- Tenancy is granted, not assumed. A contract is seen by the tenants that hold it, and a
+  planner may give a contract to a tenant they are in only while no tenant they cannot see
+  holds it already. Any other tenancy is the administrator's to give.
+- A deferred constraint trigger requires every contract to have at least one tenant at
+  commit, and every matchback at least one objective, so that no row sits outside the
+  tenancy altogether.
 - An objective's pricing trigger derives budget or impressions from its commercial
   terms. Updates retain the prior terms in row history, subject to current access.
 - Audience tags use an ordered join table. Market titles are unique per advertiser.

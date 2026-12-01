@@ -90,6 +90,117 @@ describe('the campaigns example, as each person', () => {
   })
 })
 
+describe('the tenancy of the campaigns example', () => {
+  const label = async (db: Db, contract: string) =>
+    (
+      await db.query<{ label: string }>(`SELECT label FROM campaigns.contracts WHERE label = '${contract}'`)
+    ).rows
+
+  test('a planner claims a contract they wrote, for a tenant they are in', async () => {
+    const alice = await w.as('alice@example.com')
+    await alice.query('BEGIN')
+    await alice.query(`INSERT INTO campaigns.contracts (label) VALUES ('Alice own contract')`)
+    await alice.query(`INSERT INTO campaigns.contract_tenants (contract_id, tenant_id)
+                       SELECT id, (SELECT id FROM campaigns.tenants WHERE title = 'Northwind')
+                         FROM campaigns.contracts WHERE label = 'Alice own contract'`)
+    await alice.query('COMMIT')
+    expect((await label(alice, 'Alice own contract')).length).toBe(1)
+    await alice.query(`DELETE FROM campaigns.contracts WHERE label = 'Alice own contract'`)
+  })
+
+  test('a planner may not annex a contract of another tenant', async () => {
+    const root = await w.root()
+    const { rows } = await root.query<{ id: string; tenant_id: string }>(
+      `SELECT c.id, (SELECT id FROM campaigns.tenants WHERE title = 'Contoso') AS tenant_id
+         FROM campaigns.contracts c WHERE c.label = 'NW-2026-021 Closets Portland'`
+    )
+    const bob = await w.as('bob@example.com')
+    const refused = await refusal(() =>
+      bob.query(
+        `INSERT INTO campaigns.contract_tenants (contract_id, tenant_id) VALUES ('${rows[0]!.id}', '${rows[0]!.tenant_id}')`
+      )
+    )
+    expect(refused).toBe('42501')
+    // Nothing became visible, so nothing can be read or written through it.
+    expect((await label(bob, 'NW-2026-021 Closets Portland')).length).toBe(0)
+    const changed = await bob.query(
+      `UPDATE campaigns.contracts SET label = 'hijacked' WHERE label = 'NW-2026-021 Closets Portland'`
+    )
+    expect(changed.rowCount).toBe(0)
+  })
+
+  test('the administrator may still grant a contract to a tenant', async () => {
+    const root = await w.root()
+    const { rows } = await root.query<{ id: string; tenant_id: string }>(
+      `SELECT c.id, (SELECT id FROM campaigns.tenants WHERE title = 'Contoso') AS tenant_id
+         FROM campaigns.contracts c WHERE c.label = 'NW-2026-021 Closets Portland'`
+    )
+    const admin = await w.as('admin@example.com')
+    await admin.query(
+      `INSERT INTO campaigns.contract_tenants (contract_id, tenant_id) VALUES ('${rows[0]!.id}', '${rows[0]!.tenant_id}')`
+    )
+    const bob = await w.as('bob@example.com')
+    expect((await label(bob, 'NW-2026-021 Closets Portland')).length).toBe(1)
+    const admin2 = await w.as('admin@example.com')
+    await admin2.query(
+      `DELETE FROM campaigns.contract_tenants WHERE contract_id = '${rows[0]!.id}' AND tenant_id = '${rows[0]!.tenant_id}'`
+    )
+  })
+
+  test('a parent tenant sees its sub-tenants, and a sub-tenant does not see its parent', async () => {
+    const titles = async () => {
+      const db = await w.as('alice@example.com')
+      return (
+        await db.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
+      ).rows.map((r) => r.title)
+    }
+    expect(await titles()).toEqual(['Northwind', 'Northwind West'])
+    const carol = await w.as('carol@example.com')
+    expect(
+      (await carol.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+        (r) => r.title
+      )
+    ).toEqual(['Northwind West'])
+  })
+
+  test('a tenant may not be given a role the deployment shares', async () => {
+    const admin = await w.as('admin@example.com')
+    const refused = await refusal(() =>
+      admin.query(`INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'campaigns_planners')`)
+    )
+    expect(refused).toBe('23514')
+  })
+
+  test("a tenant's group is not a road to another tenant", async () => {
+    // A grant between two tenants' groups would, without the rule, carry one tenant's
+    // members into the other tenant's rows. It is made -- by the one who may make it --
+    // and it carries nobody.
+    const root = await w.root()
+    await root.query(`GRANT tenant_contoso TO tenant_northwind`)
+    const bob = await w.as('bob@example.com')
+    expect(
+      (await bob.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+        (r) => r.title
+      )
+    ).toEqual(['Contoso'])
+    const alice = await w.as('alice@example.com')
+    expect(
+      (await alice.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+        (r) => r.title
+      )
+    ).toEqual(['Northwind', 'Northwind West'])
+    const root2 = await w.root()
+    await root2.query(`REVOKE tenant_contoso FROM tenant_northwind`)
+  })
+
+  test('a matchback left without an objective is refused when the transaction commits', async () => {
+    const bob = await w.as('bob@example.com')
+    await bob.query('BEGIN')
+    await bob.query(`INSERT INTO campaigns.matchbacks (name) VALUES ('orphan')`)
+    expect(await refusal(() => bob.query('COMMIT'))).toBe('23514')
+  })
+})
+
 const versionsOf = async (db: Db, table: string, where: string) =>
   (
     await db.query<{ version: number; ended_how: string; data: Record<string, unknown> }>(

@@ -7,10 +7,13 @@
 --   Keystone                              here
 --   ------------------------------------  ---------------------------------------------------
 --   Tenant list + CASL abilities          a group role per tenant; row policies ask for it
---   tenantFields (inherited tenants)      a policy that reads the parent row through its key
+--   tenantFields (inherited tenants)      campaigns.reader_tenants(): the tenants you are in,
+--                                         and the sub-tenants the parent_id names
 --   Revision list (each change of terms)  the objective's versions, which every table keeps
 --   derive-budget hooks                   campaigns.price_objective(), a trigger
 --   Contract must keep a Tenant           a deferred constraint trigger, checked at commit
+--   Tenancy granted by the administrator  campaigns.contract_is_claimable(): a planner gives a
+--                                         contract to their own tenant, and nothing else
 --   Market duplicate-title hook           UNIQUE (advertiser_id, title)
 --   currentRevision virtual field         the objective itself: its versions are the rest
 --   AudienceTag with its order            a join table with a position, filled by a trigger
@@ -37,11 +40,16 @@ BEGIN
   FOREACH name IN ARRAY ARRAY['campaigns_admins', 'campaigns_planners', 'campaigns_viewers',
     'tenant_northwind', 'tenant_northwind_west', 'tenant_contoso']
   LOOP
-    IF to_regrole(name) IS NULL THEN EXECUTE format('CREATE ROLE %I NOLOGIN', name); END IF;
+    -- pg_roles, not to_regrole: a name with an @ in it is not an identifier to parse.
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name) THEN
+      EXECUTE format('CREATE ROLE %I NOLOGIN', name);
+    END IF;
   END LOOP;
   FOREACH name IN ARRAY ARRAY[admin, 'alice@example.com', 'bob@example.com', 'carol@example.com']
   LOOP
-    IF to_regrole(name) IS NULL THEN EXECUTE format('CREATE ROLE %I LOGIN', name); END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = name) THEN
+      EXECUTE format('CREATE ROLE %I LOGIN', name);
+    END IF;
     EXECUTE format('GRANT platform_users TO %I', name);
   END LOOP;
   EXECUTE format('GRANT campaigns_admins TO %I WITH ADMIN OPTION', admin);
@@ -55,8 +63,8 @@ GRANT campaigns_viewers TO "carol@example.com";
 GRANT tenant_northwind TO "alice@example.com";
 GRANT tenant_contoso TO "bob@example.com";
 GRANT tenant_northwind_west TO "carol@example.com";
--- A tenant's parent sees what the tenant sees: Northwind holds Northwind West.
-GRANT tenant_northwind_west TO tenant_northwind;
+-- A tenant's parent sees what the tenant sees. That is the tenants table's own parent_id,
+-- not a grant: one place says who is under whom, and campaigns.reader_tenants() reads it.
 
 CREATE SCHEMA campaigns AUTHORIZATION campaigns_admins;
 COMMENT ON SCHEMA campaigns IS 'Advertisers, contracts, objectives and the audiences they run against.';
@@ -69,13 +77,95 @@ SET ROLE campaigns_admins;
 SELECT platform.create_table('campaigns', 'tenants');
 ALTER TABLE campaigns.tenants
   ADD COLUMN title text NOT NULL UNIQUE,
-  ADD COLUMN role name NOT NULL UNIQUE,
+  ADD COLUMN role name NOT NULL UNIQUE
+    CONSTRAINT tenants_role_check CHECK (role::text ~ '^[a-z_][a-z0-9_]*$'),
   ADD COLUMN parent_id uuid REFERENCES campaigns.tenants ON DELETE SET NULL,
   ADD COLUMN notes text;
 COMMENT ON COLUMN campaigns.tenants.role IS 'The group role whose members belong to the tenant.';
--- A tenant is yours when you are a member of its role. Every other rule asks this one.
+COMMENT ON COLUMN campaigns.tenants.parent_id IS 'The tenant above this one: a parent sees its sub-tenants.';
+
+-- The tenant's role is the group that holds it. It must be a group of its own: a role the
+-- deployment shares would give every member of it this tenant's rows, and the role named
+-- here is what a policy asks about. So the role must exist, must not be able to sign in,
+-- and must not be one of the deployment's own groups.
+CREATE FUNCTION campaigns.check_tenant_role() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NEW.parent_id IS NOT NULL AND NEW.parent_id = NEW.id THEN
+    RAISE EXCEPTION 'A tenant cannot be its own parent.' USING ERRCODE = '23514';
+  END IF;
+  IF to_regrole(quote_ident(NEW.role::text)) IS NULL THEN
+    RAISE EXCEPTION 'The tenant needs the group role %.', NEW.role
+      USING ERRCODE = '23514', HINT = 'Create it first: CREATE ROLE ' || NEW.role || ' NOLOGIN.';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = NEW.role::text AND NOT rolcanlogin) THEN
+    RAISE EXCEPTION 'The tenant role % must be a group that cannot sign in.', NEW.role
+      USING ERRCODE = '23514';
+  END IF;
+  IF NEW.role::text IN ('platform_users', 'platform_admins', 'platform_core',
+                         'campaigns_admins', 'campaigns_planners', 'campaigns_viewers') THEN
+    RAISE EXCEPTION 'The role % is shared by the deployment: every member of it would hold this tenant.', NEW.role
+      USING ERRCODE = '23514', HINT = 'Give the tenant a role of its own.';
+  END IF;
+  -- Two tenants' groups may not be tied to one another: a grant between them would carry
+  -- one tenant's members into the other tenant's rows, and the table's parent_id says who
+  -- is under whom without that.
+  IF EXISTS (
+    SELECT 1
+      FROM pg_auth_members m
+      JOIN campaigns.tenants other ON other.role::text = (SELECT rolname FROM pg_roles WHERE oid = m.member)
+     WHERE m.roleid = to_regrole(quote_ident(NEW.role::text)) AND other.id <> NEW.id
+  ) OR EXISTS (
+    SELECT 1
+      FROM pg_auth_members m
+      JOIN campaigns.tenants other ON other.role::text = (SELECT rolname FROM pg_roles WHERE oid = m.roleid)
+     WHERE m.member = to_regrole(quote_ident(NEW.role::text)) AND other.id <> NEW.id
+  ) THEN
+    RAISE EXCEPTION 'The group % is tied to another tenant''s group: it would carry one tenant''s members into the other''s rows.', NEW.role
+      USING ERRCODE = '23514', HINT = 'Say who is under whom with parent_id, not with a grant.';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER tenant_role BEFORE INSERT OR UPDATE OF role, parent_id ON campaigns.tenants
+  FOR EACH ROW EXECUTE FUNCTION campaigns.check_tenant_role();
+
+-- The tenants a reader may see: the ones whose role they are a member of, and the
+-- sub-tenants of those. The tree is the table's own parent_id, so one place says who is
+-- under whom. Every rule below asks this one question, so tenancy is said once.
+CREATE FUNCTION campaigns.reader_tenants() RETURNS TABLE (id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  WITH RECURSIVE held AS (
+    -- The groups the reader is in, followed through the groups that are not a tenant's own.
+    -- A tenant's group belongs to that tenant alone: it is never a road to another tenant,
+    -- so a grant between two tenants' groups carries nobody anywhere.
+    SELECT r.oid AS role_id
+      FROM pg_roles r
+     WHERE r.rolname = session_user
+    UNION
+    SELECT m.roleid
+      FROM pg_auth_members m
+      JOIN held h ON m.member = h.role_id
+     WHERE NOT EXISTS (SELECT 1 FROM campaigns.tenants t
+                        WHERE t.role::text = (SELECT rolname FROM pg_roles WHERE oid = h.role_id))
+  ), tree AS (
+    -- The tenants whose group the reader holds, and the sub-tenants of those.
+    SELECT t.id AS tenant_id, t.parent_id
+      FROM campaigns.tenants t
+     WHERE t.role::text IN (SELECT rolname FROM pg_roles WHERE oid IN (SELECT role_id FROM held))
+    UNION
+    SELECT child.id, child.parent_id
+      FROM campaigns.tenants child JOIN tree ON child.parent_id = tree.tenant_id
+  )
+  SELECT tree.tenant_id FROM tree
+$$;
+COMMENT ON FUNCTION campaigns.reader_tenants() IS
+  'The tenants a reader may see: the ones they are a member of, and their sub-tenants.';
+REVOKE ALL ON FUNCTION campaigns.reader_tenants() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION campaigns.reader_tenants() TO platform_users;
+
+-- A tenant is yours when you are a member of its role, or of the role of a tenant above it.
 CREATE POLICY members ON campaigns.tenants FOR SELECT
-  USING (pg_has_role(session_user, to_regrole(role::text), 'MEMBER'));
+  USING (id IN (SELECT id FROM campaigns.reader_tenants()));
 
 -- ---------------------------------------------------------------------------------------
 -- Advertisers: the brands. Each belongs to one tenant.
@@ -89,8 +179,8 @@ ALTER TABLE campaigns.advertisers
 COMMENT ON COLUMN campaigns.advertisers.meta IS 'Meta ad account ID: act_ followed by digits.';
 CREATE INDEX ON campaigns.advertisers (tenant_id);
 CREATE POLICY tenant ON campaigns.advertisers
-  USING (tenant_id IN (SELECT id FROM campaigns.tenants))
-  WITH CHECK (tenant_id IN (SELECT id FROM campaigns.tenants));
+  USING (tenant_id IN (SELECT id FROM campaigns.reader_tenants()))
+  WITH CHECK (tenant_id IN (SELECT id FROM campaigns.reader_tenants()));
 
 -- ---------------------------------------------------------------------------------------
 -- Contracts (insertion orders) and the tenants that see them.
@@ -106,14 +196,45 @@ ALTER TABLE campaigns.contract_tenants
   ADD COLUMN tenant_id uuid NOT NULL REFERENCES campaigns.tenants ON DELETE CASCADE,
   ADD CONSTRAINT contract_tenants_pair UNIQUE (contract_id, tenant_id);
 CREATE INDEX ON campaigns.contract_tenants (tenant_id);
+-- Whether a reader is one of the tenants that hold a contract. Asked with the owner's
+-- rights, so the rules cannot chase their own tail: the contracts' policy reads the links,
+-- and a link that read the contracts would read itself.
+CREATE FUNCTION campaigns.reader_holds_contract(p_contract uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM campaigns.contract_tenants ct
+                   WHERE ct.contract_id = p_contract
+                     AND ct.tenant_id IN (SELECT id FROM campaigns.reader_tenants()))
+$$;
+COMMENT ON FUNCTION campaigns.reader_holds_contract(uuid) IS
+  'Whether one of the reader''s tenants holds this contract.';
+
+-- Whether a reader may say that a tenant holds this contract: no tenant they cannot see
+-- holds it already. A contract nobody holds yet may be claimed, so a planner can write one
+-- and give it to their own tenant in the same statement.
+CREATE FUNCTION campaigns.contract_is_claimable(p_contract uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT NOT EXISTS (SELECT 1 FROM campaigns.contract_tenants ct
+                      WHERE ct.contract_id = p_contract
+                        AND ct.tenant_id NOT IN (SELECT id FROM campaigns.reader_tenants()))
+$$;
+COMMENT ON FUNCTION campaigns.contract_is_claimable(uuid) IS
+  'Whether the reader may give this contract to one of their tenants.';
+REVOKE ALL ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_claimable(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_claimable(uuid) TO platform_users;
+
+-- A link says a tenant holds a contract. Writing one says a tenant holds a contract, so it
+-- is the one thing a planner may not say about somebody else's rows: a planner may give a
+-- contract to a tenant they are in, but only while no tenant they cannot see holds it.
+-- Any other tenancy is the administrator's to give.
 CREATE POLICY tenant ON campaigns.contract_tenants
-  USING (tenant_id IN (SELECT id FROM campaigns.tenants))
-  WITH CHECK (tenant_id IN (SELECT id FROM campaigns.tenants));
+  USING (tenant_id IN (SELECT id FROM campaigns.reader_tenants()))
+  WITH CHECK (tenant_id IN (SELECT id FROM campaigns.reader_tenants())
+              AND campaigns.contract_is_claimable(campaigns.contract_tenants.contract_id));
 
 -- A contract is seen by the members of its tenants. One just written has none yet: it is
 -- seen by the person who wrote it until the transaction gives it one.
 CREATE POLICY tenant ON campaigns.contracts
-  USING (id IN (SELECT contract_id FROM campaigns.contract_tenants) OR created_by = session_user)
+  USING (campaigns.reader_holds_contract(id) OR created_by = session_user)
   WITH CHECK (true);
 
 -- A contract with no tenant would be seen by nobody, so the transaction that leaves one
@@ -177,7 +298,8 @@ ALTER TABLE campaigns.objective_tenants
   ADD COLUMN tenant_id uuid NOT NULL REFERENCES campaigns.tenants ON DELETE CASCADE,
   ADD CONSTRAINT objective_tenants_pair UNIQUE (objective_id, tenant_id);
 CREATE POLICY tenant ON campaigns.objective_tenants
-  USING (tenant_id IN (SELECT id FROM campaigns.tenants));
+  USING (tenant_id IN (SELECT id FROM campaigns.reader_tenants()))
+  WITH CHECK (tenant_id IN (SELECT id FROM campaigns.reader_tenants()));
 
 CREATE POLICY inherited ON campaigns.objectives
   USING (contract_id IN (SELECT id FROM campaigns.contracts)
@@ -369,7 +491,7 @@ ALTER TABLE campaigns.address_lists
   ADD COLUMN tenant_id uuid NOT NULL REFERENCES campaigns.tenants ON DELETE CASCADE,
   ADD COLUMN addresses text[] NOT NULL DEFAULT '{}';
 CREATE POLICY tenant ON campaigns.address_lists
-  USING (tenant_id IN (SELECT id FROM campaigns.tenants));
+  USING (tenant_id IN (SELECT id FROM campaigns.reader_tenants()));
 
 SELECT platform.create_table('campaigns', 'matchbacks');
 ALTER TABLE campaigns.matchbacks
@@ -389,6 +511,26 @@ ALTER TABLE campaigns.matchback_objectives
   ADD CONSTRAINT matchback_objectives_pair UNIQUE (matchback_id, objective_id);
 CREATE POLICY objective ON campaigns.matchback_objectives
   USING (objective_id IN (SELECT id FROM campaigns.objectives));
+
+-- A matchback measures what an objective sold, so it must have one. A matchback with no
+-- objective would belong to no tenant at all, and would sit for ever in the hands of
+-- whoever wrote it. The transaction that leaves one without is refused when it commits.
+CREATE FUNCTION campaigns.matchback_keeps_an_objective() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE matchback uuid;
+BEGIN
+  IF TG_TABLE_NAME = 'matchbacks' THEN matchback := NEW.id; ELSE matchback := OLD.matchback_id; END IF;
+  IF EXISTS (SELECT 1 FROM campaigns.matchbacks WHERE id = matchback)
+     AND NOT EXISTS (SELECT 1 FROM campaigns.matchback_objectives WHERE matchback_id = matchback) THEN
+    RAISE EXCEPTION 'A matchback needs at least one objective: link one before saving.'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER keeps_an_objective AFTER INSERT ON campaigns.matchbacks
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION campaigns.matchback_keeps_an_objective();
+CREATE CONSTRAINT TRIGGER keeps_an_objective AFTER DELETE OR UPDATE ON campaigns.matchback_objectives
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION campaigns.matchback_keeps_an_objective();
 
 CREATE POLICY objectives ON campaigns.matchbacks
   USING (id IN (SELECT matchback_id FROM campaigns.matchback_objectives) OR created_by = session_user)
