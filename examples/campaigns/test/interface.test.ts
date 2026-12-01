@@ -7,11 +7,19 @@ import {
   indexPresentations,
   presentations,
   reachesOf,
+  selectRows,
   sqlState,
   tableColumns,
   tableOf,
 } from '@platform/core'
-import { importCsv, rowForm, rowStatements, runStatements, type Table } from '@platform/ui/testing'
+import {
+  importCsv,
+  rowForm,
+  rowStatements,
+  runStatements,
+  searchableColumns,
+  type Table,
+} from '@platform/ui/testing'
 import { rendererOf } from '@platform/ui/renderers'
 // The site's own renderers, as the site plugin imports them.
 import '../extensions.ts'
@@ -112,6 +120,23 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
       parameters: ['b', 'x', 4],
       changesARow: true,
     })
+  })
+})
+
+describe('the rows of a table, as the interface searches them', () => {
+  test('a list is searched by the names of the rows it links to, and never by a link as a column', async () => {
+    const t = await tableAs('alice@example.com', 'contracts')
+    const found = await selectRows(await w.as('alice@example.com'), {
+      schema: t.schema,
+      table: t.table,
+      columns: ['id'],
+      searchable: searchableColumns(t.columns),
+      reaches: t.reaches,
+      search: 'Spencer',
+      limit: 10,
+    })
+    // The contract of the Spencer objective: the name is searched through the link.
+    expect(found.total).toBe(1)
   })
 })
 

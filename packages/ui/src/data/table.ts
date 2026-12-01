@@ -60,12 +60,17 @@ export const useTable = (schema: string, table: string) =>
 
 /** The columns that may be read: a column the reader may not SELECT is never named. */
 export const readable = (t: Table) => t.columns.filter((c) => c.column?.can_select)
-export const searchable = (t: Table) => [
-  ...readable(t)
-    .filter((c) => ['text', 'uuid'].includes(c.kind) || c.relation)
-    .map((c) => c.name),
-  ...t.columns.filter((c) => c.link && t.reaches[c.name]?.label).map((c) => c.name),
-]
+/**
+ * The columns a table's rows may be searched by: the columns that hold text, and the
+ * keys that point at a row. The names of the rows a table links to are searched through
+ * the links themselves — a link is not a column, and PostgreSQL would refuse a search
+ * that named one.
+ */
+export const searchableColumns = (columns: TableColumn[]) =>
+  columns
+    .filter((c) => c.column?.can_select && (['text', 'uuid'].includes(c.kind) || c.relation))
+    .map((c) => c.name)
+export const searchable = (t: Table) => searchableColumns(t.columns)
 
 /** The columns a table's rows may be filtered by, and how. */
 export const filterFields = (t: Table): Field[] =>
