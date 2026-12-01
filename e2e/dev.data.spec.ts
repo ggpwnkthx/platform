@@ -129,3 +129,27 @@ test('a layout is saved as a shown INSERT into platform.layouts', async ({ page 
   await run(page, /INSERT INTO platform\.layouts/)
   await expect(page.getByRole('button', { name: 'Layouts (1)' })).toBeVisible()
 })
+
+test('tables and views are kept apart, and the join tables are folded away', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/objective_overview')
+  const pane = page.getByRole('navigation', { name: 'Pane' })
+  await expect(page.getByRole('link', { name: 'Views' })).toHaveAttribute('aria-current', 'page')
+  await expect(pane.getByRole('link', { name: 'Objective overview' })).toBeVisible()
+  await expect(pane.getByRole('link', { name: 'Advertisers' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New row' })).toHaveCount(0)
+
+  await pane.getByRole('link', { name: 'Audience labels' }).click()
+  await expect(page.getByRole('link', { name: 'Views' })).toHaveAttribute('aria-current', 'page')
+
+  await page.getByRole('link', { name: 'Tables' }).click()
+  await expect(page.getByRole('link', { name: 'Tables' })).toHaveAttribute('aria-current', 'page')
+  await expect(pane.getByRole('link', { name: 'Advertisers' })).toBeVisible()
+  await expect(pane.getByRole('link', { name: 'Objective overview' })).toHaveCount(0)
+  await pane.getByRole('link', { name: 'Advertisers' }).click()
+  await expect(page.getByRole('button', { name: 'New row' })).toBeVisible()
+  const joins = pane.getByRole('button', { name: 'Join tables' })
+  await expect(joins).toHaveAttribute('aria-expanded', 'false')
+  await expect(pane.getByRole('link', { name: 'Contract tenants' })).toBeHidden()
+  await joins.click()
+  await expect(pane.getByRole('link', { name: 'Contract tenants' })).toBeVisible()
+})

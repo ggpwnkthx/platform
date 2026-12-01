@@ -1,25 +1,25 @@
 import { accessible, expect, run, signIn, test } from './fixtures.ts'
 
 test('a table’s model: a column is added as an ALTER TABLE the owner runs', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/schemas/campaigns/tables/markets')
-  await expect(page.getByRole('table', { name: 'Columns' })).toContainText('advertiser_id')
+  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns?table=markets')
+  await expect(page.getByRole('grid', { name: 'Columns' })).toContainText('advertiser_id')
   await page.getByRole('button', { name: 'Add column' }).click()
   await page.getByLabel('Name').first().fill('region')
   await page.getByRole('button', { name: 'Review statements' }).click()
   await run(page, /ALTER TABLE "campaigns"\."markets" ADD COLUMN "region" text/)
-  await expect(page.getByRole('table', { name: 'Columns' })).toContainText('region')
+  await expect(page.getByRole('grid', { name: 'Columns' })).toContainText('region')
   await accessible(page)
 })
 
 test('row security and its policies are on the table’s page', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/schemas/campaigns/tables/objectives?tab=policies')
+  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns?table=objectives&part=policies')
   await expect(page.getByRole('switch', { name: 'Row security on' })).toBeChecked()
-  await expect(page.getByRole('table', { name: 'Row policies' })).toContainText('inherited')
+  await expect(page.getByRole('grid', { name: 'Row policies' })).toContainText('inherited')
 })
 
 test('a role’s page says what it holds, as PostgreSQL answers for it', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/roles/campaigns_viewers')
-  await expect(page.getByRole('table', { name: 'What this role holds' })).toContainText(
+  await signIn(page, 'admin@example.com', '/admin/roles?role=campaigns_viewers')
+  await expect(page.getByRole('grid', { name: 'What this role holds' })).toContainText(
     'objectives'
   )
 })
@@ -33,10 +33,10 @@ test('the SQL page runs a script as one transaction and shows each answer', asyn
     'SELECT title FROM campaigns.advertisers; SELECT count(*) FROM campaigns.tenants'
   )
   await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await expect(page.getByRole('table', { name: 'Rows of statement 1' })).toContainText(
+  await expect(page.getByRole('grid', { name: 'Rows of statement 1' })).toContainText(
     'Oklahoma Mattress Ventures'
   )
-  await expect(page.getByRole('table', { name: 'Rows of statement 2' })).toContainText('1')
+  await expect(page.getByRole('grid', { name: 'Rows of statement 2' })).toContainText('1')
   await editor.click()
   await page.keyboard.press('ControlOrMeta+A')
   await page.keyboard.type('SELECT cpm FROM campaigns.objectives')
@@ -51,7 +51,7 @@ test('the SQL page runs a script as one transaction and shows each answer', asyn
 })
 
 test('the schema diagram draws every table and the keys between them', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/schemas/campaigns/diagram')
+  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns/diagram')
   await expect(page.locator('.react-flow__node')).toHaveCount(22)
   await expect(page.locator('.react-flow__edge').first()).toBeAttached()
 })
@@ -64,15 +64,65 @@ test('the command palette finds a table and goes to it', async ({ page }) => {
   await expect(page.getByRole('grid', { name: 'Rows of markets' })).toBeVisible()
 })
 
-test('the database, the versions and the schema pages are drawn', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/database')
-  await expect(page.getByRole('table', { name: 'Sessions' })).toBeVisible()
-  await page.goto('/#/versions/campaigns')
-  await expect(page.getByRole('heading', { name: 'Versions' })).toBeVisible()
+test('the administration and its sections are drawn', async ({ page }) => {
+  await signIn(page, 'admin@example.com', '/admin')
+  await expect(page.getByRole('link', { name: 'Admin' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible()
+  const pane = page.getByRole('navigation', { name: 'Pane' })
+  await pane.getByRole('link', { name: 'Sessions' }).click()
+  await expect(page.getByRole('grid', { name: 'Sessions' })).toBeVisible()
+  await pane.getByRole('link', { name: 'Roles' }).click()
+  // The lists of the administration have the controls of the rows of a table.
+  const roles = page.getByRole('grid', { name: 'Roles' })
+  await page.getByRole('textbox', { name: 'Search' }).fill('campaigns_')
+  await expect(roles.getByRole('row', { name: /campaigns_viewers/ })).toBeVisible()
+  await expect(roles.getByRole('row', { name: /alice@example.com/ })).toHaveCount(0)
+  await page.getByRole('textbox', { name: 'Search' }).fill('')
+  await expect(roles.getByRole('row', { name: /alice@example.com/ })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Group by' }).click()
+  await page.getByRole('option', { name: 'Kind' }).click()
+  await expect(page.getByRole('button', { name: /^person/ })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Group by' }).click()
+  await page.getByRole('option', { name: 'Kind' }).click()
+  await expect(roles).toBeVisible()
+  const viewers = page
+    .getByRole('grid', { name: 'Roles' })
+    .getByRole('row', { name: /campaigns_viewers/ })
+  await viewers.getByRole('gridcell', { name: 'group' }).click()
+  const drawer = page.getByRole('dialog', { name: 'campaigns_viewers' })
+  await expect(drawer.getByRole('grid', { name: 'What this role holds' })).toBeVisible()
+  await drawer.getByRole('tab', { name: 'Members' }).click()
+  await expect(drawer.getByRole('grid', { name: 'Members' })).toBeVisible()
+  await expect(page).toHaveURL(/role=campaigns_viewers/)
+  // A change shown inside it closes on its own, and the role stays open.
+  await drawer.getByRole('button', { name: 'Remove member carol@example.com' }).click()
+  const shown = page.getByRole('dialog', { name: 'Remove member carol@example.com' })
+  await expect(shown).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(shown).toHaveCount(0)
+  await expect(drawer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(page.getByRole('grid', { name: 'Roles' })).toBeVisible()
+  await page.getByRole('link', { name: 'campaigns_viewers' }).click()
+  await expect(drawer).toBeVisible()
+  await page.goBack()
+  await expect(drawer).toHaveCount(0)
+  await expect(page.getByRole('grid', { name: 'Roles' })).toBeVisible()
+  // The model is a section of it too: a table opens over its schema.
+  await pane.getByRole('link', { name: 'Campaigns', exact: true }).click()
+  await page.getByRole('grid', { name: 'Tables' }).getByRole('link', { name: 'markets' }).click()
   await expect(
-    page.getByRole('link', { name: 'Mor Furniture Phoenix spring' }).first()
+    page.getByRole('dialog', { name: 'Markets' }).getByRole('grid', { name: 'Columns' })
   ).toBeVisible()
+  // The addresses from before the administration still lead to the same places.
+  await page.goto('/#/roles')
+  await expect(page).toHaveURL(/#\/admin\/roles$/)
+  await page.goto('/#/database?tab=tables')
+  await expect(page).toHaveURL(/#\/admin\/storage$/)
+  await page.goto('/#/schemas/campaigns/tables/objectives?tab=policies')
+  await expect(page.getByRole('switch', { name: 'Row security on' })).toBeVisible()
   await page.goto('/#/schemas/campaigns?tab=routines')
-  await expect(page.getByRole('table', { name: 'Routines' })).toContainText('price_objective')
+  await expect(page.getByRole('grid', { name: 'Routines' })).toContainText('price_objective')
   await accessible(page)
 })
