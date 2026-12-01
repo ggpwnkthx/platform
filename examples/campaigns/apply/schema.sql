@@ -21,6 +21,11 @@
 --
 -- Run once, as the server's superuser, after migrations/0001_platform.sql:
 --   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f apply/schema.sql -f apply/demo.sql
+--
+-- The demonstration rows in demo.sql are the rows of that project: its advertisers, their
+-- markets, the places those markets hold and the competitors they watch, with the polygons
+-- those places are drawn from. The external IDs it holds come in two forms, an ESQID
+-- (EF~17672) and a Placekey (222-222@5r6-t8m-73q), and the check below is written for both.
 
 -- ---------------------------------------------------------------------------------------
 -- Roles: the groups that hold the rights, the tenants, and the people.
@@ -299,7 +304,7 @@ SELECT platform.create_table('campaigns', 'geoframes');
 ALTER TABLE campaigns.geoframes
   ADD COLUMN external_id text NOT NULL UNIQUE
     CONSTRAINT geoframes_external_id_check CHECK (
-      external_id ~* '^([A-Z][0-9]~[0-9]{5}|[A-Z]{2,3}~[0-9]{5}|[0-9]{3}-[0-9]{3}@[a-z0-9]{3}-[a-z0-9]{3}-[a-z0-9]{3})$'),
+      external_id ~* '^([A-Z0-9]{1,3}~[0-9]{5,6}|[0-9a-z]{3,4}-[0-9a-z]{3,4}@[0-9a-z]{3,4}-[0-9a-z]{3,4}-[0-9a-z]{3,4})$'),
   ADD COLUMN title text NOT NULL,
   ADD COLUMN source text,
   ADD COLUMN street text,
@@ -314,7 +319,8 @@ ALTER TABLE campaigns.geoframes
   ADD COLUMN label text GENERATED ALWAYS AS (
     title || ' - ' || coalesce(street, '') || ', ' || coalesce(city, '') || ', '
       || coalesce(state, '') || ' ' || coalesce(zip_code, '')) STORED;
-COMMENT ON COLUMN campaigns.geoframes.external_id IS 'An ESQID (A1~12345, AB~12345) or a Placekey (222-222@5yv-j8g-y5f).';
+COMMENT ON COLUMN campaigns.geoframes.external_id IS
+  'An ESQID (EF~17672, 01~00027) or a Placekey (222-222@5r6-t8m-73q): six groups of three or four characters.';
 COMMENT ON COLUMN campaigns.geoframes.issue_detail IS 'What is wrong with the polygon, for the data provider.';
 CREATE INDEX ON campaigns.geoframes (state, city);
 CREATE POLICY everyone ON campaigns.geoframes USING (true);
