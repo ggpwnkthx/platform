@@ -21,6 +21,7 @@ import {
   type Table,
 } from '@platform/ui/testing'
 import { rendererOf } from '@platform/ui/renderers'
+import { siteWidgets } from '@platform/ui/site'
 // The site's own renderers, as the site plugin imports them.
 import '../extensions.ts'
 import { world } from './world.ts'
@@ -91,6 +92,21 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
     expect(typeOf(form.schema.properties?.data_filter)).toBe('string')
   })
 
+  test('a list is searched by the names of the rows it links to, and never by a link as a column', async () => {
+    const t = await tableAs('alice@example.com', 'contracts')
+    const found = await selectRows(await w.as('alice@example.com'), {
+      schema: t.schema,
+      table: t.table,
+      columns: ['id'],
+      searchable: searchableColumns(t.columns),
+      reaches: t.reaches,
+      search: 'Spencer',
+      limit: 10,
+    })
+    // The contract of the Spencer objective: the name is searched through the link.
+    expect(found.total).toBe(1)
+  })
+
   test('a planner may write the CPM; a viewer is not shown it at all', async () => {
     const planner = rowForm(await tableAs('alice@example.com', 'objectives'), false)
     expect(planner.schema.properties?.cpm).toBeDefined()
@@ -123,23 +139,6 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
   })
 })
 
-describe('the rows of a table, as the interface searches them', () => {
-  test('a list is searched by the names of the rows it links to, and never by a link as a column', async () => {
-    const t = await tableAs('alice@example.com', 'contracts')
-    const found = await selectRows(await w.as('alice@example.com'), {
-      schema: t.schema,
-      table: t.table,
-      columns: ['id'],
-      searchable: searchableColumns(t.columns),
-      reaches: t.reaches,
-      search: 'Spencer',
-      limit: 10,
-    })
-    // The contract of the Spencer objective: the name is searched through the link.
-    expect(found.total).toBe(1)
-  })
-})
-
 describe('the site’s own renderers', () => {
   test('a column that names a renderer is drawn by the site’s own', async () => {
     const t = await tableAs('alice@example.com', 'audiences', 'campaigns_audiences')
@@ -166,6 +165,11 @@ describe('the site’s own renderers', () => {
         'list'
       )
     ).toBeUndefined()
+  })
+
+  test('the site draws its own many-to-many picker, and the interface keeps its own', () => {
+    expect(siteWidgets().links).toBeDefined()
+    expect(siteWidgets().relation).toBeUndefined()
   })
 })
 

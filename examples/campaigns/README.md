@@ -130,7 +130,20 @@ The audience's metadata names that renderer for the list, and the interface asks
 for it by name. A name the site does not have is not an error: the document is
 drawn as the interface has always drawn it.
 
-See [drawing a column the site’s own way](../../docs/interface.md#draw-a-column-the-sites-own-way).
+The site draws its own many-to-many picker as well — the tenants of a contract are
+told by the group they belong to, and a row is found by any column the reader may
+search:
+
+```ts
+registerWidgets({
+  links: targetPicker({
+    columns: (table) => (table.table === 'tenants' ? ['role'] : []),
+  }),
+})
+```
+
+See [drawing a column the site's own way](../../docs/interface.md#draw-a-column-the-sites-own-way)
+and [writing a column the site's own way](../../docs/interface.md#write-a-column-the-sites-own-way).
 
 ## The tests
 

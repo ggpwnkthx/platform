@@ -15,8 +15,10 @@ See [Campaigns](../examples/campaigns) for a working site directory. Its Vite co
 imports `site` from `@platform/ui/vite` and exports `site(import.meta.dirname)`. The
 site plugin also recognizes an optional `extensions` path and imports that module for
 side effects in both modes. A site's extensions module may give the interface the
-site's own [renderers](interface.md#draw-a-column-the-sites-own-way), by name, with
-`registerRenderers` from `@platform/ui/renderers`.
+site's own [renderers](interface.md#draw-a-column-the-sites-own-way) and
+[widgets](interface.md#write-a-column-the-sites-own-way), by name, with
+`registerRenderers` from `@platform/ui/renderers` and `registerWidgets` from
+`@platform/ui/site`.
 
 ## Apply the Campaigns example to a server
 

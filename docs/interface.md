@@ -83,6 +83,40 @@ A name the site does not have is not an error: the value is drawn as the interfa
 has always drawn it. The interface never shows its own ignorance in the reader's
 data, and what a column looks like is the site's own business.
 
+## Write a column the site's own way
+
+A renderer for a column that may be written is that column's input: the site draws
+the value and writes it, through the writing the renderer is given. A site that
+wants a field of its own shape names its renderer for the column, and the
+interface draws the field with it.
+
+A field of a *kind* — a row a key points at, the rows a row is linked to, a JSON
+document — is drawn by a widget, and a site may replace any of them by name. The
+interface's own widgets are `relation`, `links` and `json`; a widget of the same
+name replaces the interface's, wherever it is used:
+
+```ts
+import { registerWidgets, targetPicker } from '@platform/ui/site'
+
+registerWidgets({
+  links: targetPicker({
+    // The columns shown beside the name of a row that is named like another.
+    columns: (table) => (table.table === 'tenants' ? ['role'] : []),
+  }),
+})
+```
+
+The picker the interface draws of its own finds a row by its name. A picker a site
+draws may browse the rows of the target, look in every column the reader may
+search, and tell two rows apart that are named alike — the tenants of a contract
+are told by the group they belong to. `single: true` picks one row rather than
+many, for a field that points at a row. A site that wants a picker of another
+shape writes a widget of its own and registers it by name; the rows it offers are
+read with `useTargetRows`, which reads them as the reader may read them.
+
+A widget the site does not have is not an error either: the field is drawn as the
+interface has always drawn it.
+
 ## Lists of the administration and answers to SQL
 
 The lists under Admin and the rows a statement returns on the SQL page are drawn in the

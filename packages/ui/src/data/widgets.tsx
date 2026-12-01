@@ -1,36 +1,21 @@
 import { JsonInput, MultiSelect, Select } from '@mantine/core'
-import { findRows, namesOf, type RelationPath, type TableColumn } from '@platform/core'
+import type { RelationPath, TableColumn } from '@platform/core'
 import type { WidgetProps } from '@rjsf/utils'
-import { useQuery } from '@tanstack/react-query'
+import type { ComponentType } from 'react'
 import { useState } from 'react'
-import { useSession } from '../session/session.ts'
 import { rendererFor } from './renderers.ts'
+import { type Target, useTargets } from './targets.ts'
 import type { Row } from './table.ts'
+
+/** A field's input: the widget a form draws a field with. */
+export type Widget = ComponentType<WidgetProps>
+/** The widgets a form draws its fields with, by name. */
+export type Widgets = Record<string, Widget>
 
 /**
  * The inputs a row's form needs beside Mantine's own: a row a key points at, the rows a
  * row is linked to, a JSON document, a list of words. Each is one Mantine input.
  */
-type Target = { schema: string; table: string; column?: string }
-const optionsOf = (rows: { id: string; label: string }[]) =>
-  rows.map((r) => ({ value: r.id, label: r.label }))
-
-function useTargets(target: Target, words: string, held: string[]) {
-  const signed = useSession()
-  const found = useQuery({
-    queryKey: ['targets', target, words],
-    queryFn: () =>
-      findRows(signed.db, signed.catalog, target.schema, target.table, words, 25, target.column),
-  })
-  const named = useQuery({
-    queryKey: ['names', target, held],
-    queryFn: () =>
-      namesOf(signed.db, signed.catalog, target.schema, target.table, held, target.column),
-  })
-  const all = new Map([...(named.data ?? []), ...(found.data ?? [])].map((r) => [r.id, r]))
-  return optionsOf([...all.values()])
-}
-
 function RelationWidget(props: WidgetProps) {
   const target = props.options.target as Target
   const [words, setWords] = useState('')
@@ -140,9 +125,27 @@ function RenderedWidget(props: WidgetProps) {
   return <>{drawn === null || drawn === undefined ? plain : drawn}</>
 }
 
-export const widgets = {
+/** The interface's own widgets, by name. A site's own replace them, name for name. */
+export const builtin: Widgets = {
   relation: RelationWidget,
   links: LinksWidget,
   json: JsonWidget,
   rendered: RenderedWidget,
 }
+
+let registered: Widgets = {}
+
+/**
+ * A site's own widgets, by name. The interface asks for a widget by name and never needs
+ * to know what it is: a name the site has no widget for is drawn as the interface has
+ * always drawn it.
+ */
+export const registerWidgets = (widgets: Widgets) => {
+  registered = { ...registered, ...widgets }
+}
+
+/** The widgets of the site alone: the ones that replace the interface's. */
+export const siteWidgets = (): Widgets => ({ ...registered })
+
+/** The widget of that name: the site's own, or the interface's. */
+export const widgetFor = (name: string): Widget | undefined => registered[name] ?? builtin[name]

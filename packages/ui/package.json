@@ -8,6 +8,7 @@
   "exports": {
     "./vite": "./vite.ts",
     "./renderers": "./src/data/renderers.ts",
+    "./site": "./site.ts",
     "./testing": "./testing.ts"
   },
   "dependencies": {

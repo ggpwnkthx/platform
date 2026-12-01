@@ -12,7 +12,6 @@ import { AnchorTo } from '../ui/links.tsx'
 import { Empty, Loaded, Page } from '../ui/Page.tsx'
 import { putBack, removeStatement, rowForm, rowStatements, toForm } from './rowForm.ts'
 import { readable, readTable, type Row, type Table } from './table.ts'
-import { widgets } from './widgets.tsx'
 
 async function readRow(signed: Signed, t: Table, id: string): Promise<Row | null> {
   const row = await selectRow(
@@ -91,7 +90,6 @@ function RowForm({ t, row, id }: { t: Table; row: Row; id: string | null }) {
           uiSchema={form.uiSchema}
           value={value}
           onChange={setValue}
-          widgets={widgets}
         />
         <Group justify="space-between">
           {id !== null && t.mayDelete ? (

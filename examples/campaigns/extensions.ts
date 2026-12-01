@@ -1,12 +1,14 @@
 import { registerRenderers } from '@platform/ui/renderers'
+import { registerWidgets, targetPicker } from '@platform/ui/site'
 
 /**
- * The campaigns' own renderers. A column's metadata names one of them by name, and the
- * interface asks for it by name: a name it has no renderer for is drawn as it always was.
+ * The campaigns' own renderers and widgets. A column's metadata names a renderer by name,
+ * and the interface asks for it by name: a name it has no renderer for is drawn as it
+ * always was.
  *
  * The module is imported for its side effects — the site plugin of `@platform/ui/vite`
  * imports the file the site's `platform.json` names — so this is where a site says what
- * its own columns look like.
+ * its own columns look like and how its own rows are chosen.
  */
 
 /** What a rule says, in the words the audience team uses. */
@@ -36,4 +38,15 @@ registerRenderers({
     if (!rules.length) return 'no rule'
     return rules.map(([field, said]) => `${field} ${how(said)}`).join(', ')
   },
+})
+
+registerWidgets({
+  /**
+   * The many-to-many relations of the campaigns: a picker that browses the rows it
+   * offers, looks in every column the reader may search, and tells two rows apart that
+   * are named alike — the tenants of a contract are told by the group they belong to.
+   */
+  links: targetPicker({
+    columns: (table) => (table.table === 'tenants' ? ['role'] : []),
+  }),
 })

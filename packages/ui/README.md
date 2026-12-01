@@ -44,7 +44,7 @@ into `config.json` (`src/config.ts`).
 Two lint rules in `rules/` keep pages consistent: outside `src/ui`, no intrinsic
 elements and no `className`, `style` or similar props.
 
-## A site's own renderers
+## A site's own renderers and widgets
 
 A column's metadata may name a renderer for each situation the column is drawn in.
 The site gives the interface its renderers in the module its `platform.json` names
@@ -68,6 +68,24 @@ column that may be written is that column's input: it is given the writing, and
 writes through it. A name the site does not have is not an error: the value is
 drawn as the interface has always drawn it.
 
+A field of a kind — a row a key points at, the rows a row is linked to, a JSON
+document — is drawn by a widget, and a site may replace any of them by name. The
+interface's own widgets are `relation`, `links` and `json`:
+
+```ts
+import { registerWidgets, targetPicker } from '@platform/ui/site'
+
+registerWidgets({
+  links: targetPicker({
+    columns: (table) => (table.table === 'tenants' ? ['role'] : []),
+  }),
+})
+```
+
+`targetPicker` draws a picker of the rows of a target that browses them, looks in
+every column the reader may search, and tells two rows apart that are named alike.
+A site that wants a picker of another shape writes a widget of its own and reads
+the rows with `useTargetRows`.
 
 ## Tests
 

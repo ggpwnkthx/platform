@@ -8,6 +8,7 @@ import type {
 } from '@rjsf/utils'
 import { validator } from './no-validator.ts'
 import { ChoicesWidget, TagsWidget } from './lists.tsx'
+import { builtin, siteWidgets } from '../data/widgets.tsx'
 
 export type { RJSFSchema as Schema, UiSchema } from '@rjsf/utils'
 
@@ -55,7 +56,14 @@ export function SchemaForm<T extends object>(props: {
       formData={props.value}
       onChange={(event) => props.onChange(event.formData as T)}
       validator={validator}
-      widgets={{ tags: TagsWidget, choices: ChoicesWidget, ...props.widgets }}
+      widgets={{
+        tags: TagsWidget,
+        choices: ChoicesWidget,
+        ...builtin,
+        ...props.widgets,
+        // The site's own widgets are the last word: they replace the interface's.
+        ...siteWidgets(),
+      }}
       templates={{ ObjectFieldTemplate: Fields }}
       showErrorList={false}
       noHtml5Validate

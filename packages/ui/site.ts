@@ -1,0 +1,22 @@
+/**
+ * What a site may give the interface: the widgets that draw a form's fields, the rows a
+ * picker offers them from, and the widgets the interface has of its own to build on. The
+ * interface is a site, not a library, and these are the doors into it.
+ */
+export {
+  builtin,
+  registerWidgets,
+  siteWidgets,
+  widgetFor,
+  type Widget,
+  type Widgets,
+} from './src/data/widgets.tsx'
+export {
+  optionsOf,
+  useTargets,
+  useTargetRows,
+  type Target,
+} from './src/data/targets.ts'
+export { TargetPicker, targetPicker, type PickerConfig } from './src/data/Picker.tsx'
+export type { Drawing, Renderer, Renderers } from './src/data/renderers.ts'
+export type { Row, Table } from './src/data/table.ts'
