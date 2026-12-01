@@ -1,3 +1,4 @@
+import { importCsv } from '../src/data/csv.ts'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
   catalog,
@@ -131,4 +132,13 @@ test('the consistency rules are in force and cannot be silenced', async () => {
     const text = await Bun.file(new URL(`../src/${file}`, import.meta.url)).text()
     expect(text.includes('biome-ignore plugin')).toBe(false)
   }
+})
+
+test('CSV omits empty writable cells and refuses files with only unknown headers', async () => {
+  const t = await tableAs('alice@example.com', 'objectives')
+  const column = t.columns.find((c) => c.column?.can_insert && !c.system && !c.computed)!
+  const { statements } = importCsv(t, column.name + ',unknown\n,ignored')
+  expect(statements[0]!.sql).toEndWith(' DEFAULT VALUES')
+  expect(statements[0]!.parameters).toEqual([])
+  expect(() => importCsv(t, 'unknown\nignored')).toThrow('no writable columns')
 })

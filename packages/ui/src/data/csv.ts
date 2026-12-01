@@ -33,11 +33,14 @@ export function importCsv(t: Table, text: string): { statements: Statement[]; sk
     t.columns.filter((c) => c.column?.can_insert && !c.computed && !c.system).map((c) => c.name)
   )
   const fields = parsed.meta.fields ?? []
+  if (parsed.data.length && !fields.some((field) => writable.has(field)))
+    throw new Error('The CSV has no writable columns for this table.')
   return {
     statements: parsed.data.map((record) => {
       const values: Row = {}
       for (const field of fields)
-        if (writable.has(field) && record[field] !== '') values[field] = record[field]
+        if (writable.has(field) && record[field] !== undefined && record[field] !== '')
+          values[field] = record[field]
       return insertStatement(t.schema, t.table, values)
     }),
     skipped: fields.filter((f) => !writable.has(f)),
