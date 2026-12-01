@@ -14,6 +14,9 @@ import { headersFile, runtimeConfigFrom } from './src/config.ts'
  * `vite` serves the dev mode (PostgreSQL inside the page, installed with the folder's SQL),
  * `vite build` writes the published site into the folder's `.dist`, and
  * `vite build --mode development` writes the dev mode as files.
+ *
+ * The dev mode is the code in `dev/`, and only the development mode brings it in: every other
+ * mode builds a site without it, so a mode named anything else cannot publish it by mistake.
  */
 const root = import.meta.dirname
 const repository = join(root, '../..')
@@ -34,7 +37,7 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     const files = [join(repository, 'migrations/0001_platform.sql'), ...(folder.apply ?? [])]
     return [
       ...lines,
-      `import { inPage } from ${JSON.stringify(join(root, 'src/session/inpage.ts'))}`,
+      `import { inPage } from ${JSON.stringify(join(root, 'dev/inpage.ts'))}`,
       ...files.map((file, at) => `import sql${at} from ${from(file, '?raw')}`),
       `export const startInPage = inPage([${files.map((_, at) => `sql${at}`).join(', ')}])`,
     ].join('\n')
@@ -64,7 +67,7 @@ export const site =
   (dir: string) =>
   ({ mode }: { mode: string }): UserConfig => ({
     root,
-    plugins: [react(), platformSite(dir, mode !== 'production')],
+    plugins: [react(), platformSite(dir, mode === 'development')],
     cacheDir: join(repository, 'node_modules/.vite'),
     resolve: {
       // Forms are checked by PostgreSQL, not in the page: the JSON Schema validator, which
@@ -81,7 +84,7 @@ export const site =
       assetsInlineLimit: 0,
     },
     server: { fs: { allow: [repository, dirname(dir)] } },
-    preview: { headers: previewHeaders(mode !== 'production') },
+    preview: { headers: previewHeaders(mode === 'development') },
   })
 
 /** `vite preview` serves the built site with the headers a CDN would be given. */

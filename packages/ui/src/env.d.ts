@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
 declare module 'virtual:platform-site' {
-  export const startInPage: import('./session/inpage.ts').InPage | null
+  /** The dev mode (`packages/ui/dev`), or null: a published build is always null. */
+  export const startInPage: import('./session/session.ts').InPage | null
 }

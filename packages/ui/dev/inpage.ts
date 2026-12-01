@@ -2,23 +2,16 @@ import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
-import type { Session } from './connect.ts'
-
-export interface Person {
-  role: string
-  note: string
-}
-export interface InPage {
-  notice: string
-  people(): Promise<Person[]>
-  open(role: string): Promise<Session>
-}
+import type { Session } from '../src/session/connect.ts'
+import type { InPage } from '../src/session/session.ts'
+import { choose, type Person } from './Choose.tsx'
 
 /**
  * The dev mode: PostgreSQL 18 inside the page (PGlite), installed with the real migration and
  * the SQL files the site's folder applies. The page is the identity provider here: choosing a
  * person makes the one session theirs, and every grant, row policy and trigger applies to
- * them as it would on a server. It is never part of a published build.
+ * them as it would on a server. It is never part of a published build: `vite.ts` imports it
+ * in the development mode alone, and nothing in `src` may import it (biome.json).
  */
 export function inPage(files: string[]): InPage {
   const prefix = 'platform-dev-'
@@ -68,9 +61,16 @@ export function inPage(files: string[]): InPage {
     turn = result.catch(() => undefined)
     return result
   }
+  const people = async () => (await start()).people
+  // The person chosen is kept for the tab's next load, until their session is closed.
+  const chosenKey = 'platform.dev.person'
   return {
     notice: 'PostgreSQL runs inside this page, with the site installed. Choose who to be.',
-    people: async () => (await start()).people,
+    Choose: choose(people),
+    async resume() {
+      const chosen = sessionStorage.getItem(chosenKey)
+      return chosen && (await people()).some((p) => p.role === chosen) ? chosen : null
+    },
     async open(role): Promise<Session> {
       const { pg } = await start()
       const become = async () => {
@@ -78,6 +78,7 @@ export function inPage(files: string[]): InPage {
         await pg.query(`SET SESSION AUTHORIZATION ${ident(role)}`)
       }
       await inTurn(become)
+      sessionStorage.setItem(chosenKey, role)
       const db: Db = fromPglite(pg)
       let open = true
       const exclusive = <T>(work: (db: Db) => Promise<T>) =>
@@ -122,6 +123,7 @@ export function inPage(files: string[]): InPage {
         own,
         close: async () => {
           open = false
+          sessionStorage.removeItem(chosenKey)
         },
       }
     },

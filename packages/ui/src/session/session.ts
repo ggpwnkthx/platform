@@ -12,11 +12,26 @@ import {
   VERSION,
   versionMismatch,
 } from '@platform/core'
-import { useSyncExternalStore } from 'react'
+import { type ComponentType, useSyncExternalStore } from 'react'
 import { startInPage } from 'virtual:platform-site'
 import { loadConfig, type RuntimeConfig } from '../config.ts'
 import { openSession, type Session } from './connect.ts'
 import { signedIn, signIn } from './signin.ts'
+
+/**
+ * The dev mode, which `packages/ui/dev` plugs in through `virtual:platform-site` when the site
+ * is served or built with `--mode development`: PostgreSQL inside the page, and the people
+ * who may sign in to it. A published build has none, and nothing in `src` knows how it works.
+ */
+export interface InPage {
+  notice: string
+  /** The person chosen before the page was loaded again, if they may still sign in. */
+  resume(): Promise<string | null>
+  /** Opens the person's session, and keeps them for the next load until it is closed. */
+  open(role: string): Promise<Session>
+  /** The sign-in screen's choice of people. */
+  Choose: ComponentType<{ onChoose: (role: string) => void }>
+}
 
 /**
  * The reader's sign-in: one PostgreSQL login, who PostgreSQL says they are, and the catalog
@@ -28,7 +43,6 @@ export interface Signed {
   catalog: Catalog
   presentations: PresentationIndex
 }
-const chosenKey = 'platform.dev.person'
 let config: RuntimeConfig | null = null
 let signed: Signed | null = null
 let notice: string | null = startInPage?.notice ?? null
@@ -85,7 +99,6 @@ function leave(reason?: string) {
   signed = null
   // The rows of the one who was here are not the rows of the one who comes.
   age += 1
-  sessionStorage.removeItem(chosenKey)
   notice = reason ?? startInPage?.notice ?? null
   tell()
 }
@@ -95,9 +108,8 @@ export async function start() {
   try {
     config = await loadConfig()
     if (startInPage) {
-      const chosen = sessionStorage.getItem(chosenKey)
-      if (chosen && (await startInPage.people()).some((p) => p.role === chosen))
-        await enter(chosen, null)
+      const chosen = await startInPage.resume()
+      if (chosen) await enter(chosen, null)
       return
     }
     const answer = await signedIn(config)
@@ -137,7 +149,6 @@ export async function signInAs(role: string, returnTo = where()) {
   await enter(role, null).catch((error) => {
     throw new Error(describe(error).title)
   })
-  sessionStorage.setItem(chosenKey, role)
 }
 
 /** The address the reader was on: the sign-in brings them back to it. */

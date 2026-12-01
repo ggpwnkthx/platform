@@ -14,5 +14,10 @@ test('the published site carries no in-page PostgreSQL and is served under a str
   const scripts = await page
     .locator('script[src]')
     .evaluateAll((all) => all.map((s) => (s as HTMLScriptElement).src))
-  for (const src of scripts) expect(await (await request.get(src)).text()).not.toContain('pglite')
+  for (const src of scripts) {
+    const code = await (await request.get(src)).text()
+    // Nothing of packages/*/dev: not PGlite, not the dev mode's people or the one it keeps.
+    for (const dev of ['pglite', 'platform.dev.person', 'PostgreSQL runs inside this page'])
+      expect(code).not.toContain(dev)
+  }
 })
