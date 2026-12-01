@@ -7,6 +7,7 @@ import type {
   ConstraintInfo,
   Identity,
   IndexInfo,
+  IndexDefinition,
   RelationInfo,
   RoutineInfo,
   SchemaInfo,
@@ -80,4 +81,13 @@ export async function catalog(db: Db): Promise<Catalog> {
          FROM platform.visible_roles() r ORDER BY r.name`
     ),
   }
+}
+
+export async function indexDefinitions(db: Db, schema: string, table: string) {
+  return (
+    await db.query<IndexDefinition>(
+      'SELECT * FROM platform.catalog_index_definitions WHERE schema = $1 AND "table" = $2 ORDER BY name',
+      [schema, table]
+    )
+  ).rows
 }

@@ -7,6 +7,8 @@ import {
   dropPolicyStatement,
   dropRoleStatement,
   type GrantInfo,
+  grants,
+  policies as readPolicies,
   grantChangeStatements,
   grantStatement,
   type Held,
@@ -54,12 +56,7 @@ export const tableGrants: Kind<TableGrant, GrantForm> = {
   title: 'Privileges',
   note: 'What each role holds on this table: all of a privilege, some columns of it, or none.',
   async read(db, where) {
-    const rows = (
-      await db.query<GrantInfo>(
-        'SELECT * FROM platform.access_grants WHERE schema = $1 AND "table" = $2 ORDER BY grantee, privilege',
-        [where.schema, where.table]
-      )
-    ).rows
+    const rows = await grants(db, where.schema!, where.table!)
     const by = new Map<string, TableGrant>()
     for (const row of rows) {
       const grant = by.get(row.grantee) ?? { grantee: row.grantee, held: {} }
@@ -143,13 +140,7 @@ export const policies: Kind<PolicyInfo, PolicyForm> = {
   noun: 'policy',
   title: 'Row policies',
   note: 'The rules that hold a table’s rows to the reader. PostgreSQL judges each expression.',
-  read: async (db, where) =>
-    (
-      await db.query<PolicyInfo>(
-        'SELECT * FROM platform.access_policies WHERE schema = $1 AND "table" = $2 ORDER BY name',
-        [where.schema, where.table]
-      )
-    ).rows,
+  read: (db, where) => readPolicies(db, where.schema!, where.table!),
   key: (row) => row.name,
   columns: [
     { key: 'name', title: 'Policy' },
@@ -208,7 +199,7 @@ const policyOf = (form: PolicyForm, where: Place) =>
 
 // ------------------------------------------------------------------------ schema privileges
 
-type SchemaGrant = { grantee: string; privilege: string; grantable: boolean }
+type SchemaGrant = Pick<GrantInfo, 'grantee' | 'privilege' | 'grantable'>
 export const schemaGrants: Kind<
   SchemaGrant,
   { grantee: string; privileges: string[]; grantable: boolean }
@@ -216,13 +207,7 @@ export const schemaGrants: Kind<
   noun: 'privilege',
   title: 'Privileges on the schema',
   note: 'USAGE lets a role reach what is inside; CREATE lets it make things there.',
-  read: async (db, where) =>
-    (
-      await db.query<SchemaGrant>(
-        'SELECT grantee, privilege, grantable FROM platform.access_grants WHERE schema = $1 AND "table" IS NULL ORDER BY 1, 2',
-        [where.schema]
-      )
-    ).rows,
+  read: (db, where) => grants(db, where.schema!, null),
   key: (row) => `${row.grantee}:${row.privilege}`,
   columns: [
     { key: 'grantee', title: 'Role' },

@@ -1,4 +1,5 @@
 import {
+  type Operator,
   columnMetadata,
   reachesOf,
   type RelationReach,
@@ -63,17 +64,7 @@ export const searchable = (t: Table) => [
   ...t.columns.filter((c) => c.link && t.reaches[c.name]?.label).map((c) => c.name),
 ]
 
-/** The operators a column offers in a filter. */
-export function operatorsOf(column: TableColumn): string[] {
-  if (column.link) return ['has_any', 'has_none', 'has_all']
-  const base = ['eq', 'neq', 'is_null', 'not_null']
-  if (column.relation || column.kind === 'uuid' || column.kind === 'boolean') return base
-  if (column.choices) return [...base, 'in', 'not_in']
-  if (['integer', 'number', 'date', 'moment', 'time'].includes(column.kind))
-    return [...base, 'gt', 'gte', 'lt', 'lte']
-  return [...base, 'contains', 'starts_with', 'ends_with', 'matches']
-}
-export const operatorWords: Record<string, string> = {
+export const operatorWords: Record<Operator, string> = {
   eq: 'is',
   neq: 'is not',
   contains: 'contains',

@@ -15,6 +15,7 @@ import {
   dropTableStatement,
   foreignKeyStatement,
   type IndexDefinition,
+  indexDefinitions,
   type IndexDraft,
   indexDraftStatement,
   indexMethods,
@@ -367,13 +368,7 @@ export const indexes: Kind<IndexDefinition, IndexDraft & { columns?: string[] }>
   noun: 'index',
   title: 'Indexes',
   note: 'The ways PostgreSQL finds rows without reading them all.',
-  read: async (db, where) =>
-    (
-      await db.query<IndexDefinition>(
-        'SELECT * FROM platform.catalog_index_definitions WHERE schema = $1 AND "table" = $2 ORDER BY name',
-        [where.schema, where.table]
-      )
-    ).rows,
+  read: (db, where) => indexDefinitions(db, where.schema!, where.table!),
   key: (row) => row.name,
   columns: [
     { key: 'name', title: 'Index' },

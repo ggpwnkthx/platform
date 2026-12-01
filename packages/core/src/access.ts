@@ -71,11 +71,12 @@ export async function policies(db: Db, schema: string, table?: string): Promise<
 }
 
 /** Every grant in a schema, from the ACLs themselves: the schema, its tables, their columns. */
-export async function grants(db: Db, schema: string): Promise<GrantInfo[]> {
+export async function grants(db: Db, schema: string, table?: string | null): Promise<GrantInfo[]> {
   const result = await db.query<GrantInfo>(
     `SELECT * FROM platform.access_grants WHERE schema = $1
+      ${table === undefined ? '' : 'AND "table" IS NOT DISTINCT FROM $2::text'}
       ORDER BY "table" NULLS FIRST, "column" NULLS FIRST, grantee, privilege`,
-    [schema]
+    table === undefined ? [schema] : [schema, table]
   )
   return result.rows
 }

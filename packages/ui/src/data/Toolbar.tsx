@@ -15,6 +15,8 @@ import {
   TextInput,
 } from '@mantine/core'
 import {
+  ident,
+  operatorsOf,
   type Filter,
   layoutRemoveStatement,
   type LayoutRow,
@@ -28,7 +30,7 @@ import { propose } from '../change/change.ts'
 import type { ListSearch } from '../app/router.tsx'
 import { AskName } from '../ui/AskName.tsx'
 import type { Arranged } from './Grid.tsx'
-import { operatorsOf, operatorWords, type Table } from './table.ts'
+import { operatorWords, type Table } from './table.ts'
 
 /** The list's own controls. Each says its part of the arrangement in the address. */
 export function SearchBox({
@@ -104,6 +106,7 @@ export function FilterButton({
               </Group>
               {group.conditions.map((cond, n) => {
                 const column = t.columns.find((c) => c.name === cond.column)
+                const choices = column ? operatorsOf(column) : []
                 const set = (next: Partial<typeof cond> | null) =>
                   setGroup(at, {
                     ...group,
@@ -123,7 +126,7 @@ export function FilterButton({
                         v &&
                         set({
                           column: v,
-                          op: operatorsOf(t.columns.find((c) => c.name === v)!)[0]! as never,
+                          op: operatorsOf(t.columns.find((c) => c.name === v)!)[0]!,
                           value: '',
                         })
                       }
@@ -132,14 +135,17 @@ export function FilterButton({
                       size="xs"
                       aria-label="Condition"
                       w={140}
-                      data={(column ? operatorsOf(column) : []).map((o) => ({
+                      data={choices.map((o) => ({
                         value: o,
                         label: operatorWords[o] ?? o,
                       }))}
                       value={cond.op}
-                      onChange={(v) => v && set({ op: v as never })}
+                      onChange={(v) => {
+                        const op = choices.find((choice) => choice === v)
+                        if (op) set({ op })
+                      }}
                     />
-                    {!valueless.includes(cond.op as never) && (
+                    {!valueless.includes(cond.op) && (
                       <TextInput
                         size="xs"
                         aria-label="Value"
@@ -181,7 +187,7 @@ export function FilterButton({
                       ...group.conditions,
                       {
                         column: columns[0]!.name,
-                        op: operatorsOf(columns[0]!)[0]! as never,
+                        op: operatorsOf(columns[0]!)[0]!,
                         value: '',
                       },
                     ],
@@ -206,7 +212,7 @@ export function FilterButton({
                       conditions: [
                         {
                           column: columns[0]!.name,
-                          op: operatorsOf(columns[0]!)[0]! as never,
+                          op: operatorsOf(columns[0]!)[0]!,
                           value: '',
                         },
                       ],
@@ -347,7 +353,7 @@ export function LayoutsMenu(props: {
   onApply: (layout: LayoutRow) => void
   me: string
 }) {
-  const relation = `${props.t.schema}.${props.t.table}`
+  const relation = ident(props.t.schema, props.t.table)
   const definition = {
     columns: props.search.view?.columns ?? [],
     filter: props.search.filter ?? { groups: [] },

@@ -1,3 +1,4 @@
+import { relationOperators, type Operator } from './rows/query.ts'
 import {
   choicesOf,
   columnsOf,
@@ -174,4 +175,15 @@ export function reachesOf(catalog: Catalog, columns: TableColumn[]): Record<stri
       }
   }
   return out
+}
+
+/** The operators a column offers in a filter. */
+export function operatorsOf(column: TableColumn): readonly Operator[] {
+  if (column.link) return relationOperators
+  const base: Operator[] = ['eq', 'neq', 'is_null', 'not_null']
+  if (column.relation || column.kind === 'uuid' || column.kind === 'boolean') return base
+  if (column.choices) return [...base, 'in', 'not_in']
+  if (['integer', 'number', 'date', 'moment', 'time'].includes(column.kind))
+    return [...base, 'gt', 'gte', 'lt', 'lte']
+  return [...base, 'contains', 'starts_with', 'ends_with', 'matches']
 }

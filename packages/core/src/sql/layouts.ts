@@ -1,3 +1,6 @@
+import type { Db } from '../db.ts'
+import { ident } from './kit.ts'
+
 /**
  * The statements that save, share and take away a layout. Nothing is autosaved: saving is
  * a shown INSERT, and changing one is a shown UPDATE of the parts that changed. The
@@ -46,4 +49,14 @@ export interface LayoutRow {
   definition: unknown
   created_by: string
   version: number
+}
+
+export async function layoutsOf(db: Db, schema: string, table: string) {
+  return (
+    await db.query<LayoutRow>(
+      `SELECT id, relation::text AS relation, name, kind, shared_with, is_default, definition, created_by, version
+       FROM platform.layouts WHERE relation = $1::regclass ORDER BY name`,
+      [ident(schema, table)]
+    )
+  ).rows
 }

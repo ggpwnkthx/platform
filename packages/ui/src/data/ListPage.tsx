@@ -1,5 +1,5 @@
 import { Accordion, Badge, Button, Group, Paper, Stack, Text } from '@mantine/core'
-import { ident, type LayoutRow, sqlState } from '@platform/core'
+import { layoutsOf, rowsById, type LayoutRow, sqlState } from '@platform/core'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -76,17 +76,7 @@ function List({ t }: { t: Table }) {
     direction: s.startsWith('-') ? 'DESC' : 'ASC',
   }))
   const kind = search.kind ?? 'grid'
-  const layouts = useRead(
-    ['layouts', t.schema, t.table],
-    async (s) =>
-      (
-        await s.db.query<LayoutRow>(
-          `SELECT id, relation::text AS relation, name, kind, shared_with, is_default, definition, created_by, version
-         FROM platform.layouts WHERE relation = $1::regclass ORDER BY name`,
-          [`${t.schema}.${t.table}`]
-        )
-      ).rows
-  )
+  const layouts = useRead(['layouts', t.schema, t.table], (s) => layoutsOf(s.db, t.schema, t.table))
   const apply = (layout: LayoutRow) => {
     const d = layout.definition as {
       columns?: Arranged[]
@@ -247,15 +237,12 @@ function ChosenRemoval({ t, ids, done }: { t: Table; ids: string[]; done: () => 
       variant="light"
       onClick={async () => {
         // The rows are removed under the versions read with them: read them again, as they are now.
-        const { rows } = await signed.db
-          .query<Row>(
-            `SELECT id::text AS id, version FROM ${ident(t.schema, t.table)} WHERE id::text = ANY($1)`,
-            [ids]
-          )
-          .catch((error) => {
+        const rows = await rowsById(signed.db, t.schema, t.table, ['id', 'version'], ids).catch(
+          (error) => {
             told(error)
-            return { rows: [] as Row[] }
-          })
+            return []
+          }
+        )
         propose({
           title: `Remove ${rows.length} rows`,
           statements: rows.map((row) => removeStatement(t, row)),
