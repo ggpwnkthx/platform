@@ -1,4 +1,11 @@
 # Local Campaigns stack. The only published ports listen on the host loopback.
+
+# The Dex image, by digest: the Dockerfile's `dex` stage is built on it, and the dev stack
+# runs it. One place names the version, so the two are never different. Every build of the
+# root Dockerfile takes it, because a build reads the whole file: a `FROM` without its
+# argument names no base image, and the build fails before it starts.
+x-dex-image: &dex-image ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+
 services:
   postgres:
     build: ../postgres
@@ -42,7 +49,7 @@ services:
       context: ../..
       target: dex
       args:
-        DEX_IMAGE: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+        DEX_IMAGE: *dex-image
     image: platform-dex:local
     command: [dex, serve, /etc/dex/config.yaml]
     network_mode: service:postgres
@@ -68,6 +75,7 @@ services:
       args:
         PLATFORM_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
         PLATFORM_RELAY_URL: wss://${PLATFORM_API_HOST:-api}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}/pg
+        DEX_IMAGE: *dex-image
     image: platform-site:local
     read_only: true
     cap_drop: [ALL]
@@ -99,6 +107,8 @@ services:
     build:
       context: ../..
       target: relay
+      args:
+        DEX_IMAGE: *dex-image
     image: platform-relay:local
     environment:
       PGHOST: postgres
