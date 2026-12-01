@@ -31,6 +31,7 @@ export function SchemaPage() {
   const where = { schema }
   return (
     <Page
+      full
       title={nameOf(signed.presentations, schema)}
       description={`Schema ${schema}, owned by ${info?.owner ?? 'a role you may not see'}.`}
       actions={
@@ -76,46 +77,47 @@ export function SchemaPage() {
       }
     >
       <Tabbed
+        fill
         tabs={[
           {
             value: 'tables',
             label: 'Tables',
-            content: () => <KindTable kind={tables} where={where} />,
+            content: () => <KindTable kind={tables} where={where} fill />,
           },
           {
             value: 'types',
             label: 'Types',
-            content: () => <KindTable kind={types} where={where} />,
+            content: () => <KindTable kind={types} where={where} fill />,
           },
           {
             value: 'views',
             label: 'Views',
-            content: () => <KindTable kind={views} where={where} />,
+            content: () => <KindTable kind={views} where={where} fill />,
           },
           {
             value: 'routines',
             label: 'Routines',
-            content: () => <KindTable kind={routines} where={where} />,
+            content: () => <KindTable kind={routines} where={where} fill />,
           },
           {
             value: 'sequences',
             label: 'Sequences',
-            content: () => <KindTable kind={sequences} where={where} />,
+            content: () => <KindTable kind={sequences} where={where} fill />,
           },
           {
             value: 'triggers',
             label: 'Triggers',
-            content: () => <KindTable kind={triggers} where={where} />,
+            content: () => <KindTable kind={triggers} where={where} fill />,
           },
           {
             value: 'privileges',
             label: 'Privileges',
-            content: () => <KindTable kind={schemaGrants} where={where} />,
+            content: () => <KindTable kind={schemaGrants} where={where} fill />,
           },
           {
             value: 'grants',
             label: 'Other grants',
-            content: () => <KindTable kind={objectGrants} where={where} />,
+            content: () => <KindTable kind={objectGrants} where={where} fill />,
           },
         ]}
       />
