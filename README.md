@@ -22,7 +22,7 @@ bun run dev
 
 `bun run dev` runs the site against a real stack, with Podman (or Docker, with
 `PLATFORM_CONTAINER=docker`): PostgreSQL from `deploy/postgres` on `127.0.0.1:5432`, Dex
-on `http://idp.localhost:5556`, the relay, and the interface at
+on `http://localhost:5556`, the relay, and the interface at
 `https://app.localhost:5173/`. Its certificates are made once in `.dev/certs`; trust
 `ca.crt` in your browser or accept the warning. The server gets the Campaigns data but
 none of the example people: its one person is the administrator, `PLATFORM_ADMIN` or

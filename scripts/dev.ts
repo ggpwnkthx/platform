@@ -6,7 +6,8 @@
  *
  *   https://app.localhost:5173  the interface (Vite, over TLS: the relay takes https origins
  *                               alone), which carries /pg on to the relay
- *   http://idp.localhost:5556   Dex, in PostgreSQL's network namespace, as in the Compose stack
+ *   http://localhost:5556       Dex, in PostgreSQL's network namespace, as in the Compose stack;
+ *                               on localhost because Entra ID takes http callbacks there alone
  *   https://localhost:8081      the relay, `bun run relay`
  *   127.0.0.1:5432              PostgreSQL over TLS, the deployment's own image (deploy/postgres)
  *
@@ -60,7 +61,7 @@ const uiPort = process.env.PLATFORM_DEV_PORT ?? '5173'
 const dexPort = '5556'
 const relayPort = '8081'
 const password = process.env.PLATFORM_DEV_PASSWORD ?? 'platform'
-const issuer = `http://idp.localhost:${dexPort}`
+const issuer = `http://localhost:${dexPort}`
 const origin = `https://app.localhost:${uiPort}`
 const admin =
   process.env.PLATFORM_ADMIN ||
@@ -181,14 +182,12 @@ try {
     '--rm',
     '--name',
     postgres,
-    // Dex shares this network namespace: its port is published here, and the issuer's name
-    // is this namespace's loopback, for the validator as for the browser.
+    // Dex shares this network namespace: its port is published here, and the issuer,
+    // localhost, is this namespace's loopback, for the validator as for the browser.
     '--publish',
     `127.0.0.1:${pgPort}:5432`,
     '--publish',
     `127.0.0.1:${dexPort}:${dexPort}`,
-    '--add-host',
-    'idp.localhost:127.0.0.1',
     '--volume',
     `${certs}:/etc/certs:ro`,
     '--volume',
