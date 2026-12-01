@@ -1,12 +1,12 @@
 import { nameOf, schemasOf } from '../app/names.ts'
 import { useSession } from '../session/session.ts'
 import { NavLinkTo } from '../ui/links.tsx'
-import { PaneIndent, PaneList, PaneSection } from '../ui/Pane.tsx'
+import { PaneList, PaneSection } from '../ui/Pane.tsx'
 
 const exact = { exact: true, includeSearch: false }
 
 /** The administration's sections: the server, who may reach it, and what it is made of. */
-export function AdminPane({ schema }: { schema?: string }) {
+export function AdminPane() {
   const { catalog, presentations } = useSession()
   return (
     <PaneList>
@@ -28,15 +28,6 @@ export function AdminPane({ schema }: { schema?: string }) {
             label={nameOf(presentations, s.name)}
             activeOptions={exact}
           />,
-          s.name === schema && (
-            <PaneIndent key={`${s.name}/diagram`}>
-              <NavLinkTo
-                to="/admin/schemas/$schema/diagram"
-                params={{ schema: s.name }}
-                label="Diagram"
-              />
-            </PaneIndent>
-          ),
         ])}
       </PaneSection>
     </PaneList>

@@ -104,7 +104,7 @@ export function Shell({ children }: { children: ReactNode }) {
         pane={
           paned &&
           (here === 'admin' ? (
-            <AdminPane schema={params.schema} />
+            <AdminPane />
           ) : (
             <Pane module={here} schema={schema} table={params.table} />
           ))
