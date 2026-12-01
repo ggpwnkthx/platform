@@ -1,0 +1,38 @@
+# @platform/core
+
+What Platform says to PostgreSQL and reads back. The package has no interface code:
+it builds SQL statements, reads the catalog, and pages rows. The interface and the
+relay both use it.
+
+## Entry points
+
+| Import | Contents |
+| --- | --- |
+| `@platform/core` | Catalog and privilege reads, row queries and filters, metadata, and the SQL builders. |
+| `@platform/core/db` | The `Db` interface every driver is adapted to, and `VERSION`. |
+| `@platform/core/pglite` | `fromPglite`: PGlite as a `Db`, for the development site and tests (`dev/pglite.ts`). |
+| `@platform/core/token-client` | `withToken`: a node-postgres client that logs in with an OAuth token (OAUTHBEARER). |
+
+## Layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/sql/` | Statement builders for each kind of object: roles, grants, policies, columns, constraints, and the rest. `kit.ts` quotes identifiers and literals. |
+| `src/catalog/` | Queries over PostgreSQL's catalogs and the `platform.catalog_*` views. |
+| `src/rows/` | Row pages, filters, inserts, relations between rows, and the statements that link them. |
+| `src/access.ts` | Roles, memberships, and policies as the caller can see them. |
+| `src/metadata.ts` | Presentation metadata from `platform.item_metadata`. |
+| `src/parsers.ts` | Value parsers shared by both drivers. |
+| `dev/` | Code for the development site and tests only: the PGlite driver. Nothing in `src/` may import it (`biome.json`). |
+
+Statements are built as text with bound values, so the interface can show the SQL
+it is about to run. PostgreSQL decides whether the caller may run it.
+
+## Tests
+
+```bash
+bun test packages/core
+```
+
+The tests install the platform migration and the Campaigns example in an in-memory
+PGlite (`test/world.ts`) and act as the example's roles.
