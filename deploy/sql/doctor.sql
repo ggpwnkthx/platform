@@ -42,7 +42,8 @@ BEGIN
   IF has_table_privilege('public', 'pg_catalog.pg_auth_members', 'SELECT') THEN
     RETURN QUERY SELECT 'problem', 'Every connection reads the role catalogs: who belongs to which group. deploy/sql/harden.sql hides them from ordinary connections.';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtname IN ('platform_guard_start', 'platform_guard_end')) THEN
+  IF (SELECT count(*) FROM pg_event_trigger
+       WHERE evtname IN ('platform_guard_start', 'platform_guard_end') AND evtenabled IN ('O','A')) <> 2 THEN
     RETURN QUERY SELECT 'problem', 'No guard on row security: deploy/sql/guard.sql refuses an ordinary owner whatever would turn a table out of row security, or let writes pass by the triggers that write its history.';
   END IF;
   BEGIN
@@ -60,10 +61,10 @@ BEGIN
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('platform','information_schema') AND n.nspname !~ '^pg_'
      AND NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal
-                        AND t.tgfoid = to_regprocedure('platform.record_change()') AND (t.tgtype & 28) <> 0
+                        AND t.tgfoid = to_regprocedure('platform.keep_version()') AND (t.tgtype & 24) = 24
                         AND t.tgenabled IN ('O','A'));
   IF names IS NOT NULL THEN
-    RETURN QUERY SELECT 'note', 'No enabled audit trigger, so writes leave no revision: ' || names || '. Tables made by platform.create_table carry one.';
+    RETURN QUERY SELECT 'note', 'No enabled UPDATE/DELETE history trigger: ' || names || '. Tables made by platform.create_table carry one.';
   END IF;
   -- The layouts of a table that is gone: nobody may see them, and a dump would write their
   -- table as a bare number, which a restore reads back as some other table.

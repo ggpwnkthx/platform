@@ -62,9 +62,10 @@ GRANT SELECT ON platform.installation TO platform_users;
 -- PostgreSQL's own temporal key holds the history together: a row's versions never overlap in
 -- time, and none is empty. The row as it is now is in its table; this holds what it was.
 CREATE TABLE platform.versions (
-  -- The table, as PostgreSQL knows it: a name can be given to another table, and the rights
-  -- on a version's columns are the rights on this one's.
-  relation oid NOT NULL,
+  -- regclass is dumped by name. The trigger's key distinguishes a dropped table from a
+  -- different table that later acquires its numeric OID.
+  relation regclass NOT NULL,
+  table_key uuid NOT NULL,
   id uuid NOT NULL,
   -- When this version was the row: from the write that made it to the write that ended it.
   period tstzrange NOT NULL,
@@ -73,7 +74,7 @@ CREATE TABLE platform.versions (
   ended_how text NOT NULL CONSTRAINT versions_ended_check CHECK (ended_how IN ('UPDATE', 'DELETE')),
   transaction_id bigint NOT NULL DEFAULT txid_current(),
   data jsonb NOT NULL,
-  PRIMARY KEY (relation, id, period WITHOUT OVERLAPS)
+  PRIMARY KEY (table_key, id, period WITHOUT OVERLAPS)
 );
 CREATE INDEX versions_ended ON platform.versions (relation, upper(period));
 -- Nobody reads this table but through platform.row_versions, below.
@@ -107,7 +108,8 @@ DECLARE
   found boolean;
 BEGIN
   SELECT a.attnum INTO key FROM pg_attribute a
-   WHERE a.attrelid = p_relation AND a.attname = 'id' AND NOT a.attisdropped;
+   WHERE a.attrelid = p_relation AND a.attname = 'id' AND NOT a.attisdropped
+     AND a.atttypid = 'uuid'::regtype;
   IF key IS NULL
      OR NOT coalesce(has_schema_privilege(
           (SELECT relnamespace FROM pg_class WHERE oid = p_relation), 'USAGE'), false)
@@ -118,20 +120,6 @@ BEGIN
     INTO found USING p_id;
   RETURN found;
 END $$;
-
--- The versions a reader may read: those of the rows they may read now, and every version of
--- a table they own, deleted rows' too; each cut to the columns they may read. It reads the
--- versions with its owner's rights, and asks the rest as the reader. A barrier, so that
--- nothing the reader writes into a query is run on a version before that rule has passed it.
-CREATE VIEW platform.row_versions WITH (security_barrier) AS
-  SELECT v.relation, n.nspname::text AS schema_name, c.relname::text AS table_name, v.id,
-         lower(v.period) AS since, upper(v.period) AS until, v.version, v.ended_by, v.ended_how,
-         v.transaction_id, platform.readable_row(v.relation, v.data) AS data
-    FROM platform.versions v
-    JOIN pg_class c ON c.oid = v.relation
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-   WHERE pg_has_role(session_user, c.relowner, 'USAGE') OR platform.sees_row(v.relation, v.id);
-GRANT SELECT ON platform.row_versions TO platform_users;
 
 CREATE FUNCTION platform.stamp() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
@@ -162,13 +150,32 @@ END $$;
 CREATE FUNCTION platform.keep_version() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  INSERT INTO platform.versions (relation, id, period, version, ended_by, ended_how, data)
-  VALUES (TG_RELID, OLD.id,
+  INSERT INTO platform.versions (relation, table_key, id, period, version, ended_by, ended_how, data)
+  VALUES (TG_RELID, TG_ARGV[0]::uuid, OLD.id,
           tstzrange(OLD.updated_at, CASE TG_OP WHEN 'UPDATE' THEN NEW.updated_at
             ELSE greatest(statement_timestamp(), OLD.updated_at + interval '1 microsecond') END),
           OLD.version, session_user, TG_OP, to_jsonb(OLD));
   RETURN NULL;
 END $$;
+
+-- The versions a reader may read: those of the rows they may read now, and every version of
+-- a table they own, deleted rows' too; each cut to the columns they may read. It reads the
+-- versions with its owner's rights, and asks the rest as the reader. A barrier, so that
+-- nothing the reader writes into a query is run on a version before that rule has passed it.
+CREATE VIEW platform.row_versions WITH (security_barrier) AS
+  SELECT v.relation::oid AS relation, n.nspname::text AS schema_name, c.relname::text AS table_name, v.id,
+         lower(v.period) AS since, upper(v.period) AS until, v.version, v.ended_by, v.ended_how,
+         v.transaction_id, platform.readable_row(v.relation, v.data) AS data
+    FROM platform.versions v
+    JOIN pg_class c ON c.oid = v.relation
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE EXISTS (
+     SELECT 1 FROM pg_trigger t
+      WHERE t.tgrelid = c.oid AND t.tgfoid = 'platform.keep_version()'::regprocedure
+        AND t.tgargs = convert_to(v.table_key::text, 'UTF8') || decode('00', 'hex')
+   )
+     AND (pg_has_role(session_user, c.relowner, 'USAGE') OR platform.sees_row(v.relation, v.id));
+GRANT SELECT ON platform.row_versions TO platform_users;
 
 -- TRUNCATE ends rows without a row trigger, so it would end them without their versions.
 CREATE FUNCTION platform.refuse_truncate() RETURNS trigger
@@ -183,6 +190,9 @@ END $$;
 -- the triggers. Run by the table's owner, with the owner's privileges, as everything here is.
 CREATE FUNCTION platform.keep_versions(p_table regclass) RETURNS void
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  table_key uuid;
+  history_trigger name;
 BEGIN
   IF NOT EXISTS (
     SELECT FROM pg_attribute a JOIN pg_index i ON i.indrelid = a.attrelid
@@ -200,8 +210,16 @@ BEGIN
     ADD COLUMN IF NOT EXISTS version bigint NOT NULL DEFAULT 1', p_table);
   EXECUTE format('CREATE OR REPLACE TRIGGER platform_stamp BEFORE INSERT OR UPDATE ON %s
     FOR EACH ROW EXECUTE FUNCTION platform.stamp()', p_table);
-  EXECUTE format('CREATE OR REPLACE TRIGGER platform_versions AFTER UPDATE OR DELETE ON %s
-    FOR EACH ROW EXECUTE FUNCTION platform.keep_version()', p_table);
+  SELECT t.tgname, convert_from(substring(t.tgargs FROM 1 FOR 36), 'UTF8')::uuid
+    INTO history_trigger, table_key
+    FROM pg_trigger t
+   WHERE t.tgrelid = p_table AND NOT t.tgisinternal
+     AND t.tgfoid = 'platform.keep_version()'::regprocedure AND t.tgnargs = 1
+   ORDER BY (t.tgname = 'platform_versions') DESC, t.oid LIMIT 1;
+  EXECUTE format('CREATE OR REPLACE TRIGGER %I AFTER UPDATE OR DELETE ON %s
+    FOR EACH ROW EXECUTE FUNCTION platform.keep_version(%L)',
+    coalesce(history_trigger, 'platform_versions'), p_table,
+    coalesce(table_key, gen_random_uuid()));
   EXECUTE format('CREATE OR REPLACE TRIGGER platform_versions_truncate BEFORE TRUNCATE ON %s
     FOR EACH STATEMENT EXECUTE FUNCTION platform.refuse_truncate()', p_table);
 END $$;

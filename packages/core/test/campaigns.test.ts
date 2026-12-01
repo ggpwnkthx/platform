@@ -111,8 +111,8 @@ describe('the versions every row keeps', () => {
     // The temporal key: no second version of a row can claim a time another one holds.
     const root = await w.root()
     const overlapping = await refusal(() =>
-      root.query(`INSERT INTO platform.versions (relation, id, period, version, ended_by, ended_how, data)
-                  SELECT relation, id, period, 9, 'x', 'UPDATE', '{}' FROM platform.versions LIMIT 1`)
+      root.query(`INSERT INTO platform.versions (relation, table_key, id, period, version, ended_by, ended_how, data)
+                  SELECT relation, table_key, id, period, 9, 'x', 'UPDATE', '{}' FROM platform.versions LIMIT 1`)
     )
     expect(overlapping).toBe('23P01')
   })
@@ -121,8 +121,8 @@ describe('the versions every row keeps', () => {
     const alice = await w.as('alice@example.com')
     expect(
       await refusal(() =>
-        alice.query(`INSERT INTO platform.versions (relation, id, period, version, ended_by, ended_how, data)
-                     VALUES ('campaigns.tags'::regclass, gen_random_uuid(), tstzrange(now(), null), 1, 'x', 'UPDATE', '{}')`)
+        alice.query(`INSERT INTO platform.versions (relation, table_key, id, period, version, ended_by, ended_how, data)
+                     VALUES ('campaigns.tags'::regclass, gen_random_uuid(), gen_random_uuid(), tstzrange(now(), null), 1, 'x', 'UPDATE', '{}')`)
       )
     ).toBe('42501')
     expect(await refusal(() => alice.query('SELECT * FROM platform.versions'))).toBe('42501')
