@@ -177,7 +177,7 @@ function Pane({ module, schema, table }: { module: string; schema: string; table
         <PaneSection title="Tables">
           {main.map(link)}
           {joins.length > 0 && (
-            <PaneFold label="Join tables" opened={joins.some((t) => t.name === table)}>
+            <PaneFold label="Link tables" opened={joins.some((t) => t.name === table)}>
               {joins.map(link)}
             </PaneFold>
           )}

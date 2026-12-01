@@ -146,7 +146,7 @@ test('tables and views are kept apart, and the join tables are folded away', asy
   await expect(pane.getByRole('link', { name: 'Objective overview' })).toHaveCount(0)
   await pane.getByRole('link', { name: 'Advertisers' }).click()
   await expect(page.getByRole('button', { name: 'New row' })).toBeVisible()
-  const joins = pane.getByRole('button', { name: 'Join tables' })
+  const joins = pane.getByRole('button', { name: 'Link tables' })
   await expect(joins).toHaveAttribute('aria-expanded', 'false')
   await expect(pane.getByRole('link', { name: 'Contract tenants' })).toBeHidden()
   await joins.click()

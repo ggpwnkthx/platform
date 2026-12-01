@@ -25,7 +25,7 @@ for all pages.
 
 The header's modules are Tables, Views, SQL, and Admin. Tables and Views
 share the `#/data/…` addresses; which module is current follows what the relation is.
-The Tables pane lists a schema's tables with its join tables folded under "Join
+The Tables pane lists a schema's tables with its link tables folded under "Link
 tables"; the Views pane lists its views, plain and materialized.
 The Admin pane groups the administration into the server (sessions, storage,
 extensions), access (roles), and each schema's model. The addresses from before it —
