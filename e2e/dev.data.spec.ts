@@ -145,6 +145,41 @@ test('a JSON column of a row is drawn by the JSON editor, and not complained abo
   await expect(page.getByText('Unknown field type')).toHaveCount(0)
 })
 
+test('a PostGIS boundary is drawn by the site, and the GeoJSON written is what PostGIS keeps', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@example.com', '/data/campaigns_places/geoframes')
+  const grid = page.getByRole('grid', { name: 'Rows of geoframes' })
+  await expect(grid.getByRole('img', { name: /A boundary of/ }).first()).toBeVisible()
+  await grid
+    .getByRole('row', { name: /EF~34273/ })
+    .getByRole('button', { name: /Open row/ })
+    .click()
+  const written = page.getByLabel('Boundary as GeoJSON')
+  await expect(written).toContainText('MultiPolygon')
+  await expect(page.getByRole('img', { name: /A boundary of/ })).toBeVisible()
+  await written.fill(
+    JSON.stringify({
+      type: 'MultiPolygon',
+      coordinates: [
+        [
+          [
+            [-112.3, 33.46],
+            [-112.299, 33.46],
+            [-112.299, 33.461],
+            [-112.3, 33.46],
+          ],
+        ],
+      ],
+    })
+  )
+  await page.getByRole('button', { name: 'Review the changes' }).click()
+  await run(page, /UPDATE "campaigns_places"\."geoframes" SET "boundary" = \$1/)
+  // PostGIS works the area out from the boundary written: half the square, on the ground.
+  await expect(page.getByLabel('Acres')).toHaveValue(/^1\.2\d$/)
+  await accessible(page)
+})
+
 test('the gallery and the kanban draw the same rows', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
   await page.getByText('Gallery', { exact: true }).click()
