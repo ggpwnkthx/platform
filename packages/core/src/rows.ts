@@ -20,6 +20,8 @@ export interface RowQuery {
   schema: string
   table: string
   columns: string[]
+  /** The columns read as another type than their own, and the type: `{ boundary: 'jsonb' }`. */
+  read?: Reads
   searchable?: string[]
   filter?: Filter
   /** How each relation of the table is reached, for the conditions that cross one. */
@@ -32,6 +34,21 @@ export interface RowQuery {
   limit: number
   offset?: number
 }
+/** The columns a read names as another type than their own, and the type each is read as. */
+export type Reads = Record<string, string>
+
+/**
+ * The columns a read names: each as it is, or cast to the type it is read as, under its own
+ * name. The type is named as the catalog names it, and quoted as a name is.
+ */
+const selection = (columns: string[], read: Reads = {}) =>
+  columns.map((column) => {
+    const type = read[column]
+    return type
+      ? sql`cast(${sql.ref(column)} as ${sql.raw(ident(...type.split('.')))})`.as(column)
+      : column
+  })
+
 /** A page of rows and the count of rows the same predicate allows under row security. */
 export async function selectRows(db: Db, q: RowQuery) {
   const where = predicate({
@@ -42,7 +59,11 @@ export async function selectRows(db: Db, q: RowQuery) {
     reaches: q.reaches ?? {},
     group: q.group,
   })
-  let page = k.withSchema(q.schema).selectFrom(q.table).select(q.columns).where(where)
+  let page = k
+    .withSchema(q.schema)
+    .selectFrom(q.table)
+    .select(selection(q.columns, q.read))
+    .where(where)
   for (const name of q.sort ?? [])
     page = page.orderBy(name.replace(/^-/, ''), (o) =>
       (name.startsWith('-') ? o.desc() : o.asc()).nullsLast()
@@ -64,11 +85,12 @@ export async function selectRow(
   schema: string,
   table: string,
   columns: string[],
-  id: string
+  id: string,
+  read?: Reads
 ) {
   const found = await run(
     db,
-    k.withSchema(schema).selectFrom(table).select(columns).where('id', '=', id)
+    k.withSchema(schema).selectFrom(table).select(selection(columns, read)).where('id', '=', id)
   )
   return found.rows[0] ?? null
 }
@@ -79,12 +101,13 @@ export async function rowsById(
   schema: string,
   table: string,
   columns: string[],
-  ids: string[]
+  ids: string[],
+  read?: Reads
 ) {
   if (!ids.length) return []
   const found = await run(
     db,
-    k.withSchema(schema).selectFrom(table).select(columns).where('id', 'in', ids)
+    k.withSchema(schema).selectFrom(table).select(selection(columns, read)).where('id', 'in', ids)
   )
   return found.rows
 }

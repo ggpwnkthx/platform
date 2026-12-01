@@ -15,6 +15,7 @@ export {
 export * from './db.ts'
 export * from './metadata.ts'
 export * from './rows.ts'
+export { registerTypes, siteType, type SiteType } from './site-types.ts'
 export {
   linkStatements,
   madeLinkStatement,

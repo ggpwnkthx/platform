@@ -1,3 +1,4 @@
+import { siteType } from '../site-types.ts'
 import { systemColumns } from '../sql/columns.ts'
 import { type Catalog, systemSchema } from './types.ts'
 
@@ -64,6 +65,8 @@ export type Kind =
   | 'json'
   | 'other'
 export function kindOf(type: string): Kind {
+  const said = siteType(type)?.kind
+  if (said) return said
   if (/^(text|character varying|character|varchar|citext|name)/.test(type)) return 'text'
   if (/^(integer|bigint|smallint)$/.test(type)) return 'integer'
   if (/^(numeric|double precision|real)/.test(type)) return 'number'

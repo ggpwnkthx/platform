@@ -20,6 +20,7 @@ import {
   presentationOf,
 } from './metadata.ts'
 import type { RelationPath, RelationReach } from './rows/query.ts'
+import { siteType } from './site-types.ts'
 import { systemColumns } from './sql/column.ts'
 
 /**
@@ -33,6 +34,8 @@ export interface TableColumn {
   /** The column PostgreSQL holds. A relation read as rows has none. */
   column: ColumnInfo | null
   kind: Kind
+  /** The type the column is read as, where the site reads its type as another. */
+  read?: string
   relation?: RelationInfo
   link?: { kind: 'links' | 'children'; path: RelationPath }
   choices: string[] | null
@@ -63,6 +66,7 @@ export function tableColumns(
     label: said[column.name]?.label ?? humanized(column.name),
     column,
     kind: kindOf(column.type),
+    read: siteType(column.type)?.read,
     relation: relationOf(catalog, schema, table, column.name),
     choices: choicesOf(catalog, schema, table, column.name),
     system: systemColumns.includes(column.name),
@@ -180,6 +184,8 @@ export function reachesOf(catalog: Catalog, columns: TableColumn[]): Record<stri
 /** The operators a column offers in a filter. */
 export function operatorsOf(column: TableColumn): readonly Operator[] {
   if (column.link) return relationOperators
+  const said = column.column && siteType(column.column.type)?.operators
+  if (said) return said
   const base: Operator[] = ['eq', 'neq', 'is_null', 'not_null']
   if (column.relation || column.kind === 'uuid' || column.kind === 'boolean') return base
   if (column.choices) return [...base, 'in', 'not_in']
