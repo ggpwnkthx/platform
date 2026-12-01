@@ -34,7 +34,7 @@ try {
   const tokenResponse = page.waitForResponse(
     (response) => response.url() === `${issuer}/token` && response.ok()
   )
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   const { access_token, id_token } = (await (await tokenResponse).json()) as {
     access_token?: string
     id_token?: string

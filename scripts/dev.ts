@@ -48,8 +48,8 @@ const state = join(repository, '.dev')
 const certs = join(state, 'certs')
 const engine = process.env.PLATFORM_CONTAINER ?? (Bun.which('podman') ? 'podman' : 'docker')
 const image = 'platform-postgres:local'
-// Dex is the image the Compose stack names, so the two are never different versions.
-const dexImage = /image: (ghcr\.io\/dexidp\/dex\S+)/.exec(
+// Dex is the image the Compose stack builds on, so the two are never different versions.
+const dexImage = /(ghcr\.io\/dexidp\/dex\S+)/.exec(
   readFileSync(join(repository, 'deploy/compose/compose.yaml'), 'utf8')
 )?.[1]
 const postgres = 'platform-dev-postgres'

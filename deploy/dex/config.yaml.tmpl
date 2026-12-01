@@ -13,6 +13,36 @@ web:
   # The interface exchanges its authorization code from the browser.
   allowedOrigins: ['{{ getenv "PLATFORM_PUBLIC_ORIGIN" "http://localhost:8080" }}']
 
+# The sign-in pages. Dex serves the copy of its pages built into it unless `dir` names a
+# folder, so this names the image's own, over which the image of deploy/compose copies the
+# site's (see the Dockerfile's `dex`). Their name, theme, logo and the values the templates
+# read (`extra`) are the site's: the `dex` of its platform.json, which that image carries at
+# /etc/dex/platform.json. Without it, they are Dex's own. The stack adds two values of its
+# own to `extra`: `site`, where the site is, and on the local stack `admin`, the address the
+# password form opens with (deploy/dex/password.html.tmpl).
+{{- $dex := dict }}
+{{- if file.Exists "/etc/dex/platform.json" }}
+{{-   $site := file.Read "/etc/dex/platform.json" | data.JSON }}
+{{-   if has $site "dex" }}{{ $dex = $site.dex }}{{ end }}
+{{- end }}
+{{- $extra := dict }}
+{{- if has $dex "extra" }}{{ $extra = $dex.extra }}{{ end }}
+frontend:
+  dir: /srv/dex/web
+  issuer: {{ if has $dex "name" }}{{ $dex.name | data.ToJSON }}{{ else }}dex{{ end }}
+  theme: {{ if has $dex "theme" }}{{ $dex.theme | data.ToJSON }}{{ else }}light{{ end }}
+  logoURL: {{ if has $dex "logo" }}{{ $dex.logo | data.ToJSON }}{{ else }}theme/logo.png{{ end }}
+  extra:
+{{- range $key, $value := $extra }}
+{{-   if and (ne $key "site") (ne $key "admin") }}
+    {{ $key | data.ToJSON }}: {{ $value | data.ToJSON }}
+{{-   end }}
+{{- end }}
+    site: {{ getenv "PLATFORM_PUBLIC_ORIGIN" "http://localhost:8080" | data.ToJSON }}
+{{- if getenv "DEX_LOCAL_ADMIN" }}
+    admin: {{ getenv "DEX_ADMIN_EMAIL" "admin@localhost" | data.ToJSON }}
+{{- end }}
+
 oauth2:
   skipApprovalScreen: true
   responseTypes: [code]
@@ -58,10 +88,6 @@ staticClients:
 # Every other account comes from a connector above: an identity provider that vouches for
 # the addresses it returns. Nobody else gets a password here.
 enablePasswordDB: true
-# The sign-in form opens with that one account's address filled in: see password.html.
-frontend:
-  extra:
-    admin: {{ getenv "DEX_ADMIN_EMAIL" "admin@localhost" }}
 staticPasswords:
   - email: {{ getenv "DEX_ADMIN_EMAIL" "admin@localhost" }}
     username: admin

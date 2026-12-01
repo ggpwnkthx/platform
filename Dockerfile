@@ -1,6 +1,8 @@
 ARG BUN_VERSION=1.4.4
 ARG BUN_DIGEST=sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d
 ARG BUN_DISTROLESS_DIGEST=sha256:153a951ae40106e125898103e6e990ee0f38e6aee7f561029e26cf9fbed23470
+# Dex, by digest: deploy/compose/compose.yaml names it, and scripts/dev.ts runs the same one.
+ARG DEX_IMAGE
 
 FROM docker.io/oven/bun:${BUN_VERSION}@${BUN_DIGEST} AS workspace
 WORKDIR /app
@@ -38,3 +40,11 @@ COPY --from=site-build /app/examples/campaigns/.dist ./.dist
 COPY deploy/cdn/serve.ts ./serve.ts
 USER 65532:65532
 ENTRYPOINT ["bun", "serve.ts", ".dist", "8080"]
+
+# Dex with the site's pages: the platform's password form, then the site's web folder over
+# Dex's own (platform.json's `dex.web`), and the site's platform.json, from which
+# deploy/dex/config.yaml.tmpl takes the pages' name, theme, logo and values.
+FROM ${DEX_IMAGE} AS dex
+COPY deploy/dex/password.html.tmpl /srv/dex/web/templates/password.html
+COPY examples/campaigns/dex/ /srv/dex/web/
+COPY examples/campaigns/platform.json /etc/dex/platform.json

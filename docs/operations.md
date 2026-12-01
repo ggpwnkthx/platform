@@ -120,6 +120,8 @@ and response headers.
 
 The [Compose file](../deploy/compose/compose.yaml) runs Campaigns with PostgreSQL,
 Dex, Traefik, the relay, and the built site. It binds published ports to loopback.
+It builds Dex with Campaigns' sign-in pages (the Dockerfile's `dex` target): see
+[the sign-in pages](../examples/campaigns/README.md#the-sign-in-pages).
 Use a fresh Compose volume for initialization. The stack applies the migration and
 site SQL in one transaction when it initializes the PostgreSQL data directory.
 

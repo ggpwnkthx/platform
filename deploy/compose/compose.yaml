@@ -36,7 +36,14 @@ services:
       retries: 20
 
   dex:
-    image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    # Dex with the site's sign-in pages (examples/campaigns/dex) and its platform.json, whose
+    # `dex` the configuration reads: see the Dockerfile's `dex`.
+    build:
+      context: ../..
+      target: dex
+      args:
+        DEX_IMAGE: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    image: platform-dex:local
     command: [dex, serve, /etc/dex/config.yaml]
     network_mode: service:postgres
     environment:
@@ -48,7 +55,6 @@ services:
       DEX_ADMIN_HASH: ${DEX_ADMIN_HASH:?Set DEX_ADMIN_HASH to a bcrypt hash for the local account}
     volumes:
       - ../dex/config.yaml.tmpl:/etc/dex/config.yaml:ro
-      - ../dex/password.html.tmpl:/srv/dex/web/templates/password.html:ro
       - dex:/var/dex
     tmpfs: [/tmp]
     read_only: true
