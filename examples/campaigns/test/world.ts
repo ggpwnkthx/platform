@@ -1,8 +1,14 @@
 import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
+import { setDefaultTimeout } from 'bun:test'
 import { extensions } from '../dev/pglite.ts'
 import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
+
+// The world is installed in a PostgreSQL of its own, in memory, and that installation is
+// the slow part of these tests: on a loaded machine it takes longer than the five seconds
+// a test is given, and the hook is what is left waiting.
+setDefaultTimeout(30_000)
 
 const text = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.url)).text()
 
