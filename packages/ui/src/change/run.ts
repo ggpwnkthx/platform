@@ -1,8 +1,6 @@
-import { type Db, transaction, unchanged } from '@platform/core'
+import { type Db, type SqlStatement, transaction, unchanged } from '@platform/core'
 
-export interface Statement {
-  sql: string
-  parameters?: readonly unknown[]
+export interface Statement extends SqlStatement {
   /** A write of one row that must change it: none changed is a refusal (the row is gone, or held by a policy). */
   changesARow?: boolean
   /** VACUUM and its kind cannot run inside a transaction: such a statement is sent alone. */

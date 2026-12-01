@@ -95,20 +95,16 @@ export async function rowsById(
  *
  * The statement is in the platform's own voice, not the builder's: a keyword is a keyword.
  */
-export interface Statement {
+export interface SqlStatement {
   sql: string
+  parameters?: readonly unknown[]
+}
+
+export interface Statement extends SqlStatement {
   parameters: readonly unknown[]
 }
 
-export function insertStatement(schema: string, table: string, values: object): Statement {
-  const held = Object.entries(values)
-  const columns = held.map(([column]) => ident(column))
-  const places = held.map((_, at) => `$${at + 1}`)
-  return {
-    sql: `INSERT INTO ${ident(schema, table)} (${columns.join(', ')}) VALUES (${places.join(', ')})`,
-    parameters: held.map(([, value]) => value),
-  }
-}
+export { insertStatement } from './rows/insert.ts'
 
 export function updateStatement(
   schema: string,

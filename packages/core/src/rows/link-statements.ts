@@ -1,3 +1,5 @@
+import type { Statement } from '../rows.ts'
+import { insertStatement } from './insert.ts'
 import type { RelationPath } from './query.ts'
 import { ident, InvalidName } from '../sql/kit.ts'
 
@@ -11,8 +13,8 @@ export function linkStatements(
   id: string,
   added: string[],
   removed: string[]
-): { sql: string; parameters: readonly unknown[] }[] {
-  const out: { sql: string; parameters: readonly unknown[] }[] = []
+): Statement[] {
+  const out: Statement[] = []
   for (const value of added) {
     out.push({
       sql: `INSERT INTO ${ident(path.schema, path.table)} (${ident(path.fk)}, ${ident(path.target)})
@@ -37,13 +39,9 @@ interface RowDraft {
 }
 
 function insertReturningId(draft: RowDraft) {
-  const columns = Object.keys(draft.values)
-  if (!columns.length) throw new InvalidName('Say what the new row holds.')
-  const places = columns.map((_, at) => `$${at + 1}`)
-  const sql = `INSERT INTO ${ident(draft.schema, draft.table)} (${columns
-    .map((name) => ident(name))
-    .join(', ')}) VALUES (${places.join(', ')}) RETURNING "id"`
-  return { sql, parameters: Object.values(draft.values) }
+  if (!Object.keys(draft.values).length) throw new InvalidName('Say what the new row holds.')
+  const { sql, parameters } = insertStatement(draft.schema, draft.table, draft.values)
+  return { sql: sql + ' RETURNING "id"', parameters }
 }
 
 /**
@@ -56,7 +54,7 @@ export function madeLinkStatement(
     /** The join table's two keys, and the row that links it. */
     link: { schema: string; table: string; fk: string; target: string; id: string }
   }
-): { sql: string; parameters: readonly unknown[] } {
+): Statement {
   const { sql: made, parameters } = insertReturningId(draft)
   const linked = `INSERT INTO ${ident(draft.link.schema, draft.link.table)} (${ident(
     draft.link.fk
@@ -80,7 +78,7 @@ export function madeRelationStatement(
       version: number | string
     }
   }
-): { sql: string; parameters: readonly unknown[] } {
+): Statement {
   const { sql: made, parameters } = insertReturningId(draft)
   const pointed = `UPDATE ${ident(draft.relation.schema, draft.relation.table)} SET ${ident(
     draft.relation.column

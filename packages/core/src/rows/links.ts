@@ -1,3 +1,5 @@
+import type { Statement } from '../rows.ts'
+import { rowInsert } from './insert.ts'
 import { sql } from 'kysely'
 import { columnsOf, labelColumn } from '../catalog/labels.ts'
 import type { Catalog } from '../catalog/types.ts'
@@ -155,14 +157,11 @@ export function insertWithLinksStatement(
   table: string,
   values: object,
   links: { path: RelationPath; ids: string[] }[]
-): { sql: string; parameters: readonly unknown[] } {
-  const held = Object.entries(values)
+): Statement {
   const wanted = links.flatMap((link) =>
     link.ids.filter(Boolean).map((one) => ({ path: link.path, one }))
   )
-  const insert = held.length
-    ? sql`INSERT INTO ${sql.id(schema, table)} (${sql.join(held.map(([column]) => sql.id(column)))}) VALUES (${sql.join(held.map(([, value]) => sql.val(value)))})`
-    : sql`INSERT INTO ${sql.id(schema, table)} DEFAULT VALUES`
+  const insert = rowInsert(schema, table, values)
   if (!wanted.length) return insert.compile(k)
   const ctes = [sql`new_row AS (${insert} RETURNING id)`]
   wanted.forEach(({ path, one }, at) => {
