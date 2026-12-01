@@ -31,7 +31,6 @@
     "codemirror": "6.0.2",
     "dayjs": "1.11.23",
     "lucide-react": "1.79.0",
-    "mantine-datatable": "9.8.5",
     "openid-client": "6.9.1",
     "papaparse": "5.7.1",
     "react": "19.3.1",

@@ -1,9 +1,9 @@
 import { Alert, Badge, Button, Code, Group, Stack, Text } from '@mantine/core'
 import { type Result, script } from '@platform/core'
-import { DataTable } from 'mantine-datatable'
 import { useMemo, useState } from 'react'
 import { useSession } from '../session/session.ts'
 import { Page, Refusal } from '../ui/Page.tsx'
+import { Records } from '../ui/Records.tsx'
 import { SqlEditor } from '../ui/SqlEditor.tsx'
 
 type Answer = { results: Result[] } | { error: unknown } | null
@@ -93,28 +93,15 @@ export function SqlPage() {
               {result.fields.length === 1 && result.fields[0]!.name === 'QUERY PLAN' ? (
                 <Code block>{result.rows.map((r) => String(r['QUERY PLAN'])).join('\n')}</Code>
               ) : result.fields.length > 0 ? (
-                <DataTable
-                  aria-label={`Rows of statement ${at + 1}`}
-                  withTableBorder
-                  striped
-                  maxHeight={420}
-                  records={result.rows.map((row, i) => ({ ...row, __row: i }))}
-                  idAccessor="__row"
-                  columns={result.fields.map((f) => ({
-                    accessor: f.name,
-                    title: f.name,
-                    render: (row: Record<string, unknown>) => {
-                      const v = row[f.name]
-                      return v === null || v === undefined ? (
-                        <Text span c="dimmed">
-                          NULL
-                        </Text>
-                      ) : typeof v === 'object' ? (
-                        JSON.stringify(v)
-                      ) : (
-                        String(v)
-                      )
-                    },
+                <Records<Record<string, unknown>>
+                  label={`Rows of statement ${at + 1}`}
+                  empty="No rows"
+                  nothing="NULL"
+                  rows={result.rows.map((row, i) => ({ ...row, __row: i }))}
+                  rowKey={(row) => String(row.__row)}
+                  columns={[...new Set(result.fields.map((f) => f.name))].map((name) => ({
+                    key: name,
+                    title: name,
                   }))}
                 />
               ) : null}

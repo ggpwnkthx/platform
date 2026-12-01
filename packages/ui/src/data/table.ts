@@ -1,15 +1,17 @@
 import {
   type Operator,
   columnMetadata,
+  operatorsOf,
   reachesOf,
   type RelationReach,
   type TableColumn,
   tableColumns,
   tableOf,
 } from '@platform/core'
-import { labelOf } from '../app/names.ts'
+import { isView, labelOf } from '../app/names.ts'
 import { useRead } from '../app/read.ts'
 import type { Signed } from '../session/session.ts'
+import type { Field } from './records.ts'
 
 export type Row = Record<string, unknown>
 
@@ -39,7 +41,8 @@ export async function readTable(signed: Signed, schema: string, table: string): 
     columns,
     reaches: reachesOf(signed.catalog, columns),
     label: labelOf(signed, schema, table),
-    mayInsert: !!info?.can_insert,
+    // Rows are added to tables, not through their views, though PostgreSQL may allow it.
+    mayInsert: !!info?.can_insert && !isView(info),
     mayUpdate: !!info?.can_update,
     mayDelete: !!info?.can_delete,
     keepsVersions: !!info?.keeps_versions,
@@ -63,6 +66,23 @@ export const searchable = (t: Table) => [
     .map((c) => c.name),
   ...t.columns.filter((c) => c.link && t.reaches[c.name]?.label).map((c) => c.name),
 ]
+
+/** The columns a table's rows may be filtered by, and how. */
+export const filterFields = (t: Table): Field[] =>
+  t.columns
+    .filter((c) => (c.column?.can_select || c.link) && c.views.filter !== 'hide')
+    .map((c) => ({ name: c.name, label: c.label, operators: operatorsOf(c) }))
+
+/** The columns a table's rows may be grouped by: few values each, as words. */
+export const groupFields = (t: Table): Field[] =>
+  t.columns
+    .filter(
+      (c) =>
+        c.column?.can_select &&
+        !c.system &&
+        (c.choices || c.relation || ['boolean', 'text', 'date', 'integer'].includes(c.kind))
+    )
+    .map((c) => ({ name: c.name, label: c.label, operators: operatorsOf(c) }))
 
 export const operatorWords: Record<Operator, string> = {
   eq: 'is',

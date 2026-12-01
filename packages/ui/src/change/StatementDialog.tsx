@@ -1,4 +1,5 @@
 import { Button, Code, Group, Modal, ScrollArea, Stack, Table, Text } from '@mantine/core'
+import { useLayer } from '../ui/layers.ts'
 import { Refusal } from '../ui/Page.tsx'
 import { change, destructive, statementOf, usePending } from './change.ts'
 
@@ -13,6 +14,7 @@ const shown = (value: unknown) =>
 export function StatementDialog() {
   const pending = usePending()
   const statements = (pending?.statements ?? []).map(statementOf)
+  useLayer(!!pending)
   return (
     <Modal opened={!!pending} onClose={change.cancel} title={pending?.title} size="xl" zIndex={400}>
       <Stack gap="sm">

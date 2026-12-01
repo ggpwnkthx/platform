@@ -1,13 +1,16 @@
+import { useLayer } from '../ui/layers.ts'
 import { ActionIcon, Button, Drawer, Group, Stack, Text, Title, Tooltip } from '@mantine/core'
 import { describe } from '@platform/core'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { DataTable } from 'mantine-datatable'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useRead } from '../app/read.ts'
 import { propose, type Statements } from '../change/change.ts'
 import { SchemaForm } from '../form/Form.tsx'
 import { useSession } from '../session/session.ts'
+import { AnchorTo } from '../ui/links.tsx'
 import { Loaded } from '../ui/Page.tsx'
+import { Records } from '../ui/Records.tsx'
 import type { Kind, Place } from './kind.ts'
 
 /**
@@ -24,87 +27,93 @@ export function KindTable<Row, Form extends object>({
   const signed = useSession()
   const rows = useRead(['kind', kind.noun, where], (s) => kind.read(s.db, where, s))
   const [editing, setEditing] = useState<{ row?: Row } | null>(null)
+  const navigate = useNavigate()
+  const open = kind.open
   const may = kind.may ?? {}
   const actions = !!(kind.change || kind.remove)
   return (
     <Stack gap="xs">
-      <Group justify="space-between" align="flex-end">
-        <Stack gap={0}>
-          <Title order={2} size="h4">
-            {kind.title}
-          </Title>
-          {kind.note && (
-            <Text size="sm" c="dimmed">
-              {kind.note}
-            </Text>
-          )}
-        </Stack>
-        {kind.create && (may.create?.(where, signed) ?? true) && (
-          <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({})}>
-            Add {kind.noun}
-          </Button>
+      <Stack gap={0}>
+        <Title order={2} size="h4">
+          {kind.title}
+        </Title>
+        {kind.note && (
+          <Text size="sm" c="dimmed">
+            {kind.note}
+          </Text>
         )}
-      </Group>
+      </Stack>
       <Loaded query={rows}>
         {(records) => (
-          <DataTable<Row>
-            aria-label={kind.title}
-            withTableBorder
-            striped
-            highlightOnHover
-            minHeight={records.length ? undefined : 120}
-            noRecordsText={`No ${kind.noun} here`}
-            records={records}
-            idAccessor={(row) => kind.key(row)}
-            columns={[
-              ...kind.columns.map((column) => ({
-                accessor: column.key,
-                title: column.title,
-                render: column.render,
-              })),
-              ...(actions
-                ? [
-                    {
-                      accessor: '__actions',
-                      title: '',
-                      textAlign: 'right' as const,
-                      render: (row: Row) => (
-                        <Group gap={4} justify="flex-end" wrap="nowrap">
-                          {kind.change && (may.change?.(row, signed) ?? true) && (
-                            <Tooltip label={`Change ${kind.noun}`}>
-                              <ActionIcon
-                                variant="subtle"
-                                aria-label={`Change ${kind.noun} ${kind.key(row)}`}
-                                onClick={() => setEditing({ row })}
-                              >
-                                <Pencil size={14} />
-                              </ActionIcon>
-                            </Tooltip>
-                          )}
-                          {kind.remove && (may.remove?.(row, signed) ?? true) && (
-                            <Tooltip label={`Remove ${kind.noun}`}>
-                              <ActionIcon
-                                variant="subtle"
-                                color="red"
-                                aria-label={`Remove ${kind.noun} ${kind.key(row)}`}
-                                onClick={() =>
-                                  propose({
-                                    title: `Remove ${kind.noun} ${kind.key(row)}`,
-                                    statements: kind.remove!(row, where),
-                                    model: kind.model ?? true,
-                                  })
-                                }
-                              >
-                                <Trash2 size={14} />
-                              </ActionIcon>
-                            </Tooltip>
-                          )}
-                        </Group>
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
+          <Records<Row>
+            label={kind.title}
+            remember={kind.noun}
+            empty={`No ${kind.noun} here`}
+            rows={records}
+            rowKey={(row) => kind.key(row)}
+            columns={kind.columns}
+            // The first cell of a row with a page is a real link: it is reached by the
+            // keyboard and opened in a new tab like any other.
+            first={
+              open
+                ? (row, content) => (
+                    <AnchorTo {...open(row)} size="sm">
+                      {content}
+                    </AnchorTo>
+                  )
+                : undefined
+            }
+            onOpen={open ? (row) => void navigate(open(row)) : undefined}
+            tools={
+              kind.create &&
+              (may.create?.(where, signed) ?? true) && (
+                <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({})}>
+                  Add {kind.noun}
+                </Button>
+              )
+            }
+            actions={
+              actions
+                ? {
+                    width: 76,
+                    render: (row) => (
+                      <Group gap={4} wrap="nowrap" h="100%" align="center">
+                        {kind.change && (may.change?.(row, signed) ?? true) && (
+                          <Tooltip label={`Change ${kind.noun}`}>
+                            <ActionIcon
+                              variant="subtle"
+                              size="sm"
+                              aria-label={`Change ${kind.noun} ${kind.key(row)}`}
+                              onClick={() => setEditing({ row })}
+                            >
+                              <Pencil size={14} />
+                            </ActionIcon>
+                          </Tooltip>
+                        )}
+                        {kind.remove && (may.remove?.(row, signed) ?? true) && (
+                          <Tooltip label={`Remove ${kind.noun}`}>
+                            <ActionIcon
+                              variant="subtle"
+                              size="sm"
+                              color="red"
+                              aria-label={`Remove ${kind.noun} ${kind.key(row)}`}
+                              onClick={() =>
+                                propose({
+                                  title: `Remove ${kind.noun} ${kind.key(row)}`,
+                                  statements: kind.remove!(row, where),
+                                  model: kind.model ?? true,
+                                })
+                              }
+                            >
+                              <Trash2 size={14} />
+                            </ActionIcon>
+                          </Tooltip>
+                        )}
+                      </Group>
+                    ),
+                  }
+                : undefined
+            }
           />
         )}
       </Loaded>
@@ -135,6 +144,7 @@ function KindDrawer<Row, Form extends object>(props: {
     problem = describe(error).title
   }
   const title = row ? `Change ${kind.noun} ${kind.key(row)}` : `Add ${kind.noun}`
+  useLayer(true)
   return (
     <Drawer opened onClose={props.onClose} title={title} position="right" size="lg">
       <Stack gap="md">

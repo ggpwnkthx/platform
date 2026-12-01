@@ -26,7 +26,7 @@ import {
   LayoutsMenu,
   SearchBox,
 } from './Toolbar.tsx'
-import { readable, type Row, type Table, useTable } from './table.ts'
+import { filterFields, groupFields, readable, type Row, type Table, useTable } from './table.ts'
 
 /** The rows of a table: in a grid, a gallery or stacks, arranged as the address says. */
 export function ListPage() {
@@ -100,13 +100,17 @@ function List({ t }: { t: Table }) {
       <Group gap="xs" wrap="wrap">
         <SearchBox value={asked.search} onChange={(v) => set({ search: v || undefined })} />
         <FilterButton
-          t={t}
+          fields={filterFields(t)}
           filter={asked.filter}
           onChange={(filter) => set({ filter: filter.groups.length ? filter : undefined })}
         />
-        <ColumnsMenu t={t} arranged={arranged} onChange={(columns) => set({ view: { columns } })} />
+        <ColumnsMenu
+          fields={readable(t).map((c) => ({ name: c.name, label: c.label, operators: [] }))}
+          arranged={arranged}
+          onChange={(columns) => set({ view: { columns } })}
+        />
         <GroupSelect
-          t={t}
+          fields={groupFields(t)}
           value={search.group}
           onChange={(group) => set({ group, open: undefined })}
         />

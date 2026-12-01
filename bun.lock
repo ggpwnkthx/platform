@@ -67,7 +67,6 @@
         "codemirror": "6.0.2",
         "dayjs": "1.11.23",
         "lucide-react": "1.79.0",
-        "mantine-datatable": "9.8.5",
         "openid-client": "6.9.1",
         "papaparse": "5.7.1",
         "react": "19.3.1",
@@ -406,8 +405,6 @@
     "loose-envify": ["loose-envify@1.4.0", "", { "dependencies": { "js-tokens": "^3.0.0 || ^4.0.0" }, "bin": { "loose-envify": "cli.js" } }, "sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q=="],
 
     "lucide-react": ["lucide-react@1.79.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-MDHKxzUobPRyQgt4hHO1z+pUQJKYMvenh8qw+ndWQE0Wg+Hbjli/ZrkZXBGmRBrMvvqDRjkmQj0Z5RbeL/ogNw=="],
-
-    "mantine-datatable": ["mantine-datatable@9.8.5", "", { "peerDependencies": { "@mantine/core": ">=9.0", "@mantine/hooks": ">=9.0", "clsx": ">=2", "react": ">=19", "react-dom": ">=19" } }, "sha512-BaQu62v1yE6sn2L9wAefzo45j5rnXWxdaznJAgRbGHUZ+OB+M4d4emJO82/qZgG6cCg6RspRrbFnsY7Ii/q1XA=="],
 
     "markdown-to-jsx": ["markdown-to-jsx@9.11.0", "", { "peerDependencies": { "react": ">= 16.0.0", "react-native": "*", "solid-js": ">=1.0.0", "vue": ">=3.0.0" }, "optionalPeers": ["react", "react-native", "solid-js", "vue"] }, "sha512-g9DFUSPOD0HkdY8F2d30w3XxL4OUhJXGO/MzqB8zPnh18AhANsDhr/da+R0idzIcBRpL7MZWi+aiD3x0sOb5LQ=="],
 

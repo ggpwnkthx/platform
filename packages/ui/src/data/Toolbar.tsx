@@ -16,7 +16,6 @@ import {
 } from '@mantine/core'
 import {
   ident,
-  operatorsOf,
   type Filter,
   layoutRemoveStatement,
   type LayoutRow,
@@ -30,6 +29,7 @@ import { propose } from '../change/change.ts'
 import type { ListSearch } from '../app/router.tsx'
 import { AskName } from '../ui/AskName.tsx'
 import type { Arranged } from './Grid.tsx'
+import type { Field } from './records.ts'
 import { operatorWords, type Table } from './table.ts'
 
 /** The list's own controls. Each says its part of the arrangement in the address. */
@@ -58,17 +58,14 @@ export function SearchBox({
 }
 
 export function FilterButton({
-  t,
+  fields: columns,
   filter,
   onChange,
 }: {
-  t: Table
+  fields: Field[]
   filter: Filter
   onChange: (filter: Filter) => void
 }) {
-  const columns = t.columns.filter(
-    (c) => (c.column?.can_select || c.link) && c.views.filter !== 'hide'
-  )
   const count = filter.groups.reduce((n, g) => n + g.conditions.length, 0)
   const setGroup = (at: number, group: Filter['groups'][number] | null) =>
     onChange({
@@ -105,8 +102,8 @@ export function FilterButton({
                 />
               </Group>
               {group.conditions.map((cond, n) => {
-                const column = t.columns.find((c) => c.name === cond.column)
-                const choices = column ? operatorsOf(column) : []
+                const column = columns.find((c) => c.name === cond.column)
+                const choices = column?.operators ?? []
                 const set = (next: Partial<typeof cond> | null) =>
                   setGroup(at, {
                     ...group,
@@ -126,7 +123,7 @@ export function FilterButton({
                         v &&
                         set({
                           column: v,
-                          op: operatorsOf(t.columns.find((c) => c.name === v)!)[0]!,
+                          op: columns.find((c) => c.name === v)!.operators[0]!,
                           value: '',
                         })
                       }
@@ -187,7 +184,7 @@ export function FilterButton({
                       ...group.conditions,
                       {
                         column: columns[0]!.name,
-                        op: operatorsOf(columns[0]!)[0]!,
+                        op: columns[0]!.operators[0]!,
                         value: '',
                       },
                     ],
@@ -212,7 +209,7 @@ export function FilterButton({
                       conditions: [
                         {
                           column: columns[0]!.name,
-                          op: operatorsOf(columns[0]!)[0]!,
+                          op: columns[0]!.operators[0]!,
                           value: '',
                         },
                       ],
@@ -239,11 +236,11 @@ export function FilterButton({
 }
 
 export function ColumnsMenu({
-  t,
+  fields,
   arranged,
   onChange,
 }: {
-  t: Table
+  fields: Field[]
   arranged: Arranged[]
   onChange: (next: Arranged[]) => void
 }) {
@@ -261,7 +258,7 @@ export function ColumnsMenu({
             <Group gap="xs" justify="space-between" wrap="nowrap">
               <Checkbox
                 size="xs"
-                label={t.columns.find((c) => c.name === a.column)?.label ?? a.column}
+                label={fields.find((c) => c.name === a.column)?.label ?? a.column}
                 checked={!a.hidden}
                 onChange={(e) =>
                   onChange(
@@ -315,11 +312,11 @@ export function KindSwitch({
 }
 
 export function GroupSelect({
-  t,
+  fields,
   value,
   onChange,
 }: {
-  t: Table
+  fields: Field[]
   value?: string
   onChange: (column: string | undefined) => void
 }) {
@@ -332,14 +329,7 @@ export function GroupSelect({
       clearable
       value={value ?? null}
       leftSection={<Layers size={14} />}
-      data={t.columns
-        .filter(
-          (c) =>
-            c.column?.can_select &&
-            !c.system &&
-            (c.choices || c.relation || ['boolean', 'text', 'date', 'integer'].includes(c.kind))
-        )
-        .map((c) => ({ value: c.name, label: c.label }))}
+      data={fields.map((c) => ({ value: c.name, label: c.label }))}
       onChange={(v) => onChange(v ?? undefined)}
     />
   )
@@ -421,18 +411,18 @@ export function LayoutsMenu(props: {
 export function CsvMenu({
   onExport,
   onImport,
-  mayImport,
+  mayImport = false,
 }: {
   onExport: () => void
-  onImport: (file: File) => void
-  mayImport: boolean
+  onImport?: (file: File) => void
+  mayImport?: boolean
 }) {
   return (
     <Group gap={4}>
       <Button size="xs" variant="default" onClick={onExport}>
         Export CSV
       </Button>
-      {mayImport && (
+      {mayImport && onImport && (
         <FileButton accept="text/csv,.csv" onChange={(file) => file && onImport(file)}>
           {(props) => (
             <Button size="xs" variant="default" {...props}>

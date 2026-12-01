@@ -1,4 +1,5 @@
 import type { Db } from '@platform/core'
+import type { ToOptions } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import type { Statements } from '../change/change.ts'
 import type { Schema, UiSchema } from '../form/Form.tsx'
@@ -25,6 +26,8 @@ export interface Kind<Row, Form extends object = Record<string, unknown>> {
   read(db: Db, where: Place, signed: Signed): Promise<Row[]>
   key(row: Row): string
   columns: { key: string; title: string; render?: (row: Row) => ReactNode }[]
+  /** The page one of them has, if it has one: its row in the table goes there. */
+  open?(row: Row): ToOptions
   /** The form that makes one or changes one. */
   form?(where: Place, signed: Signed, row?: Row): { schema: Schema; uiSchema?: UiSchema }
   /** What the form holds before the reader writes in it. */
