@@ -20,6 +20,10 @@
       "dependencies": {
         "@platform/ui": "workspace:*",
       },
+      "devDependencies": {
+        "@electric-sql/pglite": "0.6.1",
+        "@platform/core": "workspace:*",
+      },
     },
     "packages/core": {
       "name": "@platform/core",

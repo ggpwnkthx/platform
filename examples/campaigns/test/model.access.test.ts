@@ -1,3 +1,6 @@
+// The model and the access of the campaigns example: a table changed by its owner, a view read
+// as its reader, and the role graph as PostgreSQL answers it.
+
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
   catalog,
@@ -16,7 +19,7 @@ import {
   transaction,
   unchanged,
   viewStatement,
-} from '../src/index.ts'
+} from '@platform/core'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>

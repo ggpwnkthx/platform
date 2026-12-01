@@ -34,5 +34,6 @@ it is about to run. PostgreSQL decides whether the caller may run it.
 bun test packages/core
 ```
 
-The tests install the platform migration and the Campaigns example in an in-memory
-PGlite (`test/world.ts`) and act as the example's roles.
+The tests that read the Campaigns data live with the example, in
+`examples/campaigns/test`, and act as the example's roles. What is left here
+builds statements and reads the catalog, without the example's rows.

@@ -6,7 +6,8 @@
   "description": "The interface: a static site whose pages speak PostgreSQL's protocol themselves, built on Mantine.",
   "license": "MIT",
   "exports": {
-    "./vite": "./vite.ts"
+    "./vite": "./vite.ts",
+    "./testing": "./testing.ts"
   },
   "dependencies": {
     "@codemirror/lang-sql": "6.10.0",

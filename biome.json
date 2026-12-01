@@ -32,7 +32,7 @@
   "assist": { "enabled": false },
   "overrides": [
     {
-      "includes": ["packages/*/test/**", "e2e/**"],
+      "includes": ["packages/*/test/**", "examples/*/test/**", "e2e/**"],
       "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
     },
     {

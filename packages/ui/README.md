@@ -50,4 +50,8 @@ elements and no `className`, `style` or similar props.
 bun test packages/ui
 ```
 
+The tests that read the Campaigns data live with the example, in
+`examples/campaigns/test`, and reach into this package through `@platform/ui/testing`:
+the forms it draws from a table's columns, and the statements it writes.
+
 Browser workflows are in the repository's `e2e/` suite (`bun run test:e2e`).

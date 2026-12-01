@@ -5,5 +5,6 @@ linker = "hoisted"
 
 [test]
 # The browser suite is Playwright's (`bun run test:e2e`), not Bun's.
-root = "packages"
+root = "."
+pathIgnorePatterns = ["**/e2e/**"]
 preload = []

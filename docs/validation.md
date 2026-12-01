@@ -7,9 +7,9 @@ installed using `bun install --frozen-lockfile`.
 | --- | --- |
 | `bun run build` | Campaigns production build and generated site configuration. |
 | `bun run typecheck` | TypeScript across packages, examples, and browser tests. |
-| `bunx biome lint packages e2e scripts` | Application code, tests, and the interface's custom lint rules. |
+| `bunx biome lint packages examples e2e scripts` | Application code, tests, and the interface's custom lint rules. |
 | `bun run lines` | Source line counts by package, SQL, example, and tests. |
-| `bun test` | SQL generation, role and row policies, row history, the example's constraints, and relay behavior. |
+| `bun test` | SQL generation, role and row policies, row history, the example's constraints, the example's own tests, and relay behavior. |
 | `bun run test:e2e` | Development site workflows and the published site's content security policy and bundle contents. |
 
 `bun run check` runs the build, typecheck, repository-wide lint, line counts,
@@ -32,9 +32,10 @@ and the relay, and checks the database guard and a logical dump and restore.
 
 ## What these checks exercise
 
-Core and UI tests install the migration and Campaigns into PGlite. They check
-tenant isolation, column permissions, database constraints, row history visibility,
-and staged changes. Browser tests exercise everyday data and modeling actions,
+The tests that read the Campaigns data live in the example's own directory,
+`examples/campaigns/test`, and install the migration and Campaigns into PGlite. They
+check tenant isolation, column permissions, database constraints, row history
+visibility, and staged changes. Browser tests exercise everyday data and modeling actions,
 sample accessibility checks, and the generated policy. Relay tests exercise the
 TLS WebSocket path and a simulated PostgreSQL upstream, including OAuth exchange
 and session limits. The live test covers integration with a real server validator.

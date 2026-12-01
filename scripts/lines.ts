@@ -12,8 +12,13 @@ const areas: Record<string, string[]> = {
   ],
   'Dev mode': ['packages/*/dev/**/*.{ts,tsx}'],
   'Platform SQL': ['migrations/*.sql'],
-  'Example (SQL and site)': ['examples/campaigns/**/*.{sql,ts,json}'],
-  Tests: ['packages/*/test/**/*.ts', 'e2e/**/*.ts', 'playwright.config.ts'],
+  'Example (SQL and site)': ['examples/campaigns/apply/*.sql', 'examples/campaigns/*.{ts,json}'],
+  Tests: [
+    'packages/*/test/**/*.ts',
+    'examples/*/test/**/*.ts',
+    'e2e/**/*.ts',
+    'playwright.config.ts',
+  ],
 }
 const lines = async (pattern: string) => {
   let total = 0

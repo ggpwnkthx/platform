@@ -1,5 +1,8 @@
+// The campaigns example's own rules: the tenancy that holds the rows apart, the pricing
+// trigger, the deferred constraints, and the versions every row keeps.
+
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { type Db, sqlState } from '../src/index.ts'
+import { type Db, sqlState } from '@platform/core'
 import { world } from './world.ts'
 
 type World = Awaited<ReturnType<typeof world>>
@@ -75,9 +78,7 @@ describe('the campaigns example, as each person', () => {
     expect(updated.rowCount).toBe(1)
     expect(
       await refusal(() =>
-        alice.query(
-          `UPDATE campaigns_places.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`
-        )
+        alice.query(`UPDATE campaigns_places.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`)
       )
     ).toBe('42501')
   })
@@ -95,9 +96,7 @@ describe('the campaigns example, as each person', () => {
 describe('the tenancy of the campaigns example', () => {
   const label = async (db: Db, contract: string) =>
     (
-      await db.query<{ label: string }>(
-        `SELECT label FROM campaigns.contracts WHERE label = '${contract}'`
-      )
+      await db.query<{ label: string }>(`SELECT label FROM campaigns.contracts WHERE label = '${contract}'`)
     ).rows
 
   test('a planner claims a contract they wrote, for a tenant they are in', async () => {
@@ -161,18 +160,16 @@ describe('the tenancy of the campaigns example', () => {
     expect(await titles()).toEqual(['Northwind', 'Northwind West'])
     const carol = await w.as('carol@example.com')
     expect(
-      (
-        await carol.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
-      ).rows.map((r) => r.title)
+      (await carol.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+        (r) => r.title
+      )
     ).toEqual(['Northwind West'])
   })
 
   test('a tenant may not be given a role the deployment shares', async () => {
     const admin = await w.as('admin@example.com')
     const refused = await refusal(() =>
-      admin.query(
-        `INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'campaigns_planners')`
-      )
+      admin.query(`INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'campaigns_planners')`)
     )
     expect(refused).toBe('23514')
   })
@@ -185,15 +182,15 @@ describe('the tenancy of the campaigns example', () => {
     await root.query(`GRANT tenant_contoso TO tenant_northwind`)
     const bob = await w.as('bob@example.com')
     expect(
-      (
-        await bob.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
-      ).rows.map((r) => r.title)
+      (await bob.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+        (r) => r.title
+      )
     ).toEqual(['Contoso'])
     const alice = await w.as('alice@example.com')
     expect(
-      (
-        await alice.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
-      ).rows.map((r) => r.title)
+      (await alice.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+        (r) => r.title
+      )
     ).toEqual(['Northwind', 'Northwind West'])
     const root2 = await w.root()
     await root2.query(`REVOKE tenant_contoso FROM tenant_northwind`)
@@ -207,9 +204,9 @@ describe('the tenancy of the campaigns example', () => {
     try {
       const bob = await w.as('bob@example.com')
       expect(
-        (
-          await bob.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
-        ).rows.map((r) => r.title)
+        (await bob.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+          (r) => r.title
+        )
       ).toEqual(['Contoso', 'Northwind', 'Northwind West'])
     } finally {
       const admin2 = await w.as('admin@example.com')
@@ -217,9 +214,9 @@ describe('the tenancy of the campaigns example', () => {
     }
     const bob2 = await w.as('bob@example.com')
     expect(
-      (
-        await bob2.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
-      ).rows.map((r) => r.title)
+      (await bob2.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+        (r) => r.title
+      )
     ).toEqual(['Contoso'])
   })
 
@@ -232,14 +229,12 @@ describe('the tenancy of the campaigns example', () => {
     try {
       const erin = await w.as('erin@example.com')
       expect(
-        (
-          await erin.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)
-        ).rows.map((r) => r.title)
+        (await erin.query<{ title: string }>(`SELECT title FROM campaigns.tenants ORDER BY title`)).rows.map(
+          (r) => r.title
+        )
       ).toEqual(['Northwind', 'Northwind West'])
       // A viewer reads the rows of that tenant, but not the commercial terms.
-      expect(
-        (await erin.query(`SELECT count(name)::int AS n FROM campaigns.objectives`)).rows[0]!.n
-      ).toBe(6)
+      expect((await erin.query(`SELECT count(name)::int AS n FROM campaigns.objectives`)).rows[0]!.n).toBe(6)
       const refused = await refusal(() => erin.query(`SELECT cpm FROM campaigns.objectives`))
       expect(refused).toBe('42501')
     } finally {

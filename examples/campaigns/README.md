@@ -109,3 +109,14 @@ The SQL is in [`apply/`](apply): [roles](apply/roles.sql),
 [views](apply/views.sql), and the [rows](apply/demo.sql). See
 [applying SQL](../../docs/apply.md) for a server install and
 [static hosting](../../deploy/cdn/README.md) for building the browser site.
+
+## The tests
+
+The tests that read these rows live here, in [`test/`](test): the example's own rules and
+tenancy, the rows and links its tables hold, the model and access over its schema, and
+the interface's forms over its objectives and markets. They install the migration and
+this example's SQL in an in-memory PostgreSQL and act as the example's roles.
+
+```bash
+bun test examples/campaigns
+```

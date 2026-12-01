@@ -22,6 +22,7 @@
     "packages/*/dev",
     "packages/*/test",
     "packages/ui/vite.ts",
+    "packages/ui/testing.ts",
     "examples",
     "e2e",
     "deploy/cdn/serve.ts"

@@ -1,3 +1,6 @@
+// The rows of the campaigns example, read the way the interface reads them: the columns, the
+// filters, the groups, and the rows that stand on a row.
+
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
   allOf,
@@ -14,7 +17,7 @@ import {
   setLinks,
   tableColumns,
   transaction,
-} from '../src/index.ts'
+} from '@platform/core'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>
@@ -44,9 +47,7 @@ const rowsOf = async (
 
 describe('a table’s columns, as the interface meets them', () => {
   test('a join table is a link, its own column is what the link carries, and two to one table are told apart', () => {
-    const tags = joinsOf(seen, 'campaigns_audiences', 'audiences').find(
-      (j) => j.table === 'audience_tags'
-    )!
+    const tags = joinsOf(seen, 'campaigns_audiences', 'audiences').find((j) => j.table === 'audience_tags')!
     expect(tags.uniquePair).toBe(true)
     expect(tags.payload).toEqual(['position'])
     const links = columnsOf('markets', 'campaigns_places')
@@ -141,11 +142,7 @@ describe('the rows of a table', () => {
     ])
     const bob = await w.as('bob@example.com')
     expect(
-      await readGroups(bob, {
-        schema: 'campaigns_audiences',
-        table: 'audiences',
-        column: 'ttl_unit',
-      })
+      await readGroups(bob, { schema: 'campaigns_audiences', table: 'audiences', column: 'ttl_unit' })
     ).toEqual([
       { key: 'months', count: 2 },
       { key: 'weeks', count: 1 },
@@ -161,8 +158,7 @@ describe('links and the rows that stand on a row', () => {
         `SELECT id FROM campaigns_audiences.audiences WHERE name = 'Mor Furniture store visitors'`
       )
     ).rows[0]!.id
-    const path = columnsOf('audiences', 'campaigns_audiences').find((c) => c.name === 'tags')!.link!
-      .path
+    const path = columnsOf('audiences', 'campaigns_audiences').find((c) => c.name === 'tags')!.link!.path
     const tags = await linkedRows(alice, seen, path, audience)
     expect(tags.map((t) => [t.label, t.payload?.position])).toEqual([
       ['sofa', 0],
