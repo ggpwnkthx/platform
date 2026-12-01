@@ -16,12 +16,16 @@
  *
  * The server is given the site's SQL without the example people of the page (`pgliteSql`):
  * its one person is the administrator, PLATFORM_ADMIN or else `git config user.email`, who
- * makes everyone else (deploy/sql/administrator.sql gives them CREATEROLE). Dex keeps its storage in a database of its own on the same server,
- * `dex`, reached through the server's socket, for its login has no password. While this runs,
- * every login role of the platform's is a Dex account with the one development password
- * below: a role made on the Roles page may sign in a moment later, and a role dropped may
- * not. The PostgreSQL logins have no password: over the network only a token from Dex opens
- * one, and the container's own socket is the operator's way in:
+ * makes everyone else (deploy/sql/administrator.sql gives them CREATEROLE).
+ *
+ * Dex keeps its storage in the schema `dex` of the same database, reached through the
+ * server's socket, for its login has no password. The administrator manages Dex on the
+ * site's own pages, through the views of the `identity` schema (deploy/dex/manage.sql): its
+ * identity providers, its applications and its accounts. While this runs, every login role
+ * of the platform's is given a Dex account with the one development password below, so a
+ * role made on the Roles page may sign in a moment later. The PostgreSQL logins have no
+ * password: over the network only a token from Dex opens one, and the container's own
+ * socket is the operator's way in:
  *
  *   podman exec -it platform-dev-postgres psql -U postgres platform
  *
@@ -241,13 +245,16 @@ try {
     ].join('\n')
   )
 
-  // Dex's own database, which nobody else may connect to.
-  for (const statement of [
-    'CREATE ROLE dex LOGIN',
-    'CREATE DATABASE dex OWNER dex',
-    'REVOKE ALL ON DATABASE dex FROM PUBLIC',
-  ])
-    psql(['-c', statement])
+  // Dex's storage: a schema of its own in this database, which nobody else is granted. Dex
+  // has no setting for a schema, so its role's search_path names it, and its tables are
+  // made there. What may be managed of it is the `identity` schema (deploy/dex/manage.sql).
+  psql(
+    ['-v', 'ON_ERROR_STOP=1'],
+    `CREATE ROLE dex LOGIN;
+     GRANT CONNECT ON DATABASE platform TO dex;
+     CREATE SCHEMA dex AUTHORIZATION dex;
+     ALTER ROLE dex SET search_path = dex;`
+  )
 
   const yaml = (value: string) => JSON.stringify(value)
   writeFileSync(
@@ -259,7 +266,7 @@ try {
       '  type: postgres',
       '  config:',
       '    host: /var/run/postgresql',
-      '    database: dex',
+      '    database: platform',
       '    user: dex',
       '    ssl:',
       '      mode: disable',
@@ -310,25 +317,31 @@ try {
     return answer
   })
 
-  // Every login role of the platform's is a Dex account, and nobody else is: roles are the
-  // cluster's, so Dex's database sees them too. psql's \watch runs this every two seconds.
+  // Dex has made its tables: the administrator may manage them on the site's pages.
+  psql(
+    ['-1', '-v', 'ON_ERROR_STOP=1', '-v', `admin=${admin}`, '-f', '-'],
+    [
+      `SELECT set_config('deployment.admin', :'admin', false) \\g /dev/null`,
+      readFileSync(join(repository, 'deploy/dex/manage.sql'), 'utf8'),
+    ].join('\n')
+  )
+
+  // Every login role of the platform's is given a Dex account. Removing one, or any other,
+  // is the administrator's, on the Accounts page. psql's \watch runs this every two seconds.
   start(
     'The Dex account sync',
-    [engine, 'exec', '-i', postgres, 'psql', '-XAtq', '-U', 'postgres', '-d', 'dex'],
+    [engine, 'exec', '-i', postgres, 'psql', '-XAtq', '-U', 'postgres', '-d', 'platform'],
     {},
     [
       `\\set hash '${await Bun.password.hash(password, 'bcrypt')}'`,
       `WITH people AS (
          SELECT rolname::text AS email FROM pg_roles
           WHERE rolcanlogin AND NOT rolsuper AND pg_has_role(oid, 'platform_users', 'MEMBER')),
-       gone AS (
-         DELETE FROM password WHERE email NOT IN (SELECT email FROM people) RETURNING email),
        added AS (
-         INSERT INTO password (email, hash, username, user_id)
+         INSERT INTO dex.password (email, hash, username, user_id)
          SELECT email, convert_to(:'hash', 'UTF8'), split_part(email, '@', 1), md5(email)
            FROM people ON CONFLICT (email) DO NOTHING RETURNING email)
-       SELECT 'Dex: ' || email || ' may sign in' FROM added
-       UNION ALL SELECT 'Dex: ' || email || ' may no longer sign in' FROM gone`,
+       SELECT 'Dex: ' || email || ' may sign in' FROM added`,
       '\\watch 2',
       '',
     ].join('\n')

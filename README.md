@@ -30,6 +30,8 @@ else your `git config user.email`, who makes everyone else on the Roles page. De
 its storage in a `dex` database on the same server, and while `bun run dev` runs, every
 login role is a Dex account with the development password `platform`
 (`PLATFORM_DEV_PASSWORD`): a person made on the Roles page can sign in seconds later.
+The administrator also manages Dex itself under Tables → Sign-in: its identity providers,
+its applications, and its accounts and their passwords ([`deploy/dex/manage.sql`](deploy/dex/manage.sql)).
 PostgreSQL itself has no passwords: it accepts Dex's tokens, and
 the container's socket is the operator's way in,
 `podman exec -it platform-dev-postgres psql -U postgres platform`. Ctrl+C or SIGTERM stops
