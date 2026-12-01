@@ -1,0 +1,269 @@
+/* Campaigns' theme for Dex's pages: platform.json names it (`dex.theme`), so Dex serves this
+ * folder at theme/ in place of its own light theme. Every class here is one Dex's templates
+ * use (theme-*), or one of the Campaigns templates in ../../templates (campaigns-*). Dex's
+ * static/main.css comes first and lays the pages out; this file gives them their look, in
+ * the interface's colour (Mantine's indigo) and type (Inter, served beside this file), in
+ * the light scheme and the dark one, as the reader's system asks. */
+
+@font-face {
+  font-display: swap;
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  src: url("inter.woff2") format("woff2-variations");
+}
+
+:root {
+  color-scheme: light dark;
+  --page: #f4f5f7;
+  --paper: #fff;
+  --ink: #1a1b1e;
+  --muted: #5c5f66;
+  --line: #dee2e6;
+  --field: #ced4da;
+  --accent: #4263eb;
+  --accent-hover: #3b5bdb;
+  --accent-ring: rgba(66, 99, 235, 0.25);
+  --on-accent: #fff;
+  --danger: #c92a2a;
+  --danger-paper: #fff5f5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #141517;
+    --paper: #1a1b1e;
+    --ink: #e9ecef;
+    --muted: #a6a7ab;
+    --line: #2c2e33;
+    --field: #373a40;
+    --accent: #5c7cfa;
+    --accent-hover: #748ffc;
+    --accent-ring: rgba(92, 124, 250, 0.35);
+    --on-accent: #fff;
+    --danger: #ff8787;
+    --danger-paper: #2c1a1a;
+  }
+}
+
+.theme-body {
+  background-color: var(--page);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  font-family: "Inter Variable", system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+.theme-navbar {
+  align-items: center;
+  background-color: var(--paper);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  height: 56px;
+  padding: 0 24px;
+}
+
+.theme-navbar__logo-wrap {
+  align-items: center;
+  color: var(--ink);
+  display: flex;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.campaigns-name {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.theme-navbar__logo {
+  height: 28px;
+}
+
+/* The page between the bar and the footer: main.css centres it and gives it its width. */
+.dex-container {
+  color: var(--ink);
+  flex: 1;
+  margin: 56px auto;
+  width: 100%;
+}
+
+.theme-panel {
+  background-color: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.06),
+    0 8px 24px rgba(0, 0, 0, 0.04);
+  padding: 32px;
+}
+
+.theme-heading {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin: 0 0 4px;
+}
+
+.campaigns-tagline {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0 0 24px;
+}
+
+.theme-form-row {
+  display: block;
+  margin: 16px auto;
+}
+
+.theme-form-label {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 4px auto;
+  text-align: left;
+  width: 280px;
+}
+
+.theme-form-input {
+  background-color: var(--paper);
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  color: var(--ink);
+  display: block;
+  font: inherit;
+  font-size: 15px;
+  height: 42px;
+  margin: auto;
+  max-width: 100%;
+  padding: 8px 12px;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+  width: 280px;
+}
+
+.theme-form-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+  outline: none;
+}
+
+.theme-btn--primary {
+  background-color: var(--accent);
+  border-radius: 8px;
+  color: var(--on-accent);
+  font-weight: 600;
+  max-width: 100%;
+  padding: 10px 16px;
+  width: 280px;
+}
+
+.theme-btn--primary:hover {
+  background-color: var(--accent-hover);
+}
+
+.theme-btn--success {
+  background-color: var(--accent);
+  color: var(--on-accent);
+  width: 280px;
+}
+
+.theme-btn-provider {
+  background-color: var(--paper);
+  border: 1px solid var(--field);
+  color: var(--ink);
+  max-width: 100%;
+  width: 280px;
+}
+
+.theme-btn-provider:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.theme-remember-me {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font-size: 14px;
+  gap: 8px;
+  margin: 4px auto;
+  width: 280px;
+}
+
+.theme-remember-me input {
+  accent-color: var(--accent);
+}
+
+.theme-link-back {
+  margin-top: 16px;
+}
+
+.dex-subtle-text,
+.dex-list {
+  color: var(--muted);
+}
+
+.theme-link-back a,
+.campaigns-footer a,
+.theme-panel p a {
+  color: var(--accent);
+}
+
+.dex-error-box {
+  background-color: var(--danger-paper);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+/* The note under a panel: what the page is for, or what to do next. */
+.campaigns-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 20px auto 0;
+  max-width: 360px;
+}
+
+.campaigns-code {
+  font-family: ui-monospace, monospace;
+  font-size: 20px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.campaigns-footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 8px 24px;
+  justify-content: center;
+  padding: 16px 24px;
+}
+
+.campaigns-footer p {
+  margin: 0;
+}
+
+/* Dex's home page, the session at the issuer's root, reads its colours from these. */
+.theme-body {
+  --dex-fg: var(--ink);
+  --dex-fg-muted: var(--muted);
+  --dex-border: var(--line);
+  --dex-accent: var(--accent);
+}
+
+/* The ring of whatever has the keyboard's focus. */
+.dex-btn:focus-visible,
+.theme-navbar__logo-wrap:focus-visible,
+.campaigns-footer a:focus-visible,
+.theme-link-back a:focus-visible,
+.theme-panel p a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

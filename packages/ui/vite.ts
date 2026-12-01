@@ -30,6 +30,21 @@ interface SiteFolder {
   pglite?: string
   /** SQL for PGlite alone, after `sql`: the example people a server is not given. */
   pgliteSql?: string[]
+  /**
+   * Dex's sign-in pages, for the stacks that run Dex (`bun run dev`, deploy/compose); the
+   * interface reads none of it. `web` is a folder laid out as Dex's web/ (templates/,
+   * themes/<name>/, static/, robots.txt): each of its files replaces Dex's at the same path.
+   * `name` is Dex's `frontend.issuer`, `theme` the folder under themes/ (Dex's: light),
+   * `logo` the logo's URL, relative to the issuer (Dex's: theme/logo.png), and `extra` the
+   * values the templates read with `extra "<key>"`. The stacks add two: `admin` and `site`.
+   */
+  dex?: {
+    web?: string
+    name?: string
+    theme?: string
+    logo?: string
+    extra?: Record<string, string>
+  }
 }
 
 /**

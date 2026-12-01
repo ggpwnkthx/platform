@@ -10,5 +10,18 @@
   ],
   "extensions": "extensions/extensions.tsx",
   "pglite": "dev/pglite.ts",
-  "pgliteSql": ["dev/people.sql"]
+  "pgliteSql": ["dev/people.sql"],
+  "dex": {
+    "web": "dex",
+    "name": "Campaigns",
+    "theme": "campaigns",
+    "logo": "theme/logo.svg",
+    "extra": {
+      "tagline": "Plan, buy and measure campaigns for every tenant.",
+      "signInNote": "Use the address your agency gave you. An administrator adds people on the Roles page.",
+      "notice": "Campaigns is an example site of the platform.",
+      "help": "mailto:help@example.com",
+      "helpLabel": "Ask for help"
+    }
+  }
 }

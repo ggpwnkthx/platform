@@ -16,7 +16,10 @@ export default site(import.meta.dirname)
 `platform.json` lists the SQL files the development site applies after the platform
 migration (`apply`) and, optionally, a module of site extensions (`extensions`) and a
 module of the development site alone that gives PGlite the PostgreSQL extensions the
-site's SQL creates (`pglite`). See
+site's SQL creates (`pglite`). Its `dex` is Dex's sign-in pages, for the stacks that
+run Dex (`bun run dev` and `deploy/compose`): a `web` folder laid out as Dex's `web/`,
+whose files replace Dex's, and the pages' `name`, `theme`, `logo`, and `extra` values
+for the templates. See
 [the Campaigns example](../../examples/campaigns).
 
 | Command, in the site's folder | Result |

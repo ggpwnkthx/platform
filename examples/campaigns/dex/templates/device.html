@@ -1,0 +1,28 @@
+{{- /*
+  The device sign-in: psql, and any client of the platform-psql application, prints a code
+  and this address, and the person types the code here. `.UserCode` is filled in when the
+  address came with it.
+*/ -}}
+{{ template "header.html" . }}
+
+<div class="theme-panel">
+  <h2 class="theme-heading">Connect a terminal</h2>
+  <p class="campaigns-tagline">Enter the code psql printed, then sign in as yourself.</p>
+  <form method="post" action="{{ .PostURL }}">
+    <div class="theme-form-row">
+      <div class="theme-form-label">
+        <label for="user_code">Code</label>
+      </div>
+      <input tabindex="1" required id="user_code" name="user_code" type="text" class="theme-form-input campaigns-code" autocomplete="off" placeholder="XXXX-XXXX" {{ if .UserCode }} value="{{ .UserCode }}" {{ else }} autofocus {{ end }}/>
+    </div>
+
+    {{ if .Invalid }}
+    <div id="login-error" class="dex-error-box" role="alert">
+      That code is wrong or has expired. Run psql again for a new one.
+    </div>
+    {{ end }}
+    <button tabindex="2" id="submit-login" type="submit" class="dex-btn theme-btn--primary">Continue</button>
+  </form>
+</div>
+
+{{ template "footer.html" . }}

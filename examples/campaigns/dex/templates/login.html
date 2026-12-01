@@ -1,0 +1,26 @@
+{{- /*
+  The choice of how to sign in, shown when Dex has more than one way: one button for each
+  connector, in the order the configuration lists them. Each button's icon is the class
+  dex-btn-icon--<type> of Dex's static/main.css, so ../static/img holds the icons, and a
+  file there replaces Dex's own (Campaigns' oidc-icon.svg).
+*/ -}}
+{{ template "header.html" . }}
+
+<div class="theme-panel">
+  <h2 class="theme-heading">Sign in to {{ issuer }}</h2>
+  {{ if extra "tagline" }}<p class="campaigns-tagline">{{ extra "tagline" }}</p>{{ end }}
+  <div>
+    {{ range $c := .Connectors }}
+      <div class="theme-form-row">
+        <a href="{{ $c.URL }}" class="dex-btn dex-btn-provider theme-btn-provider">
+          <span class="dex-btn-icon dex-btn-icon--{{ $c.Type }}"></span>
+          <span class="dex-btn-text">Continue with {{ $c.Name }}</span>
+        </a>
+      </div>
+    {{ end }}
+  </div>
+</div>
+
+{{ if extra "signInNote" }}<p class="campaigns-note">{{ extra "signInNote" }}</p>{{ end }}
+
+{{ template "footer.html" . }}
