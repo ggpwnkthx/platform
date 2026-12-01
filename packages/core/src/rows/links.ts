@@ -48,8 +48,19 @@ export async function linkedRows(
   )
   const ids = links.rows.map((row) => String(row.id))
   if (!ids.length) return []
-  // The other row is found by the column the link's key points at: usually its `id`, but
-  // a key made by hand may point at another column, and the row is found by that one.
+  const names = new Map(
+    (await readLinkLabels(db, catalog, path, ids)).map((row) => [row.id, row.label])
+  )
+  return links.rows.map((row) => {
+    const id = String(row.id)
+    const carried: Record<string, unknown> = {}
+    for (const column of payload) carried[column] = row[column]
+    return { id, label: names.get(id) ?? id, payload: payload.length ? carried : null }
+  })
+}
+
+/** Resolve the label by the key the link points at, which can be a column other than id. */
+export async function readLinkLabels(db: Db, catalog: Catalog, path: RelationPath, ids: string[]) {
   const key = path.target_column ?? 'id'
   const label = labelColumn(catalog, path.target_schema, path.target_table)
   const found = await run<{ id: string; label: string }>(
@@ -57,16 +68,10 @@ export async function linkedRows(
     k
       .withSchema(path.target_schema)
       .selectFrom(path.target_table)
-      .select([asText(key).as('id'), (label ? asText(label) : asText(key)).as('label')])
+      .select([asText(key).as('id'), asText(label || key).as('label')])
       .where(asText(key), 'in', ids)
-  ).catch(() => null) // a row policy or a column grant may refuse: the ids are shown instead
-  const names = new Map((found?.rows ?? []).map((row) => [row.id, row.label]))
-  return links.rows.map((row) => {
-    const id = String(row.id)
-    const carried: Record<string, unknown> = {}
-    for (const column of payload) carried[column] = row[column]
-    return { id, label: names.get(id) ?? id, payload: payload.length ? carried : null }
-  })
+  ).catch(() => null) // The caller can show the ids when PostgreSQL refuses to read the labels.
+  return found?.rows ?? []
 }
 
 /** How many rows a row is linked to. */

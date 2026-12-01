@@ -13,5 +13,4 @@ export const validator: ValidatorType<unknown, RJSFSchema> = {
   isValid: () => true,
   rawValidation: () => ({ errors: [] }),
 }
-export const customizeValidator = () => validator
 export default validator

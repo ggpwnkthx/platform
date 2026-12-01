@@ -20,7 +20,7 @@ const stamp = new Set(['id', 'created_at', 'created_by', 'updated_at', 'updated_
 const dated = /^\d{4}-\d\d-\d\d/
 
 /** Whether two values are one, however each was read: a number as text, a moment as text. */
-export function same(a: unknown, b: unknown): boolean {
+function same(a: unknown, b: unknown): boolean {
   if (a === b || (a == null && b == null)) return true
   if (a == null || b == null) return false
   if (typeof a !== 'object' && typeof b !== 'object') {
@@ -34,7 +34,7 @@ export function same(a: unknown, b: unknown): boolean {
 }
 
 /** What a write changed: each column that differs between one version and the next. */
-export function changedColumns(was: Values, now: Values) {
+function changedColumns(was: Values, now: Values) {
   return [...new Set([...Object.keys(was), ...Object.keys(now)])]
     .filter((key) => !stamp.has(key) && !same(was[key], now[key]))
     .map((key) => ({ key, was: was[key], now: now[key] }))

@@ -8,7 +8,7 @@ import type { Row } from './table.ts'
  * as it was read. Nothing is written until the statements are shown and run, each one an
  * UPDATE guarded by the version the reader saw.
  */
-export interface Staged {
+interface Staged {
   row: Row
   values: Row
 }

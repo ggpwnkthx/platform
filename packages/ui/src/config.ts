@@ -7,7 +7,7 @@ export interface RuntimeConfig {
   database: string
   statementTimeoutMs: number
 }
-export const defaultRuntimeConfig: RuntimeConfig = {
+const defaultRuntimeConfig: RuntimeConfig = {
   issuer: 'http://idp.localhost:5556',
   clientId: 'platform-console',
   claim: 'email',
@@ -35,7 +35,7 @@ export const runtimeConfigFrom = (env: Record<string, string | undefined>): Runt
  * cannot get it wrong by leaving it out. An address of the site's own origin is left as it
  * is, for that is where the dev mode's relay is.
  */
-export const relayAddress = (address: string): string => {
+const relayAddress = (address: string): string => {
   const relative = !/^[a-z][a-z0-9+.-]*:/i.test(address)
   const url = new URL(address, 'https://relay.invalid')
   if (!url.pathname.endsWith('/pg')) url.pathname = url.pathname.replace(/\/+$/, '') + '/pg'

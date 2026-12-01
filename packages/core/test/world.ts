@@ -4,7 +4,6 @@ import { type Db, ident } from '../src/index.ts'
 import { fromPglite, pgliteParsers } from '../src/pglite.ts'
 
 const text = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.url)).text()
-export const admin = 'admin@example.com'
 
 /** The campaigns example installed in a PostgreSQL of its own, in memory, as a deployment installs it. */
 export async function world() {

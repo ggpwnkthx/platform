@@ -14,6 +14,15 @@ export type Login =
   | { kind: 'refused'; outcome: Outcome }
   | { kind: 'cancel'; packet: Buffer }
 
+function protocolRefusal(relay: State, error: unknown): Login {
+  if (error instanceof ClientError) {
+    relay.auth.add({ result: 'protocol_error' })
+    return { kind: 'refused', outcome: 'protocol_error' }
+  }
+  relay.upstreamFailures.add({ reason: error instanceof UpstreamError ? 'protocol' : 'unknown' })
+  return { kind: 'refused', outcome: 'upstream_failure' }
+}
+
 /**
  * The login: the startup packet, the OAuth challenge, and the session that follows.
  *
@@ -31,16 +40,7 @@ export async function login(
   try {
     started = await startup(pump.client, relay.database)
   } catch (error) {
-    if (error instanceof ClientError) {
-      relay.auth.add({ result: 'protocol_error' })
-      return { kind: 'refused', outcome: 'protocol_error' }
-    }
-    if (error instanceof UpstreamError) {
-      relay.upstreamFailures.add({ reason: 'protocol' })
-      return { kind: 'refused', outcome: 'upstream_failure' }
-    }
-    relay.upstreamFailures.add({ reason: 'unknown' })
-    return { kind: 'refused', outcome: 'upstream_failure' }
+    return protocolRefusal(relay, error)
   }
   if (started.kind === 'cancel') return { kind: 'cancel', packet: started.cancel }
   if (!relay.allowsRole(started.user)) {
@@ -88,16 +88,7 @@ export async function login(
       relay.auth.add({ result: denied })
       return { kind: 'refused', outcome: denied }
     }
-    if (error instanceof ClientError) {
-      relay.auth.add({ result: 'protocol_error' })
-      return { kind: 'refused', outcome: 'protocol_error' }
-    }
-    if (error instanceof UpstreamError) {
-      relay.upstreamFailures.add({ reason: 'protocol' })
-      return { kind: 'refused', outcome: 'upstream_failure' }
-    }
-    relay.upstreamFailures.add({ reason: 'unknown' })
-    return { kind: 'refused', outcome: 'upstream_failure' }
+    return protocolRefusal(relay, error)
   }
   if (!key) return { kind: 'refused', outcome: 'auth_refused' }
   return { kind: 'session', key, user: started.user }

@@ -29,7 +29,7 @@ function useTargets(target: Target, words: string, held: string[]) {
   return optionsOf([...all.values()])
 }
 
-export function RelationWidget(props: WidgetProps) {
+function RelationWidget(props: WidgetProps) {
   const target = props.options.target as Target
   const [words, setWords] = useState('')
   const value = (props.value as string | null) ?? null
@@ -51,7 +51,7 @@ export function RelationWidget(props: WidgetProps) {
   )
 }
 
-export function LinksWidget(props: WidgetProps) {
+function LinksWidget(props: WidgetProps) {
   const path = props.options.path as RelationPath
   const [words, setWords] = useState('')
   const value = (props.value as string[] | undefined) ?? []
@@ -75,7 +75,7 @@ export function LinksWidget(props: WidgetProps) {
   )
 }
 
-export function JsonWidget(props: WidgetProps) {
+function JsonWidget(props: WidgetProps) {
   const [text, setText] = useState(() =>
     props.value === undefined ? '' : JSON.stringify(props.value, null, 2)
   )

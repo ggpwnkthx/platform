@@ -171,7 +171,7 @@ export class Pump {
 }
 
 /** Wait until the socket has room again. The check comes after the listener, so the event is not missed. */
-export function waitForDrain(socket: TLSSocket): Promise<void> {
+function waitForDrain(socket: TLSSocket): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
       socket.off('drain', done)

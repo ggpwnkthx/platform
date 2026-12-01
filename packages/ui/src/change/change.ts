@@ -4,7 +4,7 @@ import { changed, tell } from '../app/read.ts'
 import { session } from '../session/session.ts'
 import { runStatements } from './run.ts'
 
-export { destructive, runStatements, statementOf } from './run.ts'
+export { destructive, statementOf } from './run.ts'
 
 /**
  * Every write the interface makes goes this one way: the statements are shown, with their
@@ -14,7 +14,7 @@ export { destructive, runStatements, statementOf } from './run.ts'
 import type { Statements } from './run.ts'
 export type { Statement, Statements } from './run.ts'
 
-export interface Change {
+interface Change {
   title: string
   statements: Statements
   /** Whether the statements change the model: then the catalog is read again. */

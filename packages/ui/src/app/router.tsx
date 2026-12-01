@@ -62,7 +62,7 @@ const arrangement = v.object({
     )
   ),
 })
-export const listSearch = v.object({
+const listSearch = v.object({
   filter: v.optional(filter),
   sort: v.optional(v.array(v.string())),
   search: v.optional(v.string()),

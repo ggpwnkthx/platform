@@ -1,7 +1,7 @@
 import type { Db } from '../db.ts'
 import type { Catalog } from '../catalog/types.ts'
-import { labelColumn } from '../catalog/labels.ts'
 import { k } from './k.ts'
+import { readLinkLabels } from './links.ts'
 import { asText, run } from './query.ts'
 import type { RelationPath } from './query.ts'
 /**
@@ -26,17 +26,12 @@ export async function linkedRowsOf(
   )
   const wanted = links.rows.map((row) => String(row.id))
   if (!wanted.length) return out
-  const key = path.target_column ?? 'id'
-  const label = labelColumn(catalog, path.target_schema, path.target_table)
-  const found = await run<{ id: string; label: string }>(
-    db,
-    k
-      .withSchema(path.target_schema)
-      .selectFrom(path.target_table)
-      .select([asText(key).as('id'), (label ? asText(label) : asText(key)).as('label')])
-      .where(asText(key), 'in', wanted)
-  ).catch(() => null) // a row policy or a column grant may refuse: the ids are shown instead
-  const names = new Map((found?.rows ?? []).map((row) => [String(row.id), String(row.label)]))
+  const names = new Map(
+    (await readLinkLabels(db, catalog, path, wanted)).map((row) => [
+      String(row.id),
+      String(row.label),
+    ])
+  )
   for (const row of links.rows) {
     const base = String(row.base)
     if (!out[base]) out[base] = []

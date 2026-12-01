@@ -39,28 +39,11 @@ export class Metric {
     this.#seriesOf(labels).value = value
   }
 
-  inc(labels: Labels): void {
-    this.add(labels, 1)
-  }
-
-  dec(labels: Labels): void {
-    this.add(labels, -1)
-  }
-
-  /** What a series is worth now. */
-  value(labels: Labels): number {
-    const named = this.#normalize(labels)
-    return this.#series.get(this.#key(named))?.value ?? 0
-  }
-
   /** The family, as the exposition says it. */
   lines(): string[] {
     const out = [`# HELP ${this.name} ${this.help}`, `# TYPE ${this.name} ${this.type}`]
     for (const series of this.#series.values()) {
-      const labels = Object.entries(series.labels)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([name, value]) => `${name}="${escapeValue(value)}"`)
-        .join(',')
+      const labels = this.#key(series.labels)
       out.push(`${this.name}${labels ? `{${labels}}` : ''} ${series.value}`)
     }
     return out

@@ -64,7 +64,7 @@ const timeouts = async (client: { query(text: string): Promise<unknown> }, ms: n
 }
 
 /** One login, for as long as the caller keeps it. */
-export async function connect(login: Login): Promise<Db & { close(): void }> {
+async function connect(login: Login): Promise<Db & { close(): void }> {
   const client = new TokenClient(settings(login))
   // A login the server closes later must not be an unhandled error: the next query says so.
   client.on('error', () => undefined)

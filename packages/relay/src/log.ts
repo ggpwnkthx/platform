@@ -19,21 +19,10 @@ export class Logger {
     this.#level = level
   }
 
-  /** Whether anything is written at all. */
-  get enabled(): boolean {
-    return this.#level !== 'off'
-  }
-
   /** Something happened that an operator may want to know about. */
   info(event: string, fields: Record<string, unknown> = {}): void {
     if (this.#level === 'off') return
     this.#write('info', event, fields)
-  }
-
-  /** Something happened that only matters while looking into a session. */
-  debug(event: string, fields: Record<string, unknown> = {}): void {
-    if (this.#level !== 'debug') return
-    this.#write('debug', event, fields)
   }
 
   #write(level: LogLevel, event: string, fields: Record<string, unknown>): void {

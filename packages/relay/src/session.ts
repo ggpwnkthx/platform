@@ -44,11 +44,6 @@ export class Session {
     return this.#ws.data.ip
   }
 
-  /** The session's own lifetime, which a token may shorten. */
-  get endsAt(): number {
-    return this.#endsAt
-  }
-
   async run(): Promise<void> {
     const answer = await login(this.#relay, this.#pump, (user, expiry) => this.admit(user, expiry))
     if (this.#closed) return

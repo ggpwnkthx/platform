@@ -30,26 +30,34 @@ export function linkStatements(
   return out
 }
 
+interface RowDraft {
+  schema: string
+  table: string
+  values: Record<string, unknown>
+}
+
+function insertReturningId(draft: RowDraft) {
+  const columns = Object.keys(draft.values)
+  if (!columns.length) throw new InvalidName('Say what the new row holds.')
+  const places = columns.map((_, at) => `$${at + 1}`)
+  const sql = `INSERT INTO ${ident(draft.schema, draft.table)} (${columns
+    .map((name) => ident(name))
+    .join(', ')}) VALUES (${places.join(', ')}) RETURNING "id"`
+  return { sql, parameters: Object.values(draft.values) }
+}
+
 /**
  * A row made as it is linked: the new row's id never leaves the statement, and the link
  * to it is written in the same breath. One statement, so one transaction holds both, and
  * nothing is known of the new row until PostgreSQL says so.
  */
-export function madeLinkStatement(draft: {
-  /** The row that is made. */
-  schema: string
-  table: string
-  values: Record<string, unknown>
-  /** The join table's two keys, and the row that links it. */
-  link: { schema: string; table: string; fk: string; target: string; id: string }
-}): { sql: string; parameters: readonly unknown[] } {
-  const columns = Object.keys(draft.values)
-  if (!columns.length) throw new InvalidName('Say what the new row holds.')
-  const places = columns.map((_, at) => `$${at + 1}`)
-  const parameters = Object.values(draft.values)
-  const made = `INSERT INTO ${ident(draft.schema, draft.table)} (${columns
-    .map((name) => ident(name))
-    .join(', ')}) VALUES (${places.join(', ')}) RETURNING "id"`
+export function madeLinkStatement(
+  draft: RowDraft & {
+    /** The join table's two keys, and the row that links it. */
+    link: { schema: string; table: string; fk: string; target: string; id: string }
+  }
+): { sql: string; parameters: readonly unknown[] } {
+  const { sql: made, parameters } = insertReturningId(draft)
   const linked = `INSERT INTO ${ident(draft.link.schema, draft.link.table)} (${ident(
     draft.link.fk
   )}, ${ident(draft.link.target)}) SELECT $${parameters.length + 1}, "id" FROM made`
@@ -61,21 +69,19 @@ export function madeLinkStatement(draft: {
  * row that points at it is written in the same breath. One statement, so one transaction
  * holds both.
  */
-export function madeRelationStatement(draft: {
-  /** The row that is made. */
-  schema: string
-  table: string
-  values: Record<string, unknown>
-  /** The row that points at it: the column, the row, and the version the reader saw. */
-  relation: { schema: string; table: string; column: string; id: string; version: number | string }
-}): { sql: string; parameters: readonly unknown[] } {
-  const columns = Object.keys(draft.values)
-  if (!columns.length) throw new InvalidName('Say what the new row holds.')
-  const places = columns.map((_, at) => `$${at + 1}`)
-  const parameters = Object.values(draft.values)
-  const made = `INSERT INTO ${ident(draft.schema, draft.table)} (${columns
-    .map((name) => ident(name))
-    .join(', ')}) VALUES (${places.join(', ')}) RETURNING "id"`
+export function madeRelationStatement(
+  draft: RowDraft & {
+    /** The row that points at it: the column, the row, and the version the reader saw. */
+    relation: {
+      schema: string
+      table: string
+      column: string
+      id: string
+      version: number | string
+    }
+  }
+): { sql: string; parameters: readonly unknown[] } {
+  const { sql: made, parameters } = insertReturningId(draft)
   const pointed = `UPDATE ${ident(draft.relation.schema, draft.relation.table)} SET ${ident(
     draft.relation.column
   )} = (SELECT "id" FROM made) WHERE "id" = $${parameters.length + 1} AND "version" = $${parameters.length + 2}`

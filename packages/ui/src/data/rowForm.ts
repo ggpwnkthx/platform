@@ -16,7 +16,7 @@ import type { Row, Table } from './table.ts'
 const long = /(^|_)(body|notes?|description|details?|comment|summary)($|_)/
 const isList = (c: TableColumn) => /\[\]$/.test(c.column?.type ?? '')
 
-export function formColumns(t: Table, made: boolean) {
+function formColumns(t: Table, made: boolean) {
   return t.columns.filter((c) => {
     if (c.link) return c.link.kind === 'links'
     if (!c.column || c.system || c.views.row === 'hide') return false
@@ -116,7 +116,7 @@ export function putBack(t: Table, value: Row, kept: Row): Row {
 }
 
 /** The columns that changed between what was read and what the form holds. */
-export function changes(t: Table, before: Row, after: Row, made: boolean): Row {
+function changes(t: Table, before: Row, after: Row, made: boolean): Row {
   const out: Row = {}
   for (const c of formColumns(t, made)) {
     if (c.link || c.computed || c.views.row === 'readonly') continue

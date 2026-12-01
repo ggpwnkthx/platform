@@ -1,6 +1,5 @@
 import {
   columnMetadata,
-  type Filter,
   reachesOf,
   type RelationReach,
   type TableColumn,
@@ -93,4 +92,3 @@ export const operatorWords: Record<string, string> = {
   has_none: 'has none of',
   has_all: 'has all of',
 }
-export const emptyFilter: Filter = { groups: [] }

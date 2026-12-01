@@ -10,7 +10,7 @@ export interface Asked {
   sort: string[]
   group?: { column: string; key: string }
 }
-export const PAGE = 100
+const PAGE = 100
 
 /** The read of a list: the readable columns, under the filter, the search and the sort. */
 export const rowQuery = (t: Table, asked: Asked) => ({

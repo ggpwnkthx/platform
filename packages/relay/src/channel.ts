@@ -3,7 +3,7 @@
  * for each end: what the browser sent, and what PostgreSQL sent. The relay reads exact
  * lengths from it, so a message that arrives in pieces is still read whole.
  */
-export class Inbox {
+class Inbox {
   #chunks: Uint8Array[] = []
   #length = 0
   #waiter: (() => void) | null = null
