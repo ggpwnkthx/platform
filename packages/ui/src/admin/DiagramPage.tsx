@@ -18,13 +18,25 @@ import { DiagramArea } from '../ui/Frame.tsx'
 import { Page } from '../ui/Page.tsx'
 
 type TableNode = Node<
-  { title: string; name: string; columns: { name: string; type: string; key: boolean }[] },
+  {
+    title: string
+    name: string
+    columns: { name: string; type: string; key: boolean }[]
+    /** The table is in another schema: the key that reaches it goes there. */
+    elsewhere?: boolean
+  },
   'table'
 >
 
 function TableCard({ data }: NodeProps<TableNode>) {
   return (
-    <Card withBorder padding="xs" w={240} shadow="xs">
+    <Card
+      withBorder
+      padding="xs"
+      w={240}
+      shadow="xs"
+      variant={data.elsewhere ? 'outline' : 'filled'}
+    >
       <Handle type="target" position={Position.Left} />
       <Text fw={600} size="sm">
         {data.title}
@@ -56,8 +68,20 @@ export function DiagramPage() {
   const navigate = useNavigate()
   const { nodes, edges } = useMemo(() => {
     const tables = catalog.tables.filter((t) => t.schema === schema && t.kind === 'r')
+    // Every key this schema holds, and every key that reaches it from elsewhere. A schema
+    // that points at another schema's table is drawn with that table beside it, so the
+    // boundary is visible rather than missing.
     const relations = catalog.relations.filter(
-      (r) => r.schema === schema && r.target_schema === schema
+      (r) => r.schema === schema || r.target_schema === schema
+    )
+    const elsewhere = new Set(
+      relations
+        .filter((r) => r.schema !== schema || r.target_schema !== schema)
+        .flatMap((r) =>
+          r.schema === schema
+            ? [`${r.target_schema}.${r.target_table}`]
+            : [`${r.schema}.${r.table}`]
+        )
     )
     const graph = new dagre.graphlib.Graph()
       .setGraph({ rankdir: 'LR', nodesep: 30, ranksep: 90 })
@@ -68,7 +92,9 @@ export function DiagramPage() {
         .map((c) => ({
           name: c.name,
           type: c.type,
-          key: relations.some((r) => r.table === t.name && r.column === c.name),
+          key: relations.some(
+            (r) => r.schema === schema && r.table === t.name && r.column === c.name
+          ),
         }))
       graph.setNode(t.name, { width: 240, height: 44 + columns.length * 18 })
       return {
@@ -78,12 +104,41 @@ export function DiagramPage() {
         data: { title: nameOf(presentations, schema, t.name), name: t.name, columns },
       }
     })
+    const idOf = (r: {
+      schema: string
+      table: string
+      target_schema: string
+      target_table: string
+    }) => (r.schema === schema ? r.table : `${r.schema}.${r.table}`)
+    const targetOf = (r: {
+      schema: string
+      table: string
+      target_schema: string
+      target_table: string
+    }) => (r.target_schema === schema ? r.target_table : `${r.target_schema}.${r.target_table}`)
+    for (const id of elsewhere) {
+      const [other, table] = id.split('.')
+      graph.setNode(id, { width: 240, height: 44 })
+      nodes.push({
+        id,
+        type: 'table',
+        position: { x: 0, y: 0 },
+        data: {
+          title: nameOf(presentations, other ?? '', table ?? ''),
+          name: id,
+          columns: [],
+          elsewhere: true,
+        },
+      })
+    }
     const edges: Edge[] = relations.map((r) => {
-      graph.setEdge(r.table, r.target_table)
+      const source = idOf(r)
+      const target = targetOf(r)
+      graph.setEdge(source, target)
       return {
-        id: `${r.table}.${r.column}`,
-        source: r.table,
-        target: r.target_table,
+        id: `${source}.${r.column}`,
+        source,
+        target,
         label: r.column,
         animated: false,
       }
@@ -100,7 +155,8 @@ export function DiagramPage() {
       title={`Diagram of ${nameOf(presentations, schema)}`}
       description={
         <>
-          Each arrow is a foreign key. Open a table to change it, or go back to{' '}
+          Each arrow is a foreign key. A table with no columns is in another schema: the key reaches
+          across the boundary to it. Open a table to change it, or go back to{' '}
           <Link to="/admin/schemas/$schema" params={{ schema }}>
             the schema
           </Link>
@@ -116,13 +172,15 @@ export function DiagramPage() {
           fitView
           minZoom={0.1}
           nodesConnectable={false}
-          onNodeDoubleClick={(_e, node) =>
+          onNodeDoubleClick={(_e, node) => {
+            // A table in another schema is shown here, but it is administered there.
+            if (node.data.elsewhere) return
             void navigate({
               to: '/admin/schemas/$schema',
               params: { schema },
               search: { table: node.id },
             })
-          }
+          }}
           aria-label={`Diagram of ${schema}`}
         >
           <Background />
