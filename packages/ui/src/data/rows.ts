@@ -2,7 +2,7 @@ import { type Filter, namesOf, readGroups, selectRows } from '@platform/core'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAge } from '../app/read.ts'
 import { type Signed, useSession } from '../session/session.ts'
-import { readable, type Row, searchable, type Table } from './table.ts'
+import { readable, reads, type Row, searchable, type Table } from './table.ts'
 
 export interface Asked {
   filter: Filter
@@ -17,6 +17,7 @@ export const rowQuery = (t: Table, asked: Asked) => ({
   schema: t.schema,
   table: t.table,
   columns: readable(t).map((c) => c.name),
+  read: reads(t),
   searchable: searchable(t),
   filter: asked.filter,
   reaches: t.reaches,

@@ -6,6 +6,6 @@
 export { importCsv } from './src/data/csv.ts'
 export { runStatements } from './src/change/run.ts'
 export { rowForm, rowStatements } from './src/data/rowForm.ts'
-export { readable, searchable, searchableColumns } from './src/data/table.ts'
+export { readable, reads, searchable, searchableColumns } from './src/data/table.ts'
 export type { Table } from './src/data/table.ts'
 export { primaryColor } from './src/theme.ts'

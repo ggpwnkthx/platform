@@ -20,3 +20,5 @@ export {
 export { TargetPicker, targetPicker, type PickerConfig } from './src/data/Picker.tsx'
 export type { Drawing, Renderer, Renderers } from './src/data/renderers.ts'
 export type { Row, Table } from './src/data/table.ts'
+/** The types an extension brings: how the interface treats, reads and filters them. */
+export { registerTypes, type SiteType } from '@platform/core'

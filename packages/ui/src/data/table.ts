@@ -3,6 +3,7 @@ import {
   columnMetadata,
   operatorsOf,
   reachesOf,
+  type Reads,
   type RelationReach,
   type TableColumn,
   tableColumns,
@@ -60,6 +61,9 @@ export const useTable = (schema: string, table: string) =>
 
 /** The columns that may be read: a column the reader may not SELECT is never named. */
 export const readable = (t: Table) => t.columns.filter((c) => c.column?.can_select)
+/** The readable columns the site reads as another type than their own, and the type. */
+export const reads = (t: Table): Reads =>
+  Object.fromEntries(readable(t).flatMap((c) => (c.read ? [[c.name, c.read]] : [])))
 /**
  * The columns a table's rows may be searched by: the columns that hold text, and the
  * keys that point at a row. The names of the rows a table links to are searched through

@@ -11,7 +11,7 @@ import { type Signed, useSession } from '../session/session.ts'
 import { AnchorTo } from '../ui/links.tsx'
 import { Empty, Loaded, Page } from '../ui/Page.tsx'
 import { putBack, removeStatement, rowForm, rowStatements, toForm } from './rowForm.ts'
-import { readable, readTable, type Row, type Table } from './table.ts'
+import { readable, readTable, reads, type Row, type Table } from './table.ts'
 
 async function readRow(signed: Signed, t: Table, id: string): Promise<Row | null> {
   const row = await selectRow(
@@ -19,7 +19,8 @@ async function readRow(signed: Signed, t: Table, id: string): Promise<Row | null
     t.schema,
     t.table,
     readable(t).map((c) => c.name),
-    id
+    id,
+    reads(t)
   )
   if (!row) return null
   const form = toForm(t, row)
