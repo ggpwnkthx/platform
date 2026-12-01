@@ -36,18 +36,74 @@
       "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
     },
     {
+      "includes": ["packages/*/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-dom": "Nothing is mounted by hand outside main.tsx.",
+                  "react-dom/client": "Nothing is mounted by hand outside main.tsx.",
+                  "@electric-sql/pglite": "PGlite is the dev mode's and the tests': it lives in dev/, never in src/.",
+                  "@platform/core/pglite": "PGlite is the dev mode's and the tests': it lives in dev/, never in src/."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/dev/**", "**/test/**", "@electric-sql/pglite/**"],
+                    "message": "src/ is what is published: dev and test code may import it, never the other way round."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ui/src/main.tsx"],
-      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@electric-sql/pglite": "PGlite is the dev mode's and the tests': it lives in dev/, never in src/.",
+                  "@platform/core/pglite": "PGlite is the dev mode's and the tests': it lives in dev/, never in src/."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/dev/**", "**/test/**", "@electric-sql/pglite/**"],
+                    "message": "src/ is what is published: dev and test code may import it, never the other way round."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "plugins": [
     {
       "path": "./packages/ui/rules/no-styling-props.grit",
-      "includes": ["packages/ui/src/**", "!packages/ui/src/ui/**", "!packages/ui/src/main.tsx"]
+      "includes": [
+        "packages/ui/src/**",
+        "packages/ui/dev/**",
+        "!packages/ui/src/ui/**",
+        "!packages/ui/src/main.tsx"
+      ]
     },
     {
       "path": "./packages/ui/rules/no-intrinsic-elements.grit",
-      "includes": ["packages/ui/src/**", "!packages/ui/src/ui/**", "!packages/ui/src/main.tsx"]
+      "includes": [
+        "packages/ui/src/**",
+        "packages/ui/dev/**",
+        "!packages/ui/src/ui/**",
+        "!packages/ui/src/main.tsx"
+      ]
     }
   ]
 }

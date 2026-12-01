@@ -1,6 +1,6 @@
 /**
  * The size of the platform's own code, by area: the newline count of its TypeScript, CSS
- * and SQL. `bun run lines`. Tests and the example are counted apart from the source.
+ * and SQL. `bun run lines`. Tests, the dev mode and the example are counted apart from the source.
  */
 const areas: Record<string, string[]> = {
   Relay: ['packages/relay/src/**/*.ts'],
@@ -10,6 +10,7 @@ const areas: Record<string, string[]> = {
     'packages/ui/vite.ts',
     'packages/ui/rules/*.grit',
   ],
+  'Dev mode': ['packages/*/dev/**/*.{ts,tsx}'],
   'Platform SQL': ['migrations/*.sql'],
   'Example (SQL and site)': ['examples/campaigns/**/*.{sql,ts,json}'],
   Tests: ['packages/*/test/**/*.ts', 'e2e/**/*.ts', 'playwright.config.ts'],

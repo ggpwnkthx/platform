@@ -19,6 +19,7 @@
   },
   "include": [
     "packages/*/src",
+    "packages/*/dev",
     "packages/*/test",
     "packages/ui/vite.ts",
     "examples",
