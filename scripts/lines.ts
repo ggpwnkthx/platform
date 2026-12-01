@@ -12,7 +12,11 @@ const areas: Record<string, string[]> = {
   ],
   'Dev mode': ['packages/*/dev/**/*.{ts,tsx}'],
   'Platform SQL': ['migrations/*.sql'],
-  'Example (SQL and site)': ['examples/campaigns/sql/*.sql', 'examples/campaigns/*.{ts,json}'],
+  'Example (SQL and site)': [
+    'examples/campaigns/sql/*.sql',
+    'examples/campaigns/*.{ts,json}',
+    'examples/campaigns/dev/*.ts',
+  ],
   Tests: [
     'packages/*/test/**/*.ts',
     'examples/*/test/**/*.ts',

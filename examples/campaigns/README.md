@@ -114,7 +114,7 @@ The SQL is in [`sql/`](sql): [roles](sql/roles.sql),
 
 An audience is built from rules, and the rules are held as JSON documents. The
 site draws them in its own words — `visit_count is at least 2` — through a renderer
-of its own, in [`extensions.tsx`](extensions.tsx):
+of its own, in [`extensions/extensions.tsx`](extensions/extensions.tsx):
 
 ```ts
 registerRenderers({
@@ -154,7 +154,7 @@ place as a GeoJSON FeatureCollection, and `campaigns_places.boundary_of` makes o
 boundary of it: the demonstration rows are loaded through it.
 
 The interface does not know PostGIS. The site says what a geometry is, once, in
-[`extensions.tsx`](extensions.tsx): it is read as GeoJSON, edited as JSON, and a filter
+[`extensions/extensions.tsx`](extensions/extensions.tsx): it is read as GeoJSON, edited as JSON, and a filter
 asks only whether there is one. PostGIS reads the GeoJSON written back, and refuses
 what is not a boundary.
 
@@ -164,12 +164,12 @@ registerTypes({
 })
 ```
 
-The boundary's metadata names the site's [`shape`](shape.tsx) renderer: a thumbnail
+The boundary's metadata names the site's [`shape`](extensions/shape.tsx) renderer: a thumbnail
 in a list, and in a row a drawing with its GeoJSON beneath, written where the reader may
 write it. It is drawn as it lies, with no map beneath it, so the page loads nothing
 from anywhere else.
 
-The development site runs PostGIS in the page as well: [`pglite.ts`](pglite.ts) gives
+The development site runs PostGIS in the page as well: [`dev/pglite.ts`](dev/pglite.ts) gives
 PGlite the extension, and the places file creates it as it would on a server. It is a
 large download, made once; the published site never carries it. See
 [a type an extension brings](../../docs/interface.md#a-type-an-extension-brings).

@@ -8,6 +8,6 @@
     "sql/views.sql",
     "sql/demo.sql"
   ],
-  "extensions": "extensions.tsx",
-  "pglite": "pglite.ts"
+  "extensions": "extensions/extensions.tsx",
+  "pglite": "dev/pglite.ts"
 }
