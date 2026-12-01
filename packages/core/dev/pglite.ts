@@ -1,7 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite'
-import type { Db, Notice, Result } from './db.ts'
+import type { Db, Notice, Result } from '../src/db.ts'
 
-import { valueParsers as pgliteParsers } from './parsers.ts'
+import { valueParsers as pgliteParsers } from '../src/parsers.ts'
 export { pgliteParsers }
 const command = (text: string) => {
   const words = text
@@ -14,7 +14,10 @@ const command = (text: string) => {
     : (words[0] ?? '')
 }
 
-/** PGlite — PostgreSQL in the page, in the dev mode and in tests — as the platform's `Db`. */
+/**
+ * PGlite — PostgreSQL in the page, in the dev mode and in tests — as the platform's `Db`. It
+ * lives outside `src` because no published build may carry it.
+ */
 export const fromPglite = (db: PGlite): Db => ({
   async query<Row>(text: string, params: unknown[] = []) {
     const notices: Notice[] = []

@@ -34,7 +34,8 @@ export function unchanged(result: Result): void {
  * extended protocol, so a second statement smuggled into the text is refused by the server).
  * `exec` runs a script the reader wrote themself (the simple protocol): PostgreSQL splits it
  * into its statements, runs them as one implicit transaction unless the script says
- * otherwise, and answers each. Drivers are adapted in `token-client.ts` and `pglite.ts`.
+ * otherwise, and answers each. Drivers are adapted in `token-client.ts` and, for the dev mode
+ * and tests alone, `../dev/pglite.ts`.
  */
 export interface Db {
   query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<Result<Row>>

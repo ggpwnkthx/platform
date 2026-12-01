@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { type Db, ident } from '../src/index.ts'
-import { fromPglite, pgliteParsers } from '../src/pglite.ts'
+import { fromPglite, pgliteParsers } from '../dev/pglite.ts'
 
 const text = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.url)).text()
 
