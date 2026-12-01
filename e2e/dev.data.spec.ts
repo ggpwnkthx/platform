@@ -113,6 +113,18 @@ test('a filter, a search and a grouping are said in the address and read by Post
   await expect(page.getByRole('button', { name: /months/ })).toContainText('2')
 })
 
+test('a JSON column of a row is drawn by the JSON editor, and not complained about', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
+  await page
+    .getByRole('button', { name: /^Open row/ })
+    .first()
+    .click()
+  await expect(page.getByLabel('Data filter')).toBeVisible()
+  await expect(page.getByText('Unknown field type')).toHaveCount(0)
+})
+
 test('the gallery and the kanban draw the same rows', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
   await page.getByText('Gallery', { exact: true }).click()

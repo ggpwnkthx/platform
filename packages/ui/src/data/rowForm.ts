@@ -59,8 +59,11 @@ function fieldOf(c: TableColumn): { schema: Schema; ui: UiSchema } {
     case 'moment':
       return { schema: { ...base, type: 'string', format: 'date-time' }, ui }
     case 'json':
+      // The document is drawn by the JSON editor, which holds the document as it is. The
+      // field says a string, because a field of a form must have a type for the form to
+      // draw it at all: a field without one is not drawn, it is only complained about.
       ui['ui:widget'] = 'json'
-      return { schema: { ...base }, ui }
+      return { schema: { ...base, type: 'string' }, ui }
     default:
       if (long.test(c.name)) ui['ui:widget'] = 'textarea'
       return { schema: { ...base, type: 'string' }, ui }

@@ -26,19 +26,19 @@ beforeAll(async () => {
 })
 
 /** The table as the data pages build it, for one person. */
-async function tableAs(person: string, name: string): Promise<Table> {
+async function tableAs(person: string, name: string, schema = 'campaigns'): Promise<Table> {
   const db = await w.as(person)
   const seen = await catalog(db)
   const columns = tableColumns(
     seen,
-    'campaigns',
+    schema,
     name,
-    await columnMetadata(db, 'campaigns', name),
+    await columnMetadata(db, schema, name),
     indexPresentations(await presentations(db))
   )
-  const info = tableOf(seen, 'campaigns', name)!
+  const info = tableOf(seen, schema, name)!
   return {
-    schema: 'campaigns',
+    schema,
     table: name,
     columns,
     reaches: reachesOf(seen, columns),
@@ -58,7 +58,35 @@ async function tableAs(person: string, name: string): Promise<Table> {
   }
 }
 
+/** The type a field says, if it says one: a field of a form must have a type. */
+const typeOf = (field: unknown): unknown =>
+  typeof field === 'object' && field !== null && 'type' in field
+    ? (field as { type?: unknown }).type
+    : undefined
+
 describe('a row’s form is drawn from its table’s columns and the reader’s rights', () => {
+  test('no table of the example draws a field without a type, for any reader', async () => {
+    const alice = await w.as('alice@example.com')
+    const seen = await catalog(alice)
+    const without: string[] = []
+    for (const one of seen.tables) {
+      const t = await tableAs('alice@example.com', one.name, one.schema)
+      const form = rowForm(t, false)
+      for (const [name, field] of Object.entries(form.schema.properties ?? {})) {
+        if (typeof typeOf(field) !== 'string')
+          without.push(`${one.schema}.${one.name}.${name}`)
+      }
+    }
+    expect(without).toEqual([])
+  })
+
+  test('a JSON column of the example is drawn by the JSON editor', async () => {
+    const t = await tableAs('alice@example.com', 'audiences', 'campaigns_audiences')
+    const form = rowForm(t, false)
+    expect(form.uiSchema.data_filter?.['ui:widget']).toBe('json')
+    expect(typeOf(form.schema.properties?.data_filter)).toBe('string')
+  })
+
   test('a planner may write the CPM; a viewer is not shown it at all', async () => {
     const planner = rowForm(await tableAs('alice@example.com', 'objectives'), false)
     expect(planner.schema.properties?.cpm).toBeDefined()
