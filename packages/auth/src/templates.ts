@@ -13,7 +13,7 @@
  * HTML-escaped; the pages put values in text and quoted attributes alone.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import type { Config } from './config.ts'
 
 type Pipe = { vars: string[]; declare: boolean; commands: Arg[][] }
@@ -451,9 +451,11 @@ export class Web {
 
   /** A file under static/, theme/ (the configured theme's folder) or robots.txt. */
   file(path: string): Response | null {
+    // Decoded before it is split, so an encoded slash (%2F) is a slash like any other, and
+    // checked as such: no empty, hidden or parent segment, no backslash, no NUL.
     let segments: string[]
     try {
-      segments = path.split('/').map(decodeURIComponent)
+      segments = decodeURIComponent(path).split('/')
     } catch {
       return null
     }
@@ -464,6 +466,8 @@ export class Web {
     for (const root of [this.config.frontend.dir, builtinWeb]) {
       if (!root) continue
       const file = join(root, ...segments)
+      // And whatever the segments are, the file is under the folder it is served from.
+      if (!file.startsWith(join(root, sep))) continue
       if (isFile(file))
         return new Response(Bun.file(file), {
           headers: { 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' },

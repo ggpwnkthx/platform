@@ -84,6 +84,14 @@ describe("the Campaigns site's pages", () => {
       '/static/../templates/login.html',
       '/static/%2e%2e/templates/login.html',
       '/theme/%2e%2e%2fcampaigns/styles.css',
+      // An encoded slash inside a segment that does not start with a dot: package.json is
+      // three folders up from the site's static/, and /etc/hostname far above it.
+      '/static/x%2F..%2F..%2F..%2Fpackage.json',
+      '/static/x%2F..%2F..%2F..%2F..%2Fpackage.json',
+      `/static/a${'%2F..'.repeat(20)}%2Fetc%2Fhostname`,
+      `/theme/a${'%2F..'.repeat(20)}%2Fetc%2Fhostname`,
+      '/static/%2Fetc%2Fhostname',
+      '/static/img%5C..%5C..%5Cmain.css',
       '/templates/login.html',
       '/static/.hidden',
     ])
