@@ -10,16 +10,7 @@
   ],
   "extensions": "extensions/extensions.tsx",
   "theme": "theme/theme.ts",
+  "signIn": "sign-in.tsx",
   "pglite": "dev/pglite.ts",
-  "pgliteSql": ["dev/people.sql"],
-  "auth": {
-    "web": "auth",
-    "extra": {
-      "tagline": "Plan, buy and measure campaigns for every tenant.",
-      "signInNote": "Use the address your agency gave you. An administrator adds people on the Roles page.",
-      "notice": "Campaigns is an example site of the platform.",
-      "help": "mailto:help@example.com",
-      "helpLabel": "Ask for help"
-    }
-  }
+  "pgliteSql": ["dev/people.sql"]
 }
