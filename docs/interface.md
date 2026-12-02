@@ -18,7 +18,7 @@ for all pages.
 | `#/admin/roles?role=<role>` | The roles, and one of them over the list: what it holds on each table, its members, its default grants. |
 | `#/admin/schemas/campaigns` | Schema objects and grants. |
 | `#/admin/schemas/campaigns?table=objectives&part=policies` | A table over its schema: columns, constraints, indexes, privileges, row security, and triggers. |
-| `#/admin/schemas/campaigns/diagram` | Tables and foreign keys. |
+| `#/admin/schemas/campaigns/diagram` | Tables and foreign keys: each key from the column that holds it to the column it points at. |
 | `#/admin/storage` | Table sizes, dead rows, VACUUM, ANALYZE, and REINDEX. |
 | `#/admin/extensions` | Extensions offered and installed. |
 | `#/sql` | PostgreSQL script editor and results. |
@@ -170,6 +170,19 @@ repeat, and CSV export of the rows in view. These rows are already read, so the 
 work on them in the browser rather than asking PostgreSQL again. Each Admin list keeps its
 column arrangement in this browser between visits; search, filter, sort, and grouping last
 for the visit. Saved layouts, gallery, and kanban stay with table rows.
+
+## The diagram of a schema
+
+A schema's diagram draws its tables as cards, with the keys between them as arrows. An
+arrow leaves by the column that holds the key and arrives at the column it points at, so
+the diagram says which column is the key and not only that there is one. The tables of
+another schema that a key reaches are drawn in a box of their own, so the boundary a key
+crosses is visible; a card with many columns is folded to the columns that matter, and a
+click opens it. A table under the pointer keeps the tables a key joins it to in sight and
+the rest of the diagram out of the way. Opening a table takes the reader to the table's
+page.
+
+The cards are laid out by ELK, which is fetched when a diagram is first drawn.
 
 ## Change the model or permissions
 

@@ -57,7 +57,7 @@ test('schemas, the diagram, storage and extensions', async ({ page }) => {
   await shot(page, '10-schema-privileges')
 
   await page.getByRole('link', { name: 'Diagram' }).click()
-  await expect(page.locator('.react-flow__node')).toHaveCount(12)
+  await expect(page.locator('.diagram-card')).toHaveCount(12)
   await expect(page.locator('.react-flow__edge').first()).toBeAttached()
   await shot(page, '11-diagram')
 

@@ -73,6 +73,69 @@
   height: calc(100vh - 160px);
 }
 
+/* The diagram: a card of a table, and the keys between them. The card's rows are as tall as
+   the layout was told they are, so that a key lands on the row of the column it names. */
+.diagram-schema {
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mantine-color-gray-0) 55%, transparent);
+}
+.diagram-schema.elsewhere {
+  border-style: dashed;
+}
+.diagram-schema-name {
+  position: absolute;
+  top: 8px;
+  left: 14px;
+  letter-spacing: 0.02em;
+}
+.diagram-table {
+  width: 240px;
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: 6px;
+  background: var(--mantine-color-body);
+  overflow: hidden;
+}
+.diagram-table.elsewhere {
+  border-style: dashed;
+  background: var(--mantine-color-gray-0);
+}
+.diagram-table-head {
+  height: 44px;
+  padding: 4px 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+.diagram-table-row {
+  height: 18px;
+  line-height: 18px;
+  padding: 0 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+}
+.diagram-table-row > * {
+  line-height: 18px;
+}
+.diagram-handle {
+  width: 6px;
+  height: 6px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: var(--mantine-primary-color-filled);
+  opacity: 0;
+}
+.diagram-edge {
+  stroke: var(--mantine-primary-color-filled);
+  stroke-width: 1.5;
+}
+.diagram-edge.cross {
+  stroke: var(--mantine-color-gray-5);
+  stroke-dasharray: 5 4;
+}
+
 /* The administration's overview: its sections as tiles, as many to a row as fit. */
 .tiles {
   display: grid;

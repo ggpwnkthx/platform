@@ -35,6 +35,7 @@
     "@xyflow/react": "13.0.3",
     "codemirror": "6.0.2",
     "dayjs": "1.11.23",
+    "elkjs": "0.12.2",
     "lucide-react": "1.79.0",
     "openid-client": "6.9.1",
     "papaparse": "5.7.1",

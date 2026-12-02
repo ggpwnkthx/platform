@@ -55,17 +55,19 @@ test('the schema diagram draws every table and the keys between them, across the
 }) => {
   await signIn(page, 'admin@example.com', '/admin/schemas/campaigns/diagram')
   // The core's own tables, and the tables of the other schemas that reach it.
-  await expect(page.locator('.react-flow__node')).toHaveCount(12)
+  await expect(page.locator('.diagram-card')).toHaveCount(12)
   await expect(
-    page.locator('.react-flow__node', { hasText: 'campaigns_audiences.audiences' })
+    page.locator('.diagram-card', { hasText: 'campaigns_audiences.audiences' })
   ).toBeVisible()
   await expect(page.locator('.react-flow__edge').first()).toBeAttached()
 
+  // A key leaves by the column that holds it: the arrow is drawn from that row of the card.
+  await expect(page.locator('[data-id="objectives"] .react-flow__handle.source')).toHaveCount(2)
+  await expect(page.locator('[data-id="contracts"] .react-flow__handle.target')).toHaveCount(1)
+
   // And the other way about: the audiences schema reaches into the core.
   await signIn(page, 'admin@example.com', '/admin/schemas/campaigns_audiences/diagram')
-  await expect(
-    page.locator('.react-flow__node', { hasText: 'campaigns.advertisers' })
-  ).toBeVisible()
+  await expect(page.locator('.diagram-card', { hasText: 'campaigns.advertisers' })).toBeVisible()
 })
 
 test('the command palette finds a table and goes to it', async ({ page }) => {
