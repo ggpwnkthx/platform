@@ -49,24 +49,30 @@ terms.
 *Alice sees six objectives, with their **CPM**, and can add rows (**New row**,
 **Import CSV**).*
 
-![The Objectives table as carol: three objectives, no CPM column, and no New row or Import CSV.](images/what-you-can-see/04-objectives-carol.png)
+![The Objectives table as carol: three objectives, no CPM column, Columns (9 of 15), and Export CSV but no New row or Import CSV.](images/what-you-can-see/04-objectives-carol.png)
 
 *Carol sees the three Northwind West objectives. There is no **CPM** column, the column
-count says **Columns (9 of 15)** instead of 17, and there is no **New row** or
-**Import CSV** button.*
+count says **Columns (9 of 15)** where alice's says **Columns (11 of 17)**, and there is
+no **New row** or **Import CSV** button: only **Export CSV**.*
 
 When carol opens an objective, its form has no **CPM** or **Budget** field, and every
-field is greyed out, because she may read but not change it.
+field is greyed out, because she may read but not change it. Its **Versions** list
+leaves those columns out too: the second version also changed the budget, which alice
+sees there, but carol sees only the changes she may read. Nor does she get
+**Put back version 1**, because she may not change the row.
 
-![Carol's row form for "Spencer holiday appliance run": every field greyed out, and no CPM or Budget.](images/what-you-can-see/05-row-form-carol.png)
+![Carol's row form for "Spencer holiday appliance run": every field greyed out, no CPM or Budget, and version 2 listing only the Notes and Impressions owed changes.](images/what-you-can-see/05-row-form-carol.png)
 
-*Carol's form shows what she may read, greyed out, and leaves out the commercial terms.*
+*Carol's form shows what she may read, greyed out, and leaves out the commercial terms.
+Version 2 shows only the **Notes** and **Impressions owed** changes, not the budget's.*
 
 Because carol may read only some of the objectives' columns, the pane doesn't list
-**Objectives** for her, and **Find…** doesn't offer it. She can still open it by its
-address, for example from a link a colleague sends.
+**Objectives** for her, even while she has it open, and **Find…** offers no rows of it.
+A search for "objectives" still offers **campaigns.objectives**, but that entry opens the
+table's columns, keys, privileges and policies, not its rows. She can still open its rows
+by their address, for example from a link a colleague sends.
 
-![Carol's pane for the Campaigns schema: Advertisers, Contract contacts, Contracts and Tenants, but no Objectives.](images/what-you-can-see/06-pane-carol.png)
+![Carol's pane for the Campaigns schema: Advertisers, Contract contacts, Contracts, Tenants and Link tables, but no Objectives.](images/what-you-can-see/06-pane-carol.png)
 
 *Carol's pane lists **Advertisers**, **Contract contacts**, **Contracts** and
 **Tenants**, but not **Objectives**.*
@@ -85,12 +91,13 @@ Ask an administrator if you think you need access.
 ## When a table is empty for you
 
 A table can open normally and show no rows at all. That usually means none of its rows
-belong to your tenants.
+belong to your tenants, or to anything of theirs you may see.
 
 ![The Matchbacks table as carol: the column headings, no rows, and "0 of 0 rows read".](images/what-you-can-see/08-no-rows-carol.png)
 
-*Carol may read **Matchbacks**, but none of them belong to Northwind West, so she sees
-"0 of 0 rows read".*
+*Carol may read **Matchbacks**, but a matchback is seen through the objectives it
+measures, and none of the demo's matchbacks measures a Northwind West objective. She sees
+the column headings and "0 of 0 rows read".*
 
 ## What this means for a shared address
 

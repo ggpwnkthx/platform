@@ -3,23 +3,95 @@
 This chapter shows you how to sign in, find your way around the page, and jump straight
 to any table with the **Find…** palette.
 
+Each site built on Platform brings its own name, logo, colours, fonts and words. The
+pictures in this manual show the Campaigns example site: its **Campaigns** mark, orange
+buttons and highlights, and its own words on the sign-in pages. Your organization's
+Platform may look different, but the buttons and steps are the same.
+
 ## Sign in
 
-Platform signs you in through your organization's sign-in service. There is no separate
-Platform password.
+Platform signs you in on a sign-in page of its own. Your organization chooses the ways
+you can sign in there: with an email address and a password, through your organization's
+own sign-in (for example your company account), or both.
 
-1. Open the Platform address your administrator gave you.
+1. Open the Platform address your administrator gave you. The **Sign in** card appears.
 2. Click **Sign in with your organization**.
-3. Sign in on your organization's page. Platform opens on the first table you may read.
 
-> **Screenshot needed:** the **Sign in** card with the **Sign in with your organization**
-> button, and the sign-in page it leads to. Both belong to the published site and your
-> organization's sign-in service, which the development version doesn't have.
+   ![The published site's Sign in card: the Campaigns mark, the heading Sign in and an orange Sign in with your organization button.](images/sign-in/01-site.png)
 
-In the development version used for this manual, the **Sign in** card instead lists the
-demo people, each with the groups they belong to. Click a person to become them.
+   *The **Sign in** card of the published site.*
 
-![The development version's Sign in card, listing the four demo people and their groups.](images/getting-started/01-sign-in.png)
+3. If there is more than one way to sign in, the sign-in page asks which one you use.
+   Click it, for example **Continue with Email**. If there is only one way, this step is
+   skipped.
+
+   ![The sign-in page headed Sign in to Campaigns, with the site's tagline, the buttons Continue with Email and Continue with Example SSO, and the site's note and footer under the card.](images/sign-in/02-choose.png)
+
+   *Two ways to sign in to Campaigns: an email address with a password, or the
+   organization's own sign-in, here called **Example SSO**. Which buttons you see depends
+   on how your organization set Platform up.*
+
+4. Sign in the way you chose:
+   - With **Email**: type your **Email address** and **Password**, and click **Sign in**.
+     The eye at the end of the **Password** box shows what you typed.
+   - Through your organization: your organization's own sign-in page opens. Sign in there
+     as you usually do.
+
+   ![The password form: Email address filled in with alice@example.com, an empty Password box with an eye button, the Sign in button and the link Use another way to sign in.](images/sign-in/03-password.png)
+
+   *The password form. **Use another way to sign in** takes you back to the choice of
+   ways.*
+
+5. Platform opens straight away; you aren't asked to allow anything first. It opens on the
+   page you were going to, or, if you opened Platform's own address, on the first table you
+   may read.
+
+A sign-in lasts for a time your administrator sets, but only in the page you signed in
+on: if you reload the page or open Platform in a new tab, you sign in again. When the time
+runs out, Platform goes back to the **Sign in** card and says **Your sign-in expired. Sign
+in again to continue.**
+
+### When the sign-in doesn't go through
+
+**The password is wrong.** The form comes back with **That email address and password do
+not match an account.** It says the same whether the address or the password is wrong, so
+check both and try again. The sign-in page can't reset a forgotten password: ask your
+administrator.
+
+![The password form again, with a red message under the Password box: That email address and password do not match an account.](images/sign-in/04-wrong-password.png)
+
+*A wrong password. The email address stays filled in.*
+
+**Too many failed attempts.** Every failed password sign-in is counted and recorded, with
+the network address it came from. After 20 failed attempts from one network address within
+15 minutes, or 50 at one account from anywhere, the sign-in page stops checking passwords
+and says **Too many failed attempts.**, with how many minutes to wait. Wait that long, then
+try again. Signing in successfully doesn't clear the failed attempts already counted.
+People who share a network address, such as an office, share its count, and
+someone else guessing at your account can keep you out too. If you are kept out and don't
+know why, tell your administrator.
+
+**The sign-in has expired.** A sign-in page left too long before you finish, or opened
+again from an old link (a bookmark, or your browser's history), can't be finished. The page
+says **The sign-in did not go through** and **This sign-in has expired. Start again.**
+Click the site's name in the sentence under it (here **Campaigns**) and sign in again.
+
+![The sign-in page headed The sign-in did not go through, with the message This sign-in has expired. Start again., a link back to Campaigns and the code 400 Bad Request to quote.](images/sign-in/05-expired.png)
+
+*An expired sign-in. If it keeps happening, give whoever helps you the code at the end,
+here **400 Bad Request**.*
+
+Any other problem on the sign-in page is shown the same way, under **The sign-in did not
+go through**, with its own message and code.
+
+### The development version
+
+The pictures in the rest of this manual were taken in the development version, where
+PostgreSQL runs inside the page and there is no sign-in page. Its **Sign in** card says
+**PostgreSQL runs inside this page, with the site installed. Choose who to be.** and lists
+the demo people, each with the groups they are in. Click a person to become them.
+
+![The development version's Sign in card: the Campaigns mark, the note PostgreSQL runs inside this page, with the site installed. Choose who to be., and a button for each of the four demo people with the groups they are in.](images/getting-started/01-sign-in.png)
 
 *The development version's **Sign in** card lists the demo people instead of sending you
 to a sign-in page.*
@@ -28,18 +100,19 @@ to a sign-in page.*
 
 After you sign in, Platform opens on a table.
 
-![Alice's first page: the Advertisers table in the Campaigns schema, with the header, the pane and the grid.](images/getting-started/02-layout.png)
+![Alice's first page: the Advertisers table in the Campaigns schema, with the header (the Campaigns mark, Tables highlighted, Find… and alice@example.com), the pane and the rows.](images/getting-started/02-layout.png)
 
 *Alice's first page after signing in: the **Advertisers** table, with the header at the
 top, the pane on the left and the rows on the right.*
 
 The page has three parts:
 
-- The header, along the top. On the left are the four sections: **Tables**,
-  **Views**, **SQL** and **Admin**. On the right are the **Find…** button and your own
-  name.
+- The header, along the top. On the left are the site's name and logo (here
+  **Campaigns**) and the four sections: **Tables**, **Views**, **SQL** and **Admin**. On
+  the right are the **Find…** button and your own name.
 - The pane, on the left. It lists what is in the section you are in. In **Tables**
-  and **Views** it starts with a **Schema** picker.
+  and **Views** it starts with a **Schema** picker, and the table or view you have open is
+  highlighted.
 - The page, which fills the rest. Its title is the table's name, with the table's
   database name (for example `campaigns.advertisers`) underneath.
 
@@ -52,7 +125,7 @@ The page has three parts:
 | **SQL** | A page for typing and running SQL yourself. See [The SQL page](sql.md). |
 | **Admin** | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). |
 
-The section you are in is highlighted in the header.
+The section you are in is highlighted in the header: **Tables** in the picture above.
 
 ### Choose a schema
 
@@ -77,7 +150,7 @@ belongs to. Platform folds these away under **Link tables** at the bottom of the
 1. Click **Link tables** in the pane.
 2. Click a link table to open it.
 
-![The pane with Link tables unfolded, showing Contract tenants and Objective tenants.](images/getting-started/04-link-tables.png)
+![The pane with Link tables unfolded, showing Contract tenants and Objective tenants under it.](images/getting-started/04-link-tables.png)
 
 *With **Link tables** unfolded, the **Campaigns** schema shows **Contract tenants** and
 **Objective tenants**.*
@@ -100,12 +173,13 @@ The **Find…** palette finds tables, schemas, roles and the **Admin** pages by 
 
 1. Press **Ctrl+K** (**Command+K** on a Mac), or click **Find…** in the header.
 2. Type part of a name.
-3. Click a result, or use the arrow keys and press **Enter**.
+3. Click a result, or use the arrow keys to highlight one and press **Enter**.
 
-![The Find… palette with "markets" typed, listing the Markets table and its model page.](images/getting-started/06-command-palette.png)
+![The Find… palette with "markets" typed, listing the Markets table, highlighted, and its model page, campaigns_places.markets.](images/getting-started/06-command-palette.png)
 
 *Typing "markets" finds the **Markets** table ("Rows of campaigns_places.markets") and
-its model page ("Columns, keys, privileges and policies").*
+its model page ("Columns, keys, privileges and policies"). The highlighted result opens
+when you press **Enter**.*
 
 Each table shows up twice: once to open its rows, and once (with its database name, like
 `campaigns_places.markets`) to open its columns and permissions under **Admin**.
@@ -114,7 +188,7 @@ Each table shows up twice: once to open its rows, and once (with its database na
 
 1. Click your name at the right of the header. The menu also shows the PostgreSQL version
    you are connected to.
-2. Click **Sign out**.
+2. Click **Sign out**. Platform goes back to the **Sign in** card.
 
 ![The menu under alice@example.com, showing PostgreSQL 19.0 and Sign out.](images/getting-started/07-account-menu.png)
 

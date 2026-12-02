@@ -17,8 +17,8 @@ test('browsing data', async ({ page }) => {
   await search.fill('')
   await expect(grid.getByRole('row')).toHaveCount(7)
 
-  // A filter: one group, one condition. The panel closes once the rows are read again, so
-  // the condition is put in the address, and the panel opened on it.
+  // A filter: one group, one condition. Picking a column from its list with the mouse closes
+  // the panel, so the condition is put in the address, and the panel opened on it.
   await page.getByRole('button', { name: 'Filter' }).click()
   await page.getByRole('button', { name: 'Group of conditions' }).click()
   await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Column' })).toBeVisible()
@@ -33,10 +33,15 @@ test('browsing data', async ({ page }) => {
   await expect(grid.getByRole('row')).toHaveCount(2)
   await page.getByRole('button', { name: 'Filter (1)' }).click()
   const filter = page.getByRole('dialog')
-  await expect(filter.getByRole('textbox', { name: 'Value' })).toHaveValue('weeks')
+  const value = filter.getByRole('textbox', { name: 'Value' })
+  await expect(value).toHaveValue('weeks')
+  // The panel opens with the switch focused; the value is what this picture is about.
+  await value.focus()
   await shot(page, '04-filter-menu', { of: filter })
   await page.keyboard.press('Escape')
   await expect(filter).toHaveCount(0)
+  // Escape gives the focus back to the button: its ring is not the highlight shown.
+  await page.getByRole('button', { name: 'Filter (1)' }).blur()
   await shot(page, '05-filtered')
   await page.getByRole('button', { name: 'Filter (1)' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear' }).click()

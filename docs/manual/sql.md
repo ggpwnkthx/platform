@@ -50,10 +50,10 @@ Notices and warnings from the database appear above a statement's rows.
 
 Both take one statement.
 
-![The plan of a SELECT on campaigns.advertisers: a Seq Scan with a filter that includes reader_tenants.](images/sql/04-explain.png)
+![The plan of a SELECT on campaigns.advertisers: a Seq Scan whose filter checks tenant_id against a subplan, a Function Scan on reader_tenants.](images/sql/04-explain.png)
 
-*The plan shows the row policy at work: the filter includes `reader_tenants`, the
-function that decides which tenants bob may see.*
+*The plan shows the row policy at work: the filter checks each row's tenant against
+`reader_tenants`, the function that decides which tenants bob may see.*
 
 ## When a statement is refused
 
@@ -63,4 +63,42 @@ red, with the error code.
 
 ![The SQL page as carol, with "SELECT name, cpm FROM campaigns.objectives" refused: "permission denied for table objectives (42501)".](images/sql/05-refused.png)
 
-*Carol may not read the **cpm** column, so her query is refused with `42501`.*
+*Carol may not read the `cpm` column, so her query is refused with `42501`.*
+
+## Use psql instead
+
+If your administrator lets you connect with `psql`, you can run SQL from a terminal as
+well. You sign in through the same sign-in pages as the site, and psql connects as you,
+with the same rights as on the SQL page.
+
+You need psql from PostgreSQL 18 or later, built with OAuth support. Your administrator
+gives you the connection settings: the server, the database, your email address as the
+user name, and two sign-in settings, `oauth_issuer` (the address of the sign-in pages) and
+`oauth_client_id=platform-psql`. For example:
+
+```bash
+psql "host=db.example.com dbname=platform user=bob@example.com oauth_issuer=https://sign-in.example.com oauth_client_id=platform-psql"
+```
+
+1. Run psql. It prints an address and a code, such as `BDFG-HJKL`, and waits.
+2. Open the address in your browser. The **Connect a terminal** page asks for the
+   **Code**.
+
+   ![The Connect a terminal page in the Campaigns look: "Enter the code your terminal printed, then sign in.", a Code field (hidden here) and a Continue button.](images/sign-in/06-device.png)
+
+   *The code is hidden in this picture. On your screen it is the one psql printed.*
+
+3. Type the code psql printed (or check it, if the field already holds it) and click
+   **Continue**. Capitals and the dash don't matter.
+4. Sign in the usual way, as you do on the site.
+5. The page says **psql is signed in**. Go back to your terminal: psql is connected.
+
+   ![The page "psql is signed in": "Go back to your terminal: it connects as you. You can close this page."](images/sign-in/07-device-done.png)
+
+   *You can close this page.*
+
+The code lasts five minutes. If the page says **That code is wrong or has expired. Ask the
+terminal for a new one.**, check what you typed, or run psql again for a new code.
+
+Unlike the SQL page, psql runs each statement on its own unless you start a transaction
+with `BEGIN`.

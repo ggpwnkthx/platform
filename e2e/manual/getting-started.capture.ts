@@ -4,6 +4,8 @@ import { chapter, test } from './shoot.ts'
 const shot = chapter('getting-started')
 /** The top of the pane, where the schemas and tables are listed. */
 const pane = { x: 0, y: 56, width: 260, height: 420 }
+/** The pane down to the last link table, once they are unfolded. */
+const linkTables = { ...pane, height: 480 }
 /** The right of the header, with the menu of the person signed in open under it. */
 const account = { x: 1000, y: 0, width: 400, height: 150 }
 
@@ -31,7 +33,8 @@ test('getting started', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Pane' })
   await nav.getByRole('button', { name: 'Link tables' }).click()
   await expect(nav.getByRole('link', { name: 'Contract tenants' })).toBeVisible()
-  await shot(page, '04-link-tables', { clip: pane })
+  await expect(nav.getByRole('link', { name: 'Objective tenants' })).toBeVisible()
+  await shot(page, '04-link-tables', { clip: linkTables })
 
   // The Views section.
   await page.getByRole('link', { name: 'Views' }).click()

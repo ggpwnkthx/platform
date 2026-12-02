@@ -64,7 +64,8 @@ review them.
 
 3. Click **Run** to save, or **Cancel** to go back without saving.
 
-When the change has been saved, a short message appears and the grid shows the new value.
+When the change has been saved, a short message such as "Write the changed rows: done."
+appears at the bottom right, and the grid shows the new value.
 
 ![The Contracts grid after the change was saved, showing the new Notes text and no yellow bar.](images/editing-data/04-written.png)
 
@@ -73,8 +74,8 @@ different order.*
 
 Every change is guarded by the version of the row you saw. If someone else changed or
 removed the row since you read it, nothing is saved and the dialog says: "No row was
-changed: it is gone, it was changed since it was read, or a policy holds it." Close the
-dialog, reload the page to read the row again, and make your change again.
+changed: it is gone, it was changed since it was read, or a policy holds it. (P0002)" Close
+the dialog, reload the page to read the row again, and make your change again.
 
 ## Change a row in its form
 
@@ -87,8 +88,9 @@ row beside it. The examples use alice and the **Objectives** table.
 
    ![The row form of the objective "Mor Furniture Portland trail", with its fields on the left and its details and versions on the right.](images/editing-data/07-row-form.png)
 
-   *The row form of an objective. The column on the right shows who made and changed the
-   row, the rows that point at it (**What stands on it**) and its **Versions**.*
+   *The row form of an objective. The column on the right holds a card with the row's id
+   and who made and changed it (covered in the picture), the rows that point at it
+   (**What stands on it**) and its **Versions** (see [Row history](row-history.md)).*
 
 3. Click **Review the changes**. The button stays greyed out until you change something.
 4. Check the statement and click **Run**.
@@ -101,8 +103,9 @@ To go back to the grid without saving, click **Back to the rows**.
 
 Fields you may read but not change are shown greyed out. Fields with a short explanation
 under their name, like **CPM** or **Budget**, carry that note from the database. Some
-fields are worked out by the database: in this example, changing the **CPM** or the
-**Impressions owed** changes the **Budget** when you run the change.
+fields are worked out by the database when you run the change: in this example, a new
+**CPM** or new **Impressions owed** works out a new **Budget**, and a new **Budget** works
+out new **Impressions owed**.
 
 ## Add a new row
 
@@ -126,8 +129,8 @@ Some fields point at rows of other tables: an objective's **Contract** and
 
 ![The New row of Contracts form with the Tenants picker open, listing Northwind and Northwind West.](images/editing-data/09-new-row-picker.png)
 
-*Adding a contract: alice can give it to **Northwind** or **Northwind West**, the two
-tenants she belongs to.*
+*Adding a contract: alice can give it to **Northwind**, the tenant she belongs to, or to
+its sub-tenant **Northwind West**.*
 
 When you click **Review the INSERT**, the statement adds the row and its links to other
 rows together, in one statement.
@@ -163,8 +166,8 @@ Other refusals you may see:
 | Message | What it means |
 | --- | --- |
 | "permission denied for table …" (`42501`) | You aren't allowed to make this change. |
-| "new row violates row-level security policy …" (`42501`) | The row would belong to a tenant you aren't in, or names none. |
-| "No row was changed: …" | The row was changed or removed since you read it. Reload and try again. |
+| "new row violates row-level security policy …" (`42501`) | The row would belong to a tenant that isn't yours (one you don't belong to, and that isn't under one you belong to), or names none. |
+| "No row was changed: …" (`P0002`) | The row was changed or removed since you read it. Reload and try again. |
 
 ## Edit a JSON field
 
@@ -179,7 +182,7 @@ Some columns hold a JSON document instead of a single value, for example an audi
 1. Open the row.
 2. Click in the JSON field and edit the document.
 3. Click outside the field. Platform tidies the layout of the JSON. If the text isn't
-   valid JSON, the field says **Not JSON**.
+   valid JSON, the field turns red and says **Not JSON** under it.
 4. Click **Review the changes** and **Run** as usual.
 
 ## Remove rows
@@ -196,8 +199,8 @@ To remove several rows from the grid:
    *One contract is chosen. **Forget the choice** unticks it; **Remove them** removes it.*
 
 2. Click **Remove them**.
-3. Check the statements. The **Run** button is red because removing rows can't be undone
-   from this dialog.
+3. Check the statements. The **Run** button is red instead of its usual colour, because
+   removing rows can't be undone from this dialog.
 
    ![The Remove 1 rows dialog with a DELETE statement and a red Run button.](images/editing-data/06-remove-review.png)
 
@@ -223,4 +226,5 @@ by. The example uses alice and **Contract contacts**, grouped by **Duty**.
 
    *Moving the card to **designer** is an `UPDATE` of its **Duty**.*
 
-The **Move** button only appears where you may change the rows.
+The **Move** button only appears where you may change every column of the table. Where
+you may change only some of them, change the row in its form instead.

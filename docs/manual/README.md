@@ -19,12 +19,16 @@ Three things make Platform different from a spreadsheet:
 
 The examples in this manual use the Campaigns demo: advertisers, contracts, campaign
 objectives, audiences and markets, shared between agency teams (called *tenants*):
-Northwind, its child tenant Northwind West, and Contoso.
+Northwind, its child tenant Northwind West, and Contoso. Each site built on Platform
+brings its own name, logo, colours, fonts and words, so the pictures show the Campaigns
+site's look; see [About the screenshots](#about-the-screenshots).
 
 ## Contents
 
-1. [Getting started](getting-started.md): signing in, the page layout, the **Tables**,
-   **Views**, **SQL** and **Admin** sections, and the **Find…** palette (Ctrl+K).
+1. [Getting started](getting-started.md): signing in, with an email address and a
+   password or through your organization, and what to do when the sign-in doesn't go
+   through; the page layout, the **Tables**, **Views**, **SQL** and **Admin** sections,
+   and the **Find…** palette (Ctrl+K).
 2. [Browsing data](browsing-data.md): grid, gallery and kanban views, search, filters,
    sorting, grouping, columns, saved layouts, and sharing a view by its address.
 3. [Editing data](editing-data.md): changing cells, paste and fill, **Review statements**
@@ -33,7 +37,8 @@ Northwind, its child tenant Northwind West, and Contoso.
 4. [Row history](row-history.md): seeing earlier versions of a row and putting one back.
 5. [Importing and exporting CSV](csv.md)
 6. [What you can see, and why](what-you-can-see.md)
-7. [The SQL page](sql.md) (for people who write SQL)
+7. [The SQL page](sql.md) (for people who write SQL): running a script, the query plan,
+   refused statements, and signing in to `psql` to run SQL from a terminal.
 8. [Administration](administration.md): the overview, sessions, roles, schemas, the
    diagram, storage and extensions.
 9. [Changing tables and permissions](changing-tables.md): columns, privileges, row
@@ -41,18 +46,19 @@ Northwind, its child tenant Northwind West, and Contoso.
 
 ## The demo people
 
-The screenshots are taken in the development version of Platform, which offers four demo
+Most screenshots are taken in the development version of Platform, which offers four demo
 people to sign in as:
 
 | Person | Role in the demo |
 | --- | --- |
-| `admin@example.com` | Administrator. Owns the four schemas and sees every tenant. |
-| `alice@example.com` | Planner for Northwind and Northwind West. |
+| `admin@example.com` | Administrator and operator of the platform. Belongs to the groups that own the four schemas, and sees every tenant. |
+| `alice@example.com` | Planner for Northwind, and so also for its child tenant Northwind West. |
 | `bob@example.com` | Planner for Contoso. |
 | `carol@example.com` | Viewer for Northwind West. Can't see commercial terms (CPM and budget). |
 
-A *planner* can add and change contracts, objectives, markets and matchbacks. A *viewer*
-can read but not change anything. Both see only the rows of the tenants they belong to.
+A *planner* can add and change advertisers, contracts, objectives, markets and
+matchbacks. A *viewer* can read but not change anything. Both see only the rows of the
+tenants they belong to, and of their child tenants.
 
 ## Who sees what
 
@@ -66,16 +72,16 @@ between them. Row counts are for the demo data as it is installed.
 | **Contracts** rows | 4 | 3 | 1 | 1 |
 | **Objectives** rows | 9 | 6 | 3 | 3 |
 | **Objectives**: **CPM** and **Budget** columns | Shown | Shown | Shown | Not shown |
-| **Objectives** in the pane and the **Find…** palette | Listed | Listed | Listed | Not listed (open it by its address) |
+| **Objectives** in the pane, and its rows in the **Find…** palette | Listed | Listed | Listed | Not listed (open its rows by their address) |
 | **Objective overview** view | 9 rows | 6 rows | 3 rows | Refused: permission denied |
 | **Audiences** rows | 9 | 6 | 3 | 3 |
 | **Markets** rows | 10 | 7 | 3 | 4 |
 | **Geoframes** rows (places are shared) | 66 | 66 | 66 | 66 |
 | **Matchbacks** rows | 3 | 1 | 2 | 0 |
-| **New row** and **Import CSV** on contracts, objectives, markets and matchbacks | Yes | Yes | Yes | No |
+| **New row** and **Import CSV** on advertisers, contracts, objectives, markets and matchbacks | Yes | Yes | Yes | No |
 | **New row** on tenants and audiences | Yes | No | No | No |
-| Changing cells in the grid | Yes | Yes, where planners may write | Yes, where planners may write | No |
-| **Admin** overview: roles counted | 33 (5 people, 28 groups) | 4 | 4 | 4 |
+| Changing cells in the grid | Yes | Yes, on the tables planners may change | Yes, on the tables planners may change | No |
+| **Admin** overview: roles counted | 33 (5 people, 28 groups) | 4 (1 person, 3 groups) | 4 (1 person, 3 groups) | 4 (1 person, 3 groups) |
 | **Admin** > **Roles**: which roles are listed | Every role | Her own and her groups | His own and his groups | Her own and her groups |
 | **Add role**, **Add table**, **Remove schema** | Yes | No | No | No |
 | SQL page: `SELECT cpm FROM campaigns.objectives` | Runs | Runs | Runs | Refused (42501) |
@@ -86,21 +92,37 @@ and the objectives as alice and as carol.
 
 ## About the screenshots
 
-Every screenshot is taken by a script in `e2e/manual/`, one per chapter, against the
-development version of Platform. To take them all again after the interface changes, run
-this from the repository root:
+Every screenshot is taken by a script in `e2e/manual/`: one per chapter, and one more for
+the sign-in pictures. Most are taken in the development version of Platform, where
+PostgreSQL runs inside the page and you sign in by choosing a demo person.
+
+The sign-in pictures are the exception. The development version has no sign-in pages, so
+they are taken from the published site and the platform's own sign-in service
+(`e2e/manual/sign-in.capture.ts`, with the service set up by `e2e/manual/issuer.ts`). That
+service offers two ways to sign in: an email address with a password (alice has one),
+and a stand-in for an organization's own sign-in called **Example SSO**, which the
+pictures show but never follow.
+
+To take them all again after the interface changes, run this from the repository root:
 
 ```bash
 bun run manual:capture
 ```
 
-Values that change every time the demo is installed, such as row IDs and the exact time
-a row was made or changed, are covered with a plain grey box.
+It builds and starts the development version, the published site and the sign-in
+service, unless they are already running. Stop `bun run dev` first: its sign-in service
+offers other ways to sign in, and the sign-in pictures need the manual's own.
 
-A few things can't be captured in the development version. Their places in the text are
-marked **Screenshot needed**:
+The pictures show the Campaigns example site's own look: its name and logo (the
+**Campaigns** mark in the header), orange buttons and highlights, its own red, green and
+blue, Roboto text and Figtree headings, and its own words on the sign-in pages. The site
+sets these in `examples/campaigns/theme/theme.ts` and `examples/campaigns/sign-in.tsx`.
+Another site's Platform has the same pages and buttons, but in its own look.
 
-- the real sign-in page, which belongs to your organization's sign-in service
-  ([Getting started](getting-started.md#sign-in));
-- the **Sessions** page with other people connected
-  ([Administration](administration.md#see-who-is-connected)).
+Values that change every time the demo is installed or a picture is taken, such as row
+IDs, the exact time a row was made or changed, and the code psql prints when it signs
+in, are covered with a plain grey box.
+
+One thing can't be captured in the development version. Its place in the text is marked
+**Screenshot needed**: the **Sessions** page with other people connected
+([Administration](administration.md#see-who-is-connected)).

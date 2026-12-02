@@ -37,7 +37,8 @@ Prepare the file first:
 - Columns you can't write, and headings that match no column, are left out. Platform
   tells you which.
 - An empty cell is left out of the row, so the column gets its usual starting value.
-- A file can have at most 1,000 rows.
+- A file can have at most 1,000 rows. For a larger file, Platform tells you to load it
+  with psql's `\copy` instead.
 
 To import:
 
@@ -45,10 +46,10 @@ To import:
 2. Platform shows one `INSERT` statement for each line. The dialog's title says how many
    rows it adds, the file's name, and any headings it left out.
 
-   ![The Add 2 rows dialog… showing a file with a region heading that was left out.](images/csv/02-import-review.png)
+   ![The Add 1 rows from markets-to-add.csv (left out: region) dialog, with one INSERT of the title Mor Furniture - Tucson.](images/csv/02-import-review.png)
 
    *The file named a `region` column that the table doesn't have, so the title says
-   "left out: region".*
+   **(left out: region)**.*
 
 3. Click **Run**.
 

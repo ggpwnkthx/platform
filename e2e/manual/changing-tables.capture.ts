@@ -1,5 +1,5 @@
 import { expect, run, signIn } from '../fixtures.ts'
-import { chapter, review, test } from './shoot.ts'
+import { chapter, review, settle, test } from './shoot.ts'
 
 const shot = chapter('changing-tables')
 
@@ -89,7 +89,11 @@ test('a member and a person', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Add role' }).click()
   const person = page.getByRole('dialog', { name: 'Add role' })
+  // The dialog places the focus once it has come in: wait for that, so the name is typed
+  // into a box that keeps it, and the picture shows it focused every time.
+  await settle(page)
   await person.getByLabel('Name').fill('dana@example.com')
+  await expect(person.getByLabel('Name')).toBeFocused()
   await shot(page, '13-add-role', { of: person, height: 300 })
   await person.getByRole('button', { name: 'Review statements' }).click()
   await expect(review(page)).toContainText('CREATE ROLE')

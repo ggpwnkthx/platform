@@ -20,9 +20,9 @@ Click **Admin** in the header. The pane has three parts:
 
 ## Read the overview
 
-**Overview** says who you are signed in as, which database and PostgreSQL version you
-are on, and how many schemas, tables, views and roles there are. Click a tile's name to
-open that page.
+**Overview** says who you are signed in as, which database, PostgreSQL version and
+Platform version you are on, and how many schemas, tables, views and roles there are.
+Click a tile's name to open that page.
 
 ![The Admin overview as admin@example.com: Operator of the platform, 4 schemas, 33 roles.](images/administration/01-overview-admin.png)
 
@@ -33,7 +33,7 @@ open that page.
 - **Operator of the platform** means you may add people and groups.
 - **May make schemas** means you may create new schemas.
 
-The counts are what *you* may see, so a planner sees smaller numbers:
+The counts are what *you* may see, so a planner sees fewer roles:
 
 ![The Admin overview as alice: 4 roles, 1 person who signs in and 3 groups, and no badges.](images/administration/02-overview-alice.png)
 
@@ -46,6 +46,10 @@ The counts are what *you* may see, so a planner sees smaller numbers:
 database decides how much of this you see: without the right to see other people's
 activity, you see the details of your own sessions only.
 
+The bin icon beside a session ends it. It isn't shown beside the session the page itself
+is using. As everywhere else, the statement is shown first, and the database decides
+whether you may end someone else's session.
+
 > **Screenshot needed:** the **Sessions** page with several people connected. In the
 > development version, the database runs inside your own browser, so no other sessions
 > exist and the page says "No session here".
@@ -56,14 +60,24 @@ The list has the same **Search…**, **Filter**, **Columns**, **Group by…** an
 ## Look up roles
 
 In the database, people and groups are both *roles*. A role that signs in is a
-**person**; a role that doesn't is a **group**, which holds rights for its members.
-Nobody has a password: people sign in through your organization's sign-in service.
+**person**, named by the email address they sign in with; a role that doesn't is a
+**group**, which holds rights for its members.
+
+The page says **Nobody has a password**: no role has a password in the database. People
+sign in on the site's sign-in page, either with an account that the sign-in service
+keeps (which may have a password of its own) or through your organization's sign-in, and
+the database lets them in on the token that sign-in gives them. See
+[Getting started](getting-started.md#sign-in).
 
 1. In the pane, click **Roles**.
 
-   ![The Roles page as the administrator, listing every person and group.](images/administration/03-roles.png)
+   ![The Roles page as the administrator, listing every person and group with its Kind, Superuser and Sessions.](images/administration/03-roles.png)
 
-   *The administrator sees every role, with its **Kind** (person or group).*
+   *The administrator sees every role, with its **Kind** (person or group), whether it is
+   a **Superuser**, and how many **Sessions** it may have at once (**any** for no
+   limit).*
+
+   Where you may change or remove a role, a pencil icon and a bin icon are beside it.
 
 2. Click a role's name to open it. A panel slides in from the right with three tabs.
 
@@ -71,7 +85,8 @@ Nobody has a password: people sign in through your organization's sign-in servic
 
 **What it holds** lists, for every table, whether the role may read (**SELECT**), add
 (**INSERT**), change (**UPDATE**) and remove (**DELETE**) rows: **all**, **some** (some
-columns only) or **none**. It counts rights the role gets through its groups.
+columns only) or **none**. It counts rights the role gets through its groups or through
+`PUBLIC` (everyone).
 
 ![The campaigns_viewers role open over the Roles list, on What it holds.](images/administration/04-role-holds.png)
 
@@ -80,9 +95,10 @@ and none of `campaigns.objective_overview`.*
 
 ### Members
 
-**Members** lists who belongs to a group, and whether each may admit others to it.
+**Members** lists who belongs to a group, whether each **May admit others** to it, and
+whether each **Uses its rights** (gets the group's rights without switching to it).
 
-![The Members tab of campaigns_viewers: campaigns_admins and carol@example.com.](images/administration/05-role-members.png)
+![The Members tab of campaigns_viewers: campaigns_admins and carol@example.com, with Add member.](images/administration/05-role-members.png)
 
 *carol is a member of `campaigns_viewers`; `campaigns_admins` may admit others.*
 
@@ -91,9 +107,13 @@ and none of `campaigns.objective_overview`.*
 **Default grants** lists the rights that tables and other objects this role creates in
 the future start with.
 
-![The Default grants tab of campaigns_viewers, with no default grant.](images/administration/06-role-default-grants.png)
+![The Default grants tab of campaigns_viewers: No default grant here.](images/administration/06-role-default-grants.png)
 
-*`campaigns_viewers` creates nothing, so it has no default grants.*
+*`campaigns_viewers` has no default grants.*
+
+Where you may, **Add member** and **Add default grant** add to these lists. Adding a
+member is covered in
+[Changing tables and permissions](changing-tables.md#add-someone-to-a-group).
 
 To close the panel, press **Escape**, click the **×**, or use your browser's back button.
 
@@ -112,39 +132,44 @@ A planner sees only their own role and their own groups:
 
 ![The Campaigns schema page on its Tables tab, with Diagram and Remove schema buttons.](images/administration/08-schema.png)
 
-*The **Campaigns** schema: each table with its owner, whether row security is on and
-whether it keeps versions.*
+*The **Campaigns** schema: each table with its **Owner**, whether **Row security** is
+on, whether its **Versions** are kept, and its **Note**.*
 
 Click a table's name to open its columns, constraints, privileges and row policies. See
 [Changing tables and permissions](changing-tables.md).
 
-The **Routines** tab lists the schema's functions. Some, like `give_access`, are meant to
-be run from the [SQL page](sql.md).
+The **Routines** tab lists the schema's functions and procedures. Some, like
+`give_access`, are meant to be run from the [SQL page](sql.md).
 
 ![The Routines tab of the Campaigns schema, listing functions such as give_access.](images/administration/09-schema-routines.png)
 
-*The **Routines** tab, with **You may run it** saying whether you may call each one.*
+*The **Routines** tab: what each one **Returns**, its **Language**, and **You may run
+it** saying whether you may call it.*
 
-The **Privileges** tab says which roles may use the schema (**USAGE**) and create things
-in it (**CREATE**).
+The **Privileges** tab says which roles may reach what is inside the schema (**USAGE**)
+and make things in it (**CREATE**).
 
-![The Privileges tab of the Campaigns schema, listing roles with USAGE and CREATE.](images/administration/10-schema-privileges.png)
+![The Privileges tab of the Campaigns schema: campaigns_admins with CREATE and USAGE, five more groups with USAGE.](images/administration/10-schema-privileges.png)
 
-*`campaigns_planners` and `campaigns_viewers` may use the **Campaigns** schema.*
+*`campaigns_planners` and `campaigns_viewers` may use the **Campaigns** schema; only
+`campaigns_admins` may make things in it.*
 
 ## See the diagram
 
-On a schema's page, click **Diagram**. Each box is a table, with its columns; each line
-is a foreign key from one table to another. Tables of other schemas that connect to this
-one are shown too, by name, without their columns.
+On a schema's page, click **Diagram**. Each box is a table, with its columns (but not
+its `id`, `created_at`, `updated_at`, `created_by`, `updated_by` and `version`); each line
+is a foreign key from one table to another, labelled with the column that holds it.
+Tables of other schemas that connect to this one are shown too, by name, without their
+columns. The link **the schema** under the title takes you back to the schema's page.
 
 ![The Diagram of Campaigns: table boxes linked by foreign-key lines.](images/administration/11-diagram.png)
 
 *The diagram of **Campaigns** with the tables of other schemas that point at it.*
 
-Use the **+** and **−** buttons at the bottom left to zoom, and drag the background to
-move around. Double-click a table's box to open its columns and permissions; a table of
-another schema opens from that schema's own diagram.
+Use the **+** and **−** buttons at the bottom left to zoom, and the button below them to
+fit the whole diagram on the screen. Drag the background to move around. Double-click a
+table's box to open its columns and permissions; a table of another schema opens from
+that schema's own diagram.
 
 ## Look after storage
 
@@ -175,7 +200,7 @@ and which is offered. Where you may:
 - **Add extension** installs one by name.
 - The pencil icon installs an offered extension, or updates an installed one to the
   offered version.
-- The red bin icon removes an installed extension.
+- The bin icon removes an installed extension.
 
 ![The Extensions page: btree_gist, plpgsql and postgis installed; postgis_raster and postgis_topology offered.](images/administration/14-extensions.png)
 

@@ -7,8 +7,10 @@ a new person. It assumes you know SQL and the basics of PostgreSQL permissions.
 Every change here works the same way as a change to rows: you fill in a form, Platform
 shows the statements it will run, and nothing happens until you click **Run**. The
 statements run as you, so the database only accepts changes you have the right to make.
-You only see the **Add**, pencil and bin buttons where the database says you may use
-them.
+You only see an **Add** button, such as **Add column**, where the database says you may
+use it, and most pencil and bin icons likewise. On the **Privileges** and **Row security**
+tabs and a group's **Members** tab, the pencil and bin are always there, and the database
+refuses a change you may not make.
 
 The examples use `admin@example.com`.
 
@@ -23,7 +25,8 @@ You can also press **Ctrl+K** and type the table's database name, such as
 
 A panel opens over the schema page with the table's owner and six tabs: **Columns**,
 **Constraints**, **Indexes**, **Privileges**, **Row security** and **Triggers**. The
-**Rows** button at the top right opens the table's rows.
+**Rows** button at the top right opens the table's rows. Each tab's list has the same
+search box, **Filter**, **Columns**, **Group by…** and **Export CSV** as a table's rows.
 
 ![The Markets table open over the Places schema, on its Columns tab.](images/changing-tables/01-table-drawer.png)
 
@@ -43,9 +46,15 @@ kept by Platform itself.
    - **Required (NOT NULL)**, **Unique**, **Indexed**, **Default, in SQL**: the usual
      constraints.
    - **Points at a row of** and **When that row goes**: make it a foreign key.
+   - **Numbered by PostgreSQL**: an identity column, which the database numbers itself.
+   - **Generated from the row, in SQL**: a column the database works out from the row's
+     other columns.
    - **Only these values**, **The least**, **The greatest** and **The longest**: simple
      checks on its values.
-   - **Where it shows**: whether the column appears in the grid and the form.
+   - **Note**: a description of the column.
+   - **Where it shows**: **In the list**, **In the row** and **In the filter**, each
+     **show**, **hide** or **readonly**: whether the column is shown there, hidden, or
+     shown but not to be changed.
 
    ![The Add column form with Name "region", Type "text" and Shown as "Region".](images/changing-tables/02-add-column.png)
 
@@ -66,8 +75,10 @@ it.
 
 *`region` is now a column of **Markets**.*
 
-To change a column, click its pencil icon. To remove it, click its bin icon; the **Run**
-button is red, because removing a column removes its data.
+To change a column, click its pencil icon. The form is the same, without the numbering,
+the generated value and the checks, which only a new column can be given here. To remove
+a column, click its bin icon; the **Run** button is red, because removing a column removes
+its data.
 
 ## Change who may read and write a table
 
@@ -83,8 +94,9 @@ To change a role's privileges:
 
 1. Click the pencil icon beside the role. (To give a role that isn't listed some
    privileges, click **Add privilege** and choose the **Role**.)
-2. For each privilege, choose **none**, **all**, or **columns**. With **columns**, choose
-   the columns in the list under it, such as **SELECT: the columns**.
+2. For each privilege, choose **none** or **all**, or, for **SELECT**, **INSERT**,
+   **UPDATE** and **REFERENCES**, **columns**. With **columns**, choose the columns in the
+   list under it, such as **SELECT: the columns**.
 
    ![The Change privilege campaigns_viewers form: SELECT set to columns, with the 15 columns listed.](images/changing-tables/06-change-privilege.png)
 
@@ -99,8 +111,9 @@ To change a role's privileges:
 
 4. Click **Run**.
 
-If the database reports that a `GRANT` or `REVOKE` changed nothing, the dialog undoes the
-whole change and says so.
+If the database answers that a `GRANT` or `REVOKE` changed nothing, for example because
+you may not grant that privilege, Platform treats the warning as a refusal: the whole
+change is undone and the dialog shows the database's message.
 
 ## Turn row security on and add a row policy
 
@@ -110,10 +123,13 @@ The **Row security** tab has two switches and the table's row policies.
   row, and the tab warns you so.
 - **The owner is held to it too**: when it is off, the table's owner sees every row.
 
+Clicking a switch shows the `ALTER TABLE` statement that turns it on or off, to review and
+run like any other change.
+
 ![The Objectives Row security tab: Row security on, and one policy named inherited.](images/changing-tables/08-row-security.png)
 
 *Objectives have row security on, with one policy, `inherited`: an objective is seen by
-whoever may see its contract.*
+whoever may see its contract, or a tenant it is shared with.*
 
 The policy list shows each policy's **Command**, **Roles**, its **USING** and **WITH
 CHECK** expressions, and whether it **Holds you**.
@@ -123,15 +139,17 @@ To add a policy:
 1. Click **Add policy**.
 2. Fill in the form:
    - **Name** and **Command** (`ALL`, `SELECT`, `INSERT`, `UPDATE` or `DELETE`).
-   - **Permissive**: leave it ticked so that any one permissive policy lets a row
-     through. Untick it for a restrictive policy, which every row must also pass.
+   - **Permissive (any one permissive policy lets a row through)**: leave it ticked for
+     an ordinary policy. Untick it for a restrictive policy, which every row must also
+     pass.
    - **Roles (none: everyone)**: the roles it applies to.
    - **USING: which rows it shows, in SQL** and **WITH CHECK: which rows may be written,
      in SQL**.
 
    ![The Add policy form: name viewers_current, command SELECT, permissive, and a USING expression.](images/changing-tables/09-add-policy.png)
 
-   *A policy that shows objectives starting in the last year.*
+   *A policy that shows objectives that started within the last year or have yet to
+   start.*
 
 3. Click **Review statements**, check the `CREATE POLICY` statement, and click **Run**.
 
@@ -166,11 +184,17 @@ To take someone out of a group, click the bin icon beside them on the **Members*
 
 ## Add a person
 
-Only an operator of the platform sees **Add role**.
+People sign in through the site's sign-in service, which vouches for their email address.
+The database then lets them in as the role named by that address, so a new person is a
+new role. Nobody has a database password.
+
+Only an operator of the platform sees **Add role**. If you are one, the Admin
+**Overview** shows the **Operator of the platform** badge beside **Signed in as**.
 
 1. In **Admin**, click **Roles**, then **Add role**.
-2. In **Name**, type the person's sign-in email address. Leave **Signs in (a person)**
-   ticked. Untick it to make a group instead.
+2. In **Name**, type the email address the person signs in with, exactly as their sign-in
+   carries it: role names are case-sensitive. Leave **Signs in (a person)** ticked.
+   Untick it to make a group instead.
 
    ![The Add role form with Name dana@example.com and Signs in (a person) ticked.](images/changing-tables/13-add-role.png)
 
@@ -182,5 +206,16 @@ Only an operator of the platform sees **Add role**.
 
    *A new person also joins `platform_users`, which lets them use Platform at all.*
 
-A new person can sign in but sees nothing yet. Add them to the groups that give them
-rights and tenants, as in [Add someone to a group](#add-someone-to-a-group).
+A new person sees nothing yet. Add them to the groups that give them rights and tenants,
+as in [Add someone to a group](#add-someone-to-a-group).
+
+What else they need before they can sign in depends on how they sign in (see
+[Sign in](getting-started.md#sign-in)):
+
+- *Through your organization's own sign-in*, such as a company account: the role is all
+  they need. The organization vouches for their address.
+- *With an email address and a password*: they also need an account with the site's
+  sign-in service, under the same address. The role is not that account, and Platform does
+  not make one; whoever runs the sign-in service gives it to them, with its password. On a
+  site that lets its administrators manage the sign-in service from Platform, the accounts
+  are a table: under **Tables**, the **Sign-in** schema's **Accounts**.

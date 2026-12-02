@@ -24,6 +24,10 @@ rows read" at the bottom.*
   are, for example **6 of 6 rows read**. Platform reads 100 rows at a time and reads more
   as you scroll down.
 
+The toolbar above the grid holds everything this chapter describes, from **Search…** to
+**Save layout**. **Export CSV**, at its end, saves the rows to a file; see
+[Importing and exporting CSV](csv.md).
+
 ## Search
 
 The **Search…** box looks for your words in every column you may search.
@@ -54,8 +58,10 @@ To add a filter:
    *A new group starts with one condition on the first column.*
 
 3. In the first box, choose the column, for example **Unit**.
-4. In the second box, choose how to compare, for example **is**, **contains**, **is more
-   than** or **is empty**.
+4. In the second box, choose how to compare. The choices depend on the column: for
+   **Unit** they are **is**, **is not**, **is empty**, **is not empty**, **is one of** and
+   **is none of**; a text column such as **Name** also has **contains**, and a number
+   column **is more than**.
 5. In the third box, type the value, for example `weeks`. For **is one of** and **is none
    of**, separate the values with commas.
 
@@ -67,16 +73,16 @@ To add a filter:
    group, click **Group of conditions** again.
 7. Click outside the panel, or press **Escape**, to close it.
 
-> **Note:** The filter applies as soon as you change it, and the panel closes when the
-> rows are read again. If the panel closes before you finish typing a value, click
-> **Filter** again and finish typing, or paste the whole value at once.
+> **Note:** The filter applies as soon as you change it. When you pick a column or a way
+> to compare from its list with the mouse, the panel closes; click **Filter** again to
+> go on. Typing a value doesn't close it.
 
 While a filter is on, the button shows how many conditions it has, for example
 **Filter (1)**.
 
-![The Audiences grid filtered to one row, with the Filter (1) button highlighted.](images/browsing-data/05-filtered.png)
+![The Audiences grid filtered to one row, Bell Road appliance shoppers, with the Filter (1) button shaded.](images/browsing-data/05-filtered.png)
 
-*With the filter on, one audience is left and the button reads **Filter (1)**.*
+*With the filter on, one audience is left and the shaded button reads **Filter (1)**.*
 
 To remove a condition, click the **×** at the end of its line. To remove a whole group,
 click the **×** at its top right. To remove the whole filter, click **Clear**.
@@ -100,7 +106,10 @@ When you haven't chosen a sort, the newest rows come first.
 3. Tick **pin** beside a column to keep it at the left while you scroll sideways.
 4. Press **Escape** or click outside the menu to close it.
 
-![The Columns menu: a check box for each column and a pin check box beside it.](images/browsing-data/07-columns-menu.png)
+The list scrolls. The columns hidden at first, such as **Id**, **Created at** and
+**Version**, are at its end.
+
+![The Columns menu: a ticked check box for each shown column, from Name to Last device count, and a pin check box beside each.](images/browsing-data/07-columns-menu.png)
 
 *The **Columns** menu, with a check box to show each column and another to **pin** it.*
 
@@ -121,8 +130,8 @@ Grouping puts rows with the same value together, with a count for each group.
 
 *Grouped by **Unit**: **days** is open, **months** and **weeks** show their counts.*
 
-The counts come from the database, so they include every row you may see, not just the
-rows read so far.
+The counts come from the database, so they include every row you may see that matches
+your search and filter, not just the rows read so far.
 
 ## Switch to the gallery or the kanban
 
@@ -143,14 +152,17 @@ card's name to open the row.
 you group by.
 
 1. Click **Kanban**.
-2. If you haven't grouped the rows yet, choose a column in **Group by…**.
+2. If you haven't grouped the rows yet, Platform says "Choose a column to group by: each
+   of its values is a stack." Choose a column in **Group by…**.
 
-![The Audiences in kanban stacks by Unit: days, months and weeks.](images/browsing-data/10-kanban.png)
+![The Audiences in kanban stacks by Unit: days with one card, months with four, weeks with one.](images/browsing-data/10-kanban.png)
 
 *The kanban grouped by **Unit**: one stack each for **days**, **months** and **weeks**.*
 
-Where you may change the rows, each card has a **Move** button that moves it to another
-stack. See [Move a card on the kanban](editing-data.md#move-a-card-on-the-kanban).
+Where you may change every column of the table, each card has a **Move** button that
+moves it to another stack. alice may change only some of an audience's columns, so her
+cards in the picture have no **Move** button; she changes an audience's **Unit** in its
+form instead. See [Move a card on the kanban](editing-data.md#move-a-card-on-the-kanban).
 
 ## Save a layout
 
@@ -173,8 +185,8 @@ come back to it.
 
 To use a saved layout:
 
-1. Click **Layouts**. The number beside it, as in **Layouts (1)**, is how many layouts
-   this table has.
+1. Click **Layouts**. The number beside it, as in **Layouts (1)**, is how many of this
+   table's layouts you can use: your own and those shared with you.
 2. Click the layout's name.
 
 ![The Layouts menu with one layout, "Audiences by name", marked yours, with a remove icon.](images/browsing-data/13-layouts-menu.png)
