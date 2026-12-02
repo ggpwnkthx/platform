@@ -65,8 +65,26 @@ CREATE CONSTRAINT TRIGGER keeps_an_objective AFTER INSERT ON campaigns_measureme
 CREATE CONSTRAINT TRIGGER keeps_an_objective AFTER DELETE OR UPDATE ON campaigns_measurement.matchback_objectives
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION campaigns_measurement.matchback_keeps_an_objective();
 
+-- Whether any objective measures this matchback. Asked with the owner's rights, so that a
+-- link to an objective the reader cannot see still counts: the question is about the
+-- matchback, not about what the reader may see of it.
+CREATE FUNCTION campaigns_measurement.matchback_is_unmeasured(p_matchback uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT NOT EXISTS (SELECT 1 FROM campaigns_measurement.matchback_objectives mo
+                      WHERE mo.matchback_id = p_matchback)
+$$;
+COMMENT ON FUNCTION campaigns_measurement.matchback_is_unmeasured(uuid) IS
+  'Whether no objective measures this matchback yet: it may still be linked to one.';
+REVOKE ALL ON FUNCTION campaigns_measurement.matchback_is_unmeasured(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION campaigns_measurement.matchback_is_unmeasured(uuid) TO platform_users;
+
+-- A matchback is seen through the objectives it measures. One just written measures
+-- nothing: it is seen by the person who wrote it, but only while no objective measures it
+-- anywhere. The check for links is asked with the owner's rights, so a link to an
+-- objective the writer cannot see still ends the exception.
 CREATE POLICY objectives ON campaigns_measurement.matchbacks
-  USING (id IN (SELECT matchback_id FROM campaigns_measurement.matchback_objectives) OR created_by = session_user)
+  USING (id IN (SELECT matchback_id FROM campaigns_measurement.matchback_objectives)
+         OR (created_by = session_user AND campaigns_measurement.matchback_is_unmeasured(id)))
   WITH CHECK (true);
 
 SELECT platform.create_table('campaigns_measurement', 'matchback_omitted_audiences');
@@ -74,16 +92,29 @@ ALTER TABLE campaigns_measurement.matchback_omitted_audiences
   ADD COLUMN matchback_id uuid NOT NULL REFERENCES campaigns_measurement.matchbacks ON DELETE CASCADE,
   ADD COLUMN audience_id uuid NOT NULL REFERENCES campaigns_audiences.audiences ON DELETE CASCADE,
   ADD CONSTRAINT matchback_omitted_audiences_pair UNIQUE (matchback_id, audience_id);
+-- A link names two things: the matchback that leaves the audience out, and the audience
+-- left out. Both must be visible, for a read and for a write: otherwise the link
+-- discloses an identifier the reader may not see, the matchback's, when the audience is
+-- theirs but the matchback is not.
 CREATE POLICY audience ON campaigns_measurement.matchback_omitted_audiences
-  USING (audience_id IN (SELECT id FROM campaigns_audiences.audiences));
+  USING (matchback_id IN (SELECT id FROM campaigns_measurement.matchbacks)
+         AND audience_id IN (SELECT id FROM campaigns_audiences.audiences))
+  WITH CHECK (matchback_id IN (SELECT id FROM campaigns_measurement.matchbacks)
+              AND audience_id IN (SELECT id FROM campaigns_audiences.audiences));
 
 SELECT platform.create_table('campaigns_measurement', 'matchback_blacklists');
 ALTER TABLE campaigns_measurement.matchback_blacklists
   ADD COLUMN matchback_id uuid NOT NULL REFERENCES campaigns_measurement.matchbacks ON DELETE CASCADE,
   ADD COLUMN address_list_id uuid NOT NULL REFERENCES campaigns_measurement.address_lists ON DELETE CASCADE,
   ADD CONSTRAINT matchback_blacklists_pair UNIQUE (matchback_id, address_list_id);
+-- A link names two things: the matchback that leaves the address list out, and the list
+-- left out. Both must be visible, for a read and for a write: otherwise the link
+-- discloses the matchback's identifier to a reader who may not see the matchback.
 CREATE POLICY address_list ON campaigns_measurement.matchback_blacklists
-  USING (address_list_id IN (SELECT id FROM campaigns_measurement.address_lists));
+  USING (matchback_id IN (SELECT id FROM campaigns_measurement.matchbacks)
+         AND address_list_id IN (SELECT id FROM campaigns_measurement.address_lists))
+  WITH CHECK (matchback_id IN (SELECT id FROM campaigns_measurement.matchbacks)
+              AND address_list_id IN (SELECT id FROM campaigns_measurement.address_lists));
 
 RESET ROLE;
 

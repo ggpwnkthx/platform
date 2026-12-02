@@ -46,40 +46,40 @@ prints the URL. Choose a demo identity after opening it.
 
 These people exist only in the page. `bun run dev` installs the same SQL on a real
 server without them: its one person is the administrator you name, who signs in
-through Dex and makes everyone else on the Roles page.
+through the platform's issuer and makes everyone else on the Roles page.
 
 ## The sign-in pages
 
-The pages Dex draws when someone signs in, in `bun run dev` and in the Compose stack,
-are Campaigns' own. The `dex` entry of [`platform.json`](platform.json) names them, and
-[`dex/`](dex) holds them, laid out as Dex's own `web/` folder: each file there replaces
-Dex's file at the same path, and every file left out stays Dex's. The example uses every
-kind of change Dex allows:
+The pages the platform's issuer ([`packages/auth`](../../packages/auth)) draws when
+someone signs in, in `bun run dev` and in the Compose stack, are Campaigns' own. The
+`auth` entry of [`platform.json`](platform.json) names them, and [`auth/`](auth) holds
+them, laid out as the package's own [`web/`](../../packages/auth/web) folder: each file
+there replaces the package's file at the same path, and every file left out stays the
+package's. The example uses every kind of change the issuer allows:
 
 | Change | Where | In Campaigns |
 | --- | --- | --- |
-| The name | `dex.name` in `platform.json` | The page's title, and the name in every heading and the header. |
-| The logo | `dex.logo`: a URL, relative to the issuer or absolute | `theme/logo.svg`, the mark beside the name. |
-| A theme | `dex.theme`, a folder in `dex/themes/` (Dex has `light` and `dark`) | [`themes/campaigns`](dex/themes/campaigns): the stylesheet in the interface's indigo, light and dark as the system asks, with Inter served beside it and a favicon. |
-| Values for the templates | `dex.extra`, read in a template as `{{ extra "key" }}` | The tagline, the note under the form, the footer's notice and help link. |
-| The page frame | `dex/templates/header.html`, `footer.html` | A header that links to the site, and a footer. |
-| A page | any of `dex/templates/` | The choice of how to sign in (`login.html`), the password form (`password.html`), the error page (`error.html`), and psql's device sign-in (`device.html`, `device_success.html`), each reworded. |
-| Dex's static files | `dex/static/` | `static/img/oidc-icon.svg`, the icon of the button of an OIDC connector, such as a company's own sign-in. |
-| Anything else in `web/` | `dex/robots.txt` | Search engines are asked to stay away. |
+| The name | `auth.name` in `platform.json` | The page's title, and the name in every heading and the header. |
+| The logo | `auth.logo`: a URL, relative to the issuer or absolute | `theme/logo.svg`, the mark beside the name. |
+| A theme | `auth.theme`, a folder in `auth/themes/` (the package has `light` and `dark`) | [`themes/campaigns`](auth/themes/campaigns): the stylesheet in the interface's indigo, light and dark as the system asks, with Inter served beside it and a favicon. |
+| Values for the templates | `auth.extra`, read in a template as `{{ extra "key" }}` | The tagline, the note under the form, the footer's notice and help link. |
+| The page frame | `auth/templates/header.html`, `footer.html` | A header that links to the site, and a footer. |
+| A page | any of `auth/templates/` | The choice of how to sign in (`login.html`), the password form (`password.html`), the error page (`error.html`), and psql's device sign-in (`device.html`, `device_success.html`), each reworded. |
+| The package's static files | `auth/static/` | `static/img/oidc-icon.svg`, the icon of the button of an OIDC connector, such as a company's own sign-in. |
+| Anything else in `web/` | `auth/robots.txt` | Search engines are asked to stay away. |
 
-The templates can call Dex's functions, `issuer`, `logo`, `url .ReqPath "<path>"` and
-`extra "<key>"`, and Sprig's, such as `default` and `upper`. Each template says what Dex
-gives it at the top. Both stacks add two values to `extra`: `site`, the site's own
+The templates are written in Go's template syntax, as Dex's were, and can call the
+functions `issuer`, `logo`, `url .ReqPath "<path>"` and `extra "<key>"`, and Sprig's, such
+as `default` and `upper` ([the full list](../../packages/auth/README.md#the-pages)). Each
+template says what the issuer gives it at the top. Both stacks add two values to `extra`: `site`, the site's own
 address, and, in the Compose stack, `admin`, the address the password form opens with. A
 site's own `password.html` should keep that, as Campaigns' does.
 
-Dex reads its pages when it starts: restart `bun run dev`, or rebuild the Compose
-stack's `dex` image, to see a change. The templates and the stylesheet replace Dex's
-whole, so when the Dex image in
-[`deploy/compose/compose.yaml`](../../deploy/compose/compose.yaml) changes, compare them
-with the new version's. The pages Campaigns leaves alone (`logout.html`, `home.html`,
-`approval.html`, `oob.html`, and the second-factor pages) still take its header,
-footer and theme.
+The issuer reads its pages when it starts: restart `bun run dev`, or rebuild the Compose
+stack's `auth` image, to see a change. The templates and the stylesheet replace the
+package's whole, so when [`packages/auth/web`](../../packages/auth/web) changes, compare
+them with it. A template that calls a function the issuer lacks stops it at start, and
+`bun test packages/auth` draws every Campaigns page.
 
 A reader sees a tenant when they are a member of that tenant's group, or of a group
 above it: Northwind sees Northwind West, and Northwind West does not see Northwind. The

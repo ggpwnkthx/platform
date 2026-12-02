@@ -28,9 +28,17 @@ CREATE VIEW campaigns_audiences.audience_labels WITH (security_invoker) AS
    GROUP BY a.id, a.name;
 
 -- The way down the tenants: a parent, and the sub-tenants under it.
+--
+-- The walk starts at every tenant the reader may see whose own parent they may not see,
+-- and at every tenant with no parent at all. A reader who may see only a sub-tenant
+-- still gets a path, rooted at what they may see: the parent's title is not disclosed to
+-- them, and the path stops where their sight stops.
 CREATE VIEW campaigns.tenant_paths WITH (security_invoker) AS
   WITH RECURSIVE up AS (
-    SELECT id, title, parent_id, title::text AS path FROM campaigns.tenants WHERE parent_id IS NULL
+    SELECT t.id, t.title, t.parent_id, t.title::text AS path
+      FROM campaigns.tenants t
+     WHERE t.parent_id IS NULL
+        OR NOT EXISTS (SELECT 1 FROM campaigns.tenants p WHERE p.id = t.parent_id)
     UNION ALL
     SELECT t.id, t.title, t.parent_id, up.path || ' / ' || t.title
       FROM campaigns.tenants t JOIN up ON t.parent_id = up.id)

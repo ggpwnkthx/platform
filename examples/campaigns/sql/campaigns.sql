@@ -22,7 +22,7 @@
 --   Market duplicate-title hook           UNIQUE (advertiser_id, title)
 --   currentRevision virtual field         the objective itself: its versions are the rest
 --   fieldMode 'read' for non-admins       column privileges: GRANT UPDATE (columns)
---   User, Permission, TokenGrant          LOGIN roles, GRANT, and the sign-in through Dex
+--   User, Permission, TokenGrant          LOGIN roles, GRANT, and the sign-in through the issuer
 --   SavedQuery                            the platform's own saved layouts
 --
 -- Run once, as the server's superuser, after migrations/0001_platform.sql and sql/roles.sql:
@@ -185,8 +185,21 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 COMMENT ON FUNCTION campaigns.contract_is_claimable(uuid) IS
   'Whether the reader may give this contract to one of their tenants.';
-REVOKE ALL ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_claimable(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_claimable(uuid) TO platform_users;
+
+-- Whether any tenant at all holds this contract. Asked with the owner's rights, so that a
+-- link to a tenant the reader cannot see still counts: the question is about the contract,
+-- not about what the reader may see of it.
+CREATE FUNCTION campaigns.contract_is_unheld(p_contract uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT NOT EXISTS (SELECT 1 FROM campaigns.contract_tenants ct
+                      WHERE ct.contract_id = p_contract)
+$$;
+COMMENT ON FUNCTION campaigns.contract_is_unheld(uuid) IS
+  'Whether no tenant at all holds this contract: it may still be claimed.';
+REVOKE ALL ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_claimable(uuid),
+  campaigns.contract_is_unheld(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_claimable(uuid),
+  campaigns.contract_is_unheld(uuid) TO platform_users;
 
 -- A link says a tenant holds a contract. Writing one says a tenant holds a contract, so it
 -- is the one thing a planner may not say about somebody else's rows: a planner may give a
@@ -198,9 +211,13 @@ CREATE POLICY tenant ON campaigns.contract_tenants
               AND campaigns.contract_is_claimable(campaigns.contract_tenants.contract_id));
 
 -- A contract is seen by the members of its tenants. One just written has none yet: it is
--- seen by the person who wrote it until the transaction gives it one.
+-- seen by the person who wrote it, but only while no tenant holds it anywhere. The check
+-- for links is asked with the owner's rights, so a link to a tenant the writer cannot see
+-- still ends the exception: the tenant that holds a row is the only source of access, and
+-- the writer's exception is the making of it, not a share of it.
 CREATE POLICY tenant ON campaigns.contracts
-  USING (campaigns.reader_holds_contract(id) OR created_by = session_user)
+  USING (campaigns.reader_holds_contract(id)
+         OR (created_by = session_user AND campaigns.contract_is_unheld(id)))
   WITH CHECK (true);
 
 -- A contract with no tenant would be seen by nobody, so the transaction that leaves one

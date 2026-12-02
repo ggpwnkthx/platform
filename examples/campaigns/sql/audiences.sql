@@ -85,14 +85,19 @@ CREATE TRIGGER place BEFORE INSERT ON campaigns_audiences.audience_tags
   FOR EACH ROW EXECUTE FUNCTION campaigns_audiences.place_tag();
 
 -- Which audiences an objective runs against. The objective is in the core schema, and its
--- own policy says whose rows it is.
+-- own policy says whose rows it is. The audience is in this schema, and its own policy
+-- says whose rows it is. A link names both, so a read and a write need both: otherwise the
+-- link discloses the audience's identifier to a reader who may not see the audience.
 SELECT platform.create_table('campaigns_audiences', 'objective_audiences');
 ALTER TABLE campaigns_audiences.objective_audiences
   ADD COLUMN objective_id uuid NOT NULL REFERENCES campaigns.objectives ON DELETE CASCADE,
   ADD COLUMN audience_id uuid NOT NULL REFERENCES campaigns_audiences.audiences ON DELETE CASCADE,
   ADD CONSTRAINT objective_audiences_pair UNIQUE (objective_id, audience_id);
 CREATE POLICY objective ON campaigns_audiences.objective_audiences
-  USING (objective_id IN (SELECT id FROM campaigns.objectives));
+  USING (objective_id IN (SELECT id FROM campaigns.objectives)
+         AND audience_id IN (SELECT id FROM campaigns_audiences.audiences))
+  WITH CHECK (objective_id IN (SELECT id FROM campaigns.objectives)
+              AND audience_id IN (SELECT id FROM campaigns_audiences.audiences));
 
 RESET ROLE;
 
