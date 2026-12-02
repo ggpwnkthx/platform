@@ -7,9 +7,10 @@ It is TypeScript for Bun, with no dependencies of its own, and it does what the 
 asks of an issuer and nothing more. It is the front door: it counts and logs failed sign-ins
 and refuses an address or account that fails too often (see [Failed sign-ins](#failed-sign-ins)).
 
-It took Dex's place in the platform. Its configuration keys and page templates are named
-and written as Dex's were, but it is not a Dex replacement: it honours exactly the settings
-listed below, and refuses any other where it would change who may sign in.
+It took Dex's place in the platform. Its configuration keys are named as Dex's were, but it
+is not a Dex replacement: it honours exactly the settings listed below, and refuses any
+other where it would change who may sign in. Its pages are not Dex's: the issuer says which
+page and what is on it, and a site's build draws them ([The pages](#the-pages)).
 
 ## Run
 
@@ -20,8 +21,9 @@ bun test packages/auth
 ```
 
 The platform's stacks run the root Dockerfile's `auth` image with
-[`deploy/auth/config.ts`](../../deploy/auth/config.ts), which reads the environment and the
-site's `platform.json`: the Compose stack on SQLite, `bun run dev` on PostgreSQL.
+[`deploy/auth/config.ts`](../../deploy/auth/config.ts), which reads the environment and serves
+the sign-in pages the site's build wrote: the Compose stack on SQLite, `bun run dev` on
+PostgreSQL.
 
 ## What the platform asks of an issuer
 
@@ -32,7 +34,7 @@ site's `platform.json`: the Compose stack on SQLite, `bun run dev` on PostgreSQL
 | PostgreSQL (`pg_oidc_validator`)         | A JWT with a `kid`, published with `use`, `kid` and `kty`; `iss` equal to the issuer; a live `exp`; the `email` claim      | RS256 access and ID tokens, the key kept in storage, `/keys`                    |
 | Compose stack                            | One container, SQLite, a local break-glass account from `AUTH_ADMIN_HASH`, the site's pages                                | `storage.type: sqlite3`, `staticPasswords` with `hashFromEnv`, `frontend.dir`   |
 | `bun run dev`                            | PostgreSQL storage over the socket, tables the administrator manages with SQL                                              | `storage.type: postgres`, plain tables (below) read on every sign-in            |
-| Site pages (`examples/*/auth`)           | A `web/` folder of Go templates and files that replace the built-in ones                                                   | [The pages](#the-pages)                                                         |
+| Sign-in pages (`packages/ui`)            | Pages in the interface's components and the site's theme, built with the site                                              | [The pages](#the-pages)                                                         |
 | Identity providers                       | Upstream sign-in a company already has                                                                                     | The `oidc` connector                                                            |
 | The front door                           | Guessing stopped, and a record of who tried                                                                                | [Failed sign-ins](#failed-sign-ins)                                             |
 
@@ -67,7 +69,7 @@ See [`config.example.yaml`](config.example.yaml).
 | `storage`                             | `sqlite3` (`config.file`), `postgres` (`config.host`, a directory for a socket, `port`, `database`, `user`, `password`, `ssl.mode`, `ssl.caFile`), or `memory`.                                                                                                       |
 | `web.http`, `web.allowedOrigins`      | Listen address; the browser origins allowed on discovery, keys, token and device code.                                                                                                                                                                                |
 | `web.trustedProxies`                  | The addresses of the proxies in front, whose `X-Forwarded-For` is believed. Default: none, so the peer is the person.                                                                                                                                                 |
-| `frontend`                            | `dir`, `issuer` (the name on the pages), `theme`, `themeDir` (a theme folder of its own, in place of `theme`), `logoURL`, `extra`. |
+| `frontend`                            | `dir` (the built pages), `issuer` (the name on the plain pages), `extra` (values the pages are given). Any other key is reported and ignored.                                                                                                                       |
 | `expiry`                              | `idTokens` (default 24h), `authRequests` (24h), `deviceRequests` (5m), as Go durations.                                                                                                                                                                               |
 | `staticClients`                       | `id`, `name`, `secret` or `public: true`, `redirectURIs`, `allowedConnectors`.                                                                                                                                                                                        |
 | `connectors`                          | `type: oidc`, `id`, `name`, `config`: `issuer`, `clientID`, `clientSecret`, `redirectURI` (default `<issuer>/callback`), `scopes`, `insecureSkipEmailVerified`, `userNameKey`, `claimMapping.email`, `claimMapping.preferred_username`. Any other setting is refused. |
@@ -146,48 +148,36 @@ where its edge is.
 
 ## The pages
 
-A site customizes the sign-in pages with a folder laid out as [`web/`](web) (`templates/`,
-`static/`, `themes/<name>/`, `robots.txt`), named by `frontend.dir` (in a site's
-`platform.json`, `auth.web`): each file there replaces the package's own at the same path.
-The issuer draws five pages, with this data:
+The issuer says which page to show and what is on it, as a `Page` ([`src/pages.ts`](src/pages.ts)):
 
-| Template              | Data                                                                                           |
-| --------------------- | ---------------------------------------------------------------------------------------------- |
-| `login.html`          | `.Connectors` (each `.ID`, `.Name`, `.Type`, `.URL`)                                           |
-| `password.html`       | `.PostURL`, `.BackLink`, `.Username`, `.UsernamePrompt`, `.Invalid`; posts `login`, `password` |
-| `device.html`         | `.PostURL`, `.UserCode`, `.Invalid`; posts `user_code`                                         |
-| `device_success.html` | `.ClientName`                                                                                  |
-| `error.html`          | `.ErrType`, `.ErrMsg`                                                                          |
+| Page          | What is on it                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `choose`      | `choices` (each `id`, `name`, `type`, `url`): the ways to sign in, when there is more than one |
+| `password`    | `action`, `back`, `username`, `invalid`; the form posts `login` and `password` to `action`     |
+| `device`      | `action`, `userCode`, `invalid`; the form posts `user_code` to `action`                        |
+| `device-done` | `client`, the application's name                                                               |
+| `error`       | `status`, `title` (the status's name), `message`                                               |
 
-and every one gets `.ReqPath`. Templates are the part of Go's `html/template` that pages use:
-fields, variables, pipes, parentheses, `if`/`else if`/`else`, `range` (with `else`), `with`,
-`template "name" .`, comments and `{{-`/`-}}` trimming; the functions `issuer`, `logo`,
-`url .ReqPath "<path>"` and `extra "<key>"`; Go's `and`, `or`, `not`, `eq`, `ne`, `len`,
-`index`, `print`; and Sprig's `default`, `lower`, `upper`, `title`, `trim`. Everything written
-is HTML-escaped. A template that calls a function or template the issuer lacks stops it at
-start. The built-in password form opens with `extra "admin"` filled in when the
-configuration sets it, as the local Compose stack does for its break-glass account; a site's
-own `password.html` should keep that. The header links to the site when `extra "site"` is
-set, and takes its icon from `extra "favicon"` when that is set (`theme/favicon.svg`
-otherwise); the footer shows `extra "notice"` and a help link (`help`, `helpLabel`).
+and every page gets `extra`, the configuration's `frontend.extra` as it is. The platform's
+stacks set two: `site`, the site's address, and with the local break-glass account, `admin`,
+the address the password form opens with.
 
-### Themes
+`frontend.dir` is a build of the pages: a folder with an `index.html` and the files it
+names. Every page is that one document, with a `<base>` at the issuer's path, so its
+relative addresses (`./assets/…`) reach the folder's files from any page, and the page's
+state as JSON in `<script type="application/json" id="sign-in-state">`, written so that no
+value can close the element. The forms are plain forms that post to the issuer, so what the
+issuer reads does not depend on the pages. The folder's files are served at the issuer's
+path (`index.html` itself is not; what the build names under `assets/` is cached for good),
+and `robots.txt` asks search engines to stay away unless the folder has its own. The pages
+are sent with a policy that loads scripts, styles, fonts and images from the issuer alone;
+`form-action` is left open, because a form's answer leads on to the application.
 
-`static/main.css` lays the pages out with the `auth-*` classes, and `static/look.css` gives
-them and the `theme-*` classes their look, entirely in `--auth-*` variables: `page`,
-`paper`, `ink`, `muted`, `line`, `field`, `accent`, `accent-hover`, `on-accent`, `ring`,
-`link`, `danger`, `danger-paper`, `font`, `font-headings`, `font-mono`, `heading-weight`,
-`radius` and `radius-panel`. A theme is a folder served at `theme/`: its `styles.css`,
-loaded last, sets those variables (and may restyle any class), beside its logo, icon and
-fonts. The built-in themes, `light` and `dark`, are the variables alone. `frontend.theme`
-names a folder under `themes/` (the site's or the package's); `frontend.themeDir` names a
-folder anywhere instead.
-
-A site built with [`@platform/ui`](../ui/README.md#a-sites-own-look) does not write one:
-its build writes the issuer's theme from the interface's theme into `<site>/.dist-auth`
-(the variables, the fonts, the logo and icon, and `theme.json` naming them), and
-[`deploy/auth/config.ts`](../../deploy/auth/config.ts) serves it as `themeDir`, with the
-site's name and logo, so the sign-in pages and the interface share one look.
+The platform's pages are built by [`@platform/ui`](../ui/README.md#the-sign-in-pages) with the
+site, in the interface's components and the site's theme, into `<site>/.dist-auth`, which
+[`deploy/auth/config.ts`](../../deploy/auth/config.ts) serves. Without `frontend.dir` the pages
+are plain HTML forms with the same names and addresses, unstyled: the issuer on its own, as
+its tests sign in through it.
 
 ## Tests
 

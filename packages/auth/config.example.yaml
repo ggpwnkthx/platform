@@ -27,14 +27,12 @@ web:
   # trustedProxies: ["127.0.0.1", "::1"]
 
 frontend:
-  # A folder laid out as web/: its files replace the built-in ones at the same path.
-  # dir: ./web
-  issuer: Example # the name on the pages
-  theme: light # light, dark, or a folder under <dir>/themes
-  # themeDir: ./.dist-auth # a theme folder anywhere, served at theme/ in place of `theme`
-  logoURL: theme/logo.svg # relative to the issuer, or absolute
-  extra: # read in a template as {{ extra "key" }}
-    tagline: Sign in to continue.
+  # The built sign-in pages: an index.html and its files, as a site's build writes them
+  # (packages/ui, into <site>/.dist-auth). Without it the pages are plain HTML forms.
+  # dir: ../../examples/campaigns/.dist-auth
+  issuer: Example # the name on the plain pages
+  extra: # given to the pages as they are
+    site: http://localhost:8080
 
 expiry:
   idTokens: 1h # ID and access tokens

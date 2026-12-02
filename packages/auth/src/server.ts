@@ -9,7 +9,7 @@
  *   POST /token                              authorization_code and device_code grants
  *   POST /device/code                        device authorization (RFC 8628), as libpq asks for it
  *   GET  /device, POST /device               where a person types a device's code
- *   GET  /static/*, /theme/*, /robots.txt    the pages' files
+ *   GET  /assets/*, …, /robots.txt           the pages' files (src/pages.ts)
  *   GET  /healthz
  *
  * Every sign-in goes straight back to the application: there is no consent screen and no
@@ -19,7 +19,7 @@ import type { Client, Config, ConnectorConfig } from './config.ts'
 import { loadSigner, random, same } from './keys.ts'
 import * as oidc from './oidc.ts'
 import type { Storage } from './storage.ts'
-import { Web } from './templates.ts'
+import { Pages } from './pages.ts'
 
 export interface Identity {
   connectorId: string
@@ -149,7 +149,7 @@ export function log(message: string, fields: Record<string, unknown> = {}) {
 
 export async function createApp(config: Config, storage: Storage) {
   const signer = await loadSigner(storage)
-  const web = Web.load(config)
+  const pages = Pages.load(config)
   const { issuer, basePath: base, expiry } = config
   const authRequests = new Expiring<AuthRequest>()
   const codes = new Expiring<Code>()
@@ -222,16 +222,11 @@ export async function createApp(config: Config, storage: Storage) {
     json(request, { error, error_description: description }, status)
   const redirect = (location: string) =>
     new Response(null, { status: 303, headers: { Location: location } })
-  const errorPage = (path: string, status: number, message: string) =>
-    web.page(
-      'error.html',
-      { ReqPath: path, ErrType: STATUS[status] ?? `${status}`, ErrMsg: message },
-      status
-    )
+  const errorPage = (status: number, message: string) =>
+    pages.page({ page: 'error', status, title: STATUS[status] ?? `${status}`, message }, status)
   const form = async (request: Request) => new URLSearchParams(await request.text())
-  const tooMany = (path: string, seconds: number) => {
+  const tooMany = (seconds: number) => {
     const page = errorPage(
-      path,
       429,
       `Too many failed attempts. Try again in ${Math.ceil(seconds / 60)} minute${seconds > 60 ? 's' : ''}.`
     )
@@ -379,16 +374,15 @@ export async function createApp(config: Config, storage: Storage) {
   // Signing in
 
   /** The choice of connector, or the one connector there is. */
-  const choose = async (path: string, req: AuthRequest) => {
+  const choose = async (req: AuthRequest) => {
     const client = await findClient(req.clientId)
     const connectors = client ? await connectorsFor(client) : []
-    if (!connectors.length)
-      return errorPage(path, 500, 'There is no way to sign in to this application.')
+    if (!connectors.length) return errorPage(500, 'There is no way to sign in to this application.')
     const link = (c: ConnectorConfig) => `${base}/auth/${encodeURIComponent(c.id)}?req=${req.id}`
     if (connectors.length === 1) return redirect(link(connectors[0]!))
-    return web.page('login.html', {
-      ReqPath: path,
-      Connectors: connectors.map((c) => ({ ID: c.id, Name: c.name, Type: c.type, URL: link(c) })),
+    return pages.page({
+      page: 'choose',
+      choices: connectors.map((c) => ({ id: c.id, name: c.name, type: c.type, url: link(c) })),
     })
   }
 
@@ -396,16 +390,13 @@ export async function createApp(config: Config, storage: Storage) {
     const q = url.searchParams
     if (q.has('req') && !q.has('client_id')) {
       const req = authRequests.get(q.get('req'))
-      return req
-        ? choose(url.pathname, req)
-        : errorPage('/auth', 400, 'This sign-in has expired. Start again.')
+      return req ? choose(req) : errorPage(400, 'This sign-in has expired. Start again.')
     }
     const client = await findClient(q.get('client_id'))
-    if (!client) return errorPage('/auth', 400, 'The application is not known here.')
+    if (!client) return errorPage(400, 'The application is not known here.')
     const redirectURI = q.get('redirect_uri') ?? ''
     if (!client.redirectURIs.includes(redirectURI) || !URL.canParse(redirectURI))
       return errorPage(
-        '/auth',
         400,
         'The application asked to be answered at an address it has not registered.'
       )
@@ -437,11 +428,11 @@ export async function createApp(config: Config, storage: Storage) {
       expires: Date.now() + expiry.authRequests * 1000,
     }
     authRequests.set(req.id, req)
-    return choose('/auth', req)
+    return choose(req)
   }
 
   /** A person is signed in: the application gets a code, or the device its token. */
-  const finish = async (req: AuthRequest, identity: Identity, path: string, address: string) => {
+  const finish = async (req: AuthRequest, identity: Identity, address: string) => {
     authRequests.delete(req.id)
     log('signed in', {
       email: identity.email,
@@ -453,13 +444,10 @@ export async function createApp(config: Config, storage: Storage) {
     if (req.device) {
       const device = devices.get(req.device)
       if (!device || device.identity)
-        return errorPage(path, 400, 'The device code has expired. Ask for a new one.')
+        return errorPage(400, 'The device code has expired. Ask for a new one.')
       device.identity = identity
       const client = await findClient(device.clientId)
-      return web.page('device_success.html', {
-        ReqPath: path,
-        ClientName: client?.name ?? device.clientId,
-      })
+      return pages.page({ page: 'device-done', client: client?.name ?? device.clientId })
     }
     const code = random()
     codes.set(code, { ...req, identity, expires: Date.now() + 600_000 })
@@ -470,24 +458,24 @@ export async function createApp(config: Config, storage: Storage) {
   }
 
   /** A connector's settings, or the error page that says it cannot be used. */
-  const settingsOf = (chosen: ConnectorConfig, path: string) => {
+  const settingsOf = (chosen: ConnectorConfig) => {
     try {
       return oidc.settings(chosen, issuer)
     } catch (error) {
       log('connector misconfigured', { connector: chosen.id, error: `${(error as Error).message}` })
-      return errorPage(path, 500, `${chosen.name} is not configured correctly.`)
+      return errorPage(500, `${chosen.name} is not configured correctly.`)
     }
   }
 
   const connector = async (request: Request, url: URL, id: string, peer?: Peer) => {
     const req = authRequests.get(url.searchParams.get('req'))
-    if (!req) return errorPage(url.pathname, 400, 'This sign-in has expired. Start again.')
+    if (!req) return errorPage(400, 'This sign-in has expired. Start again.')
     const client = await findClient(req.clientId)
     const connectors = client ? await connectorsFor(client) : []
     const chosen = connectors.find((c) => c.id === id)
-    if (!chosen) return errorPage(url.pathname, 404, `There is no way to sign in called ${id}.`)
+    if (!chosen) return errorPage(404, `There is no way to sign in called ${id}.`)
     if (chosen.type === 'oidc') {
-      const settings = settingsOf(chosen, url.pathname)
+      const settings = settingsOf(chosen)
       if (settings instanceof Response) return settings
       try {
         const { url: to, pending } = await oidc.start(settings, req.id)
@@ -498,23 +486,16 @@ export async function createApp(config: Config, storage: Storage) {
           connector: chosen.id,
           error: `${(error as Error).message}`,
         })
-        return errorPage(
-          url.pathname,
-          502,
-          `${chosen.name} cannot be reached: ${(error as Error).message}`
-        )
+        return errorPage(502, `${chosen.name} cannot be reached: ${(error as Error).message}`)
       }
     }
     const page = (username: string, invalid: boolean) =>
-      web.page('password.html', {
-        ReqPath: url.pathname,
-        PostURL: `${base}/auth/local?req=${req.id}`,
-        BackLink: connectors.length > 1 ? `${base}/auth?req=${req.id}` : '',
-        Username: username,
-        UsernamePrompt: 'Email Address',
-        Invalid: invalid,
-        ShowRememberMe: false,
-        RememberMeChecked: false,
+      pages.page({
+        page: 'password',
+        action: `${base}/auth/local?req=${req.id}`,
+        back: connectors.length > 1 ? `${base}/auth?req=${req.id}` : '',
+        username,
+        invalid,
       })
     if (request.method !== 'POST') return page('', false)
     const params = await form(request)
@@ -525,7 +506,7 @@ export async function createApp(config: Config, storage: Storage) {
     const wait = Math.max(byAddress.wait(address), byAccount.wait(accountKey))
     if (wait) {
       log('sign-in refused', { account: loggable(login), address, reason: 'too many failures' })
-      return tooMany(url.pathname, wait)
+      return tooMany(wait)
     }
     const account = login ? await findAccount(login) : undefined
     // A hash that is not bcrypt, written by hand into storage, fails like a wrong password.
@@ -554,7 +535,6 @@ export async function createApp(config: Config, storage: Storage) {
         emailVerified: account.emailVerified,
         authTime: Math.floor(Date.now() / 1000),
       },
-      url.pathname,
       address
     )
   }
@@ -562,36 +542,29 @@ export async function createApp(config: Config, storage: Storage) {
   const callback = async (request: Request, url: URL, peer?: Peer) => {
     const q = url.searchParams
     const req = authRequests.get(q.get('state'))
-    if (!req?.upstream)
-      return errorPage(url.pathname, 400, 'This sign-in has expired. Start again.')
+    if (!req?.upstream) return errorPage(400, 'This sign-in has expired. Start again.')
     const client = await findClient(req.clientId)
     const chosen = (client ? await connectorsFor(client) : []).find(
       (c) => c.id === req.upstream!.connector
     )
-    if (!chosen)
-      return errorPage(url.pathname, 400, 'The way this sign-in began is no longer offered.')
+    if (!chosen) return errorPage(400, 'The way this sign-in began is no longer offered.')
     if (q.has('error'))
       return errorPage(
-        url.pathname,
         400,
         `${chosen.name} refused the sign-in: ${q.get('error_description') || q.get('error')}`
       )
-    const settings = settingsOf(chosen, url.pathname)
+    const settings = settingsOf(chosen)
     if (settings instanceof Response) return settings
     try {
       const identity = await oidc.finish(settings, chosen.id, q.get('code') ?? '', req.upstream)
-      return finish(req, identity, url.pathname, addressOf(request, peer))
+      return finish(req, identity, addressOf(request, peer))
     } catch (error) {
       log('upstream sign-in failed', {
         connector: chosen.id,
         address: addressOf(request, peer),
         error: `${(error as Error).message}`,
       })
-      return errorPage(
-        url.pathname,
-        502,
-        `The sign-in with ${chosen.name} failed: ${(error as Error).message}.`
-      )
+      return errorPage(502, `The sign-in with ${chosen.name} failed: ${(error as Error).message}.`)
     }
   }
 
@@ -696,18 +669,13 @@ export async function createApp(config: Config, storage: Storage) {
 
   const devicePage = async (request: Request, url: URL, peer?: Peer) => {
     const page = (userCode: string, invalid: boolean) =>
-      web.page('device.html', {
-        ReqPath: '/device',
-        PostURL: `${base}/device`,
-        UserCode: userCode,
-        Invalid: invalid,
-      })
+      pages.page({ page: 'device', action: `${base}/device`, userCode, invalid })
     if (request.method !== 'POST') return page(url.searchParams.get('user_code') ?? '', false)
     const address = addressOf(request, peer)
     const wait = byAddress.wait(address)
     if (wait) {
       log('device code refused', { address, reason: 'too many failures' })
-      return tooMany('/device', wait)
+      return tooMany(wait)
     }
     const typed = ((await form(request)).get('user_code') ?? '')
       .toUpperCase()
@@ -731,7 +699,7 @@ export async function createApp(config: Config, storage: Storage) {
       expires: device.expires,
     }
     authRequests.set(req.id, req)
-    return choose('/device', req)
+    return choose(req)
   }
 
   // ---------------------------------------------------------------------------------------
@@ -787,7 +755,7 @@ export async function createApp(config: Config, storage: Storage) {
       return new Response('ok')
     }
     if (get) {
-      const file = web.file(path.slice(1))
+      const file = pages.file(path.slice(1))
       if (file) return file
     }
     return new Response('Not found', { status: 404 })

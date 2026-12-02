@@ -54,12 +54,11 @@ export interface Config {
   /** Peers whose X-Forwarded-For is believed: the proxies in front of the issuer. */
   trustedProxies: string[]
   frontend: {
+    /** The built sign-in pages: an index.html and its files (src/pages.ts). */
     dir?: string
+    /** The name the plain pages go by, when there is no `dir`. */
     issuer: string
-    theme: string
-    /** A theme folder of its own, served at theme/ in place of themes/<theme>. */
-    themeDir?: string
-    logoURL: string
+    /** Values the pages are given as they are. */
     extra: Record<string, string>
   }
   /** Lifetimes in seconds. */
@@ -115,6 +114,9 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
     throw new Error('web.https is not supported: terminate TLS in front of the issuer.')
 
   const frontend = object(root.frontend ?? {}, 'frontend')
+  for (const key of Object.keys(frontend))
+    if (!['dir', 'issuer', 'extra'].includes(key))
+      warn(`auth ignores frontend.${key}: the pages' look is their build's (frontend.dir).`)
   const extra = object(frontend.extra ?? {}, 'frontend.extra')
 
   const oauth2 = object(root.oauth2 ?? {}, 'oauth2')
@@ -152,9 +154,6 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
     frontend: {
       dir: optional(frontend.dir),
       issuer: optional(frontend.issuer) ?? 'Platform',
-      theme: optional(frontend.theme) ?? 'light',
-      themeDir: optional(frontend.themeDir),
-      logoURL: optional(frontend.logoURL) ?? 'theme/logo.svg',
       extra: Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, `${v ?? ''}`])),
     },
     expiry: {

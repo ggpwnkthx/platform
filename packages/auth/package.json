@@ -11,7 +11,8 @@
   "exports": {
     ".": "./src/server.ts",
     "./config": "./src/config.ts",
-    "./storage": "./src/storage.ts"
+    "./storage": "./src/storage.ts",
+    "./pages": "./src/pages.ts"
   },
   "devDependencies": {
     "openid-client": "6.9.1"
