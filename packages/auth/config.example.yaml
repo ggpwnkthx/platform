@@ -23,6 +23,8 @@ web:
   http: 0.0.0.0:5556
   # Browsers on these origins may call discovery, keys, token and device/code.
   allowedOrigins: ["http://localhost:8080"]
+  # The proxies in front, whose X-Forwarded-For names the address failed sign-ins count by.
+  # trustedProxies: ["127.0.0.1", "::1"]
 
 frontend:
   # A folder laid out as web/: its files replace the built-in ones at the same path.

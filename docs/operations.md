@@ -77,7 +77,10 @@ The [PostgreSQL image source](../deploy/postgres/Dockerfile) adds a pinned OAuth
 validator. Its [entrypoint](../deploy/postgres/entrypoint.sh) shows the accepted
 configuration variables. The [issuer's configuration](../deploy/auth/config.ts) shows
 the browser and device client definitions. Supply a trusted connector configuration
-for a production issuer: see [the issuer's README](../packages/auth/README.md). For a private issuer CA, mount its certificate
+for a production issuer: see [the issuer's README](../packages/auth/README.md). If the
+proxy in front of the issuer does not reach it over the loopback, name its address in
+`AUTH_TRUSTED_PROXIES`, or every failed sign-in is counted against the proxy and one
+person's mistakes lock everyone out. For a private issuer CA, mount its certificate
 and set `PLATFORM_OIDC_CA` on the PostgreSQL image. The image defaults to `hostssl`.
 If you opt into a network superuser through `PLATFORM_ADMIN`, the image requires
 an explicit `PLATFORM_ADMIN_FROM` allowlist.

@@ -20,6 +20,9 @@
  *   AUTH_LOCAL_ADMIN        1: the break-glass administrator, AUTH_ADMIN_EMAIL, with the
  *                           bcrypt hash AUTH_ADMIN_HASH. It turns the password accounts on.
  *   AUTH_SITE               The site's folder, which holds its platform.json. Default: /srv/site.
+ *   AUTH_TRUSTED_PROXIES    The proxies in front of the issuer, comma-separated, whose
+ *                           X-Forwarded-For names the address failed sign-ins are counted and
+ *                           logged by. Default: 127.0.0.1,::1, the edge on the Compose stack.
  *
  * The sign-in pages are the site's: the `auth` of its platform.json names a folder laid out
  * as packages/auth/web, whose files replace the package's own, and the pages' name, theme,
@@ -75,6 +78,10 @@ export default function configuration() {
       http: `0.0.0.0:${env('AUTH_HTTP_PORT', '5556')}`,
       // The interface exchanges its authorization code from the browser.
       allowedOrigins: [origin],
+      trustedProxies: env('AUTH_TRUSTED_PROXIES', '127.0.0.1,::1')
+        .split(',')
+        .map((a) => a.trim())
+        .filter(Boolean),
     },
     frontend: {
       ...(pages.web ? { dir: join(site, pages.web) } : {}),

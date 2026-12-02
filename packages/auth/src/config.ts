@@ -51,6 +51,8 @@ export interface Config {
   storage: StorageConfig
   http: { hostname: string; port: number }
   allowedOrigins: string[]
+  /** Peers whose X-Forwarded-For is believed: the proxies in front of the issuer. */
+  trustedProxies: string[]
   frontend: {
     dir?: string
     issuer: string
@@ -144,6 +146,7 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
     storage: storage(object(expandEnv(root.storage ?? { type: 'memory' }), 'storage')),
     http: { hostname: http.slice(0, colon).replace(/^\[|\]$/g, '') || '0.0.0.0', port },
     allowedOrigins: strings(web.allowedOrigins ?? [], 'web.allowedOrigins'),
+    trustedProxies: strings(web.trustedProxies ?? [], 'web.trustedProxies'),
     frontend: {
       dir: optional(frontend.dir),
       issuer: optional(frontend.issuer) ?? 'Platform',

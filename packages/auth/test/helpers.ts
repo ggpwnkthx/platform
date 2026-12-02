@@ -8,7 +8,7 @@ export const HASH = await Bun.password.hash(PASSWORD, { algorithm: 'bcrypt', cos
 
 export async function start(config: Record<string, unknown> = {}, storage?: Storage) {
   let app: Awaited<ReturnType<typeof createApp>> | undefined
-  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: (r) => app!.fetch(r) })
+  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: (r, s) => app!.fetch(r, s) })
   const issuer = `http://127.0.0.1:${server.port}${(config.path as string) ?? ''}`
   delete config.path
   const db = storage ?? (await Storage.open({ type: 'memory' }))

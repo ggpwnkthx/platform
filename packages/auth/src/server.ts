@@ -63,6 +63,7 @@ const STATUS: Record<number, string> = {
   400: 'Bad Request',
   401: 'Unauthorized',
   404: 'Not Found',
+  429: 'Too Many Requests',
   500: 'Internal Server Error',
   502: 'Bad Gateway',
 }
@@ -95,6 +96,52 @@ class Expiring<V extends { expires: number }> {
   }
 }
 
+/**
+ * Failed attempts by a key (an address, an account), counted over a window. Past the limit,
+ * the key waits until its oldest counted failure leaves the window. A success clears nothing,
+ * so an attacker's own account cannot buy more guesses at someone else's.
+ */
+class Failures {
+  private readonly entries = new Map<string, number[]>()
+  constructor(
+    readonly limit: number,
+    readonly window: number,
+    private readonly cap = 100_000
+  ) {}
+  private recent(key: string, now: number) {
+    return (this.entries.get(key) ?? []).filter((t) => t > now - this.window)
+  }
+  /** Seconds until the key may try again: 0 when it may now. */
+  wait(key: string): number {
+    const now = Date.now()
+    const times = this.recent(key, now)
+    return times.length < this.limit ? 0 : Math.ceil((times[0]! + this.window - now) / 1000)
+  }
+  add(key: string) {
+    const now = Date.now()
+    const times = [...this.recent(key, now), now].slice(-this.limit)
+    this.entries.delete(key)
+    this.entries.set(key, times)
+    if (this.entries.size > this.cap) this.entries.delete(this.entries.keys().next().value!)
+  }
+  sweep() {
+    const before = Date.now() - this.window
+    for (const [key, times] of this.entries)
+      if (times[times.length - 1]! <= before) this.entries.delete(key)
+  }
+}
+
+/** Failed password sign-ins and device codes from one address, in 15 minutes. */
+export const ADDRESS_LIMIT = 20
+/** Failed password sign-ins at one account, from anywhere, in 15 minutes. */
+export const ACCOUNT_LIMIT = 50
+const FAILURE_WINDOW = 15 * 60_000
+
+/** What the server knows of the connection: Bun's server, which knows the peer's address. */
+export interface Peer {
+  requestIP(request: Request): { address: string } | null
+}
+
 export function log(message: string, fields: Record<string, unknown> = {}) {
   if (process.env.NODE_ENV === 'test') return
   console.log(JSON.stringify({ time: new Date().toISOString(), msg: message, ...fields }))
@@ -108,10 +155,14 @@ export async function createApp(config: Config, storage: Storage) {
   const codes = new Expiring<Code>()
   const devices = new Expiring<DeviceRequest>()
   const userCodes = new Map<string, string>()
+  const byAddress = new Failures(ADDRESS_LIMIT, FAILURE_WINDOW)
+  const byAccount = new Failures(ACCOUNT_LIMIT, FAILURE_WINDOW)
   const sweeper = setInterval(() => {
     authRequests.sweep()
     codes.sweep()
     devices.sweep()
+    byAddress.sweep()
+    byAccount.sweep()
     for (const [userCode, deviceCode] of userCodes)
       if (!devices.peek(deviceCode)) userCodes.delete(userCode)
   }, 60_000)
@@ -178,6 +229,34 @@ export async function createApp(config: Config, storage: Storage) {
       status
     )
   const form = async (request: Request) => new URLSearchParams(await request.text())
+  const tooMany = (path: string, seconds: number) => {
+    const page = errorPage(
+      path,
+      429,
+      `Too many failed attempts. Try again in ${Math.ceil(seconds / 60)} minute${seconds > 60 ? 's' : ''}.`
+    )
+    page.headers.set('Retry-After', `${seconds}`)
+    return page
+  }
+
+  /**
+   * Who is asking: the peer, or, when the peer is a proxy the configuration trusts, the
+   * address it says it forwarded for. X-Forwarded-For is read from the right, past the
+   * trusted proxies, so an address a client wrote there itself is never the one used.
+   */
+  const addressOf = (request: Request, peer?: Peer) => {
+    let address = peer?.requestIP(request)?.address ?? 'unknown'
+    const trusted = (a: string) => config.trustedProxies.includes(a.replace(/^::ffff:/, ''))
+    if (!trusted(address)) return address
+    const forwarded = (request.headers.get('x-forwarded-for') ?? '')
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean)
+    while (forwarded.length && trusted(address)) address = forwarded.pop()!
+    return address
+  }
+  /** A typed login, as the log keeps it: an address, or not, since a password is sometimes typed there. */
+  const loggable = (login: string) => (/^[^@\s]+@[^@\s]+$/.test(login) ? login : '(not an address)')
 
   // ---------------------------------------------------------------------------------------
   // Clients, connectors and accounts: the configuration's, then storage's.
@@ -362,13 +441,14 @@ export async function createApp(config: Config, storage: Storage) {
   }
 
   /** A person is signed in: the application gets a code, or the device its token. */
-  const finish = async (req: AuthRequest, identity: Identity, path: string) => {
+  const finish = async (req: AuthRequest, identity: Identity, path: string, address: string) => {
     authRequests.delete(req.id)
     log('signed in', {
       email: identity.email,
       connector: identity.connectorId,
       client: req.clientId,
       device: !!req.device,
+      address,
     })
     if (req.device) {
       const device = devices.get(req.device)
@@ -399,7 +479,7 @@ export async function createApp(config: Config, storage: Storage) {
     }
   }
 
-  const connector = async (request: Request, url: URL, id: string) => {
+  const connector = async (request: Request, url: URL, id: string, peer?: Peer) => {
     const req = authRequests.get(url.searchParams.get('req'))
     if (!req) return errorPage(url.pathname, 400, 'This sign-in has expired. Start again.')
     const client = await findClient(req.clientId)
@@ -439,12 +519,29 @@ export async function createApp(config: Config, storage: Storage) {
     if (request.method !== 'POST') return page('', false)
     const params = await form(request)
     const login = (params.get('login') ?? '').trim()
+    const address = addressOf(request, peer)
+    const accountKey = login.toLowerCase()
+    // Checked before the password is, so a limited guess costs nothing and learns nothing.
+    const wait = Math.max(byAddress.wait(address), byAccount.wait(accountKey))
+    if (wait) {
+      log('sign-in refused', { account: loggable(login), address, reason: 'too many failures' })
+      return tooMany(url.pathname, wait)
+    }
     const account = login ? await findAccount(login) : undefined
     // A hash that is not bcrypt, written by hand into storage, fails like a wrong password.
     const valid = await Bun.password
       .verify(params.get('password') ?? '', account?.hash ?? (await decoy))
       .catch(() => false)
-    if (!account || !valid) return page(login, true)
+    if (!account || !valid) {
+      byAddress.add(address)
+      if (login) byAccount.add(accountKey)
+      log('sign-in refused', {
+        account: loggable(login),
+        address,
+        reason: account ? 'wrong password' : 'no such account',
+      })
+      return page(login, true)
+    }
     return finish(
       req,
       {
@@ -457,11 +554,12 @@ export async function createApp(config: Config, storage: Storage) {
         emailVerified: account.emailVerified,
         authTime: Math.floor(Date.now() / 1000),
       },
-      url.pathname
+      url.pathname,
+      address
     )
   }
 
-  const callback = async (url: URL) => {
+  const callback = async (request: Request, url: URL, peer?: Peer) => {
     const q = url.searchParams
     const req = authRequests.get(q.get('state'))
     if (!req?.upstream)
@@ -482,9 +580,13 @@ export async function createApp(config: Config, storage: Storage) {
     if (settings instanceof Response) return settings
     try {
       const identity = await oidc.finish(settings, chosen.id, q.get('code') ?? '', req.upstream)
-      return finish(req, identity, url.pathname)
+      return finish(req, identity, url.pathname, addressOf(request, peer))
     } catch (error) {
-      log('upstream sign-in failed', { connector: chosen.id, error: `${(error as Error).message}` })
+      log('upstream sign-in failed', {
+        connector: chosen.id,
+        address: addressOf(request, peer),
+        error: `${(error as Error).message}`,
+      })
       return errorPage(
         url.pathname,
         502,
@@ -592,7 +694,7 @@ export async function createApp(config: Config, storage: Storage) {
     })
   }
 
-  const devicePage = async (request: Request, url: URL) => {
+  const devicePage = async (request: Request, url: URL, peer?: Peer) => {
     const page = (userCode: string, invalid: boolean) =>
       web.page('device.html', {
         ReqPath: '/device',
@@ -601,12 +703,22 @@ export async function createApp(config: Config, storage: Storage) {
         Invalid: invalid,
       })
     if (request.method !== 'POST') return page(url.searchParams.get('user_code') ?? '', false)
+    const address = addressOf(request, peer)
+    const wait = byAddress.wait(address)
+    if (wait) {
+      log('device code refused', { address, reason: 'too many failures' })
+      return tooMany('/device', wait)
+    }
     const typed = ((await form(request)).get('user_code') ?? '')
       .toUpperCase()
       .replace(/[^A-Z]/g, '')
     const userCode = `${typed.slice(0, 4)}-${typed.slice(4)}`
     const device = devices.get(userCodes.get(userCode) ?? null)
-    if (!device || device.identity) return page(userCode, true)
+    if (!device || device.identity) {
+      byAddress.add(address)
+      log('device code refused', { address, reason: device ? 'already used' : 'no such code' })
+      return page(userCode, true)
+    }
     const req: AuthRequest = {
       id: random(),
       clientId: device.clientId,
@@ -632,7 +744,7 @@ export async function createApp(config: Config, storage: Storage) {
     '/device/code',
   ])
 
-  async function route(request: Request): Promise<Response> {
+  async function route(request: Request, peer?: Peer): Promise<Response> {
     const url = new URL(request.url)
     if (base && url.pathname !== base && !url.pathname.startsWith(`${base}/`))
       return new Response('Not found', { status: 404 })
@@ -664,12 +776,12 @@ export async function createApp(config: Config, storage: Storage) {
       }
       if (method === 'POST' && id !== 'local')
         return new Response('Method not allowed', { status: 405 })
-      return connector(request, url, id)
+      return connector(request, url, id, peer)
     }
-    if (get && path === '/callback') return callback(url)
+    if (get && path === '/callback') return callback(request, url, peer)
     if (method === 'POST' && path === '/token') return token(request)
     if (method === 'POST' && path === '/device/code') return deviceCode(request)
-    if ((get || method === 'POST') && path === '/device') return devicePage(request, url)
+    if ((get || method === 'POST') && path === '/device') return devicePage(request, url, peer)
     if (get && path === '/healthz') {
       await storage.ping()
       return new Response('ok')
@@ -682,9 +794,10 @@ export async function createApp(config: Config, storage: Storage) {
   }
 
   return {
-    async fetch(request: Request): Promise<Response> {
+    /** Bun.serve's fetch: give it the server, so the peer's address is known. */
+    async fetch(request: Request, peer?: Peer): Promise<Response> {
       try {
-        return await route(request)
+        return await route(request, peer)
       } catch (error) {
         log('request failed', {
           path: new URL(request.url).pathname,

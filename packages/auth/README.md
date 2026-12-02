@@ -4,7 +4,8 @@ The OpenID Connect issuer PostgreSQL trusts. A person signs in here, with a pass
 through an upstream identity provider, and gets a signed token whose `email` claim names
 their PostgreSQL role; PostgreSQL's `pg_oidc_validator` checks the token and logs them in.
 It is TypeScript for Bun, with no dependencies of its own, and it does what the platform
-asks of an issuer and nothing more.
+asks of an issuer and nothing more. It is the front door: it counts and logs failed sign-ins
+and refuses an address or account that fails too often (see [Failed sign-ins](#failed-sign-ins)).
 
 It took Dex's place in the platform. Its configuration keys and page templates are named
 and written as Dex's were, but it is not a Dex replacement: it honours exactly the settings
@@ -33,6 +34,7 @@ site's `platform.json`: the Compose stack on SQLite, `bun run dev` on PostgreSQL
 | `bun run dev`                            | PostgreSQL storage over the socket, tables the administrator manages with SQL                                              | `storage.type: postgres`, plain tables (below) read on every sign-in            |
 | Site pages (`examples/*/auth`)           | A `web/` folder of Go templates and files that replace the built-in ones                                                   | [The pages](#the-pages)                                                         |
 | Identity providers                       | Upstream sign-in a company already has                                                                                     | The `oidc` connector                                                            |
+| The front door                           | Guessing stopped, and a record of who tried                                                                                | [Failed sign-ins](#failed-sign-ins)                                             |
 
 The tests check each of these against the real consumer: openid-client as the interface
 calls it, the HTTP exchanges of libpq 18's `oauth-curl.c`, PostgreSQL 18 with
@@ -64,6 +66,7 @@ See [`config.example.yaml`](config.example.yaml).
 | `issuer`                              | Required. Exactly what tokens carry as `iss`; a path prefixes every endpoint.                                                                                                                                                           |
 | `storage`                             | `sqlite3` (`config.file`), `postgres` (`config.host`, a directory for a socket, `port`, `database`, `user`, `password`, `ssl.mode`, `ssl.caFile`), or `memory`.                                                                         |
 | `web.http`, `web.allowedOrigins`      | Listen address; the browser origins allowed on discovery, keys, token and device code.                                                                                                                                                  |
+| `web.trustedProxies`                  | The addresses of the proxies in front, whose `X-Forwarded-For` is believed. Default: none, so the peer is the person.                                                                                                                       |
 | `frontend`                            | `dir`, `issuer` (the name on the pages), `theme`, `logoURL`, `extra`.                                                                                                                                                                   |
 | `expiry`                              | `idTokens` (default 24h), `authRequests` (24h), `deviceRequests` (5m), as Go durations.                                                                                                                                                 |
 | `staticClients`                       | `id`, `name`, `secret` or `public: true`, `redirectURIs`, `allowedConnectors`.                                                                                                                                                          |
@@ -104,8 +107,42 @@ protobuf of user and connector IDs), so a subject recorded while the platform ra
 matches.
 
 The signing key is made on the first start and kept in storage. Every key there is published
-and the newest signs: to rotate, insert a new key, and delete the old one once the tokens it
-signed have expired.
+and the newest signs. The keys are read when the issuer starts: to rotate, insert a new key
+and restart it, then, once the tokens the old key signed have expired, delete that key and
+restart it again.
+
+## Failed sign-ins
+
+A wrong password, an unknown account and a wrong device code are each logged as one JSON
+line on standard output, with the address it came from:
+
+```json
+{
+  "time": "…",
+  "msg": "sign-in refused",
+  "account": "admin@example.test",
+  "address": "198.51.100.1",
+  "reason": "wrong password"
+}
+```
+
+`reason` is `wrong password`, `no such account` or `too many failures`; device codes log
+`device code refused`. A login that is not an email address is logged as `(not an address)`,
+since people type passwords there. A sign-in that succeeds is logged as `signed in`, with its
+connector, client and address.
+
+Failures are counted over 15 minutes. Past 20 from one address (password sign-ins and device
+codes together), or 50 at one account from anywhere, the next attempt is answered with 429
+and `Retry-After`, before the password is checked, until the oldest counted failure is 15
+minutes old. A success does not clear the count. The limit on an account is the one an
+attacker can spend: 50 wrong guesses from three addresses keep that account out for up to 15
+minutes, the break-glass one included. The counts are held in memory, so a restart clears
+them.
+
+The address is the peer's, unless the peer is one of `web.trustedProxies`: then it is the
+right-most address in `X-Forwarded-For` that is not a trusted proxy, so an address a client
+wrote there itself is never the one used. The platform's configuration trusts the loopback,
+where its edge is.
 
 ## The pages
 
