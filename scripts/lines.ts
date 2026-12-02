@@ -1,10 +1,10 @@
 /**
- * The size of the platform's own code, by area: the newline count of its TypeScript, CSS,
- * SQL and sign-in page templates. `bun run lines`. Tests, the dev mode and the example are counted apart from the source.
+ * The size of the platform's own code, by area: the newline count of its TypeScript, CSS
+ * and SQL. `bun run lines`. Tests, the dev mode and the example are counted apart from the source.
  */
 const areas: Record<string, string[]> = {
   Relay: ['packages/relay/src/**/*.ts'],
-  Auth: ['packages/auth/src/**/*.ts', 'packages/auth/web/**/*.{css,html}'],
+  Auth: ['packages/auth/src/**/*.ts'],
   Core: ['packages/core/src/**/*.ts'],
   Interface: [
     'packages/ui/src/**/*.{ts,tsx,css}',
@@ -20,7 +20,7 @@ const areas: Record<string, string[]> = {
     'examples/campaigns/dev/*.ts',
   ],
   Tests: [
-    'packages/*/test/**/*.ts',
+    'packages/*/test/**/*.{ts,tsx}',
     'examples/*/test/**/*.ts',
     'e2e/**/*.ts',
     'playwright.config.ts',

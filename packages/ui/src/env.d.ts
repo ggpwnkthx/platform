@@ -9,3 +9,8 @@ declare module 'virtual:platform-theme' {
   export default theme
 }
 declare module 'virtual:platform-theme.css' {}
+declare module 'virtual:platform-sign-in' {
+  /** The site's sign-in words (its platform.json's `signIn`), or null. */
+  const words: import('./sign-in/words.ts').SignInWords | null
+  export default words
+}

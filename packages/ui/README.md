@@ -16,16 +16,14 @@ export default site(import.meta.dirname)
 `platform.json` lists the SQL files the development site applies after the platform
 migration (`apply`) and, optionally, a module of site extensions (`extensions`) and a
 module of the development site alone that gives PGlite the PostgreSQL extensions the
-site's SQL creates (`pglite`), and a module of the site's own look (`theme`, below). Its `auth` is the issuer's sign-in pages, for the stacks
-that run it (`bun run dev` and `deploy/compose`): a `web` folder laid out as
-[`packages/auth/web`](../auth/web), whose files replace the package's, and the pages'
-`name`, `theme`, `logo`, and `extra` values for the templates. See
+site's SQL creates (`pglite`), a module of the site's own look (`theme`, below), and a
+module of the words on its sign-in pages (`signIn`, [below](#the-sign-in-pages)). See
 [the Campaigns example](../../examples/campaigns).
 
 | Command, in the site's folder | Result |
 | --- | --- |
 | `vite` | Development site: PostgreSQL runs in the page (PGlite) with demo identities. |
-| `vite build` | Published site in `.dist`, with `config.json` and a `_headers` file for the CDN. |
+| `vite build` | Published site in `.dist`, with `config.json` and a `_headers` file for the CDN, and the issuer's sign-in pages in `.dist-auth`. |
 | `vite build --mode development` | The development site as static files. |
 
 The published build reads `PLATFORM_ISSUER`, `PLATFORM_CLIENT_ID`, `PLATFORM_CLAIM`,
@@ -37,6 +35,7 @@ into `config.json` (`src/config.ts`).
 | Path | Responsibility |
 | --- | --- |
 | `src/app/` | Shell, sign-in screen, and routes. |
+| `src/sign-in/` | The issuer's sign-in pages, built from `sign-in.html` apart from the interface. |
 | `src/session/` | OAuth sign-in, the relay connection, and the `InPage` contract the dev mode fills. |
 | `src/pages/` | Database, schema, table, roles, versions, diagram, and SQL pages. |
 | `src/data/` | Row grid, cards, row forms, staged edits, CSV import, and the renderers a site gives the interface. |
@@ -86,17 +85,42 @@ cannot disagree. The module is therefore read outside a page too: it may import
 colour that is not one of the theme's colours fails the build. In the dev server, a
 change to the module reloads the page in its new look.
 
-The sign-in pages share the look. A build (`vite build`, and `bun run dev` before it starts
-the issuer) also writes the issuer's theme from the same theme into `<site>/.dist-auth`
-(`site-theme.ts`): the theme's CSS variables mapped onto the issuer's `--auth-*` ones
-([themes](../auth/README.md#themes)), the fonts the theme module imports, the logo, the
-icon, and `theme.json` with the name. The issuer's configuration serves it, so a site's
-`platform.json` names neither a name, a logo nor a theme for its sign-in pages. Those pages
-follow the reader's light or dark scheme from the theme's colours for each.
+The sign-in pages share the look: they are drawn in the same provider and theme
+([below](#the-sign-in-pages)).
 
 The provider and the brand are also in `@platform/ui/site` (`ThemeProvider`, `useBrand`,
 `BrandMark`) for a site's own components. The light scheme is the only one: the frame's
 hand-written rules (`src/theme.css`) have no dark counterparts yet.
+
+## The sign-in pages
+
+The issuer's ([`packages/auth`](../auth/README.md#the-pages)) pages are this package's too:
+`src/sign-in/` draws each page the issuer can show (the choice of how to sign in, the
+password form, a terminal's device code, the device signed in, an error) with Mantine's
+components in `ThemeProvider`, so they have the interface's colours, type, name, logo and
+icon. A published build (`vite build`, and `bun run dev` before it starts the issuer) builds
+them after the site, from `sign-in.html`, into `<site>/.dist-auth` (`buildSignIn` in
+`vite.ts`), with relative addresses, for the issuer serves them at its own path; the
+platform's issuer configuration serves that folder as its `frontend.dir`.
+
+The issuer writes each page's state into the document as JSON, and the pages read it. Their
+forms are plain forms that post to the issuer, as it reads them: the fields' names, and the
+ids `login`, `password`, `user_code` and `submit-login`, are a contract the end-to-end suite
+signs in by.
+
+A site gives its words in the module its `platform.json` names (`signIn`), whose default
+export is `defineSignIn`; each is text or components, and what is left out is not shown:
+
+```tsx
+import { Anchor } from '@mantine/core'
+import { defineSignIn } from '@platform/ui/sign-in'
+
+export default defineSignIn({
+  tagline: 'Plan, buy and measure campaigns.', // under the heading
+  note: 'An administrator adds people on the Roles page.', // under the sign-in
+  footer: <Anchor href="mailto:help@example.com">Ask for help</Anchor>, // every page
+})
+```
 
 ## A site's own renderers and widgets
 

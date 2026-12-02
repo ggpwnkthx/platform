@@ -32,9 +32,9 @@
  *
  * The issuer is the Compose stack's image (the root Dockerfile's `auth`) with its
  * configuration, deploy/auth/config.ts, but the working tree's packages/auth and site folder
- * mounted over the image's copies: its pages are the site's, as its platform.json says
- * (`auth`), in the theme written from the site's interface theme (packages/ui/site-theme.ts).
- * The issuer reads them when it starts: restart `bun run dev` to see a change.
+ * mounted over the image's copies: its sign-in pages are built from the working tree's
+ * (packages/ui/vite.ts, buildSignIn) into the site's .dist-auth when it starts, and read by
+ * the issuer then: restart `bun run dev` to see a change.
  *
  * SIGINT or SIGTERM stops the interface, the relay, the issuer and then PostgreSQL, and exits.
  *
@@ -48,7 +48,7 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { writeAuthTheme } from '../packages/ui/site-theme.ts'
+import { buildSignIn } from '../packages/ui/vite.ts'
 
 const repository = join(import.meta.dirname, '..')
 const siteDir = join(repository, 'examples/campaigns')
@@ -276,9 +276,10 @@ try {
      ALTER ROLE auth SET search_path = auth;`
   )
 
-  // The sign-in pages' theme, from the site's interface theme: the issuer serves it from the
-  // site's folder (deploy/auth/config.ts), as the Compose stack's does from its build.
-  await writeAuthTheme(siteDir)
+  // The sign-in pages, in the site's theme: the issuer serves them from the site's folder
+  // (deploy/auth/config.ts), as the Compose stack's does from its build.
+  console.log('Building the sign-in pages …')
+  await buildSignIn(siteDir)
   console.log(`Starting the issuer at ${issuer} …`)
   must([
     'run',
@@ -293,8 +294,6 @@ try {
     // The working tree's issuer and site, over the image's copies.
     '--volume',
     `${join(repository, 'packages/auth/src')}:/app/src:ro`,
-    '--volume',
-    `${join(repository, 'packages/auth/web')}:/app/web:ro`,
     '--volume',
     `${join(repository, 'deploy/auth/config.ts')}:/etc/auth/config.ts:ro`,
     '--volume',

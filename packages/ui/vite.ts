@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, renameSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
-import type { Plugin, ServerOptions, UserConfig } from 'vite'
+import { build, type Plugin, type ServerOptions, type UserConfig } from 'vite'
 import { headersFile, runtimeConfigFrom } from './src/config.ts'
-import { type ReadTheme, readSiteTheme, themeModuleOf, writeAuthTheme } from './site-theme.ts'
+import { type ReadTheme, readSiteTheme, themeModuleOf } from './site-theme.ts'
 import { platformName, themeCss } from './src/theme.ts'
 
 /**
@@ -14,7 +14,8 @@ import { platformName, themeCss } from './src/theme.ts'
  *   export default site(import.meta.dirname)
  *
  * `vite` serves the dev mode (PostgreSQL inside the page, installed with the folder's SQL),
- * `vite build` writes the published site into the folder's `.dist`, and
+ * `vite build` writes the published site into the folder's `.dist`, and the issuer's sign-in
+ * pages (`buildSignIn`) into its `.dist-auth`, and
  * `vite build --mode development` writes the dev mode as files. `vite --mode server` serves
  * the site as it is published, against a real issuer and relay: `bun run dev` runs it so
  * (scripts/dev.ts), with the environment `devServer` reads.
@@ -39,22 +40,14 @@ interface SiteFolder {
   /** SQL for PGlite alone, after `sql`: the example people a server is not given. */
   pgliteSql?: string[]
   /**
-   * The issuer's sign-in pages (packages/auth), for the stacks that run it (`bun run dev`,
-   * deploy/compose); the interface reads none of it. `web` is a folder laid out as
-   * packages/auth/web (templates/, themes/<name>/, static/, robots.txt): each of its files
-   * replaces the package's at the same path. `name` is the name on the pages, `theme` the
-   * folder under themes/ (the package has light and dark; default light), `logo` the logo's
-   * URL, relative to the issuer (default theme/logo.svg), and `extra` the values the
-   * templates read with `extra "<key>"`. The stacks add two: `admin` and `site`.
+   * The words of the issuer's sign-in pages (`buildSignIn`): a module whose default export
+   * is `defineSignIn({...})` from `@platform/ui/sign-in`. The pages are drawn in the theme.
    */
-  auth?: {
-    web?: string
-    name?: string
-    theme?: string
-    logo?: string
-    extra?: Record<string, string>
-  }
+  signIn?: string
 }
+
+const readFolder = (dir: string): SiteFolder =>
+  JSON.parse(readFileSync(join(dir, 'platform.json'), 'utf8'))
 
 /**
  * The PGlite extensions a site depends on, as packages of their own (`@electric-sql/pglite-postgis`).
@@ -69,7 +62,7 @@ function pglitePackages(dir: string): string[] {
 
 /** `virtual:platform-site`: the site's extensions and, in the dev mode alone, PostgreSQL. */
 function platformSite(dir: string, inPage: boolean): Plugin {
-  const folder: SiteFolder = JSON.parse(readFileSync(join(dir, 'platform.json'), 'utf8'))
+  const folder = readFolder(dir)
   const from = (path: string, query = '') => JSON.stringify(resolve(dir, path) + query)
   const runtime = runtimeConfigFrom(process.env)
   const source = () => {
@@ -116,8 +109,8 @@ export const site =
     plugins: [
       react(),
       platformSite(dir, mode === 'development'),
-      platformTheme(dir),
-      signIn(process.env),
+      platformTheme(dir, mode !== 'development'),
+      devSignIn(process.env),
     ],
     cacheDir: join(repository, 'node_modules/.vite'),
     resolve: {
@@ -142,10 +135,10 @@ export const site =
  * `virtual:platform-theme`, the site's theme module (or null), and `virtual:platform-theme.css`,
  * the CSS variables of the platform's theme with the site's laid over it. The page cannot
  * write them itself (`style-src 'self'`), so the build reads the module (site-theme.ts) and
- * writes them as a file; the window's title is the site's name from the first paint. A build
- * also writes the issuer's theme from the same theme, into `<site>/.dist-auth`.
+ * writes them as a file; the window's title is the site's name from the first paint. A
+ * published build (`withSignIn`) builds the issuer's sign-in pages after it, in the same theme.
  */
-function platformTheme(dir: string): Plugin {
+function platformTheme(dir: string, withSignIn = false): Plugin {
   const module = themeModuleOf(dir)
   const ids = { js: 'virtual:platform-theme', css: 'virtual:platform-theme.css' }
   let read: Promise<ReadTheme> | null = null
@@ -167,7 +160,7 @@ function platformTheme(dir: string): Plugin {
       return html.replace(/<title>.*<\/title>/, `<title>${name}</title>`)
     },
     async closeBundle() {
-      if (this.environment.config.command === 'build') await writeAuthTheme(dir, await load())
+      if (withSignIn && this.environment.config.command === 'build') await buildSignIn(dir)
     },
     // A change to the theme module is read again, and the page loaded again in its new look.
     async hotUpdate({ file }) {
@@ -179,6 +172,49 @@ function platformTheme(dir: string): Plugin {
       return []
     },
   }
+}
+
+/**
+ * The issuer's sign-in pages (packages/auth, src/pages.ts there), built from sign-in.html into
+ * `<site>/.dist-auth`, which the issuer serves as its `frontend.dir`: the interface's
+ * components in the site's theme, with the words its `signIn` module gives. The issuer shows
+ * them at its own path, so every address in them is relative (`base: './'`).
+ */
+export async function buildSignIn(dir: string, outDir = join(dir, '.dist-auth')): Promise<string> {
+  const folder = readFolder(dir)
+  const words = 'virtual:platform-sign-in'
+  await build({
+    configFile: false,
+    root,
+    base: './',
+    mode: 'production',
+    logLevel: 'warn',
+    plugins: [
+      react(),
+      platformTheme(dir),
+      {
+        name: 'platform-sign-in',
+        resolveId: (id) => (id === words ? `\0${words}` : undefined),
+        load: (id) =>
+          id === `\0${words}`
+            ? folder.signIn
+              ? `export { default } from ${JSON.stringify(resolve(dir, folder.signIn))}`
+              : 'export default null'
+            : undefined,
+      },
+    ],
+    cacheDir: join(repository, 'node_modules/.vite'),
+    build: {
+      outDir,
+      emptyOutDir: true,
+      chunkSizeWarningLimit: 2000,
+      assetsInlineLimit: 0,
+      rollupOptions: { input: join(root, 'sign-in.html') },
+    },
+  })
+  // The issuer serves the document as index.html.
+  renameSync(join(outDir, 'sign-in.html'), join(outDir, 'index.html'))
+  return outDir
 }
 
 /**
@@ -200,7 +236,7 @@ function devServer(env: Record<string, string | undefined>): ServerOptions {
  * `bun run dev`'s address and who signs in there, in place of Vite's addresses (one for every
  * name of the certificate), printed after Vite clears the screen, so they are what is left on it.
  */
-function signIn(env: Record<string, string | undefined>): Plugin {
+function devSignIn(env: Record<string, string | undefined>): Plugin {
   return {
     name: 'platform-sign-in',
     apply: 'serve',

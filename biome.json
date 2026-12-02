@@ -1,16 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
   "files": {
-    "includes": [
-      "**",
-      "!**/node_modules",
-      "!**/.dist*",
-      "!test-results",
-      "!playwright-report",
-      "!examples/*/auth/templates",
-      "!packages/auth/web/templates",
-      "!packages/auth/web/**/*.svg"
-    ]
+    "includes": ["**", "!**/node_modules", "!**/.dist*", "!test-results", "!playwright-report"]
   },
   "linter": {
     "enabled": true,
@@ -71,7 +62,7 @@
       }
     },
     {
-      "includes": ["packages/ui/src/main.tsx"],
+      "includes": ["packages/ui/src/main.tsx", "packages/ui/src/sign-in/main.tsx"],
       "linter": {
         "rules": {
           "style": {
@@ -102,7 +93,8 @@
         "packages/ui/src/**",
         "packages/ui/dev/**",
         "!packages/ui/src/ui/**",
-        "!packages/ui/src/main.tsx"
+        "!packages/ui/src/main.tsx",
+        "!packages/ui/src/sign-in/main.tsx"
       ]
     },
     {
@@ -111,7 +103,8 @@
         "packages/ui/src/**",
         "packages/ui/dev/**",
         "!packages/ui/src/ui/**",
-        "!packages/ui/src/main.tsx"
+        "!packages/ui/src/main.tsx",
+        "!packages/ui/src/sign-in/main.tsx"
       ]
     }
   ]
