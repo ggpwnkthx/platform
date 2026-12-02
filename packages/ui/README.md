@@ -16,7 +16,7 @@ export default site(import.meta.dirname)
 `platform.json` lists the SQL files the development site applies after the platform
 migration (`apply`) and, optionally, a module of site extensions (`extensions`) and a
 module of the development site alone that gives PGlite the PostgreSQL extensions the
-site's SQL creates (`pglite`). Its `auth` is the issuer's sign-in pages, for the stacks
+site's SQL creates (`pglite`), and a module of the site's own look (`theme`, below). Its `auth` is the issuer's sign-in pages, for the stacks
 that run it (`bun run dev` and `deploy/compose`): a `web` folder laid out as
 [`packages/auth/web`](../auth/web), whose files replace the package's, and the pages'
 `name`, `theme`, `logo`, and `extra` values for the templates. See
@@ -43,11 +43,52 @@ into `config.json` (`src/config.ts`).
 | `src/kinds/` | Columns, policies, grants, roles and other objects described as data. |
 | `src/change/` | The dialog that shows a change's SQL and values, and runs it. |
 | `src/form/` | Schema-driven forms. Validation is left to PostgreSQL. |
-| `src/ui/` | The few components drawn by hand; `theme.ts` and `theme.css` hold the look. |
+| `src/ui/` | The few components drawn by hand, and `ThemeProvider`; `src/theme.ts` and `src/theme.css` hold the look. |
 | `dev/` | The development site's in-page PostgreSQL and its choice of people. `vite.ts` brings it in for `--mode development` alone, and nothing in `src/` may import it (`biome.json`), so a published build never carries it. |
 
 Two lint rules in `rules/` keep pages consistent: outside `src/ui`, no intrinsic
 elements and no `className`, `style` or similar props.
+
+## A site's own look
+
+The interface is drawn in `ThemeProvider` (`src/ui/ThemeProvider.tsx`): Mantine in the
+platform's theme, with the site's laid over it, and the site's name, logo and icon in
+the header, on the sign-in and in the window's title. A site gives its look in the
+module its `platform.json` names (`theme`), whose default export is `defineTheme`:
+
+```ts
+import { defineTheme } from '@platform/ui/theme'
+import logo from './logo.svg'
+
+export default defineTheme({
+  name: 'Acme',
+  logo,
+  favicon: logo,
+  mantine: {
+    colors: { acme: ['#e6f6ff', /* … ten shades … */ '#003a5c'] },
+    primaryColor: 'acme',
+    fontFamily: 'Source Sans 3, system-ui, sans-serif',
+  },
+})
+```
+
+`mantine` is a Mantine theme override (`createTheme`'s input): colours, the primary colour
+and its shade, fonts, radius, spacing, and components' default props. What the site
+leaves out stays the platform's. A font of the site's own, or CSS the theme's variables
+do not reach, is imported by the theme module itself.
+
+The site's policy says `style-src 'self'`, so MantineProvider cannot write the theme's
+CSS variables into a `<style>`. The build reads the theme module (with Vite's module
+runner) and writes them into a stylesheet instead (`virtual:platform-theme.css`, from
+`themeCss` in `src/theme.ts`); the components get the same theme at run time, so the two
+cannot disagree. The module is therefore read outside a page too: it may import
+`@platform/ui/theme`, Mantine and assets, but nothing that needs a browser. A primary
+colour that is not one of the theme's colours fails the build. In the dev server, a
+change to the module reloads the page in its new look.
+
+The provider and the brand are also in `@platform/ui/site` (`ThemeProvider`, `useBrand`,
+`BrandMark`) for a site's own components. The light scheme is the only one: the frame's
+hand-written rules (`src/theme.css`) have no dark counterparts yet.
 
 ## A site's own renderers and widgets
 

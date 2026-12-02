@@ -9,6 +9,7 @@
     "sql/demo.sql"
   ],
   "extensions": "extensions/extensions.tsx",
+  "theme": "theme/theme.ts",
   "pglite": "dev/pglite.ts",
   "pgliteSql": ["dev/people.sql"],
   "auth": {

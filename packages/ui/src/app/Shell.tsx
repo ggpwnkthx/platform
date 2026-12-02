@@ -8,6 +8,7 @@ import { AdminPane } from '../admin/AdminPane.tsx'
 import { StatementDialog } from '../change/StatementDialog.tsx'
 import { signOut, useSession } from '../session/session.ts'
 import { Frame } from '../ui/Frame.tsx'
+import { BrandMark } from '../ui/ThemeProvider.tsx'
 import { PaneFold, PaneList, PaneSection } from '../ui/Pane.tsx'
 import { ButtonTo, NavLinkTo } from '../ui/links.tsx'
 import { listedAsView, nameOf, schemasOf, tablesOf, viewsOf } from './names.ts'
@@ -47,9 +48,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const header = (
     <Group h="100%" px="md" justify="space-between" wrap="nowrap">
       <Group gap="xs" wrap="nowrap">
-        <Text fw={700} mr="md">
-          Platform
-        </Text>
+        <Group mr="md" wrap="nowrap">
+          <BrandMark />
+        </Group>
         {modules.map((m) => {
           const current = here === m.match ? 'page' : undefined
           const look = here === m.match ? 'light' : 'subtle'

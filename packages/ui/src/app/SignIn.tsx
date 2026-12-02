@@ -3,6 +3,7 @@ import { describe } from '@platform/core'
 import { useState } from 'react'
 import { startInPage } from 'virtual:platform-site'
 import { session, signInAs } from '../session/session.ts'
+import { BrandMark } from '../ui/ThemeProvider.tsx'
 
 /**
  * The sign-in. A published site sends the reader to the issuer; the dev mode offers the
@@ -17,6 +18,7 @@ export function SignIn() {
     <Center mih="100vh" component="main">
       <Card withBorder w={480} padding="xl">
         <Stack>
+          <BrandMark size="lg" />
           <Title order={1} size="h2">
             Sign in
           </Title>

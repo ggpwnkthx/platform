@@ -9,6 +9,8 @@
     "./vite": "./vite.ts",
     "./renderers": "./src/data/renderers.ts",
     "./site": "./site.ts",
+    "./theme": "./src/theme.ts",
+    "./site-theme": "./site-theme.ts",
     "./testing": "./testing.ts"
   },
   "dependencies": {

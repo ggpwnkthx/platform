@@ -3,6 +3,8 @@ import { dirname, join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import type { Plugin, ServerOptions, UserConfig } from 'vite'
 import { headersFile, runtimeConfigFrom } from './src/config.ts'
+import { type ReadTheme, readSiteTheme, themeModuleOf, writeAuthTheme } from './site-theme.ts'
+import { platformName, themeCss } from './src/theme.ts'
 
 /**
  * The interface is built by a site: a folder with a platform.json, and a vite.config.ts of
@@ -26,6 +28,12 @@ const repository = join(root, '../..')
 interface SiteFolder {
   sql?: string[]
   extensions?: string
+  /**
+   * The site's look: a module whose default export is `defineTheme({...})` from
+   * `@platform/ui/theme` (its name, logo, icon and Mantine theme). The build reads it too,
+   * to write the theme's CSS variables, so it imports nothing that needs a page.
+   */
+  theme?: string
   /** A module of the dev mode alone: its `extensions` are given to PGlite, beside btree_gist. */
   pglite?: string
   /** SQL for PGlite alone, after `sql`: the example people a server is not given. */
@@ -105,7 +113,11 @@ export const site =
   (dir: string) =>
   ({ mode }: { mode: string }): UserConfig => ({
     root,
-    plugins: [react(), platformSite(dir, mode === 'development')],
+    plugins: [
+      react(),
+      platformSite(dir, mode === 'development'),
+      platformTheme(dir),
+    ],
     cacheDir: join(repository, 'node_modules/.vite'),
     resolve: {
       // Forms are checked by PostgreSQL, not in the page: the JSON Schema validator, which
@@ -124,6 +136,49 @@ export const site =
     server: { fs: { allow: [repository, dirname(dir)] }, ...devServer(process.env) },
     preview: { headers: previewHeaders(mode === 'development') },
   })
+
+/**
+ * `virtual:platform-theme`, the site's theme module (or null), and `virtual:platform-theme.css`,
+ * the CSS variables of the platform's theme with the site's laid over it. The page cannot
+ * write them itself (`style-src 'self'`), so the build reads the module (site-theme.ts) and
+ * writes them as a file; the window's title is the site's name from the first paint. A build
+ * also writes the issuer's theme from the same theme, into `<site>/.dist-auth`.
+ */
+function platformTheme(dir: string): Plugin {
+  const module = themeModuleOf(dir)
+  const ids = { js: 'virtual:platform-theme', css: 'virtual:platform-theme.css' }
+  let read: Promise<ReadTheme> | null = null
+  const load = () => (read ??= readSiteTheme(dir))
+  return {
+    name: 'platform-theme',
+    resolveId: (id) => (id === ids.js || id === ids.css ? `\0${id}` : undefined),
+    async load(id) {
+      if (id === `\0${ids.js}`)
+        return module ? `export { default } from ${JSON.stringify(module)}` : 'export default null'
+      if (id !== `\0${ids.css}`) return
+      const { theme, files } = await load()
+      for (const file of files) this.addWatchFile(file)
+      return themeCss(theme)
+    },
+    async transformIndexHtml(html) {
+      const { theme } = await load()
+      const name = (theme?.name ?? platformName).replace(/[<&]/g, (c) => `&#${c.charCodeAt(0)};`)
+      return html.replace(/<title>.*<\/title>/, `<title>${name}</title>`)
+    },
+    async closeBundle() {
+      if (this.environment.config.command === 'build') await writeAuthTheme(dir, await load())
+    },
+    // A change to the theme module is read again, and the page loaded again in its new look.
+    async hotUpdate({ file }) {
+      if (!read || !(await read).files.includes(file)) return
+      read = null
+      const css = this.environment.moduleGraph.getModuleById(`\0${ids.css}`)
+      if (css) this.environment.moduleGraph.invalidateModule(css)
+      this.environment.hot.send({ type: 'full-reload' })
+      return []
+    },
+  }
+}
 
 /**
  * The dev server of `bun run dev`: over TLS, for the relay takes https origins alone, and
