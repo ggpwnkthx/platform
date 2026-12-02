@@ -24,28 +24,17 @@
  *                           X-Forwarded-For names the address failed sign-ins are counted and
  *                           logged by. Default: 127.0.0.1,::1, the edge on the Compose stack.
  *
- * The sign-in pages are the site's: the `auth` of its platform.json names a folder laid out
- * as packages/auth/web, whose files replace the package's own, and the values the templates
- * read (`extra`). Their look is the interface's: building the site (@platform/ui) writes the
- * issuer's theme from the site's theme into <site>/.dist-auth, with its name, logo and icon
- * (theme.json), and this serves it at theme/. A `name`, `theme` or `logo` in the `auth` of
- * platform.json is used in place of the written one's. The stack adds two values to `extra`:
- * `site`, where the site is, and with the local administrator, `admin`, the address the
- * password form opens with.
+ * The sign-in pages are the site's: building the site (@platform/ui) builds them into
+ * <site>/.dist-auth, in the interface's theme with the words of the site's `signIn` module,
+ * and this serves them (`frontend.dir`). The pages are given two values (`extra`): `site`,
+ * where the site is, and with the local administrator, `admin`, the address the password
+ * form opens with.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 const env = (name: string, fallback = '') => process.env[name] || fallback
 const on = (name: string) => ['1', 'true', 'yes'].includes(env(name).toLowerCase())
-
-interface SitePages {
-  web?: string
-  name?: string
-  theme?: string
-  logo?: string
-  extra?: Record<string, string>
-}
 
 export default function configuration() {
   const issuer = env('AUTH_ISSUER')
@@ -54,18 +43,8 @@ export default function configuration() {
   const localAdmin = on('AUTH_LOCAL_ADMIN')
   const adminEmail = env('AUTH_ADMIN_EMAIL', 'admin@localhost')
 
-  const site = env('AUTH_SITE', '/srv/site')
-  const manifest = join(site, 'platform.json')
-  const pages: SitePages = existsSync(manifest)
-    ? (JSON.parse(readFileSync(manifest, 'utf8')).auth ?? {})
-    : {}
-  const { site: _site, admin: _admin, ...siteExtra } = pages.extra ?? {}
-  // The theme the site's build wrote from its interface's theme (packages/ui/site-theme.ts).
-  const written = join(site, '.dist-auth')
-  const look: { name?: string; logo?: string; favicon?: string } =
-    !pages.theme && existsSync(join(written, 'theme.json'))
-      ? JSON.parse(readFileSync(join(written, 'theme.json'), 'utf8'))
-      : {}
+  // The sign-in pages the site's build wrote (packages/ui/vite.ts, buildSignIn).
+  const pages = join(env('AUTH_SITE', '/srv/site'), '.dist-auth')
 
   const postgres = env('AUTH_POSTGRES_HOST')
   return {
@@ -93,16 +72,8 @@ export default function configuration() {
         .filter(Boolean),
     },
     frontend: {
-      ...(pages.web ? { dir: join(site, pages.web) } : {}),
-      issuer: pages.name ?? look.name ?? 'Platform',
-      ...(look.name ? { themeDir: written } : { theme: pages.theme ?? 'light' }),
-      logoURL: pages.logo ?? look.logo ?? 'theme/logo.svg',
-      extra: {
-        ...(look.favicon ? { favicon: look.favicon } : {}),
-        ...siteExtra,
-        site: origin,
-        ...(localAdmin ? { admin: adminEmail } : {}),
-      },
+      ...(existsSync(join(pages, 'index.html')) ? { dir: pages } : {}),
+      extra: { site: origin, ...(localAdmin ? { admin: adminEmail } : {}) },
     },
     expiry: {
       // A token is a login until it expires: REVOKE and NOLOGIN act at once, removal upstream

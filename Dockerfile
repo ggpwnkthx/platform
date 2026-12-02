@@ -45,18 +45,15 @@ FROM docker.io/oven/bun:${BUN_VERSION}@${BUN_DIGEST} AS auth-data
 RUN mkdir -p /data
 
 # The issuer (packages/auth), which has no dependencies, so its source runs as it is; its
-# configuration (deploy/auth/config.ts), which reads the environment; and the site's
-# platform.json with the folder its `auth.web` names, which hold the sign-in pages' files
-# and values, and the sign-in pages' theme the site's build wrote from its interface's theme. `bun run dev` runs this image too.
+# configuration (deploy/auth/config.ts), which reads the environment; and the sign-in pages
+# the site's build wrote beside the site (packages/ui, buildSignIn). `bun run dev` runs this
+# image too.
 FROM docker.io/oven/bun:${BUN_VERSION}-distroless@${BUN_DISTROLESS_DIGEST} AS auth
 WORKDIR /app
 COPY --from=auth-data --chown=65532:65532 /data /var/lib/auth
 COPY packages/auth/package.json ./
 COPY packages/auth/src ./src
-COPY packages/auth/web ./web
 COPY deploy/auth/config.ts /etc/auth/config.ts
-COPY examples/campaigns/platform.json /srv/site/platform.json
-COPY examples/campaigns/auth/ /srv/site/auth/
 COPY --from=site-build /app/examples/campaigns/.dist-auth/ /srv/site/.dist-auth/
 USER 65532:65532
 EXPOSE 5556
