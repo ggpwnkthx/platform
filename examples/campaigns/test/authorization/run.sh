@@ -13,8 +13,15 @@ for ((i=0;i<120;i++)); do
 done
 run createdb -U postgres -T template0 regression
 psql=(psql -X -v ON_ERROR_STOP=1 -U postgres -d regression)
-[[ $(run "${psql[@]}" -Atc "select current_setting('server_version_num')::int/10000") == 18 ]]
+# Record the precondition on the target database before installing any site SQL.
+initial=$(run "${psql[@]}" -Atc "select json_build_object('major',current_setting('server_version_num')::int/10000,
+  'initial_user_relations',count(*),'database',current_database()) from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname not in ('pg_catalog','information_schema') and n.nspname not like 'pg_toast%'")
+bun -e 'const s=JSON.parse(process.argv[1]); console.log(JSON.stringify(s)); if(s.major!==18 || s.initial_user_relations!==0) process.exit(1)' "$initial"
 files=(-f migrations/0001_platform.sql)
-while read -r file; do files+=(-f "examples/campaigns/$file"); done < <(bun -e 'console.log(require("./examples/campaigns/platform.json").sql.join("\n"))')
-run env "PGOPTIONS=-c deployment.admin=admin@example.com -c client_min_messages=warning" "${psql[@]}" -1 "${files[@]}" -f deploy/sql/administrator.sql -f examples/campaigns/dev/people.sql -f examples/campaigns/test/authorization/fixtures.sql >/dev/null
-run /tmp/bun examples/campaigns/test/authorization/suite.ts "$(git rev-parse HEAD)"
+site_files=$(bun -e 'console.log(require("./examples/campaigns/platform.json").sql.join("\n"))')
+while read -r file; do files+=(-f "examples/campaigns/$file"); done <<< "$site_files"
+run env "PGOPTIONS=-c deployment.admin=admin@example.com -c client_min_messages=warning" "${psql[@]}" -1 \
+  "${files[@]}" -f deploy/sql/administrator.sql >/dev/null
+run "${psql[@]}" -1 -f examples/campaigns/dev/people.sql -f examples/campaigns/test/authorization/fixtures.sql >/dev/null
+run /tmp/bun examples/campaigns/test/authorization/suite.ts "$(git rev-parse HEAD)" "$image"

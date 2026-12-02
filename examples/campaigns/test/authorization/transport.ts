@@ -1,5 +1,5 @@
 // Runs in the database container's private network namespace. Substitute a local
-// trust-authenticated transport for Dex/relay while exercising the UI pool unchanged.
+// trust-authenticated transport for the issuer and relay while exercising the UI pool unchanged.
 import { connect, type Socket } from 'node:net'
 export const bridge = Bun.serve<{ socket: Socket }>({
   hostname: '127.0.0.1',
