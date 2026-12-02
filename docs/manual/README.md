@@ -1,0 +1,106 @@
+# Platform user manual
+
+Platform is a browser interface for a PostgreSQL database. You use it to look through
+tables the way you would look through a spreadsheet, change rows, see what a row looked
+like before, and copy rows in and out as CSV files. Administrators also use it to manage
+who can see and change what.
+
+Three things make Platform different from a spreadsheet:
+
+- *You see what you are allowed to see.* Every page runs as you. Two people can open
+  the same table and see different rows and different columns. A missing row or column
+  usually means you don't have access to it, not that something is broken.
+- *Every change shows its SQL before it runs.* When you change something, Platform
+  shows the database statement it will run (SQL), and nothing happens until you click
+  **Run**. You don't need to read SQL to use Platform, but it is always there to check.
+- *The database has the last word.* The database checks every change when you run it.
+  If a change breaks one of its rules, the database refuses it and Platform shows you
+  why. Nothing is half-saved.
+
+The examples in this manual use the Campaigns demo: advertisers, contracts, campaign
+objectives, audiences and markets, shared between agency teams (called *tenants*):
+Northwind, its child tenant Northwind West, and Contoso.
+
+## Contents
+
+1. [Getting started](getting-started.md): signing in, the page layout, the **Tables**,
+   **Views**, **SQL** and **Admin** sections, and the **Find…** palette (Ctrl+K).
+2. [Browsing data](browsing-data.md): grid, gallery and kanban views, search, filters,
+   sorting, grouping, columns, saved layouts, and sharing a view by its address.
+3. [Editing data](editing-data.md): changing cells, paste and fill, **Review statements**
+   and **Run**, the row form, new rows, pickers for related rows, JSON fields, removing
+   rows, and what a refused change looks like.
+4. [Row history](row-history.md): seeing earlier versions of a row and putting one back.
+5. [Importing and exporting CSV](csv.md)
+6. [What you can see, and why](what-you-can-see.md)
+7. [The SQL page](sql.md) (for people who write SQL)
+8. [Administration](administration.md): the overview, sessions, roles, schemas, the
+   diagram, storage and extensions.
+9. [Changing tables and permissions](changing-tables.md): columns, privileges, row
+   policies, group members and new people.
+
+## The demo people
+
+The screenshots are taken in the development version of Platform, which offers four demo
+people to sign in as:
+
+| Person | Role in the demo |
+| --- | --- |
+| `admin@example.com` | Administrator. Owns the four schemas and sees every tenant. |
+| `alice@example.com` | Planner for Northwind and Northwind West. |
+| `bob@example.com` | Planner for Contoso. |
+| `carol@example.com` | Viewer for Northwind West. Can't see commercial terms (CPM and budget). |
+
+A *planner* can add and change contracts, objectives, markets and matchbacks. A *viewer*
+can read but not change anything. Both see only the rows of the tenants they belong to.
+
+## Who sees what
+
+This table compares the four demo people on the pages, tables and columns that differ
+between them. Row counts are for the demo data as it is installed.
+
+| Page, table or column | admin | alice | bob | carol |
+| --- | --- | --- | --- | --- |
+| Tenants whose rows you see | All three | Northwind, Northwind West | Contoso | Northwind West |
+| **Advertisers** rows | 8 | 5 | 3 | 3 |
+| **Contracts** rows | 4 | 3 | 1 | 1 |
+| **Objectives** rows | 9 | 6 | 3 | 3 |
+| **Objectives**: **CPM** and **Budget** columns | Shown | Shown | Shown | Not shown |
+| **Objectives** in the pane and the **Find…** palette | Listed | Listed | Listed | Not listed (open it by its address) |
+| **Objective overview** view | 9 rows | 6 rows | 3 rows | Refused: permission denied |
+| **Audiences** rows | 9 | 6 | 3 | 3 |
+| **Markets** rows | 10 | 7 | 3 | 4 |
+| **Geoframes** rows (places are shared) | 66 | 66 | 66 | 66 |
+| **Matchbacks** rows | 3 | 1 | 2 | 0 |
+| **New row** and **Import CSV** on contracts, objectives, markets and matchbacks | Yes | Yes | Yes | No |
+| **New row** on tenants and audiences | Yes | No | No | No |
+| Changing cells in the grid | Yes | Yes, where planners may write | Yes, where planners may write | No |
+| **Admin** overview: roles counted | 33 (5 people, 28 groups) | 4 | 4 | 4 |
+| **Admin** > **Roles**: which roles are listed | Every role | Her own and her groups | His own and his groups | Her own and her groups |
+| **Add role**, **Add table**, **Remove schema** | Yes | No | No | No |
+| SQL page: `SELECT cpm FROM campaigns.objectives` | Runs | Runs | Runs | Refused (42501) |
+
+Screenshots of the same page as two different people are in
+[What you can see, and why](what-you-can-see.md): the advertisers as alice and as bob,
+and the objectives as alice and as carol.
+
+## About the screenshots
+
+Every screenshot is taken by a script in `e2e/manual/`, one per chapter, against the
+development version of Platform. To take them all again after the interface changes, run
+this from the repository root:
+
+```bash
+bun run manual:capture
+```
+
+Values that change every time the demo is installed, such as row IDs and the exact time
+a row was made or changed, are covered with a plain grey box.
+
+A few things can't be captured in the development version. Their places in the text are
+marked **Screenshot needed**:
+
+- the real sign-in page, which belongs to your organization's sign-in service
+  ([Getting started](getting-started.md#sign-in));
+- the **Sessions** page with other people connected
+  ([Administration](administration.md#see-who-is-connected)).

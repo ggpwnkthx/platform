@@ -1,0 +1,196 @@
+# Browsing data
+
+This chapter shows you how to look through a table: search it, filter it, sort and group
+its rows, choose its columns, switch between the grid, gallery and kanban views, and save
+or share the arrangement you made.
+
+The examples use alice and the **Audiences** table in the **Audiences** schema.
+
+## Read the grid
+
+When you open a table, its rows appear in a grid, much like a spreadsheet.
+
+![The Audiences table in the grid as alice: six rows, with the toolbar above them.](images/browsing-data/01-grid-overview.png)
+
+*The **Audiences** table as alice sees it: six rows, the toolbar above them, and "6 of 6
+rows read" at the bottom.*
+
+- Each row starts with a check box (to choose the row, see
+  [Remove rows](editing-data.md#remove-rows)) and an open icon (to open the row's form).
+- The column headings are the columns' display names. Some columns are hidden at first;
+  **Columns (14 of 20)** says how many are shown.
+- An empty value shows as a dash (—).
+- The line under the grid says how many rows Platform has read out of how many there
+  are, for example **6 of 6 rows read**. Platform reads 100 rows at a time and reads more
+  as you scroll down.
+
+## Search
+
+The **Search…** box looks for your words in every column you may search.
+
+1. Click **Search…** above the grid.
+2. Type a word. The grid updates as you type.
+3. To see every row again, clear the box.
+
+![The Audiences grid after typing "Mor" in the search box: two rows match.](images/browsing-data/02-search.png)
+
+*Searching for "Mor" leaves the two Mor Furniture audiences.*
+
+## Filter rows
+
+A filter keeps only the rows that meet your conditions. Conditions are kept in *groups*:
+
+- Within a group, a row must meet **all** the conditions, or, if you switch on **Any one
+  condition is enough**, at least one of them.
+- A row must pass **every** group.
+
+To add a filter:
+
+1. Click **Filter**.
+2. Click **Group of conditions**. A group appears with one condition in it.
+
+   ![The filter panel with a new group: Name, is, and an empty value.](images/browsing-data/03-filter-new-group.png)
+
+   *A new group starts with one condition on the first column.*
+
+3. In the first box, choose the column, for example **Unit**.
+4. In the second box, choose how to compare, for example **is**, **contains**, **is more
+   than** or **is empty**.
+5. In the third box, type the value, for example `weeks`. For **is one of** and **is none
+   of**, separate the values with commas.
+
+   ![The filter panel with one condition: Unit is weeks.](images/browsing-data/04-filter-menu.png)
+
+   *One condition: **Unit** **is** `weeks`.*
+
+6. To add another condition to the same group, click **Condition**. To add a second
+   group, click **Group of conditions** again.
+7. Click outside the panel, or press **Escape**, to close it.
+
+> **Note:** The filter applies as soon as you change it, and the panel closes when the
+> rows are read again. If the panel closes before you finish typing a value, click
+> **Filter** again and finish typing, or paste the whole value at once.
+
+While a filter is on, the button shows how many conditions it has, for example
+**Filter (1)**.
+
+![The Audiences grid filtered to one row, with the Filter (1) button highlighted.](images/browsing-data/05-filtered.png)
+
+*With the filter on, one audience is left and the button reads **Filter (1)**.*
+
+To remove a condition, click the **×** at the end of its line. To remove a whole group,
+click the **×** at its top right. To remove the whole filter, click **Clear**.
+
+## Sort rows
+
+1. Click a column heading. The rows are sorted by that column, smallest or earliest
+   first, and an arrow appears in the heading.
+2. Click the heading again to sort the other way.
+
+![The Audiences grid sorted by Name, with an arrow in the Name heading.](images/browsing-data/06-sorted.png)
+
+*Sorted by **Name**: the arrow in the heading shows the direction.*
+
+When you haven't chosen a sort, the newest rows come first.
+
+## Choose the columns
+
+1. Click **Columns**.
+2. Tick a column to show it, or untick it to hide it.
+3. Tick **pin** beside a column to keep it at the left while you scroll sideways.
+4. Press **Escape** or click outside the menu to close it.
+
+![The Columns menu: a check box for each column and a pin check box beside it.](images/browsing-data/07-columns-menu.png)
+
+*The **Columns** menu, with a check box to show each column and another to **pin** it.*
+
+You can also change the grid directly:
+
+- Drag a column heading left or right to move the column.
+- Drag the right edge of a heading to make the column wider or narrower.
+
+## Group rows
+
+Grouping puts rows with the same value together, with a count for each group.
+
+1. Click **Group by…** and choose a column, for example **Unit**.
+2. Click a group to open it and see its rows. Click it again to close it.
+3. To stop grouping, click the **×** in the **Group by…** box.
+
+![The Audiences grouped by Unit: days (1) open, months (4) and weeks (1) closed.](images/browsing-data/08-grouped.png)
+
+*Grouped by **Unit**: **days** is open, **months** and **weeks** show their counts.*
+
+The counts come from the database, so they include every row you may see, not just the
+rows read so far.
+
+## Switch to the gallery or the kanban
+
+The **Grid**, **Gallery** and **Kanban** switch above the rows changes how they look.
+
+### Gallery
+
+**Gallery** shows each row as a card with its name and a few of its columns. Click a
+card's name to open the row.
+
+![The Audiences as cards in the gallery.](images/browsing-data/09-gallery.png)
+
+*The same six audiences as cards in the **Gallery**.*
+
+### Kanban
+
+**Kanban** shows the rows as cards in stacks, one stack for each value of the column
+you group by.
+
+1. Click **Kanban**.
+2. If you haven't grouped the rows yet, choose a column in **Group by…**.
+
+![The Audiences in kanban stacks by Unit: days, months and weeks.](images/browsing-data/10-kanban.png)
+
+*The kanban grouped by **Unit**: one stack each for **days**, **months** and **weeks**.*
+
+Where you may change the rows, each card has a **Move** button that moves it to another
+stack. See [Move a card on the kanban](editing-data.md#move-a-card-on-the-kanban).
+
+## Save a layout
+
+A *layout* saves your columns, filter, sort, grouping and view under a name, so you can
+come back to it.
+
+1. Arrange the table the way you want it.
+2. Click **Save layout**.
+3. In **Layout name**, type a name and click **Next**.
+
+   ![The Save layout box with Layout name "Audiences by name" and the Next button.](images/browsing-data/11-save-layout.png)
+
+   *Name the layout, then click **Next**.*
+
+4. Platform shows the statement that saves the layout. Click **Run**.
+
+   ![The Save layout Audiences by name dialog, showing the INSERT statement and its values.](images/browsing-data/12-save-layout-review.png)
+
+   *Saving a layout is a change like any other: Platform shows the statement first.*
+
+To use a saved layout:
+
+1. Click **Layouts**. The number beside it, as in **Layouts (1)**, is how many layouts
+   this table has.
+2. Click the layout's name.
+
+![The Layouts menu with one layout, "Audiences by name", marked yours, with a remove icon.](images/browsing-data/13-layouts-menu.png)
+
+*The **Layouts** menu. Your own layouts say "yours" and have a remove icon; a layout
+someone shared with you says "shared with" and the group's name.*
+
+To remove one of your layouts, click the red bin icon beside it, then click **Run**.
+
+## Share a view by its address
+
+Everything you set on a table (search, filter, sort, grouping, view and columns) is kept
+in the page's address. To share exactly what you see:
+
+1. Copy the address from your browser's address bar.
+2. Send it to a colleague.
+
+When they open it, they see the same arrangement, but only the rows and columns *they*
+may see. See [What you can see, and why](what-you-can-see.md).

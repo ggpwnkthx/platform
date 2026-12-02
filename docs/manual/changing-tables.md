@@ -1,0 +1,186 @@
+# Changing tables and permissions
+
+This chapter is for administrators and table owners. It shows you how to add a column,
+change who may read and write a table, add a row policy, add someone to a group and add
+a new person. It assumes you know SQL and the basics of PostgreSQL permissions.
+
+Every change here works the same way as a change to rows: you fill in a form, Platform
+shows the statements it will run, and nothing happens until you click **Run**. The
+statements run as you, so the database only accepts changes you have the right to make.
+You only see the **Add**, pencil and bin buttons where the database says you may use
+them.
+
+The examples use `admin@example.com`.
+
+## Open a table's model
+
+1. Click **Admin** in the header.
+2. In the pane, under **Schemas**, click the schema.
+3. On the **Tables** tab, click the table's name.
+
+You can also press **Ctrl+K** and type the table's database name, such as
+`campaigns_places.markets`.
+
+A panel opens over the schema page with the table's owner and six tabs: **Columns**,
+**Constraints**, **Indexes**, **Privileges**, **Row security** and **Triggers**. The
+**Rows** button at the top right opens the table's rows.
+
+![The Markets table open over the Places schema, on its Columns tab.](images/changing-tables/01-table-drawer.png)
+
+*The **Markets** table's columns: each one's name, display name (**Shown as**), type,
+whether it is required, its default, and what it points at.*
+
+The columns without pencil and bin icons, such as `id`, `created_at` and `version`, are
+kept by Platform itself.
+
+## Add a column
+
+1. On the **Columns** tab, click **Add column**.
+2. Fill in the form:
+   - **Name**: the column's database name, such as `region`.
+   - **Type**: the kind of value it holds, such as `text`, `integer` or `date`.
+   - **Shown as**: the name people see in the grid and the form.
+   - **Required (NOT NULL)**, **Unique**, **Indexed**, **Default, in SQL**: the usual
+     constraints.
+   - **Points at a row of** and **When that row goes**: make it a foreign key.
+   - **Only these values**, **The least**, **The greatest** and **The longest**: simple
+     checks on its values.
+   - **Where it shows**: whether the column appears in the grid and the form.
+
+   ![The Add column form with Name "region", Type "text" and Shown as "Region".](images/changing-tables/02-add-column.png)
+
+   *A new text column `region`, shown as "Region".*
+
+3. Click **Review statements**.
+4. Check the statements and click **Run**.
+
+   ![The Add column dialog with ALTER TABLE … ADD COLUMN "region" text, and the display name saved as metadata.](images/changing-tables/03-add-column-review.png)
+
+   *The column is added with `ALTER TABLE`. Its display name is saved beside it, in the
+   same transaction.*
+
+The new column appears in the list, and in the table's grid for everyone who may read
+it.
+
+![The Markets Columns tab with the new region column at the end of the editable columns.](images/changing-tables/04-column-added.png)
+
+*`region` is now a column of **Markets**.*
+
+To change a column, click its pencil icon. To remove it, click its bin icon; the **Run**
+button is red, because removing a column removes its data.
+
+## Change who may read and write a table
+
+The **Privileges** tab lists, for each role, what it holds on the table: **all** of a
+privilege, some of its columns (for example **15 columns**), or nothing.
+
+![The Objectives Privileges tab: campaigns_planners holds SELECT, INSERT, UPDATE and DELETE; campaigns_viewers holds SELECT on 15 columns.](images/changing-tables/05-privileges.png)
+
+*Viewers may read 15 of the objectives' columns; planners may read and change all of
+them.*
+
+To change a role's privileges:
+
+1. Click the pencil icon beside the role. (To give a role that isn't listed some
+   privileges, click **Add privilege** and choose the **Role**.)
+2. For each privilege, choose **none**, **all**, or **columns**. With **columns**, choose
+   the columns in the list under it, such as **SELECT: the columns**.
+
+   ![The Change privilege campaigns_viewers form: SELECT set to columns, with the 15 columns listed.](images/changing-tables/06-change-privilege.png)
+
+   *`campaigns_viewers` holds **SELECT** on a list of columns, and nothing else.*
+
+3. Click **Review statements**. Platform works out the `GRANT` and `REVOKE` statements
+   that turn what the role holds now into what you chose.
+
+   ![The Change privilege campaigns_viewers dialog with GRANT SELECT ("budget") ON TABLE "campaigns"."objectives" TO "campaigns_viewers".](images/changing-tables/07-privilege-review.png)
+
+   *Adding **budget** to the list is one `GRANT` of that column.*
+
+4. Click **Run**.
+
+If the database reports that a `GRANT` or `REVOKE` changed nothing, the dialog undoes the
+whole change and says so.
+
+## Turn row security on and add a row policy
+
+The **Row security** tab has two switches and the table's row policies.
+
+- **Row security on**: when it is off, anyone with a privilege on the table reaches every
+  row, and the tab warns you so.
+- **The owner is held to it too**: when it is off, the table's owner sees every row.
+
+![The Objectives Row security tab: Row security on, and one policy named inherited.](images/changing-tables/08-row-security.png)
+
+*Objectives have row security on, with one policy, `inherited`: an objective is seen by
+whoever may see its contract.*
+
+The policy list shows each policy's **Command**, **Roles**, its **USING** and **WITH
+CHECK** expressions, and whether it **Holds you**.
+
+To add a policy:
+
+1. Click **Add policy**.
+2. Fill in the form:
+   - **Name** and **Command** (`ALL`, `SELECT`, `INSERT`, `UPDATE` or `DELETE`).
+   - **Permissive**: leave it ticked so that any one permissive policy lets a row
+     through. Untick it for a restrictive policy, which every row must also pass.
+   - **Roles (none: everyone)**: the roles it applies to.
+   - **USING: which rows it shows, in SQL** and **WITH CHECK: which rows may be written,
+     in SQL**.
+
+   ![The Add policy form: name viewers_current, command SELECT, permissive, and a USING expression.](images/changing-tables/09-add-policy.png)
+
+   *A policy that shows objectives starting in the last year.*
+
+3. Click **Review statements**, check the `CREATE POLICY` statement, and click **Run**.
+
+   ![The Add policy dialog with CREATE POLICY "viewers_current" ON "campaigns"."objectives" AS PERMISSIVE FOR SELECT TO PUBLIC USING (…).](images/changing-tables/10-policy-review.png)
+
+   *With no roles chosen, the policy applies `TO PUBLIC`, that is, to everyone.*
+
+The database checks the expressions when you run the statement. A mistake in them is
+refused with the database's own message, and nothing changes.
+
+## Add someone to a group
+
+In the Campaigns demo, a person sees a tenant's rows by being a member of that tenant's
+group, such as `tenant_northwind_west`.
+
+1. In **Admin**, click **Roles**, then the group's name.
+2. Click the **Members** tab, then **Add member**.
+3. Choose the **Member**. Tick **May admit others** if they may add people to the group
+   themselves.
+
+   ![The Add member form for tenant_northwind_west with Member bob@example.com.](images/changing-tables/11-add-member.png)
+
+   *Adding bob to the Northwind West tenant's group.*
+
+4. Click **Review statements**, then **Run**.
+
+   ![The Add member dialog with GRANT "tenant_northwind_west" TO "bob@example.com".](images/changing-tables/12-add-member-review.png)
+
+   *Membership is a `GRANT` of the group to the person.*
+
+To take someone out of a group, click the bin icon beside them on the **Members** tab.
+
+## Add a person
+
+Only an operator of the platform sees **Add role**.
+
+1. In **Admin**, click **Roles**, then **Add role**.
+2. In **Name**, type the person's sign-in email address. Leave **Signs in (a person)**
+   ticked. Untick it to make a group instead.
+
+   ![The Add role form with Name dana@example.com and Signs in (a person) ticked.](images/changing-tables/13-add-role.png)
+
+   *A person is named by the email address their sign-in carries.*
+
+3. Click **Review statements**, then **Run**.
+
+   ![The Add role dialog: CREATE ROLE "dana@example.com" LOGIN, and GRANT "platform_users" TO "dana@example.com".](images/changing-tables/14-add-role-review.png)
+
+   *A new person also joins `platform_users`, which lets them use Platform at all.*
+
+A new person can sign in but sees nothing yet. Add them to the groups that give them
+rights and tenants, as in [Add someone to a group](#add-someone-to-a-group).
