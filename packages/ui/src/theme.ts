@@ -1,6 +1,5 @@
 import {
   type ConvertCSSVariablesInput,
-  convertCssVariables,
   createTheme,
   DEFAULT_THEME,
   defaultCssVariablesResolver,
@@ -78,9 +77,52 @@ export const mantineThemeOf = (site?: SiteTheme | null): MantineThemeOverride =>
   site?.mantine ? mergeThemeOverrides(platformTheme, site.mantine) : platformTheme
 
 /**
- * The theme's CSS variables, shared and for each scheme: Mantine's, and in the light scheme
- * dimmed words and links that still read at 4.5 to 1 on paper. It throws, as Mantine would,
- * when the primary colour is not one of the theme's colours.
+ * The platform's own tokens: the few colours the hand-written rules (`src/theme.css`) need,
+ * in each scheme. They are the theme's variables, so the two schemes cannot name different
+ * colours, and the dark ones are the light ones' counterparts in the dark palette.
+ */
+const platformTokens = {
+  light: {
+    '--platform-border': 'var(--mantine-color-gray-3)',
+    '--platform-border-soft': 'var(--mantine-color-gray-2)',
+    '--platform-surface': 'var(--mantine-color-gray-0)',
+    '--platform-muted': 'var(--mantine-color-gray-5)',
+    '--platform-boundary': 'var(--mantine-color-text)',
+    '--platform-code-keyword': 'var(--mantine-color-grape-8)',
+    '--platform-code-string': 'var(--mantine-color-teal-9)',
+    '--platform-code-number': 'var(--mantine-color-blue-8)',
+    '--platform-code-comment': 'var(--mantine-color-gray-7)',
+    '--platform-code-function': 'var(--mantine-color-blue-9)',
+    '--platform-code-type': 'var(--mantine-color-cyan-9)',
+    '--platform-staged': 'var(--mantine-color-yellow-1)',
+    '--platform-removed': 'var(--mantine-color-red-0)',
+    '--platform-chosen': 'var(--mantine-primary-color-1)',
+  },
+  dark: {
+    '--platform-border': 'var(--mantine-color-dark-4)',
+    '--platform-border-soft': 'var(--mantine-color-dark-5)',
+    '--platform-surface': 'var(--mantine-color-dark-6)',
+    '--platform-muted': 'var(--mantine-color-dark-3)',
+    '--platform-boundary': 'var(--mantine-color-dark-4)',
+    '--platform-code-keyword': 'var(--mantine-color-grape-3)',
+    '--platform-code-string': 'var(--mantine-color-teal-3)',
+    '--platform-code-number': 'var(--mantine-color-blue-3)',
+    '--platform-code-comment': 'var(--mantine-color-gray-5)',
+    '--platform-code-function': 'var(--mantine-color-blue-4)',
+    '--platform-code-type': 'var(--mantine-color-cyan-3)',
+    '--platform-staged':
+      'color-mix(in srgb, var(--mantine-color-yellow-filled) 22%, var(--mantine-color-body))',
+    '--platform-removed':
+      'color-mix(in srgb, var(--mantine-color-red-filled) 22%, var(--mantine-color-body))',
+    '--platform-chosen':
+      'color-mix(in srgb, var(--mantine-primary-color-filled) 22%, var(--mantine-color-body))',
+  },
+}
+
+/**
+ * The theme's CSS variables, shared and for each scheme: Mantine's, and in each scheme the
+ * dimmed words and the links that still read at 4.5 to 1 on that scheme's ground. It
+ * throws, as Mantine would, when the primary colour is not one of the theme's colours.
  */
 export const themeVariables = (site?: SiteTheme | null): ConvertCSSVariablesInput => {
   const resolved = defaultCssVariablesResolver(
@@ -92,13 +134,43 @@ export const themeVariables = (site?: SiteTheme | null): ConvertCSSVariablesInpu
       ...resolved.light,
       '--mantine-color-dimmed': 'var(--mantine-color-gray-7)',
       '--mantine-color-anchor': 'var(--mantine-primary-color-7)',
+      ...platformTokens.light,
+    },
+    dark: {
+      ...resolved.dark,
+      // Dimmed words are the text's own colour, three parts in four, on the ground.
+      '--mantine-color-dimmed':
+        'color-mix(in srgb, var(--mantine-color-text) 72%, var(--mantine-color-body))',
+      ...platformTokens.dark,
     },
   }
 }
 
+/** The variables of a scheme, as the stylesheet says them: one to a line, to be read. */
+const cssVariables = (variables: Record<string, string>): string =>
+  Object.entries(variables)
+    .map(([name, value]) => `  ${name}: ${value};`)
+    .join('\n')
+
 /**
  * The theme's CSS variables as a stylesheet: what MantineProvider would write into a
  * `<style>`, written by the build into a file instead.
+ *
+ * The light scheme is the ground, and the dark one is laid over it when the page says so
+ * (`data-mantine-color-scheme`, which MantineProvider sets from the reader's choice or
+ * from their system), or when their system asks for it and the page has not said
+ * otherwise: the page's own script has not run yet, and the reader must not see a flash
+ * of the wrong ground. `color-scheme` says which ground it is, so that the browser's own
+ * parts (scrollbars, and the grid and the diagram, which ask it) follow.
  */
-export const themeCss = (site?: SiteTheme | null): string =>
-  convertCssVariables(themeVariables(site), ':root')
+export const themeCss = (site?: SiteTheme | null): string => {
+  const { variables, light, dark } = themeVariables(site)
+  const lightVariables = cssVariables(light)
+  const darkVariables = cssVariables(dark)
+  return [
+    `:root {\n  color-scheme: light;\n${cssVariables(variables)}\n${lightVariables}\n}`,
+    `:root[data-mantine-color-scheme='light'] {\n  color-scheme: light;\n${lightVariables}\n}`,
+    `:root[data-mantine-color-scheme='dark'] {\n  color-scheme: dark;\n${darkVariables}\n}`,
+    `@media (prefers-color-scheme: dark) {\n  :root:not([data-mantine-color-scheme='light']) {\n    color-scheme: dark;\n${darkVariables}\n  }\n}`,
+  ].join('\n\n')
+}
