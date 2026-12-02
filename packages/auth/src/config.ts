@@ -1,11 +1,12 @@
 /**
  * The configuration, read from YAML or JSON, or from a TypeScript or JavaScript module whose
- * default export is the object (or a function that returns it). Its keys are the ones Dex
- * used for the same things, so a Dex configuration that keeps to them moves over as it is.
- * A key the issuer does not know is reported and ignored; a value it cannot honour stops it,
- * so a feature that is not here is never silently assumed.
+ * default export is the object (or a function that returns it). Its keys are named as Dex
+ * named the same things. A top-level key the issuer does not know is reported and ignored; a
+ * value or a connector setting it cannot honour stops it, so a feature that is not here, such
+ * as a restriction on who may sign in, is never silently assumed.
  */
 import { resolve } from 'node:path'
+import { settings } from './oidc.ts'
 
 export interface Client {
   id: string
@@ -131,7 +132,10 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
       throw new Error(`connector ${id}: type ${type} is not supported, only oidc.`)
     if (id === 'local') throw new Error('connector local: the name is the password database.')
     const config = expandEnv(object(c.config ?? {}, `connector ${id}'s config`)) as Obj
-    return { id, type, name: optional(c.name) ?? id, config }
+    const connector = { id, type, name: optional(c.name) ?? id, config }
+    // Its settings are checked now, so one the issuer cannot honour stops it at start.
+    settings(connector, issuer)
+    return connector
   })
 
   return {

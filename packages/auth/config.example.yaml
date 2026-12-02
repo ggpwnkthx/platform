@@ -1,7 +1,7 @@
 # The platform's issuer, run on its own: bun src/main.ts serve config.example.yaml
-# The platform's stacks use deploy/auth/config.ts instead. The keys are the ones Dex used, so a
-# Dex configuration that keeps to these moves over as it is. Anything else is reported at
-# start and ignored.
+# The platform's stacks use deploy/auth/config.ts instead. These are the keys there are: an
+# unknown top-level key is reported at start and ignored, and a connector setting the issuer
+# does not honour stops it.
 issuer: http://localhost:5556
 
 storage:

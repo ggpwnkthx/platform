@@ -120,6 +120,16 @@ describe('an upstream OIDC provider', () => {
     expect(allowed.response.status).toBe(303)
   })
 
+  test('a stored provider with a setting the issuer would not honour is not used', async () => {
+    await stored('restricted', { clientSecret: 'upstream-secret', hostedDomains: ['corp.example'] })
+    const choice = await visit(authorize())
+    const href = /href="([^"]*\/auth\/restricted\?[^"]*)"/.exec(choice.html)![1]!
+    const page = await visit(new URL(href.replace(/&amp;/g, '&'), idp.issuer).href)
+    expect(page.response.status).toBe(500)
+    expect(page.html).toContain('restricted is not configured correctly')
+    expect(page.location).toBe('')
+  })
+
   test('a forged answer at the callback goes nowhere', async () => {
     const page = await visit(`${idp.issuer}/callback?state=forged&code=x`)
     expect(page.response.status).toBe(400)

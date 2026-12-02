@@ -48,6 +48,8 @@ COMMENT ON COLUMN identity.providers.config IS 'The provider''s settings: {"issu
 
 CREATE FUNCTION identity.write_provider() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  unknown text;
 BEGIN
   IF TG_OP = 'DELETE' THEN
     DELETE FROM auth.connectors WHERE id = OLD.id;
@@ -65,6 +67,32 @@ BEGIN
   END IF;
   NEW.name := coalesce(nullif(NEW.name, ''), NEW.id);
   NEW.config := coalesce(NEW.config, '{}');
+  -- The settings packages/auth/src/oidc.ts honours, and no others: one it would not honour
+  -- is refused here rather than ignored at sign-in.
+  IF jsonb_typeof(NEW.config) <> 'object' THEN
+    RAISE EXCEPTION 'The provider''s settings are a JSON object.' USING ERRCODE = '23514';
+  END IF;
+  SELECT string_agg(key, ', ') INTO unknown
+    FROM jsonb_object_keys(NEW.config) AS key
+   WHERE key NOT IN ('issuer', 'clientID', 'clientSecret', 'redirectURI', 'scopes',
+                     'insecureSkipEmailVerified', 'userNameKey', 'claimMapping');
+  IF unknown IS NOT NULL THEN
+    RAISE EXCEPTION 'Not a setting the issuer honours: %.', unknown
+      USING ERRCODE = '23514',
+            HINT = 'The settings are issuer, clientID, clientSecret, redirectURI, scopes, insecureSkipEmailVerified, userNameKey and claimMapping.';
+  END IF;
+  IF jsonb_typeof(NEW.config -> 'claimMapping') = 'object' THEN
+    SELECT string_agg(key, ', ') INTO unknown
+      FROM jsonb_object_keys(NEW.config -> 'claimMapping') AS key
+     WHERE key NOT IN ('email', 'preferred_username');
+    IF unknown IS NOT NULL THEN
+      RAISE EXCEPTION 'Not a claim the issuer maps: %.', unknown
+        USING ERRCODE = '23514', HINT = 'claimMapping may name email and preferred_username.';
+    END IF;
+  END IF;
+  IF coalesce(NEW.config ->> 'issuer', '') = '' OR coalesce(NEW.config ->> 'clientID', '') = '' THEN
+    RAISE EXCEPTION 'A provider needs its issuer and clientID.' USING ERRCODE = '23514';
+  END IF;
   IF TG_OP = 'INSERT' THEN
     INSERT INTO auth.connectors (id, type, name, config)
     VALUES (NEW.id, NEW.type, NEW.name, NEW.config);

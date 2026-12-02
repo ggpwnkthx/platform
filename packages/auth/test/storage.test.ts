@@ -176,9 +176,30 @@ describe('the configuration', () => {
   })
 
   test('what the issuer cannot do stops it, and what it does not know is reported', () => {
+    const oidcWith = (config: Record<string, unknown>) => ({
+      type: 'oidc',
+      id: 'corp',
+      config: { issuer: 'https://login.example', clientID: 'c', ...config },
+    })
     const refused: [Record<string, unknown>, string][] = [
       [{ connectors: [{ type: 'github', id: 'gh' }] }, 'type github is not supported'],
       [{ connectors: [{ type: 'oidc', id: 'local' }] }, 'connector local'],
+      // A setting it would not honour, such as a restriction on who may sign in, stops it.
+      [
+        { connectors: [oidcWith({ hostedDomains: ['example.com'] })] },
+        'config.hostedDomains is not supported',
+      ],
+      [
+        { connectors: [oidcWith({ allowedGroups: ['dba'] })] },
+        'config.allowedGroups is not supported',
+      ],
+      [
+        { connectors: [oidcWith({ claimMapping: { groups: 'roles' } })] },
+        'claimMapping.groups is not supported',
+      ],
+      [{ connectors: [oidcWith({ insecureSkipEmailVerified: 'yes' })] }, 'must be true or false'],
+      [{ connectors: [oidcWith({ scopes: 'openid email' })] }, 'config.scopes must list strings'],
+      [{ connectors: [oidcWith({ clientID: undefined })] }, 'config.clientID is required'],
       [{ storage: { type: 'etcd' } }, 'storage.type: etcd'],
       [{ oauth2: { responseTypes: ['code', 'token'] } }, 'responseTypes'],
       [{ staticClients: [{ id: 'c' }] }, 'client c: give it a secret'],

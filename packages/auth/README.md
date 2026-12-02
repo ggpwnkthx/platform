@@ -4,8 +4,11 @@ The OpenID Connect issuer PostgreSQL trusts. A person signs in here, with a pass
 through an upstream identity provider, and gets a signed token whose `email` claim names
 their PostgreSQL role; PostgreSQL's `pg_oidc_validator` checks the token and logs them in.
 It is TypeScript for Bun, with no dependencies of its own, and it does what the platform
-asks of an issuer and nothing more. It replaced Dex, and reads Dex's configuration keys and
-page templates, so a Dex setup moves over unchanged.
+asks of an issuer and nothing more.
+
+It took Dex's place in the platform. Its configuration keys and page templates are named
+and written as Dex's were, but it is not a Dex replacement: it honours exactly the settings
+listed below, and refuses any other where it would change who may sign in.
 
 ## Run
 
@@ -38,9 +41,14 @@ calls it, the HTTP exchanges of libpq 18's `oauth-curl.c`, PostgreSQL 18 with
 ### Not here
 
 Refresh tokens, the consent screen, sessions and logout, userinfo, introspection and
-revocation, every connector but OpenID Connect, second factors, and an HTTPS listener
-(terminate TLS in front, as the platform's Traefik does). A configuration that asks for
-one of these is refused at start; an unknown key is reported and ignored.
+revocation, second factors, and an HTTPS listener (terminate TLS in front, as the platform's
+Traefik does). Of upstream sign-in, OpenID Connect alone: no LDAP or Active Directory, no
+SAML, and no GitHub, which signs people in with OAuth 2 but not OpenID Connect. Nor a
+provider's groups: a person's role is the email the provider vouches for, and what the role
+may do is PostgreSQL's business.
+
+A configuration that asks for one of these is refused at start, as is a connector setting
+the issuer does not honour; an unknown top-level key is reported and ignored.
 
 What is in flight (sign-ins, codes, device codes) is held in memory, so one process serves an
 issuer. A restart loses only the sign-ins under way; tokens survive it.
@@ -59,7 +67,7 @@ See [`config.example.yaml`](config.example.yaml).
 | `frontend`                            | `dir`, `issuer` (the name on the pages), `theme`, `logoURL`, `extra`.                                                                                                                                                                   |
 | `expiry`                              | `idTokens` (default 24h), `authRequests` (24h), `deviceRequests` (5m), as Go durations.                                                                                                                                                 |
 | `staticClients`                       | `id`, `name`, `secret` or `public: true`, `redirectURIs`, `allowedConnectors`.                                                                                                                                                          |
-| `connectors`                          | `type: oidc`, `id`, `name`, `config`: `issuer`, `clientID`, `clientSecret`, `redirectURI` (default `<issuer>/callback`), `scopes`, `insecureSkipEmailVerified`, `userNameKey`, `claimMapping.email`, `claimMapping.preferred_username`. |
+| `connectors`                          | `type: oidc`, `id`, `name`, `config`: `issuer`, `clientID`, `clientSecret`, `redirectURI` (default `<issuer>/callback`), `scopes`, `insecureSkipEmailVerified`, `userNameKey`, `claimMapping.email`, `claimMapping.preferred_username`. Any other setting is refused. |
 | `enablePasswordDB`, `staticPasswords` | The `local` connector; `email`, `hash` or `hashFromEnv`, `username`, `userID`.                                                                                                                                                          |
 
 `$NAME` and `${NAME}` in `storage` and `connectors` read the environment.

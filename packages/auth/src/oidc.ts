@@ -41,25 +41,53 @@ export interface Pending {
   verifier: string
 }
 
+/** Every setting there is. Any other is refused: a setting that is not honoured is not set. */
+const KNOWN = new Set([
+  'issuer',
+  'clientID',
+  'clientSecret',
+  'redirectURI',
+  'scopes',
+  'insecureSkipEmailVerified',
+  'userNameKey',
+  'claimMapping',
+])
+const MAPPED = new Set(['email', 'preferred_username'])
+
 export function settings(connector: ConnectorConfig, issuer: string): Settings {
   const c = connector.config
+  const problem = (message: string) => new Error(`connector ${connector.id}: ${message}`)
+  for (const key of Object.keys(c))
+    if (!KNOWN.has(key)) throw problem(`config.${key} is not supported.`)
   const text = (key: string, required = true) => {
     const value = c[key]
     if (typeof value === 'string' && (value || !required)) return value
     if (value === undefined && !required) return ''
-    throw new Error(`connector ${connector.id}: config.${key} is required.`)
+    throw problem(`config.${key} ${required ? 'is required' : 'must be text'}.`)
   }
-  const mapping = (c.claimMapping ?? {}) as Record<string, string>
+  const mapping = (c.claimMapping ?? {}) as Record<string, unknown>
+  if (typeof mapping !== 'object' || Array.isArray(mapping))
+    throw problem('config.claimMapping must be a mapping.')
+  for (const [key, value] of Object.entries(mapping)) {
+    if (!MAPPED.has(key)) throw problem(`config.claimMapping.${key} is not supported.`)
+    if (typeof value !== 'string') throw problem(`config.claimMapping.${key} must be text.`)
+  }
+  const scopes = c.scopes ?? ['openid', 'profile', 'email']
+  if (!Array.isArray(scopes) || scopes.some((s) => typeof s !== 'string'))
+    throw problem('config.scopes must list strings.')
+  const skip = c.insecureSkipEmailVerified ?? false
+  if (typeof skip !== 'boolean')
+    throw problem('config.insecureSkipEmailVerified must be true or false.')
   return {
     issuer: text('issuer'),
     clientID: text('clientID'),
     clientSecret: text('clientSecret', false),
     redirectURI: text('redirectURI', false) || `${issuer}/callback`,
-    scopes: Array.isArray(c.scopes) ? (c.scopes as string[]) : ['openid', 'profile', 'email'],
-    insecureSkipEmailVerified: c.insecureSkipEmailVerified === true,
+    scopes: scopes as string[],
+    insecureSkipEmailVerified: skip,
     userNameKey: text('userNameKey', false) || 'name',
-    emailKey: mapping.email || 'email',
-    preferredUsernameKey: mapping.preferred_username || 'preferred_username',
+    emailKey: (mapping.email as string) || 'email',
+    preferredUsernameKey: (mapping.preferred_username as string) || 'preferred_username',
   }
 }
 

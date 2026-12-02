@@ -389,6 +389,16 @@ export async function createApp(config: Config, storage: Storage) {
     return redirect(to.href)
   }
 
+  /** A connector's settings, or the error page that says it cannot be used. */
+  const settingsOf = (chosen: ConnectorConfig, path: string) => {
+    try {
+      return oidc.settings(chosen, issuer)
+    } catch (error) {
+      log('connector misconfigured', { connector: chosen.id, error: `${(error as Error).message}` })
+      return errorPage(path, 500, `${chosen.name} is not configured correctly.`)
+    }
+  }
+
   const connector = async (request: Request, url: URL, id: string) => {
     const req = authRequests.get(url.searchParams.get('req'))
     if (!req) return errorPage(url.pathname, 400, 'This sign-in has expired. Start again.')
@@ -397,8 +407,10 @@ export async function createApp(config: Config, storage: Storage) {
     const chosen = connectors.find((c) => c.id === id)
     if (!chosen) return errorPage(url.pathname, 404, `There is no way to sign in called ${id}.`)
     if (chosen.type === 'oidc') {
+      const settings = settingsOf(chosen, url.pathname)
+      if (settings instanceof Response) return settings
       try {
-        const { url: to, pending } = await oidc.start(oidc.settings(chosen, issuer), req.id)
+        const { url: to, pending } = await oidc.start(settings, req.id)
         req.upstream = { connector: chosen.id, ...pending }
         return redirect(to)
       } catch (error) {
@@ -466,13 +478,10 @@ export async function createApp(config: Config, storage: Storage) {
         400,
         `${chosen.name} refused the sign-in: ${q.get('error_description') || q.get('error')}`
       )
+    const settings = settingsOf(chosen, url.pathname)
+    if (settings instanceof Response) return settings
     try {
-      const identity = await oidc.finish(
-        oidc.settings(chosen, issuer),
-        chosen.id,
-        q.get('code') ?? '',
-        req.upstream
-      )
+      const identity = await oidc.finish(settings, chosen.id, q.get('code') ?? '', req.upstream)
       return finish(req, identity, url.pathname)
     } catch (error) {
       log('upstream sign-in failed', { connector: chosen.id, error: `${(error as Error).message}` })
