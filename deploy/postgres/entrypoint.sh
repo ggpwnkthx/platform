@@ -1,7 +1,7 @@
 #!/bin/sh
 # Writes the client authentication rules, then hands over to the image's own entrypoint.
 #
-#   PLATFORM_OIDC_ISSUER   Required. The one issuer whose tokens are accepted: your Dex.
+#   PLATFORM_OIDC_ISSUER   Required. The one issuer whose tokens are accepted: packages/auth.
 #   PLATFORM_OIDC_CLAIM    Token claim that must equal the PostgreSQL role name. Default: email.
 #   PLATFORM_OIDC_JWKS_URL Optional. Where this server fetches the issuer's discovery document
 #                          when the issuer's own URL is not reachable from here.
@@ -100,7 +100,7 @@ fi
 # over the network at all. From the relay's networks neither has the administrator: the first
 # matching rule decides, so those rules come before the one that lets everyone in. That last
 # rule names the databases a token opens: any other is refused, having no rule at all.
-# Dex puts no scope claim in its tokens, so there is none to require.
+# psql asks for no scope, and a login needs none beyond the email, so none is required.
 cat > /etc/platform/pg_hba.conf <<HBA
 local   all  all                trust
 $host   all  "$superuser"      all  reject

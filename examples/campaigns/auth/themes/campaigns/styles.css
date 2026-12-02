@@ -1,7 +1,7 @@
-/* Campaigns' theme for Dex's pages: platform.json names it (`dex.theme`), so Dex serves this
- * folder at theme/ in place of its own light theme. Every class here is one Dex's templates
- * use (theme-*), or one of the Campaigns templates in ../../templates (campaigns-*). Dex's
- * static/main.css comes first and lays the pages out; this file gives them their look, in
+/* Campaigns' theme for the sign-in pages: platform.json names it (`auth.theme`), so the
+ * issuer serves this folder at theme/ in place of its own light theme. Every class here is
+ * one the package's templates use (theme-*, auth-*), or one of the Campaigns templates in
+ * ../../templates (campaigns-*). The package's static/main.css comes first and lays the pages out; this file gives them their look, in
  * the interface's colour (Mantine's indigo) and type (Inter, served beside this file), in
  * the light scheme and the dark one, as the reader's system asks. */
 
@@ -83,7 +83,7 @@
 }
 
 /* The page between the bar and the footer: main.css centres it and gives it its width. */
-.dex-container {
+.auth-container {
   color: var(--ink);
   flex: 1;
   margin: 56px auto;
@@ -201,8 +201,8 @@
   margin-top: 16px;
 }
 
-.dex-subtle-text,
-.dex-list {
+.auth-subtle-text,
+.auth-list {
   color: var(--muted);
 }
 
@@ -212,7 +212,7 @@
   color: var(--accent);
 }
 
-.dex-error-box {
+.auth-error-box {
   background-color: var(--danger-paper);
   border: 1px solid var(--danger);
   color: var(--danger);
@@ -250,16 +250,8 @@
   margin: 0;
 }
 
-/* Dex's home page, the session at the issuer's root, reads its colours from these. */
-.theme-body {
-  --dex-fg: var(--ink);
-  --dex-fg-muted: var(--muted);
-  --dex-border: var(--line);
-  --dex-accent: var(--accent);
-}
-
 /* The ring of whatever has the keyboard's focus. */
-.dex-btn:focus-visible,
+.auth-btn:focus-visible,
 .theme-navbar__logo-wrap:focus-visible,
 .campaigns-footer a:focus-visible,
 .theme-link-back a:focus-visible,

@@ -1,6 +1,6 @@
 # The edge: the only part of the stack that answers on the network's usual ports.
 #
-# Everything behind it is reached by the deployment's own names — idp.<domain> for Dex,
+# Everything behind it is reached by the deployment's own names — idp.<domain> for the issuer,
 # api.<domain> for the relay — so that the addresses the pages and the operator's tools use
 # carry no port. The ports the services listen on are the edge's business, and change
 # with it: a local stack, a Kubernetes ingress and a cloud load balancer each reach them
@@ -44,9 +44,9 @@ http:
     idp:
       loadBalancer:
         servers:
-          # Dex shares PostgreSQL's network namespace, which the edge shares too: it is
-          # on the loopback here.
-          - url: 'http://127.0.0.1:{{ env "DEX_PORT" }}'
+          # The issuer shares PostgreSQL's network namespace, which the edge shares too: it
+          # is on the loopback here.
+          - url: 'http://127.0.0.1:{{ env "AUTH_PORT" }}'
     api:
       loadBalancer:
         servers:

@@ -17,11 +17,11 @@
     </div>
 
     {{ if .Invalid }}
-    <div id="login-error" class="dex-error-box" role="alert">
+    <div id="login-error" class="auth-error-box" role="alert">
       That code is wrong or has expired. Run psql again for a new one.
     </div>
     {{ end }}
-    <button tabindex="2" id="submit-login" type="submit" class="dex-btn theme-btn--primary">Continue</button>
+    <button tabindex="2" id="submit-login" type="submit" class="auth-btn theme-btn--primary">Continue</button>
   </form>
 </div>
 

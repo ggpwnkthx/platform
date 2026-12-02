@@ -85,6 +85,12 @@ A reader sees a tenant when they are a member of that tenant's group, or of a gr
 above it: Northwind sees Northwind West, and Northwind West does not see Northwind. The
 tenant that holds a row is the only thing that grants it.
 
+One exception, and it is short: a row no tenant holds yet is seen by the person who wrote
+it, so that they may give it to their own tenant in the same transaction. Once a tenant
+holds it, that tenant is the only way in, and the writer sees it by that tenant's hand or
+not at all. A link names two rows, and both must be visible: reading a link may not
+disclose an identifier the reader may not see.
+
 ## Saying who is in a tenant
 
 Two PostgreSQL groups answer two different questions, and both are ordinary roles:

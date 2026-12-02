@@ -1,9 +1,9 @@
 import { chromium, expect } from '@playwright/test'
 
-const password = process.env.DEX_TEST_PASSWORD
+const password = process.env.AUTH_TEST_PASSWORD
 const certificates = process.env.PLATFORM_CERTIFICATES
 if (!password || !certificates)
-  throw new Error('Set DEX_TEST_PASSWORD and PLATFORM_CERTIFICATES for the Compose check.')
+  throw new Error('Set AUTH_TEST_PASSWORD and PLATFORM_CERTIFICATES for the Compose check.')
 
 const domain = process.env.PLATFORM_DOMAIN ?? 'localhost'
 const port = process.env.EDGE_TLS_PORT ?? '4433'
@@ -40,7 +40,7 @@ try {
     id_token?: string
   }
   const token = [access_token, id_token].find((value) => value?.split('.').length === 3)
-  if (!token) throw new Error('Dex returned no signed token.')
+  if (!token) throw new Error('The issuer returned no signed token.')
   await expect(page.getByRole('button', { name: `Signed in as ${role}` })).toBeVisible({
     timeout: 15000,
   })

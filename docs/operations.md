@@ -1,7 +1,8 @@
 # Operations
 
 A published deployment needs a static HTTPS site, a Bun relay, a PostgreSQL server
-with TLS and an OAuth validator, and an OAuth issuer such as Dex. For a self-contained
+with TLS and an OAuth validator, and an OAuth issuer: the platform's own, [`packages/auth`](../packages/auth/README.md),
+or any OpenID Connect issuer PostgreSQL's validator accepts. For a self-contained
 local example, use the [quick start](../README.md#try-the-example).
 
 This page describes the deployment contract. The full stack, including networking
@@ -74,9 +75,9 @@ examples assume the dedicated empty database is named `platform`.
 
 The [PostgreSQL image source](../deploy/postgres/Dockerfile) adds a pinned OAuth
 validator. Its [entrypoint](../deploy/postgres/entrypoint.sh) shows the accepted
-configuration variables. The [Dex template](../deploy/dex/config.yaml.tmpl) shows
+configuration variables. The [issuer's configuration](../deploy/auth/config.ts) shows
 the browser and device client definitions. Supply a trusted connector configuration
-for a production Dex deployment. For a private issuer CA, mount its certificate
+for a production issuer: see [the issuer's README](../packages/auth/README.md). For a private issuer CA, mount its certificate
 and set `PLATFORM_OIDC_CA` on the PostgreSQL image. The image defaults to `hostssl`.
 If you opt into a network superuser through `PLATFORM_ADMIN`, the image requires
 an explicit `PLATFORM_ADMIN_FROM` allowlist.
@@ -119,8 +120,9 @@ and response headers.
 ### Local Compose stack
 
 The [Compose file](../deploy/compose/compose.yaml) runs Campaigns with PostgreSQL,
-Dex, Traefik, the relay, and the built site. It binds published ports to loopback.
-It builds Dex with Campaigns' sign-in pages (the Dockerfile's `dex` target): see
+the platform's issuer, Traefik, the relay, and the built site. It binds published ports
+to loopback. It builds the issuer with Campaigns' sign-in pages (the Dockerfile's `auth`
+target): see
 [the sign-in pages](../examples/campaigns/README.md#the-sign-in-pages).
 Use a fresh Compose volume for initialization. The stack applies the migration and
 site SQL in one transaction when it initializes the PostgreSQL data directory.
@@ -133,14 +135,14 @@ site SQL in one transaction when it initializes the PostgreSQL data directory.
    sh deploy/compose/certs.sh
    ```
 
-2. In Bash, choose a password for the local Dex account and export its bcrypt
+2. In Bash, choose a password for the issuer's local account and export its bcrypt
    hash for Compose. Use a disposable password.
 
    ```bash
-   read -rs -p 'Local Dex password: ' local_password
-   export DEX_ADMIN_HASH
-   DEX_ADMIN_HASH=$(LOCAL_DEX_PASSWORD="$local_password" bun -e \
-     'console.log(await Bun.password.hash(process.env.LOCAL_DEX_PASSWORD, "bcrypt"))')
+   read -rs -p 'Local sign-in password: ' local_password
+   export AUTH_ADMIN_HASH
+   AUTH_ADMIN_HASH=$(LOCAL_PASSWORD="$local_password" bun -e \
+     'console.log(await Bun.password.hash(process.env.LOCAL_PASSWORD, "bcrypt"))')
    unset local_password
    docker compose -f deploy/compose/compose.yaml up -d --build --wait
    ```

@@ -1,11 +1,5 @@
 # Local Campaigns stack. The only published ports listen on the host loopback.
 
-# The Dex image, by digest: the Dockerfile's `dex` stage is built on it, and the dev stack
-# runs it. One place names the version, so the two are never different. Every build of the
-# root Dockerfile takes it, because a build reads the whole file: a `FROM` without its
-# argument names no base image, and the build fails before it starts.
-x-dex-image: &dex-image ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
-
 services:
   postgres:
     build: ../postgres
@@ -45,27 +39,25 @@ services:
       timeout: 3s
       retries: 20
 
-  dex:
-    # Dex with the site's sign-in pages (examples/campaigns/dex) and its platform.json, whose
-    # `dex` the configuration reads: see the Dockerfile's `dex`.
+  auth:
+    # The platform's issuer (packages/auth) with the site's sign-in pages
+    # (examples/campaigns/auth) and its platform.json, whose `auth` the configuration,
+    # deploy/auth/config.ts, reads: see the Dockerfile's `auth`. Its storage is SQLite, in the
+    # `auth` volume.
     build:
       context: ../..
-      target: dex
-      args:
-        DEX_IMAGE: *dex-image
-    image: platform-dex:local
-    command: [dex, serve, /etc/dex/config.yaml]
+      target: auth
+    image: platform-auth:local
     network_mode: service:postgres
     environment:
-      DEX_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
-      DEX_HTTP_PORT: ${DEX_PORT:-5556}
+      AUTH_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
+      AUTH_HTTP_PORT: ${AUTH_PORT:-5556}
       PLATFORM_PUBLIC_ORIGIN: https://${PLATFORM_APP_HOST:-app}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
-      DEX_LOCAL_ADMIN: "1"
-      DEX_ADMIN_EMAIL: ${PLATFORM_ADMIN:-admin@example.test}
-      DEX_ADMIN_HASH: ${DEX_ADMIN_HASH:?Set DEX_ADMIN_HASH to a bcrypt hash for the local account}
+      AUTH_LOCAL_ADMIN: "1"
+      AUTH_ADMIN_EMAIL: ${PLATFORM_ADMIN:-admin@example.test}
+      AUTH_ADMIN_HASH: ${AUTH_ADMIN_HASH:?Set AUTH_ADMIN_HASH to a bcrypt hash for the local account}
     volumes:
-      - ../dex/config.yaml.tmpl:/etc/dex/config.yaml:ro
-      - dex:/var/dex
+      - auth:/var/lib/auth
     tmpfs: [/tmp]
     read_only: true
     cap_drop: [ALL]
@@ -78,7 +70,6 @@ services:
       args:
         PLATFORM_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
         PLATFORM_RELAY_URL: wss://${PLATFORM_API_HOST:-api}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}/pg
-        DEX_IMAGE: *dex-image
     image: platform-site:local
     read_only: true
     cap_drop: [ALL]
@@ -96,7 +87,7 @@ services:
       PLATFORM_IDP_HOST: ${PLATFORM_IDP_HOST:-idp}
       PLATFORM_API_HOST: ${PLATFORM_API_HOST:-api}
       PLATFORM_APP_HOST: ${PLATFORM_APP_HOST:-app}
-      DEX_PORT: ${DEX_PORT:-5556}
+      AUTH_PORT: ${AUTH_PORT:-5556}
       RELAY_PORT: ${RELAY_PORT:-8081}
     volumes:
       - ../traefik/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
@@ -110,8 +101,6 @@ services:
     build:
       context: ../..
       target: relay
-      args:
-        DEX_IMAGE: *dex-image
     image: platform-relay:local
     environment:
       PGHOST: postgres
@@ -139,4 +128,4 @@ networks:
   relay: {}
 volumes:
   data18:
-  dex:
+  auth:

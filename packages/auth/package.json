@@ -1,0 +1,19 @@
+{
+  "name": "@platform/auth",
+  "version": "0.5.1",
+  "private": true,
+  "type": "module",
+  "description": "The OpenID Connect issuer PostgreSQL trusts: password accounts, upstream OIDC providers, and the sign-in pages.",
+  "license": "MIT",
+  "bin": {
+    "platform-auth": "src/main.ts"
+  },
+  "exports": {
+    ".": "./src/server.ts",
+    "./config": "./src/config.ts",
+    "./storage": "./src/storage.ts"
+  },
+  "devDependencies": {
+    "openid-client": "6.9.1"
+  }
+}

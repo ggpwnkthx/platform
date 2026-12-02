@@ -7,7 +7,9 @@
       "!**/.dist*",
       "!test-results",
       "!playwright-report",
-      "!examples/*/dex/templates"
+      "!examples/*/auth/templates",
+      "!packages/auth/web/templates",
+      "!packages/auth/web/**/*.svg"
     ]
   },
   "linter": {

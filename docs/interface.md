@@ -42,7 +42,7 @@ The kanban groups them by a column and proposes an update when a card moves.
 
 A view's rows may be changed and removed where the reader holds the privilege. New rows
 are added to tables. A view with an enabled `INSTEAD OF INSERT` trigger was written to
-take them, as those of `deploy/dex/manage.sql` were: it takes new rows, and is listed
+take them, as those of `deploy/auth/manage.sql` are: it takes new rows, and is listed
 with the tables rather than the views.
 
 Saved layouts can be private or shared according to [database policies](access.md).

@@ -1,0 +1,25 @@
+{{- /*
+  The top of every page; footer.html closes what this opens. Every template gets these
+  functions: issuer (frontend.issuer), logo (frontend.logoURL), url .ReqPath "<path>"
+  (a file under the web folder), extra "<key>" (frontend.extra), and default, lower, upper,
+  title and trim.
+*/ -}}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ issuer }}</title>
+    <link href="{{ url .ReqPath "static/main.css" }}" rel="stylesheet">
+    <link href="{{ url .ReqPath "theme/styles.css" }}" rel="stylesheet">
+    <link rel="icon" href="{{ url .ReqPath "theme/favicon.svg" }}">
+  </head>
+  <body class="theme-body">
+    <header class="theme-navbar">
+      <div class="theme-navbar__logo-wrap">
+        <img class="theme-navbar__logo" src="{{ url .ReqPath logo }}" alt="">
+        <span class="theme-navbar__name">{{ issuer }}</span>
+      </div>
+    </header>
+    <main class="auth-container">

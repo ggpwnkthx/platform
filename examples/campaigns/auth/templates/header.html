@@ -1,13 +1,13 @@
 {{- /*
-  The top of every page Dex draws: each of them begins with this template, and footer.html
-  closes what this opens. Campaigns' replaces Dex's v2.46.1 header.html (web/templates): it
-  adds the scheme and language, keeps the page out of search engines, loads the theme's font
+  The top of every page the platform's issuer draws: each of them begins with this template,
+  and footer.html closes what this opens. Campaigns' replaces packages/auth/web/templates/
+  header.html: it adds the scheme and language, keeps the page out of search engines, loads the theme's font
   early, writes the name beside the logo in the page's own font (an image cannot use it), and
   makes both a link to the site when `extra "site"` names it, as both stacks do.
 
-  Dex gives every template these functions: `issuer` (platform.json's dex.name), `logo` (its
-  dex.logo), `url .ReqPath "<path>"` (a path under the web folder, relative to the page),
-  `extra "<key>"` (one of dex.extra, or "" for a key it lacks), and Sprig's (`default`,
+  Every template gets these functions: `issuer` (platform.json's auth.name), `logo` (its
+  auth.logo), `url .ReqPath "<path>"` (a path under the web folder, relative to the page),
+  `extra "<key>"` (one of auth.extra, or "" for a key it lacks), and Sprig's (`default`,
   `upper`, `trim` …).
 */ -}}
 <!DOCTYPE html>
@@ -40,4 +40,4 @@
       {{ end }}
     </header>
 
-    <main class="dex-container">
+    <main class="auth-container">

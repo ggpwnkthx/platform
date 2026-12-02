@@ -1,0 +1,13 @@
+{{- /*
+  What the issuer shows when a sign-in cannot go on: an expired request, an application it
+  does not know, a connector that refused. `.ErrType` is the kind, `.ErrMsg` its explanation.
+*/ -}}
+{{ template "header.html" . }}
+
+<div class="theme-panel">
+  <h2 class="theme-heading">The sign-in did not go through</h2>
+  <p class="campaigns-tagline">{{ .ErrMsg }}</p>
+  <p class="auth-subtle-text">Go back to {{ if extra "site" }}<a href="{{ extra "site" }}">{{ issuer }}</a>{{ else }}{{ issuer }}{{ end }} and sign in again. If it happens again, tell whoever helps you, and quote: {{ .ErrType }}</p>
+</div>
+
+{{ template "footer.html" . }}

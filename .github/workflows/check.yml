@@ -33,12 +33,12 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - name: Prepare the local identity and certificates
         run: |
-          export DEX_TEST_PASSWORD="$(openssl rand -hex 24)"
-          DEX_ADMIN_HASH="$(bun -e 'console.log(await Bun.password.hash(process.env.DEX_TEST_PASSWORD, "bcrypt"))')"
-          echo "::add-mask::$DEX_TEST_PASSWORD"
-          echo "::add-mask::$DEX_ADMIN_HASH"
+          export AUTH_TEST_PASSWORD="$(openssl rand -hex 24)"
+          AUTH_ADMIN_HASH="$(bun -e 'console.log(await Bun.password.hash(process.env.AUTH_TEST_PASSWORD, "bcrypt"))')"
+          echo "::add-mask::$AUTH_TEST_PASSWORD"
+          echo "::add-mask::$AUTH_ADMIN_HASH"
           {
-            printf 'DEX_TEST_PASSWORD=%s\nDEX_ADMIN_HASH=%s\n' "$DEX_TEST_PASSWORD" "$DEX_ADMIN_HASH"
+            printf 'AUTH_TEST_PASSWORD=%s\nAUTH_ADMIN_HASH=%s\n' "$AUTH_TEST_PASSWORD" "$AUTH_ADMIN_HASH"
             printf 'PLATFORM_CERTIFICATES=%s/platform-certs\n' "$RUNNER_TEMP"
           } >> "$GITHUB_ENV"
           sh deploy/compose/certs.sh "$RUNNER_TEMP/platform-certs"

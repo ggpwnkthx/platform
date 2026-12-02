@@ -1,0 +1,82 @@
+/* The layout of the pages: a centred column. A theme gives the controls their width (the
+ * built-in themes and Campaigns' use a column of 260-280px) and their look, through the
+ * theme-* classes, which keep the names Dex's themes used. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+.auth-container {
+  margin: 60px auto;
+  max-width: 480px;
+  min-width: 320px;
+  padding: 0 16px;
+  text-align: center;
+}
+.auth-btn {
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 15px;
+  padding: 0;
+}
+.auth-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+/* Inline, so the link around a connector's button underlines nothing past it. */
+.auth-btn-provider {
+  align-items: center;
+  display: inline-flex;
+  max-width: 100%;
+  text-decoration: none;
+}
+.auth-btn-icon {
+  background-color: #e9ecef;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 18px;
+  border-radius: 6px;
+  flex: 0 0 36px;
+  height: 36px;
+  margin: 0 4px 0 3px;
+}
+.auth-btn-icon--local {
+  background-image: url("img/email-icon.svg");
+}
+.auth-btn-icon--oidc {
+  background-image: url("img/oidc-icon.svg");
+}
+.auth-btn-text {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  font-weight: 600;
+  justify-content: center;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+  padding: 6px 12px;
+}
+.auth-error-box {
+  background-color: #e03131;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  margin: 20px auto;
+  max-width: 320px;
+  padding: 8px 12px;
+}
+.auth-subtle-text {
+  color: #868e96;
+  font-size: 13px;
+}
+.auth-list {
+  color: #868e96;
+  display: inline-block;
+  font-size: 13px;
+  text-align: left;
+}

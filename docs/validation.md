@@ -13,8 +13,8 @@ installed using `bun install --frozen-lockfile`.
 | `bun run test:e2e` | Development site workflows and the published site's content security policy and bundle contents. |
 
 `bun run check` runs the build, typecheck, repository-wide lint, line counts,
-and Bun tests. CI also builds and starts the Compose stack, signs in through Dex
-and the relay, and checks the database guard and a logical dump and restore.
+and Bun tests. CI also builds and starts the Compose stack, signs in through the
+platform's issuer and the relay, and checks the database guard and a logical dump and restore.
 
 ## Test prerequisites
 
@@ -29,6 +29,10 @@ and the relay, and checks the database guard and a logical dump and restore.
   `TEST_TOKEN` and `TEST_ROLE`, plus a different role in `TEST_OTHER_ROLE`. Set
   `TEST_RELAY_CA` to trust a private CA. The [test](../packages/relay/test/live.test.ts)
   is skipped if `TEST_RELAY_URL` is unset.
+- The issuer's tests ([`packages/auth/test`](../packages/auth/test)) run in memory and
+  SQLite. Set `AUTH_TEST_POSTGRES` to a PostgreSQL socket directory or host it may create
+  tables on to test its PostgreSQL storage as well, and `AUTH_TEST_VALIDATOR=1` (with
+  Docker) to sign in to PostgreSQL 18 with `pg_oidc_validator` using its tokens.
 
 ## What these checks exercise
 

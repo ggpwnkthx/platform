@@ -1,9 +1,10 @@
 /**
- * The size of the platform's own code, by area: the newline count of its TypeScript, CSS
- * and SQL. `bun run lines`. Tests, the dev mode and the example are counted apart from the source.
+ * The size of the platform's own code, by area: the newline count of its TypeScript, CSS,
+ * SQL and sign-in page templates. `bun run lines`. Tests, the dev mode and the example are counted apart from the source.
  */
 const areas: Record<string, string[]> = {
   Relay: ['packages/relay/src/**/*.ts'],
+  Auth: ['packages/auth/src/**/*.ts', 'packages/auth/web/**/*.{css,html}'],
   Core: ['packages/core/src/**/*.ts'],
   Interface: [
     'packages/ui/src/**/*.{ts,tsx,css}',
@@ -37,7 +38,7 @@ let source = 0
 for (const [area, patterns] of Object.entries(areas)) {
   let n = 0
   for (const pattern of patterns) n += await lines(pattern)
-  if (['Relay', 'Core', 'Interface'].includes(area)) source += n
+  if (['Relay', 'Auth', 'Core', 'Interface'].includes(area)) source += n
   console.log(`${area.padEnd(24)} ${String(n).padStart(6)}`)
 }
 console.log(`${'Own source (TS and CSS)'.padEnd(24)} ${String(source).padStart(6)}`)
