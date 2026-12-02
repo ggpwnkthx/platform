@@ -117,6 +117,7 @@ export const site =
       react(),
       platformSite(dir, mode === 'development'),
       platformTheme(dir),
+      signIn(process.env),
     ],
     cacheDir: join(repository, 'node_modules/.vite'),
     resolve: {
@@ -192,6 +193,33 @@ function devServer(env: Record<string, string | undefined>): ServerOptions {
   return {
     https: { cert: file('PLATFORM_DEV_TLS_CERT'), key: file('PLATFORM_DEV_TLS_KEY') },
     proxy: { '/pg': { target: relay, ws: true, secure: true, ca } },
+  }
+}
+
+/**
+ * `bun run dev`'s address and who signs in there, in place of Vite's addresses (one for every
+ * name of the certificate), printed after Vite clears the screen, so they are what is left on it.
+ */
+function signIn(env: Record<string, string | undefined>): Plugin {
+  return {
+    name: 'platform-sign-in',
+    apply: 'serve',
+    configureServer(server) {
+      if (!env.PLATFORM_DEV_SIGN_IN) return
+      const { url, admin, password } = JSON.parse(env.PLATFORM_DEV_SIGN_IN) as Record<
+        string,
+        string
+      >
+      const bold = (text: string) => (process.stdout.isTTY ? `\x1b[1m${text}\x1b[22m` : text)
+      server.printUrls = () =>
+        server.config.logger.info(
+          [
+            `  ➜  Open:     ${bold(url!)}`,
+            `  ➜  Sign in:  ${bold(admin!)}, or anyone made on the Roles page`,
+            `  ➜  Password: ${bold(password!)}`,
+          ].join('\n')
+        )
+    },
   }
 }
 

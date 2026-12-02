@@ -362,11 +362,7 @@ try {
     RELAY_PORT: relayPort,
     RELAY_METRICS_BIND: 'off',
   })
-  console.log(
-    `\nSign in at ${origin}/ as ${admin}, or anyone made on the Roles page, with the ` +
-      `password ${JSON.stringify(password)}.\n` +
-      `PostgreSQL's socket: ${engine} exec -it ${postgres} psql -U postgres platform\n`
-  )
+  console.log(`PostgreSQL's socket: ${engine} exec -it ${postgres} psql -U postgres platform`)
   // The interface without PostgreSQL in the page: the mode named `server` (see vite.ts).
   start(
     'The interface',
@@ -389,6 +385,9 @@ try {
       PLATFORM_DEV_TLS_CA: join(certs, 'ca.crt'),
       PLATFORM_DEV_TLS_CERT: join(certs, 'server.crt'),
       PLATFORM_DEV_TLS_KEY: join(certs, 'server.key'),
+      // Vite clears the screen when it is ready: who signs in is printed after, in place of
+      // its addresses (see vite.ts).
+      PLATFORM_DEV_SIGN_IN: JSON.stringify({ url: `${origin}/`, admin, password }),
     }
   )
 } catch (error) {
