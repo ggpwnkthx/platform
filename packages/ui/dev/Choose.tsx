@@ -1,4 +1,4 @@
-import { Button, Text } from '@mantine/core'
+import { NavLink } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 
 export interface Person {
@@ -11,19 +11,14 @@ export const choose =
   (people: () => Promise<Person[]>) =>
   ({ onChoose }: { onChoose: (role: string) => void }) => {
     const listed = useQuery({ queryKey: ['people'], queryFn: people })
+    // The groups a person is in can be a long list: it wraps under the address.
     return (listed.data ?? []).map((person) => (
-      <Button
+      <NavLink
         key={person.role}
-        variant="default"
-        justify="space-between"
+        component="button"
+        label={person.role}
+        description={person.note}
         onClick={() => onChoose(person.role)}
-        rightSection={
-          <Text size="xs" c="dimmed">
-            {person.note}
-          </Text>
-        }
-      >
-        {person.role}
-      </Button>
+      />
     ))
   }
