@@ -1,92 +1,18 @@
-.theme-body {
-  background: #f4f5f7;
-  color: #1a1b1e;
-  font:
-    15px / 1.5 system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
-}
-.theme-navbar {
-  background: #fff;
-  border-bottom: 1px solid #dee2e6;
-  padding: 10px 20px;
-}
-.theme-navbar__logo-wrap {
-  align-items: center;
-  display: flex;
-  gap: 10px;
-}
-.theme-navbar__logo {
-  height: 28px;
-  width: auto;
-}
-.theme-navbar__name {
-  font-weight: 600;
-}
-.theme-panel {
-  background: #fff;
-  border: 1px solid #dee2e6;
-  border-radius: 12px;
-  padding: 28px 24px;
-}
-.theme-heading {
-  font-size: 20px;
-  margin: 0 0 20px;
-}
-.theme-form-row {
-  display: block;
-  margin: 16px auto;
-}
-.theme-form-label {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 4px auto;
-  text-align: left;
-  width: 280px;
-  max-width: 100%;
-}
-.theme-form-input {
-  background: #fff;
-  border: 1px solid #ced4da;
-  border-radius: 8px;
-  color: inherit;
-  display: block;
-  font: inherit;
-  height: 40px;
-  margin: auto;
-  max-width: 100%;
-  padding: 8px 12px;
-  width: 280px;
-}
-.theme-form-input:focus {
-  border-color: #4c6ef5;
-  outline: 3px solid rgba(76, 110, 245, 0.25);
-}
-.theme-btn--primary {
-  background: #4c6ef5;
-  color: #fff;
-  font-weight: 600;
-  max-width: 100%;
-  padding: 10px 16px;
-  width: 280px;
-}
-.theme-btn--primary:hover {
-  background: #4263eb;
-}
-.theme-btn-provider {
-  background: #fff;
-  border: 1px solid #ced4da;
-  color: inherit;
-  width: 280px;
-}
-.theme-btn-provider:hover {
-  background: #f8f9fa;
-}
-.theme-link-back {
-  margin-top: 16px;
-}
-.theme-link-back a {
-  color: inherit;
+/* The built-in light theme: look.css's own values, which are these. A theme says its look
+ * in the --auth-* variables look.css draws with; it may restyle any class as well. */
+:root {
+  color-scheme: light;
+  --auth-page: #f4f5f7;
+  --auth-paper: #fff;
+  --auth-ink: #1a1b1e;
+  --auth-muted: #5c5f66;
+  --auth-line: #dee2e6;
+  --auth-field: #ced4da;
+  --auth-accent: #4263eb;
+  --auth-accent-hover: #3b5bdb;
+  --auth-on-accent: #fff;
+  --auth-ring: rgba(66, 99, 235, 0.25);
+  --auth-link: #3b5bdb;
+  --auth-danger: #c92a2a;
+  --auth-danger-paper: #fff5f5;
 }

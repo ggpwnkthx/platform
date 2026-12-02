@@ -431,7 +431,9 @@ export class Web {
     const missing = templates.missing()
     if (missing.length)
       throw new Error(`The pages call what does not exist: ${missing.join(', ')}.`)
-    if (!roots.some((root) => isDir(join(root, 'themes', frontend.theme))))
+    if (frontend.themeDir && !isDir(frontend.themeDir))
+      throw new Error(`frontend.themeDir: ${frontend.themeDir} is not a folder.`)
+    if (!frontend.themeDir && !roots.some((root) => isDir(join(root, 'themes', frontend.theme))))
       throw new Error(`frontend.theme: there is no themes/${frontend.theme} folder.`)
     return new Web(config, templates)
   }
@@ -449,7 +451,10 @@ export class Web {
     })
   }
 
-  /** A file under static/, theme/ (the configured theme's folder) or robots.txt. */
+  /**
+   * A file under static/, theme/ (the configured theme's folder: `frontend.themeDir`, or
+   * themes/<theme> of the site's folder or the built-in one) or robots.txt.
+   */
   file(path: string): Response | null {
     // Decoded before it is split, so an encoded slash (%2F) is a slash like any other, and
     // checked as such: no empty, hidden or parent segment, no backslash, no NUL.
@@ -460,10 +465,14 @@ export class Web {
       return null
     }
     if (segments.some((s) => !s || s.startsWith('.') || /[\\\0]/.test(s))) return null
-    if (segments[0] === 'theme')
-      segments = ['themes', this.config.frontend.theme, ...segments.slice(1)]
+    const { dir, theme, themeDir } = this.config.frontend
+    let roots = [dir, builtinWeb]
+    if (segments[0] === 'theme' && themeDir) {
+      roots = [themeDir]
+      segments = segments.slice(1)
+    } else if (segments[0] === 'theme') segments = ['themes', theme, ...segments.slice(1)]
     else if (segments[0] !== 'static' && path !== 'robots.txt') return null
-    for (const root of [this.config.frontend.dir, builtinWeb]) {
+    for (const root of roots) {
       if (!root) continue
       const file = join(root, ...segments)
       // And whatever the segments are, the file is under the folder it is served from.

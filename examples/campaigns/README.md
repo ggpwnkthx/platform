@@ -48,22 +48,29 @@ These people exist only in the page. `bun run dev` installs the same SQL on a re
 server without them: its one person is the administrator you name, who signs in
 through the platform's issuer and makes everyone else on the Roles page.
 
+## The interface's look
+
+[`theme/theme.ts`](theme/theme.ts), named by `theme` in `platform.json`, gives the
+interface Campaigns' name, its mark (in ESQ orange) as logo and icon, and the ESQ design
+tokens in Mantine's terms: ESQ orange as the accent, ESQ red, green and blue in place of
+Mantine's, neutral grey, Roboto and Figtree served beside the site, and the tokens'
+radius. The module's comment says how each token was carried over. The sign-in pages
+are drawn in the same theme: the build writes the issuer's from it. See
+[a site's own look](../../packages/ui/README.md#a-sites-own-look).
+
 ## The sign-in pages
 
 The pages the platform's issuer ([`packages/auth`](../../packages/auth)) draws when
-someone signs in, in `bun run dev` and in the Compose stack, are Campaigns' own. The
-`auth` entry of [`platform.json`](platform.json) names them, and [`auth/`](auth) holds
-them, laid out as the package's own [`web/`](../../packages/auth/web) folder: each file
-there replaces the package's file at the same path, and every file left out stays the
-package's. The example uses every kind of change the issuer allows:
+someone signs in, in `bun run dev` and in the Compose stack, are Campaigns' own, in the
+interface's look, name and mark (above). The `auth` entry of
+[`platform.json`](platform.json) names their words, and [`auth/`](auth) holds them, laid
+out as the package's own [`web/`](../../packages/auth/web) folder: each file there replaces
+the package's file at the same path, and every file left out stays the package's. The
+example uses every kind of change the issuer allows beside the look:
 
 | Change | Where | In Campaigns |
 | --- | --- | --- |
-| The name | `auth.name` in `platform.json` | The page's title, and the name in every heading and the header. |
-| The logo | `auth.logo`: a URL, relative to the issuer or absolute | `theme/logo.svg`, the mark beside the name. |
-| A theme | `auth.theme`, a folder in `auth/themes/` (the package has `light` and `dark`) | [`themes/campaigns`](auth/themes/campaigns): the stylesheet in the interface's indigo, light and dark as the system asks, with Inter served beside it and a favicon. |
 | Values for the templates | `auth.extra`, read in a template as `{{ extra "key" }}` | The tagline, the note under the form, the footer's notice and help link. |
-| The page frame | `auth/templates/header.html`, `footer.html` | A header that links to the site, and a footer. |
 | A page | any of `auth/templates/` | The choice of how to sign in (`login.html`), the password form (`password.html`), the error page (`error.html`), and psql's device sign-in (`device.html`, `device_success.html`), each reworded. |
 | The package's static files | `auth/static/` | `static/img/oidc-icon.svg`, the icon of the button of an OIDC connector, such as a company's own sign-in. |
 | Anything else in `web/` | `auth/robots.txt` | Search engines are asked to stay away. |
@@ -76,8 +83,7 @@ address, and, in the Compose stack, `admin`, the address the password form opens
 site's own `password.html` should keep that, as Campaigns' does.
 
 The issuer reads its pages when it starts: restart `bun run dev`, or rebuild the Compose
-stack's `auth` image, to see a change. The templates and the stylesheet replace the
-package's whole, so when [`packages/auth/web`](../../packages/auth/web) changes, compare
+stack's `auth` image, to see a change. The templates replace the package's whole, so when [`packages/auth/web`](../../packages/auth/web) changes, compare
 them with it. A template that calls a function the issuer lacks stops it at start, and
 `bun test packages/auth` draws every Campaigns page.
 

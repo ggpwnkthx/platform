@@ -8,7 +8,7 @@
 
 <div class="theme-panel">
   <h2 class="theme-heading">Sign in to {{ issuer }}</h2>
-  {{ if extra "tagline" }}<p class="campaigns-tagline">{{ extra "tagline" }}</p>{{ end }}
+  {{ if extra "tagline" }}<p class="theme-tagline">{{ extra "tagline" }}</p>{{ end }}
   <div>
     {{ range $c := .Connectors }}
       <div class="theme-form-row">
@@ -21,6 +21,6 @@
   </div>
 </div>
 
-{{ if extra "signInNote" }}<p class="campaigns-note">{{ extra "signInNote" }}</p>{{ end }}
+{{ if extra "signInNote" }}<p class="theme-note">{{ extra "signInNote" }}</p>{{ end }}
 
 {{ template "footer.html" . }}

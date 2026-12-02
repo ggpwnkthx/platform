@@ -86,6 +86,14 @@ cannot disagree. The module is therefore read outside a page too: it may import
 colour that is not one of the theme's colours fails the build. In the dev server, a
 change to the module reloads the page in its new look.
 
+The sign-in pages share the look. A build (`vite build`, and `bun run dev` before it starts
+the issuer) also writes the issuer's theme from the same theme into `<site>/.dist-auth`
+(`site-theme.ts`): the theme's CSS variables mapped onto the issuer's `--auth-*` ones
+([themes](../auth/README.md#themes)), the fonts the theme module imports, the logo, the
+icon, and `theme.json` with the name. The issuer's configuration serves it, so a site's
+`platform.json` names neither a name, a logo nor a theme for its sign-in pages. Those pages
+follow the reader's light or dark scheme from the theme's colours for each.
+
 The provider and the brand are also in `@platform/ui/site` (`ThemeProvider`, `useBrand`,
 `BrandMark`) for a site's own components. The light scheme is the only one: the frame's
 hand-written rules (`src/theme.css`) have no dark counterparts yet.

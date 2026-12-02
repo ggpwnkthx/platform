@@ -6,7 +6,7 @@
 
 <div class="theme-panel">
   <h2 class="theme-heading">The sign-in did not go through</h2>
-  <p class="campaigns-tagline">{{ .ErrMsg }}</p>
+  <p class="theme-tagline">{{ .ErrMsg }}</p>
   <p class="auth-subtle-text">Go back to {{ if extra "site" }}<a href="{{ extra "site" }}">{{ issuer }}</a>{{ else }}{{ issuer }}{{ end }} and sign in again. If it happens again, tell whoever helps you, and quote: {{ .ErrType }}</p>
 </div>
 

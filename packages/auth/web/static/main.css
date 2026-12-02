@@ -1,6 +1,6 @@
-/* The layout of the pages: a centred column. A theme gives the controls their width (the
- * built-in themes and Campaigns' use a column of 260-280px) and their look, through the
- * theme-* classes, which keep the names Dex's themes used. */
+/* The layout of the pages: a centred column. look.css gives the controls their width (a
+ * column of 280px) and their look, through the theme-* classes, which keep the names Dex's
+ * themes used, in the --auth-* variables a theme gives. */
 *,
 *::before,
 *::after {
@@ -18,7 +18,6 @@ body {
 }
 .auth-btn {
   border: 0;
-  border-radius: 8px;
   cursor: pointer;
   font-family: inherit;
   font-size: 15px;
@@ -36,7 +35,6 @@ body {
   text-decoration: none;
 }
 .auth-btn-icon {
-  background-color: #e9ecef;
   background-position: center;
   background-repeat: no-repeat;
   background-size: 18px;
@@ -62,20 +60,16 @@ body {
   padding: 6px 12px;
 }
 .auth-error-box {
-  background-color: #e03131;
   border-radius: 6px;
-  color: #fff;
   font-size: 14px;
   margin: 20px auto;
   max-width: 320px;
   padding: 8px 12px;
 }
 .auth-subtle-text {
-  color: #868e96;
   font-size: 13px;
 }
 .auth-list {
-  color: #868e96;
   display: inline-block;
   font-size: 13px;
   text-align: left;

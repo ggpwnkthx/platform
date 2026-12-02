@@ -1,10 +1,12 @@
 /**
  * The sign-in pages: a site customizes them with a folder laid out as this package's web/,
  * written as Go templates. The Campaigns example's folder (examples/campaigns/auth) is the
- * one tested here, as its platform.json names it.
+ * one tested here, as its platform.json names it, in the built-in light theme: its own theme
+ * is written from its interface's by the site's build (examples/campaigns/test/theme.test.ts).
  */
 import { afterAll, describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { escapeHTML, Templates } from '../src/templates.ts'
 import { action, HASH, PASSWORD, post, start, visit } from './helpers.ts'
@@ -13,7 +15,6 @@ const campaigns = join(import.meta.dir, '..', '..', '..', 'examples', 'campaigns
 const frontend = {
   dir: join(campaigns, 'auth'),
   issuer: 'Campaigns',
-  theme: 'campaigns',
   logoURL: 'theme/logo.svg',
   extra: {
     tagline: 'Plan, buy & measure.',
@@ -32,9 +33,11 @@ describe("the Campaigns site's pages", () => {
     expect(first.location).toStartWith('/idp/auth/local?req=')
     const { html } = await visit(new URL(first.location, idp.issuer).href)
     expect(html).toContain('<title>Campaigns</title>')
-    expect(html).toContain('<p class="campaigns-tagline">Plan, buy &amp; measure.</p>')
+    expect(html).toContain('<p class="theme-tagline">Plan, buy &amp; measure.</p>')
     expect(html).toContain('<a class="theme-navbar__logo-wrap" href="https://app.example.test">')
+    expect(html).toContain('href="/idp/static/look.css"')
     expect(html).toContain('href="/idp/theme/styles.css"')
+    expect(html).toContain('<link rel="icon" href="/idp/theme/favicon.svg">')
     expect(html).toContain('src="/idp/theme/logo.svg"')
     expect(html).toMatch(/id="login" name="login"[^>]*autofocus/)
     expect(html).toContain('id="password" name="password"')
@@ -72,8 +75,11 @@ describe("the Campaigns site's pages", () => {
 
   test("its files replace the issuer's at the same path, and the rest are the issuer's", async () => {
     const theme = await fetch(`${idp.issuer}/theme/styles.css`)
-    expect(await theme.text()).toContain("Campaigns' theme")
+    expect(await theme.text()).toContain('--auth-accent:')
     expect(theme.headers.get('content-type')).toStartWith('text/css')
+    expect(await (await fetch(`${idp.issuer}/static/look.css`)).text()).toContain(
+      'var(--auth-accent)'
+    )
     expect(await (await fetch(`${idp.issuer}/static/img/oidc-icon.svg`)).text()).toContain(
       '#4263eb'
     )
@@ -83,7 +89,7 @@ describe("the Campaigns site's pages", () => {
     for (const path of [
       '/static/../templates/login.html',
       '/static/%2e%2e/templates/login.html',
-      '/theme/%2e%2e%2fcampaigns/styles.css',
+      '/theme/%2e%2e%2fdark/styles.css',
       // An encoded slash inside a segment that does not start with a dot: package.json is
       // three folders up from the site's static/, and /etc/hostname far above it.
       '/static/x%2F..%2F..%2F..%2Fpackage.json',
@@ -199,6 +205,28 @@ describe('the template language', () => {
 test('a missing theme or folder stops the issuer at start', async () => {
   await expect(start({ frontend: { theme: 'nope' } })).rejects.toThrow('themes/nope')
   await expect(start({ frontend: { dir: '/nonexistent' } })).rejects.toThrow('is not a folder')
+  await expect(start({ frontend: { themeDir: '/nonexistent' } })).rejects.toThrow(
+    'frontend.themeDir'
+  )
+})
+
+test('a theme folder of its own is served at theme/, and nothing beside it', async () => {
+  const themeDir = mkdtempSync(join(tmpdir(), 'auth-theme-'))
+  writeFileSync(join(themeDir, 'styles.css'), ':root{--auth-accent:#f15a2b}')
+  writeFileSync(join(themeDir, 'favicon.png'), 'png')
+  const own = await start({ frontend: { themeDir, extra: { favicon: 'theme/favicon.png' } } })
+  try {
+    expect(await (await fetch(`${own.issuer}/theme/styles.css`)).text()).toContain('#f15a2b')
+    expect((await fetch(`${own.issuer}/theme/logo.svg`)).status).toBe(404)
+    for (const path of ['/theme/..%2Fstyles.css', `/theme/a${'%2F..'.repeat(20)}%2Fetc%2Fhostname`])
+      expect((await fetch(`${own.issuer}${path}`)).status).toBe(404)
+    const first = await visit(authorize.replace(/^http:\/\/[^/]+\/idp/, own.issuer))
+    const { html } = await visit(new URL(first.location, own.issuer).href)
+    expect(html).toContain('<link rel="icon" href="/theme/favicon.png">')
+  } finally {
+    own.stop()
+    rmSync(themeDir, { recursive: true, force: true })
+  }
 })
 
 test('every page is drawn with the built-in templates and themes', async () => {
@@ -209,7 +237,7 @@ test('every page is drawn with the built-in templates and themes', async () => {
       const { html } = await visit(new URL(first.location, bare.issuer).href)
       expect(html).toContain('<title>Platform</title>')
       expect(await (await fetch(`${bare.issuer}/theme/styles.css`)).text()).toContain(
-        '.theme-panel'
+        '--auth-paper:'
       )
       expect((await fetch(`${bare.issuer}/theme/logo.svg`)).status).toBe(200)
       const done = await post(action(html, bare.issuer), {

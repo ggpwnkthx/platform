@@ -31,6 +31,7 @@ frontend:
   # dir: ./web
   issuer: Example # the name on the pages
   theme: light # light, dark, or a folder under <dir>/themes
+  # themeDir: ./.dist-auth # a theme folder anywhere, served at theme/ in place of `theme`
   logoURL: theme/logo.svg # relative to the issuer, or absolute
   extra: # read in a template as {{ extra "key" }}
     tagline: Sign in to continue.

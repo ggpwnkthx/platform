@@ -61,17 +61,17 @@ YAML or JSON, or a TypeScript/JavaScript module whose default export is the conf
 (or a function that returns it), as [`deploy/auth/config.ts`](../../deploy/auth/config.ts) is.
 See [`config.example.yaml`](config.example.yaml).
 
-| Key                                   |                                                                                                                                                                                                                                         |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issuer`                              | Required. Exactly what tokens carry as `iss`; a path prefixes every endpoint.                                                                                                                                                           |
-| `storage`                             | `sqlite3` (`config.file`), `postgres` (`config.host`, a directory for a socket, `port`, `database`, `user`, `password`, `ssl.mode`, `ssl.caFile`), or `memory`.                                                                         |
-| `web.http`, `web.allowedOrigins`      | Listen address; the browser origins allowed on discovery, keys, token and device code.                                                                                                                                                  |
-| `web.trustedProxies`                  | The addresses of the proxies in front, whose `X-Forwarded-For` is believed. Default: none, so the peer is the person.                                                                                                                       |
-| `frontend`                            | `dir`, `issuer` (the name on the pages), `theme`, `logoURL`, `extra`.                                                                                                                                                                   |
-| `expiry`                              | `idTokens` (default 24h), `authRequests` (24h), `deviceRequests` (5m), as Go durations.                                                                                                                                                 |
-| `staticClients`                       | `id`, `name`, `secret` or `public: true`, `redirectURIs`, `allowedConnectors`.                                                                                                                                                          |
+| Key                                   |                                                                                                                                                                                                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer`                              | Required. Exactly what tokens carry as `iss`; a path prefixes every endpoint.                                                                                                                                                                                         |
+| `storage`                             | `sqlite3` (`config.file`), `postgres` (`config.host`, a directory for a socket, `port`, `database`, `user`, `password`, `ssl.mode`, `ssl.caFile`), or `memory`.                                                                                                       |
+| `web.http`, `web.allowedOrigins`      | Listen address; the browser origins allowed on discovery, keys, token and device code.                                                                                                                                                                                |
+| `web.trustedProxies`                  | The addresses of the proxies in front, whose `X-Forwarded-For` is believed. Default: none, so the peer is the person.                                                                                                                                                 |
+| `frontend`                            | `dir`, `issuer` (the name on the pages), `theme`, `themeDir` (a theme folder of its own, in place of `theme`), `logoURL`, `extra`. |
+| `expiry`                              | `idTokens` (default 24h), `authRequests` (24h), `deviceRequests` (5m), as Go durations.                                                                                                                                                                               |
+| `staticClients`                       | `id`, `name`, `secret` or `public: true`, `redirectURIs`, `allowedConnectors`.                                                                                                                                                                                        |
 | `connectors`                          | `type: oidc`, `id`, `name`, `config`: `issuer`, `clientID`, `clientSecret`, `redirectURI` (default `<issuer>/callback`), `scopes`, `insecureSkipEmailVerified`, `userNameKey`, `claimMapping.email`, `claimMapping.preferred_username`. Any other setting is refused. |
-| `enablePasswordDB`, `staticPasswords` | The `local` connector; `email`, `hash` or `hashFromEnv`, `username`, `userID`.                                                                                                                                                          |
+| `enablePasswordDB`, `staticPasswords` | The `local` connector; `email`, `hash` or `hashFromEnv`, `username`, `userID`.                                                                                                                                                                                        |
 
 `$NAME` and `${NAME}` in `storage` and `connectors` read the environment.
 `oauth2.responseTypes` may only be `[code]`; `oauth2.skipApprovalScreen` is accepted, and
@@ -167,8 +167,27 @@ fields, variables, pipes, parentheses, `if`/`else if`/`else`, `range` (with `els
 is HTML-escaped. A template that calls a function or template the issuer lacks stops it at
 start. The built-in password form opens with `extra "admin"` filled in when the
 configuration sets it, as the local Compose stack does for its break-glass account; a site's
-own `password.html` should keep that. `static/main.css` lays the pages out with the `auth-*`
-classes, and the themes (`light`, `dark`) style the `theme-*` ones.
+own `password.html` should keep that. The header links to the site when `extra "site"` is
+set, and takes its icon from `extra "favicon"` when that is set (`theme/favicon.svg`
+otherwise); the footer shows `extra "notice"` and a help link (`help`, `helpLabel`).
+
+### Themes
+
+`static/main.css` lays the pages out with the `auth-*` classes, and `static/look.css` gives
+them and the `theme-*` classes their look, entirely in `--auth-*` variables: `page`,
+`paper`, `ink`, `muted`, `line`, `field`, `accent`, `accent-hover`, `on-accent`, `ring`,
+`link`, `danger`, `danger-paper`, `font`, `font-headings`, `font-mono`, `heading-weight`,
+`radius` and `radius-panel`. A theme is a folder served at `theme/`: its `styles.css`,
+loaded last, sets those variables (and may restyle any class), beside its logo, icon and
+fonts. The built-in themes, `light` and `dark`, are the variables alone. `frontend.theme`
+names a folder under `themes/` (the site's or the package's); `frontend.themeDir` names a
+folder anywhere instead.
+
+A site built with [`@platform/ui`](../ui/README.md#a-sites-own-look) does not write one:
+its build writes the issuer's theme from the interface's theme into `<site>/.dist-auth`
+(the variables, the fonts, the logo and icon, and `theme.json` naming them), and
+[`deploy/auth/config.ts`](../../deploy/auth/config.ts) serves it as `themeDir`, with the
+site's name and logo, so the sign-in pages and the interface share one look.
 
 ## Tests
 

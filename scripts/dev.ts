@@ -33,7 +33,8 @@
  * The issuer is the Compose stack's image (the root Dockerfile's `auth`) with its
  * configuration, deploy/auth/config.ts, but the working tree's packages/auth and site folder
  * mounted over the image's copies: its pages are the site's, as its platform.json says
- * (`auth`). The issuer reads them when it starts: restart `bun run dev` to see a change.
+ * (`auth`), in the theme written from the site's interface theme (packages/ui/site-theme.ts).
+ * The issuer reads them when it starts: restart `bun run dev` to see a change.
  *
  * SIGINT or SIGTERM stops the interface, the relay, the issuer and then PostgreSQL, and exits.
  *
@@ -47,6 +48,7 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeAuthTheme } from '../packages/ui/site-theme.ts'
 
 const repository = join(import.meta.dirname, '..')
 const siteDir = join(repository, 'examples/campaigns')
@@ -274,6 +276,9 @@ try {
      ALTER ROLE auth SET search_path = auth;`
   )
 
+  // The sign-in pages' theme, from the site's interface theme: the issuer serves it from the
+  // site's folder (deploy/auth/config.ts), as the Compose stack's does from its build.
+  await writeAuthTheme(siteDir)
   console.log(`Starting the issuer at ${issuer} …`)
   must([
     'run',

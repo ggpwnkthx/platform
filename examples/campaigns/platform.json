@@ -14,9 +14,6 @@
   "pgliteSql": ["dev/people.sql"],
   "auth": {
     "web": "auth",
-    "name": "Campaigns",
-    "theme": "campaigns",
-    "logo": "theme/logo.svg",
     "extra": {
       "tagline": "Plan, buy and measure campaigns for every tenant.",
       "signInNote": "Use the address your agency gave you. An administrator adds people on the Roles page.",

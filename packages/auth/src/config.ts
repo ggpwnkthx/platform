@@ -57,6 +57,8 @@ export interface Config {
     dir?: string
     issuer: string
     theme: string
+    /** A theme folder of its own, served at theme/ in place of themes/<theme>. */
+    themeDir?: string
     logoURL: string
     extra: Record<string, string>
   }
@@ -151,6 +153,7 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
       dir: optional(frontend.dir),
       issuer: optional(frontend.issuer) ?? 'Platform',
       theme: optional(frontend.theme) ?? 'light',
+      themeDir: optional(frontend.themeDir),
       logoURL: optional(frontend.logoURL) ?? 'theme/logo.svg',
       extra: Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, `${v ?? ''}`])),
     },
