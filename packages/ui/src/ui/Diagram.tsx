@@ -16,7 +16,7 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState, createContext } from 'react'
 import {
   type DiagramLayout,
   type DiagramModel,
@@ -31,9 +31,26 @@ export type TableNode = Node<{ table: DiagramTable }, 'table'>
 export type GroupNode = Node<{ schema: string; elsewhere: boolean }, 'group'>
 /** A key of the diagram, as a path along the route the layout gave it. */
 export type KeyEdge = Edge<
-  { points: DiagramPoint[]; label: { text: string; x: number; y: number }; cross: boolean },
+  {
+    points: DiagramPoint[]
+    label: { text: string; x: number; y: number }
+    cross: boolean
+    /** The tables the key joins: they are in sight when either of them is. */
+    from: string
+    to: string
+  },
   'key'
 >
+
+/**
+ * The table the pointer is over, and the tables a key joins it to. The cards and the keys
+ * read it themselves, rather than the diagram rebuilding them when it changes: a card that
+ * is rebuilt is measured again, and the keys are taken from the drawing while it is.
+ */
+const focusOf = createContext<{ focus: string | null; near: Set<string> | null }>({
+  focus: null,
+  near: null,
+})
 
 /** The box of a schema: the cards of its tables are gathered in it. */
 function SchemaBox({ data }: NodeProps<GroupNode>) {
@@ -52,9 +69,15 @@ function SchemaBox({ data }: NodeProps<GroupNode>) {
  */
 function TableCard({ data }: NodeProps<TableNode>) {
   const table = data.table
+  const { focus, near } = useContext(focusOf)
   const middle = table.height / 2
+  // A table that is not next to the one under the pointer is put out of the way.
+  const away = near && !near.has(table.id) && table.id !== focus
   return (
-    <div className={table.elsewhere ? 'diagram-table elsewhere' : 'diagram-table'}>
+    <div
+      className={table.elsewhere ? 'diagram-table elsewhere' : 'diagram-table'}
+      style={{ opacity: away ? 0.2 : 1 }}
+    >
       <div className="diagram-table-head">
         <Text fw={600} size="sm" truncate>
           {table.title}
@@ -122,16 +145,20 @@ function TableCard({ data }: NodeProps<TableNode>) {
 }
 
 /** A key of the diagram: the route the layout gave it, and its label on the route. */
-function KeyPath({ id, data, markerEnd, style }: EdgeProps<KeyEdge>) {
+function KeyPath({ id, data, markerEnd }: EdgeProps<KeyEdge>) {
   const route = data
+  const { focus, near } = useContext(focusOf)
   if (!route) return null
+  // A key is in sight when either of the tables it joins is.
+  const away =
+    near && !near.has(route.from) && !near.has(route.to) && route.from !== focus && route.to !== focus
   const path = route.points.map((point, at) => `${at ? 'L' : 'M'}${point.x} ${point.y}`).join(' ')
   return (
     <BaseEdge
       id={id}
       path={path}
       markerEnd={markerEnd}
-      style={style}
+      style={{ opacity: away ? 0.2 : 1 }}
       className={route.cross ? 'diagram-edge cross' : 'diagram-edge'}
       label={route.label.text}
       labelX={route.label.x}
@@ -205,16 +232,13 @@ function DiagramFlow(props: {
         data: { table },
         draggable: false,
         selectable: false,
-        style: { opacity: near && !near.has(table.id) && table.id !== focus ? 0.2 : 1 },
       }
     })
     return [...boxes, ...cards]
-  }, [layout, model, near, focus])
+  }, [layout, model])
 
   const edges = useMemo(() => {
     if (!layout) return []
-    // A key is in sight when either of the tables it joins is.
-    const inSight = (table: string) => !near || near.has(table) || table === focus
     return layout.edges.map((route) => {
       const key = model.edges.find((e) => e.id === route.id)
       const color = route.cross
@@ -227,15 +251,15 @@ function DiagramFlow(props: {
         target: key?.to.table ?? '',
         sourceHandle: key?.from.column ? `out::${key.from.column}` : 'out',
         targetHandle: key?.to.column ? `in::${key.to.column}` : 'in',
-        data: route,
-        markerEnd: { type: MarkerType.ArrowClosed, color },
-        style: {
-          opacity:
-            key && inSight(key.from.table) && inSight(key.to.table) ? 1 : near ? 0.2 : 1,
+        data: {
+          ...route,
+          from: key?.from.table ?? '',
+          to: key?.to.table ?? '',
         },
+        markerEnd: { type: MarkerType.ArrowClosed, color },
       }
     })
-  }, [layout, model, near, focus])
+  }, [layout, model])
 
   // The cards arrive after the first paint, ELK having said where they go: the view is fitted
   // to them once they are measured.
@@ -264,33 +288,35 @@ function DiagramFlow(props: {
   )
 
   return (
-    <ReactFlow
-      nodes={nodes}
-      edges={edges}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-      fitView
-      minZoom={0.1}
-      nodesConnectable={false}
-      nodesDraggable={false}
-      elementsSelectable={false}
-      zoomOnDoubleClick={false}
-      onNodeMouseEnter={(_event, node) => setFocus(node.id)}
-      onNodeMouseLeave={() => setFocus(null)}
-      onNodeClick={fold}
-      onNodeDoubleClick={open}
-      aria-label={`Diagram of ${model.schema}`}
-    >
-      <Background />
-      <Panel position="top-right">
-        <Paper withBorder shadow="xs" p="xs" radius="sm">
-          <Text size="xs" c="dimmed">
-            A key leaves by the column that holds it. A table with a broken border is in another
-            schema: the key reaches across the boundary to it.
-          </Text>
-        </Paper>
-      </Panel>
-      <Controls showInteractive={false} />
-    </ReactFlow>
+    <focusOf.Provider value={{ focus, near }}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        fitView
+        minZoom={0.1}
+        nodesConnectable={false}
+        nodesDraggable={false}
+        elementsSelectable={false}
+        zoomOnDoubleClick={false}
+        onNodeMouseEnter={(_event, node) => setFocus(node.id)}
+        onNodeMouseLeave={() => setFocus(null)}
+        onNodeClick={fold}
+        onNodeDoubleClick={open}
+        aria-label={`Diagram of ${model.schema}`}
+      >
+        <Background />
+        <Panel position="top-right">
+          <Paper withBorder shadow="xs" p="xs" radius="sm">
+            <Text size="xs" c="dimmed">
+              A key leaves by the column that holds it. A table with a broken border is in another
+              schema: the key reaches across the boundary to it.
+            </Text>
+          </Paper>
+        </Panel>
+        <Controls showInteractive={false} />
+      </ReactFlow>
+    </focusOf.Provider>
   )
 }

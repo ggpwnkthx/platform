@@ -70,6 +70,29 @@ test('the schema diagram draws every table and the keys between them, across the
   await expect(page.locator('.diagram-card', { hasText: 'campaigns.advertisers' })).toBeVisible()
 })
 
+test('the diagram is not taken apart and made again when the pointer is over a card', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns/diagram')
+  await expect(page.locator('.diagram-card')).toHaveCount(12)
+  // A card under the pointer keeps the tables a key joins it to in sight. The drawing is
+  // not rebuilt for that: the keys are taken from the drawing while it is, and they blink
+  // out and back as it is put together again.
+  const drawn = page.evaluate(async () => {
+    const seen: number[] = []
+    for (let at = 0; at < 90; at++) {
+      seen.push(document.querySelectorAll('.react-flow__edge').length)
+      await new Promise((done) => requestAnimationFrame(() => done(null)))
+    }
+    return seen
+  })
+  await page.locator('[data-id="objectives"]').hover()
+  await page.waitForTimeout(500)
+  await page.mouse.move(1200, 300)
+  const seen = await drawn
+  expect(Math.min(...seen)).toBe(14)
+})
+
 test('the command palette finds a table and goes to it', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/sql')
   await page.keyboard.press('ControlOrMeta+K')
