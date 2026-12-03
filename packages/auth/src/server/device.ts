@@ -1,0 +1,93 @@
+/**
+ * The device flow, as libpq asks for it: a device asks for a code, a person types that code
+ * in the browser, and the device polls the token endpoint until the person has signed in.
+ */
+import { random } from '../keys.ts'
+import { log } from '../log.ts'
+import type { Context } from './context.ts'
+import { choose } from './signin.ts'
+import { authenticate, granted } from './tokens.ts'
+import type { AuthRequest, Peer } from './types.ts'
+
+/** The letters a person's code is made of: none of them look like another. */
+const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
+
+/** A code a person can type: four letters, a dash, and four more. */
+const userCode = (): string => {
+  const picks = [...crypto.getRandomValues(new Uint8Array(32))].filter((b) => b < 240).slice(0, 8)
+  const chars = picks.map((b) => LETTERS[b % 20]).join('')
+  return `${chars.slice(0, 4)}-${chars.slice(4)}`
+}
+
+/** The device's request for a code: the code it polls with, and the one a person types. */
+export const deviceCode = async (ctx: Context, request: Request) => {
+  const params = await ctx.respond.form(request)
+  const client = await authenticate(ctx, request, params)
+  if (!client)
+    return ctx.respond.oauthError(
+      request,
+      'invalid_client',
+      'The client is not known, or its secret is wrong.',
+      401
+    )
+  // libpq asks for no scope unless told to: a database login needs the email.
+  const requested = (params.get('scope') ?? '').split(' ').filter(Boolean)
+  const scopes = granted(requested.length ? requested : ['openid', 'email'])
+  let code: string
+  do {
+    code = userCode()
+  } while (ctx.userCodes.has(code))
+  const device = {
+    deviceCode: random(32),
+    userCode: code,
+    clientId: client.id,
+    scopes,
+    expires: Date.now() + ctx.expiry.deviceRequests * 1000,
+  }
+  ctx.devices.set(device.deviceCode, device)
+  ctx.userCodes.set(code, device.deviceCode)
+  return ctx.respond.json(request, {
+    device_code: device.deviceCode,
+    user_code: code,
+    verification_uri: `${ctx.issuer}/device`,
+    verification_uri_complete: `${ctx.issuer}/device?user_code=${code}`,
+    expires_in: Math.floor(ctx.expiry.deviceRequests),
+    interval: 5,
+  })
+}
+
+/** Where a person types the device's code, and what happens when they do. */
+export const devicePage = async (ctx: Context, request: Request, url: URL, peer?: Peer) => {
+  const page = (typed: string, invalid: boolean) =>
+    ctx.pages.page({ page: 'device', action: `${ctx.base}/device`, userCode: typed, invalid })
+  if (request.method !== 'POST') return page(url.searchParams.get('user_code') ?? '', false)
+  const address = ctx.respond.addressOf(request, peer)
+  const wait = ctx.byAddress.wait(address)
+  if (wait) {
+    log('device code refused', { address, reason: 'too many failures' })
+    return ctx.respond.tooMany(wait)
+  }
+  const typed = ((await ctx.respond.form(request)).get('user_code') ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+  const code = `${typed.slice(0, 4)}-${typed.slice(4)}`
+  const device = ctx.devices.get(ctx.userCodes.get(code) ?? null)
+  if (!device || device.identity) {
+    ctx.byAddress.add(address)
+    log('device code refused', { address, reason: device ? 'already used' : 'no such code' })
+    return page(code, true)
+  }
+  const req: AuthRequest = {
+    id: random(),
+    clientId: device.clientId,
+    redirectURI: '',
+    scopes: device.scopes,
+    state: '',
+    nonce: '',
+    challenge: '',
+    device: device.deviceCode,
+    expires: device.expires,
+  }
+  ctx.authRequests.set(req.id, req)
+  return choose(ctx, req)
+}
