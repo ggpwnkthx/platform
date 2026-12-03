@@ -8,8 +8,11 @@ The browser and relay are both inside the credential path.
 ## Identity and transport
 
 - The browser uses OAuth authorization code with PKCE against the configured issuer.
-  It holds the token in memory. Session storage carries redirect state and the PKCE
-  verifier until the callback.
+  It holds the token in memory, and keeps it in the browser's session storage, so that
+  loading the page again does not end the sign-in. Session storage also carries redirect
+  state and the PKCE verifier until the callback. A kept sign-in is used only for the
+  issuer and the client it was issued to, and only until the token expires: the issuer
+  signs no session of its own, so there is nothing to renew a token with.
 - The relay accepts binary WebSockets on `/pg` over TLS from exact configured HTTPS
   origins. It validates startup fields, restricts sessions to the configured database,
   can restrict requested roles, and enforces address, role, total-session, and lifetime
