@@ -251,7 +251,7 @@ try {
     sql?: string[]
   }
   const files = [
-    join(repository, 'migrations/0001_platform.sql'),
+    join(repository, 'packages/core/migrations/0001_platform.sql'),
     ...(folder.sql ?? []).map((file) => join(siteDir, file)),
     join(repository, 'deploy/sql/administrator.sql'),
   ]

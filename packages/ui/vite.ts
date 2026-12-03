@@ -69,7 +69,7 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     const lines = folder.extensions ? [`import ${from(folder.extensions)}`] : []
     if (!inPage) return [...lines, 'export const startInPage = null'].join('\n')
     const files = [
-      join(repository, 'migrations/0001_platform.sql'),
+      join(repository, 'packages/core/migrations/0001_platform.sql'),
       ...(folder.sql ?? []),
       ...(folder.pgliteSql ?? []),
     ]

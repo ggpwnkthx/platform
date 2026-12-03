@@ -25,7 +25,7 @@ services:
       # The platform's installation SQL and the site's SQL are mounted as folders: a file
       # mounted inside a read-only folder has nowhere to be made, and the container will not
       # start.
-      - ../../migrations:/platform-sql:ro
+      - ../../packages/core/migrations:/platform-sql:ro
       - ../../examples/campaigns/sql:/site-sql:ro
       - ./init.sh:/docker-entrypoint-initdb.d/10-site.sh:ro
     healthcheck:

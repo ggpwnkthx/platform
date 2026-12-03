@@ -25,9 +25,9 @@ export async function identity(db: Db): Promise<Identity> {
 }
 
 /**
- * The catalog as the caller may see it. The questions are the platform's views
- * (`migrations/0001_platform.sql`), which ask PostgreSQL's own privilege functions: psql
- * reads the same answers from the same views.
+ * The catalog as the caller may see it. The questions are the platform's views (this
+ * package's `migrations/0001_platform.sql`), which ask PostgreSQL's own privilege functions:
+ * psql reads the same answers from the same views.
  */
 export async function catalog(db: Db): Promise<Catalog> {
   const rows = async <T>(text: string) => (await db.query<T>(text)).rows

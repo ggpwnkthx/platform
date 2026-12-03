@@ -24,7 +24,7 @@ export async function world() {
   })
   const db = fromPglite(pg)
   for (const file of [
-    'migrations/0001_platform.sql',
+    'packages/core/migrations/0001_platform.sql',
     'examples/campaigns/sql/roles.sql',
     'examples/campaigns/sql/campaigns.sql',
     'examples/campaigns/sql/audiences.sql',

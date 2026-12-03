@@ -18,7 +18,6 @@ COPY packages/relay packages/relay/
 RUN bun build packages/relay/src/server.ts --target=bun --outfile=/out/relay.js
 
 FROM workspace AS site-build
-COPY migrations migrations/
 COPY packages/core packages/core/
 COPY packages/ui packages/ui/
 COPY examples/campaigns examples/campaigns/

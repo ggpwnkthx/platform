@@ -52,7 +52,7 @@ for visibility rules.
 
 | Path | Responsibility |
 | --- | --- |
-| [Migration](../migrations/0001_platform.sql) | Reserved roles, versioning, metadata, layouts, and catalog views. |
+| [Migration](../packages/core/migrations/0001_platform.sql) | Reserved roles, versioning, metadata, layouts, and catalog views. |
 | [Core](../packages/core) | SQL generation, catalog queries, row operations, and database adapters. |
 | [UI](../packages/ui) | Mantine theme and components, schema-driven forms, hash routes, and SQL review. |
 | [Relay](../packages/relay) | TLS WebSocket listener, PostgreSQL login, session limits, and metrics. |

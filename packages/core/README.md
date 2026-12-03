@@ -2,7 +2,8 @@
 
 What Platform says to PostgreSQL and reads back. The package has no interface code:
 it builds SQL statements, reads the catalog, and pages rows. The interface and the
-relay both use it.
+relay both use it. Its migration installs the platform's side of the database: the
+reserved roles, `platform` schema, and catalog views its queries read.
 
 ## Entry points
 
@@ -17,6 +18,7 @@ relay both use it.
 
 | Path | Responsibility |
 | --- | --- |
+| `migrations/` | The SQL a database is installed with, run once by the cluster administrator ([operations](../../docs/operations.md)). It and the queries in `src/` change together. |
 | `src/sql/` | Statement builders for each kind of object: roles, grants, policies, columns, constraints, and the rest. `kit.ts` quotes identifiers and literals. |
 | `src/catalog/` | Queries over PostgreSQL's catalogs and the `platform.catalog_*` views. |
 | `src/rows/` | Row pages, filters, inserts, relations between rows, and the statements that link them. |

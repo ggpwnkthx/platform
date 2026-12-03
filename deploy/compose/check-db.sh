@@ -17,7 +17,7 @@ trap cleanup EXIT
 container createdb -U postgres "$source_db"
 container createdb -U postgres "$restored_db"
 
-pg -d "$source_db" -q -1 < migrations/0001_platform.sql
+pg -d "$source_db" -q -1 < packages/core/migrations/0001_platform.sql
 pg -d "$source_db" -q -1 < deploy/sql/guard.sql
 pg -d "$source_db" -q -v owner="$owner" <<'SQL'
 CREATE ROLE :"owner" LOGIN;

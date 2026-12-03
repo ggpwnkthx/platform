@@ -29,7 +29,7 @@ examples assume the dedicated empty database is named `platform`.
    on the target database.
 
    ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f migrations/0001_platform.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql
    ```
 
    A failure rolls back the transaction. The installer initializes a dedicated empty
