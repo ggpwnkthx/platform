@@ -1,4 +1,6 @@
 /** Starts the issuer on a free port, with its issuer the address it is reached at. */
+import { expect } from 'bun:test'
+import * as oidc from 'openid-client'
 import { parseConfig } from '../src/config/index.ts'
 import { createApp } from '../src/server/index.ts'
 import { Storage } from '../src/storage/index.ts'
@@ -81,4 +83,31 @@ export async function passwordSignIn(
     step = await visit(new URL(step.location, authorizationURL).href)
   const done = await post(action(step.html, authorizationURL), { login: email, password })
   return done
+}
+
+/**
+ * The sign-in the interface does, with openid-client: discovery, an authorization code with
+ * PKCE, and the tokens the code is exchanged for.
+ */
+export async function signIn(issuer: string, email = 'admin@example.test', password = PASSWORD) {
+  const config = await oidc.discovery(new URL(issuer), 'platform-console', undefined, oidc.None(), {
+    execute: [oidc.allowInsecureRequests],
+  })
+  const verifier = oidc.randomPKCECodeVerifier()
+  const state = oidc.randomState()
+  const address = oidc.buildAuthorizationUrl(config, {
+    redirect_uri: 'https://app.example.test/',
+    scope: 'openid email',
+    code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
+    code_challenge_method: 'S256',
+    state,
+  })
+  const back = await passwordSignIn(address.href, email, password)
+  expect(back.response.status).toBe(303)
+  expect(back.location.startsWith('https://app.example.test/?')).toBe(true)
+  const tokens = await oidc.authorizationCodeGrant(config, new URL(back.location), {
+    pkceCodeVerifier: verifier,
+    expectedState: state,
+  })
+  return { config, tokens }
 }

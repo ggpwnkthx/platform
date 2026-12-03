@@ -4,7 +4,7 @@
 import { settings } from '../config/connector.ts'
 import type { ConnectorConfig } from '../config/types.ts'
 import { log } from '../log.ts'
-import { finish as upstreamFinish, start as upstreamStart } from '../oidc/flow.ts'
+import { callback as upstreamCallback, start as upstreamStart } from '../oidc/upstream.ts'
 import type { Context } from './context.ts'
 import { loggable } from './http.ts'
 import { finish } from './signin.ts'
@@ -141,7 +141,7 @@ export const callback = async (ctx: Context, request: Request, url: URL, peer?: 
   const upstream = settingsOf(ctx, chosen)
   if (upstream instanceof Response) return upstream
   try {
-    const identity = await upstreamFinish(upstream, chosen.id, q.get('code') ?? '', req.upstream)
+    const identity = await upstreamCallback(upstream, chosen.id, url, req.upstream)
     return finish(ctx, req, identity, ctx.respond.addressOf(request, peer))
   } catch (error) {
     log('upstream sign-in failed', {

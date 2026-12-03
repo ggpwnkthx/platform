@@ -6,7 +6,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import * as oidc from 'openid-client'
-import { claims, HASH, header, PASSWORD, passwordSignIn, post, start, visit } from './helpers.ts'
+import { claims, HASH, header, passwordSignIn, post, signIn, start, visit } from './helpers.ts'
 
 const idp = await start()
 afterAll(() => idp.stop())
@@ -15,30 +15,9 @@ const discover = (clientId = 'platform-console') =>
     execute: [oidc.allowInsecureRequests],
   })
 
-async function consoleSignIn(email = 'admin@example.test', password = PASSWORD) {
-  const config = await discover()
-  const verifier = oidc.randomPKCECodeVerifier()
-  const state = oidc.randomState()
-  const address = oidc.buildAuthorizationUrl(config, {
-    redirect_uri: 'https://app.example.test/',
-    scope: 'openid email',
-    code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
-    code_challenge_method: 'S256',
-    state,
-  })
-  const back = await passwordSignIn(address.href, email, password)
-  expect(back.response.status).toBe(303)
-  expect(back.location.startsWith('https://app.example.test/?')).toBe(true)
-  const tokens = await oidc.authorizationCodeGrant(config, new URL(back.location), {
-    pkceCodeVerifier: verifier,
-    expectedState: state,
-  })
-  return { tokens, back, verifier }
-}
-
 describe('the interface signs in', () => {
   test('authorization code with PKCE, as openid-client does it', async () => {
-    const { tokens } = await consoleSignIn()
+    const { tokens } = await signIn(idp.issuer)
     const token = [tokens.access_token, tokens.id_token].find((t) => t?.split('.').length === 3)!
     expect(token).toBe(tokens.access_token)
     expect(claims(token)).toMatchObject({
@@ -53,7 +32,7 @@ describe('the interface signs in', () => {
   })
 
   test('the tokens verify against the published keys, as PostgreSQL validates them', async () => {
-    const { tokens } = await consoleSignIn()
+    const { tokens } = await signIn(idp.issuer)
     const { payload } = await jwtVerify(
       tokens.access_token,
       createRemoteJWKSet(new URL(`${idp.issuer}/keys`)),
@@ -72,7 +51,7 @@ describe('the interface signs in', () => {
   })
 
   test('the subject is the one Dex gives the same account', async () => {
-    const { tokens } = await consoleSignIn()
+    const { tokens } = await signIn(idp.issuer)
     // Dex v2: base64url(protobuf{1: user ID, 2: connector ID}).
     const expected = Buffer.concat([
       Buffer.from([0x0a, 7]),

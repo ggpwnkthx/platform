@@ -4,7 +4,7 @@
  * there is no session, so each sign-in asks the person's connector again.
  */
 import type { Identity } from '../identity.ts'
-import type { Pending } from '../oidc/types.ts'
+import type { Pending } from '../oidc/upstream.ts'
 
 export interface AuthRequest {
   id: string

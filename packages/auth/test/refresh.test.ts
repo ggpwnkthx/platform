@@ -7,39 +7,10 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test'
 import * as oidc from 'openid-client'
-import { claims, passwordSignIn, post, start } from './helpers.ts'
+import { claims, post, signIn, start } from './helpers.ts'
 
 const idp = await start()
 afterAll(() => idp.stop())
-
-/** The sign-in the interface does, and the tokens it gets. */
-async function signIn(issuer = idp, email = 'admin@example.test') {
-  const config = await oidc.discovery(
-    new URL(issuer.issuer),
-    'platform-console',
-    undefined,
-    oidc.None(),
-    {
-      execute: [oidc.allowInsecureRequests],
-    }
-  )
-  const verifier = oidc.randomPKCECodeVerifier()
-  const state = oidc.randomState()
-  const address = oidc.buildAuthorizationUrl(config, {
-    redirect_uri: 'https://app.example.test/',
-    scope: 'openid email',
-    code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
-    code_challenge_method: 'S256',
-    state,
-  })
-  const back = await passwordSignIn(address.href, email)
-  expect(back.response.status).toBe(303)
-  const tokens = await oidc.authorizationCodeGrant(config, new URL(back.location), {
-    pkceCodeVerifier: verifier,
-    expectedState: state,
-  })
-  return { config, tokens }
-}
 
 /** The refresh grant, as the token endpoint answers it. */
 const grant = (issuer: string, refresh: string, client = 'platform-console') =>
@@ -51,7 +22,7 @@ const grant = (issuer: string, refresh: string, client = 'platform-console') =>
 
 describe('the refresh token', () => {
   test('comes with the token, and renews it', async () => {
-    const { config, tokens } = await signIn()
+    const { config, tokens } = await signIn(idp.issuer)
     expect(tokens.refresh_token).toBeTruthy()
     const renewed = await oidc.refreshTokenGrant(config, tokens.refresh_token!)
     const token = [renewed.access_token, renewed.id_token].find((t) => t?.split('.').length === 3)!
@@ -68,8 +39,8 @@ describe('the refresh token', () => {
   })
 
   test('is good once: a second use ends the chain it belongs to', async () => {
-    const { tokens } = await signIn()
-    const other = await signIn()
+    const { tokens } = await signIn(idp.issuer)
+    const other = await signIn(idp.issuer)
     const renewed = JSON.parse((await grant(idp.issuer, tokens.refresh_token!)).html)
     expect(renewed.access_token).toBeTruthy()
     // The token was used already: it was copied, so the person signs in again.
@@ -84,7 +55,7 @@ describe('the refresh token', () => {
   })
 
   test('is of the client it was given to', async () => {
-    const { tokens } = await signIn()
+    const { tokens } = await signIn(idp.issuer)
     const other = JSON.parse((await grant(idp.issuer, tokens.refresh_token!, 'platform-psql')).html)
     expect(other.error).toBe('invalid_grant')
   })
@@ -92,7 +63,7 @@ describe('the refresh token', () => {
   test('ends when it says it ends', async () => {
     const brief = await start({ expiry: { refreshTokens: '1s' } })
     try {
-      const { tokens } = await signIn(brief)
+      const { tokens } = await signIn(brief.issuer)
       expect(tokens.refresh_token).toBeTruthy()
       await Bun.sleep(1100)
       const answer = JSON.parse((await grant(brief.issuer, tokens.refresh_token!)).html)
