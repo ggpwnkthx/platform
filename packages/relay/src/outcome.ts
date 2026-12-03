@@ -17,11 +17,3 @@ export const OUTCOME = {
 
 /** How a session ended. */
 export type Outcome = keyof typeof OUTCOME
-
-/**
- * The verdict on a session's admission: it may have the session, or it may not, and why it
- * may not. The reasons are the outcomes a refusal ends the session with.
- */
-export type Admission =
-  | { ok: true }
-  | { ok: false; outcome: 'auth_refused' | 'role_refused' | 'protocol_error' }

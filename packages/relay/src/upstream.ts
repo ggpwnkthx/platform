@@ -1,12 +1,10 @@
 import { connect, type TLSSocket } from 'node:tls'
 import { isIP } from 'node:net'
+import { UpstreamError } from './protocol.ts'
 import type { Settings } from './settings.ts'
 
 /** The protocol's own ALPN: PostgreSQL speaks it, and so does the relay to PostgreSQL. */
 const ALPN = 'postgresql'
-
-/** The upstream did not speak the protocol's ALPN, so it is not the database it claims. */
-export class AlpnError extends Error {}
 
 /**
  * The upstream connection: verified TLS to PostgreSQL, with the protocol's own ALPN.
@@ -31,16 +29,14 @@ export function upstream(cfg: Settings): TLSSocket {
 }
 
 /**
- * The handshake, and the ALPN the protocol needs.
- *
- * The error listener is registered before the wait, so that a handshake that fails is seen
- * rather than thrown, and the ALPN is checked once the handshake is done: the certificate is
- * verified by then, and the protocol the upstream speaks is known.
+ * The handshake, and the ALPN the protocol needs: an upstream that does not speak it is not
+ * the database it claims to be. The ALPN is checked once the handshake is done: the
+ * certificate is verified by then, and the protocol the upstream speaks is known.
  */
 export function secure(socket: TLSSocket): Promise<void> {
   return new Promise((resolve, reject) => {
     socket.once('secureConnect', () => {
-      if (socket.alpnProtocol !== ALPN) reject(new AlpnError('The upstream is not PostgreSQL'))
+      if (socket.alpnProtocol !== ALPN) reject(new UpstreamError('alpn'))
       else resolve()
     })
     socket.once('error', reject)

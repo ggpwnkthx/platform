@@ -1,18 +1,16 @@
-import type { Server, ServerWebSocket } from 'bun'
-import { Counters } from './counters.ts'
-import { Gate } from './gate.ts'
+import type { Server } from 'bun'
+import { Slots, type Held } from './counters.ts'
+import { gate } from './gate.ts'
 import { MAX_MESSAGE } from './limits.ts'
-import { Logger } from './log.ts'
+import { logger } from './log.ts'
 import { RelayMetrics } from './metrics.ts'
-import type { SessionData } from './pump.ts'
-import { Session } from './session.ts'
+import { Session, type SessionData } from './session.ts'
 import { settings, type Settings } from './settings.ts'
 
 export { settings, type Settings } from './settings.ts'
 
 /** The relay, and the ports it answers on. */
 export interface Relay {
-  server: Server<SessionData>
   port: number
   /** The port the metrics are served on, when they are served at all. */
   metricsPort?: number
@@ -28,29 +26,45 @@ export interface Relay {
  * both ways, and counts what it does.
  */
 export function startRelay(cfg: Settings): Relay {
-  const metrics = new RelayMetrics()
-  const logger = new Logger(cfg.logLevel ?? 'info')
-  const counters = new Counters()
-  const gate = new Gate(cfg, counters, metrics, logger)
+  const relay: Held = {
+    settings: cfg,
+    metrics: new RelayMetrics(),
+    log: logger(cfg.logLevel),
+    addresses: new Slots(),
+    roles: new Slots(),
+    keys: new Set(),
+  }
   const server = Bun.serve<SessionData>({
     hostname: cfg.listen,
     port: cfg.listenPort,
     tls: { cert: cfg.cert, key: cfg.key },
-    fetch: (request, bun) => gate.fetch(request, bun),
+    fetch: gate(relay),
     websocket: {
       maxPayloadLength: MAX_MESSAGE,
       perMessageDeflate: false,
       // The session's own lifetime ends the session, not an idle timer.
       idleTimeout: 0,
-      open: (ws) => open(cfg, counters, metrics, logger, ws),
+      open: (ws) => {
+        ws.data.session = new Session(relay, ws)
+      },
       message: (ws, message) => ws.data.session?.receive(message),
-      close: (ws) => close(counters, metrics, ws),
+      close: (ws) => ws.data.session?.close('client_closed'),
       drain: (ws) => ws.data.session?.flush(),
     },
   })
-  const metricsServer = startMetrics(cfg, metrics)
+  const metricsServer = startMetrics(cfg, relay.metrics)
+  relay.log('relay.started', {
+    listen: `${cfg.listen}:${server.port}`,
+    metrics: metricsServer ? `${cfg.metricsBind}:${metricsServer.port}` : null,
+    upstream: `${cfg.host}:${cfg.port}/${cfg.database}`,
+    origins: cfg.origins,
+    allowed_roles: cfg.allowedRoles?.length ? cfg.allowedRoles : null,
+    max_sessions: cfg.max,
+    per_ip: cfg.perIP,
+    per_role: cfg.perRole,
+    session_seconds: cfg.ttl,
+  })
   return {
-    server,
     port: server.port ?? 0,
     metricsPort: metricsServer?.port,
     stop() {
@@ -60,63 +74,26 @@ export function startRelay(cfg: Settings): Relay {
   }
 }
 
-/** A session begins: it is counted, and it holds a slot for its address. */
-function open(
-  cfg: Settings,
-  counters: Counters,
-  metrics: RelayMetrics,
-  logger: Logger,
-  ws: ServerWebSocket<SessionData>
-): void {
-  counters.takeSession(ws.data.ip)
-  metrics.active.set(counters.open)
-  ws.data.session = new Session(cfg, metrics, counters, logger, ws)
-}
-
-/** A session ends: it is counted, and its address's slot is given back. */
-function close(counters: Counters, metrics: RelayMetrics, ws: ServerWebSocket<SessionData>): void {
-  const session = ws.data.session
-  if (!session) return
-  ws.data.session = undefined
-  counters.releaseSession(session.ip)
-  metrics.active.set(counters.open)
-  session.end('client_closed')
-}
-
 /** The metrics, on their own listener: they are not served where the browser connects. */
 function startMetrics(cfg: Settings, metrics: RelayMetrics): Server<undefined> | undefined {
-  const bind = cfg.metricsBind ?? 'off'
-  if (!bind || bind === 'off') return undefined
+  if (!cfg.metricsBind || cfg.metricsBind === 'off') return undefined
   return Bun.serve({
-    hostname: bind,
+    hostname: cfg.metricsBind,
     port: cfg.metricsPort ?? 9091,
     fetch: async (request) => {
       const path = new URL(request.url).pathname
       if (path === '/metrics')
-        return new Response(await metrics.render(), {
+        return new Response(await metrics.registry.metrics(), {
           headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' },
         })
-      if (path === '/health') return new Response('ok', { status: 200 })
+      if (path === '/health') return new Response('ok')
       return new Response('not found', { status: 404 })
     },
   })
 }
 
 if (import.meta.main) {
-  const cfg = settings()
-  const logger = new Logger(cfg.logLevel)
-  const relay = startRelay(cfg)
-  logger.info('relay.started', {
-    listen: `${cfg.listen}:${relay.port}`,
-    metrics: relay.metricsPort ? `${cfg.metricsBind}:${relay.metricsPort}` : null,
-    upstream: `${cfg.host}:${cfg.port}/${cfg.database}`,
-    origins: cfg.origins,
-    allowed_roles: cfg.allowedRoles?.length ? cfg.allowedRoles : null,
-    max_sessions: cfg.max,
-    per_ip: cfg.perIP,
-    per_role: cfg.perRole,
-    session_seconds: cfg.ttl,
-  })
+  const relay = startRelay(settings())
   const stop = () => {
     relay.stop()
     process.exit(0)

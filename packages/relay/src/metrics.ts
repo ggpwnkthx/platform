@@ -10,67 +10,27 @@ import { Counter, Gauge, Registry } from '@prometheus-io/client'
 export class RelayMetrics {
   /** The registry these metrics live in, and the only one they are exposed from. */
   readonly registry = new Registry()
-  /** WebSocket upgrades, by result. */
-  readonly upgrades: Counter<'result'>
-  /** Sessions, by how they ended. */
-  readonly sessions: Counter<'outcome'>
-  /** Authentications, by result. */
-  readonly auth: Counter<'result'>
-  /** Upstream failures, by reason. */
-  readonly upstreamFailures: Counter<'reason'>
-  /** Sessions open now. */
-  readonly active: Gauge
-  /** Bytes proxied, by direction. */
-  readonly bytes: Counter<'direction'>
-  /** Bytes queued, by direction. */
-  readonly pending: Gauge<'direction'>
+  readonly upgrades = new Counter(
+    this.#family('relay_upgrade_total', 'WebSocket upgrades, by result.', 'result')
+  )
+  readonly sessions = new Counter(
+    this.#family('relay_sessions_total', 'Sessions, by how they ended.', 'outcome')
+  )
+  readonly auth = new Counter(
+    this.#family('relay_auth_total', 'Authentications, by result.', 'result')
+  )
+  readonly upstreamFailures = new Counter(
+    this.#family('relay_upstream_failures_total', 'Upstream failures, by reason.', 'reason')
+  )
+  readonly active = new Gauge(this.#family('relay_active_sessions', 'Sessions open now.'))
+  readonly bytes = new Counter(
+    this.#family('relay_bytes_total', 'Bytes proxied, by direction.', 'direction')
+  )
+  readonly pending = new Gauge(
+    this.#family('relay_pending_bytes', 'Bytes queued, by direction.', 'direction')
+  )
 
-  constructor() {
-    this.upgrades = new Counter({
-      name: 'relay_upgrade_total',
-      help: 'WebSocket upgrades, by result.',
-      labelNames: ['result'],
-      registers: [this.registry],
-    })
-    this.sessions = new Counter({
-      name: 'relay_sessions_total',
-      help: 'Sessions, by how they ended.',
-      labelNames: ['outcome'],
-      registers: [this.registry],
-    })
-    this.auth = new Counter({
-      name: 'relay_auth_total',
-      help: 'Authentications, by result.',
-      labelNames: ['result'],
-      registers: [this.registry],
-    })
-    this.upstreamFailures = new Counter({
-      name: 'relay_upstream_failures_total',
-      help: 'Upstream failures, by reason.',
-      labelNames: ['reason'],
-      registers: [this.registry],
-    })
-    this.active = new Gauge({
-      name: 'relay_active_sessions',
-      help: 'Sessions open now.',
-      registers: [this.registry],
-    })
-    this.bytes = new Counter({
-      name: 'relay_bytes_total',
-      help: 'Bytes proxied, by direction.',
-      labelNames: ['direction'],
-      registers: [this.registry],
-    })
-    this.pending = new Gauge({
-      name: 'relay_pending_bytes',
-      help: 'Bytes queued, by direction.',
-      labelNames: ['direction'],
-      registers: [this.registry],
-    })
-  }
-
-  /** The exposition, as Prometheus reads it. */
-  render(): Promise<string> {
-    return this.registry.metrics()
+  #family<Label extends string>(name: string, help: string, ...labelNames: Label[]) {
+    return { name, help, labelNames, registers: [this.registry] }
   }
 }

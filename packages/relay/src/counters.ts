@@ -1,69 +1,43 @@
+import type { Log } from './log.ts'
+import type { RelayMetrics } from './metrics.ts'
+import type { Settings } from './settings.ts'
+
+/** How many slots each holder has, and how many are held in all. */
+export class Slots {
+  readonly #held = new Map<string, number>()
+  /** The slots held by everyone together. */
+  total = 0
+
+  /** The slots one holder has. */
+  count(holder: string): number {
+    return this.#held.get(holder) ?? 0
+  }
+
+  take(holder: string): void {
+    this.total += 1
+    this.#held.set(holder, this.count(holder) + 1)
+  }
+
+  release(holder: string): void {
+    this.total -= 1
+    const left = this.count(holder) - 1
+    if (left > 0) this.#held.set(holder, left)
+    else this.#held.delete(holder)
+  }
+}
+
 /**
- * What the relay counts while it runs: how many sessions are open, how many one address, one
- * role, and one backend key hold at once.
- *
- * The counters are here, apart from the relay's own listener, because a session takes a slot
- * when it opens and gives it back when it ends, and both happen far from the listener.
+ * What one relay holds while it runs. A session takes its slots when it opens and gives them
+ * back when it ends, and both happen far from the listener, so every session is given this.
  */
-export class Counters {
-  readonly #addresses = new Map<string, number>()
-  readonly #roles = new Map<string, number>()
-  readonly #keys = new Set<string>()
-  #open = 0
-
-  /** How many sessions are open now. */
-  get open(): number {
-    return this.#open
-  }
-
-  /** The number of sessions one address holds. */
-  addressCount(address: string): number {
-    return this.#addresses.get(address) ?? 0
-  }
-
-  /** A session opens: it is counted, and it holds a slot for its address. */
-  takeSession(address: string): void {
-    this.#open += 1
-    this.#addresses.set(address, this.addressCount(address) + 1)
-  }
-
-  /** A session ends: it is no longer open, and its address's slot is given back. */
-  releaseSession(address: string): void {
-    this.#open -= 1
-    const n = this.addressCount(address) - 1
-    if (n > 0) this.#addresses.set(address, n)
-    else this.#addresses.delete(address)
-  }
-
-  /** The number of sessions one role holds. */
-  roleCount(role: string): number {
-    return this.#roles.get(role) ?? 0
-  }
-
-  /** Take a slot for a role. */
-  takeRole(role: string): void {
-    this.#roles.set(role, this.roleCount(role) + 1)
-  }
-
-  /** Give a role's slot back. */
-  releaseRole(role: string): void {
-    const n = this.roleCount(role) - 1
-    if (n > 0) this.#roles.set(role, n)
-    else this.#roles.delete(role)
-  }
-
-  /** Whether a backend key is one of ours, and so may be cancelled. */
-  hasKey(key: string): boolean {
-    return this.#keys.has(key)
-  }
-
-  /** Remember a backend key, so that a cancellation carrying it is accepted. */
-  addKey(key: string): void {
-    this.#keys.add(key)
-  }
-
-  /** Forget a backend key: its session is over. */
-  removeKey(key: string): void {
-    this.#keys.delete(key)
-  }
+export interface Held {
+  settings: Settings
+  metrics: RelayMetrics
+  log: Log
+  /** The open sessions, by the address each came from. */
+  addresses: Slots
+  /** The sessions that have logged in, by role. */
+  roles: Slots
+  /** The backend keys of the live sessions: a cancellation is carried only for one of these. */
+  keys: Set<string>
 }

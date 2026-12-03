@@ -1,44 +1,51 @@
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { startRelay, type Relay, type Settings } from '../src/server.ts'
+import { certificate } from './upstream.ts'
+import { answer, challenge, start } from './wire.ts'
+
+export * from './upstream.ts'
+export * from './wire.ts'
 
 /** The origin the relay is told to expect. */
 export const origin = 'https://app.example'
 
-export function word(n: number): Buffer {
-  const b = Buffer.alloc(4)
-  b.writeUInt32BE(n)
-  return b
+/**
+ * The relay as the tests run it: on ports of its own, trusting the stand-in, and saying
+ * nothing. It stops when the test that made it is over.
+ */
+export function relayFor(overrides: Partial<Settings> = {}): Relay & Disposable {
+  const relay = startRelay({
+    cert: certificate(),
+    key: certificate(),
+    ca: certificate(),
+    host: 'localhost',
+    port: 5432,
+    database: 'app',
+    origins: [origin],
+    listen: 'localhost',
+    listenPort: 0,
+    max: 10,
+    perRole: 4,
+    perIP: 4,
+    ttl: 15,
+    logLevel: 'off',
+    metricsBind: '127.0.0.1',
+    metricsPort: 0,
+    ...overrides,
+  })
+  return { ...relay, [Symbol.dispose]: relay.stop }
 }
 
-export function packet(body: Buffer): Buffer {
-  return Buffer.concat([word(body.length + 4), body])
+/** A request to the relay's own listener, from the origin it expects or from another. */
+export function get(relay: Relay, path: string, from = origin): Promise<Response> {
+  return fetch(`https://localhost:${relay.port}${path}`, {
+    headers: { origin: from },
+    tls: { ca: certificate() },
+  })
 }
 
-export function message(type: string, body: Buffer): Buffer {
-  return Buffer.concat([Buffer.from(type), packet(body)])
-}
-
-/** A startup packet, as the browser would send it. */
-export const start = packet(
-  Buffer.concat([word(196608), Buffer.from('user\0reader\0database\0app\0\0')])
-)
-
-export function auth(n: number, data = ''): Buffer {
-  return message('R', Buffer.concat([word(n), Buffer.from(data)]))
-}
-
-/** The browser's answer to the OAUTHBEARER challenge, carrying the token it signs in with. */
-export function answer(token = 't'): Buffer {
-  return message(
-    'p',
-    Buffer.concat([
-      Buffer.from('OAUTHBEARER\0'),
-      word(18 + token.length),
-      Buffer.from(`n,,\x01auth=Bearer ${token}\x01\x01`),
-    ])
-  )
+/** What the relay's metrics say now. */
+export async function scrape(relay: Relay): Promise<string> {
+  return (await fetch(`http://127.0.0.1:${relay.metricsPort}/metrics`)).text()
 }
 
 /** Bytes as they arrive: Bun hands them over as buffers, not as arrays. */
@@ -53,9 +60,12 @@ const Socket = WebSocket as unknown as new (
   options?: Bun.WebSocketOptions
 ) => Bun.WebSocket
 
-/** Open a socket to the relay, and wait for it to be open. */
-export function open(url: string, options?: Bun.WebSocketOptions): Promise<Bun.WebSocket> {
-  const ws = new Socket(url, options)
+/** Open a socket to the relay, from the origin it expects or from another, and wait for it. */
+export function connect(relay: Relay, from = origin): Promise<Bun.WebSocket> {
+  const ws = new Socket(`wss://localhost:${relay.port}/pg`, {
+    tls: { ca: certificate() },
+    headers: { Origin: from },
+  })
   ws.binaryType = 'nodebuffer'
   return new Promise((resolve, reject) => {
     ws.addEventListener('open', () => resolve(ws), { once: true })
@@ -68,11 +78,29 @@ export function open(url: string, options?: Bun.WebSocketOptions): Promise<Bun.W
   })
 }
 
+/** Open a socket and log in as the reader: the startup packet, the challenge, the answer. */
+export async function login(relay: Relay, token = 't'): Promise<Bun.WebSocket> {
+  const ws = await connect(relay)
+  ws.send(start)
+  if (!(await said(ws)).equals(challenge)) throw new Error('Expected the challenge')
+  ws.send(answer(token))
+  return ws
+}
+
 /** The next message the relay sends, as bytes. */
 export function said(ws: Bun.WebSocket): Promise<Bytes> {
   return new Promise((resolve) => {
     ws.addEventListener('message', (event) => resolve((event as MessageEvent).data as Bytes), {
       once: true,
+    })
+  })
+}
+
+/** The session is open when PostgreSQL says it is ready. */
+export function ready(ws: Bun.WebSocket): Promise<void> {
+  return new Promise((resolve) => {
+    ws.addEventListener('message', (event) => {
+      if ((event as MessageEvent).data[0] === 90) resolve()
     })
   })
 }
@@ -106,10 +134,10 @@ export class DriverSocket {
       headers: { Origin: from },
     })
     this.#socket.binaryType = 'nodebuffer'
-    this.#socket.addEventListener('open', (event) => this.dispatch('open', event))
-    this.#socket.addEventListener('message', (event) => this.dispatch('message', event))
-    this.#socket.addEventListener('close', (event) => this.dispatch('close', event))
-    this.#socket.addEventListener('error', (event) => this.dispatch('error', event))
+    for (const type of ['open', 'message', 'close', 'error'] as const)
+      this.#socket.addEventListener(type, (event) => {
+        for (const listener of this.#listeners.get(type) ?? []) listener(event)
+      })
   }
 
   get readyState(): number {
@@ -125,42 +153,6 @@ export class DriverSocket {
     type: 'open' | 'message' | 'close' | 'error',
     listener: (event: Event) => void
   ): void {
-    const list = this.#listeners.get(type) ?? []
-    list.push(listener)
-    this.#listeners.set(type, list)
-  }
-  dispatch(type: string, event: Event): void {
-    for (const listener of this.#listeners.get(type) ?? []) listener(event)
-  }
-}
-
-/** A certificate for the relay and the upstream, made for this test. */
-export function certificate(): { dir: string; cert: Buffer; key: Buffer } {
-  const dir = mkdtempSync(join(tmpdir(), 'relay-'))
-  execFileSync(
-    'openssl',
-    [
-      'req',
-      '-x509',
-      '-newkey',
-      'rsa:2048',
-      '-nodes',
-      '-days',
-      '1',
-      '-subj',
-      '/CN=localhost',
-      '-addext',
-      'subjectAltName=DNS:localhost',
-      '-keyout',
-      dir + '/key',
-      '-out',
-      dir + '/cert',
-    ],
-    { stdio: 'ignore' }
-  )
-  return {
-    dir,
-    cert: readFileSync(dir + '/cert'),
-    key: readFileSync(dir + '/key'),
+    this.#listeners.set(type, [...(this.#listeners.get(type) ?? []), listener])
   }
 }

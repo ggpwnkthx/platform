@@ -1,8 +1,3 @@
-/**
- * The relay's log: one JSON object per line, on standard output. A line says what happened and
- * nothing else: no packet, no token, no credential ever reaches it.
- */
-
 export type LogLevel = 'off' | 'info' | 'debug'
 
 /** The levels the relay understands. */
@@ -12,21 +7,15 @@ export function logLevel(value: string | undefined): LogLevel {
   throw new Error('Invalid RELAY_LOG_LEVEL')
 }
 
-export class Logger {
-  readonly #level: LogLevel
-
-  constructor(level: LogLevel = 'info') {
-    this.#level = level
-  }
-
-  /** Something happened that an operator may want to know about. */
-  info(event: string, fields: Record<string, unknown> = {}): void {
-    if (this.#level === 'off') return
-    this.#write('info', event, fields)
-  }
-
-  #write(level: LogLevel, event: string, fields: Record<string, unknown>): void {
-    const line = JSON.stringify({ ts: new Date().toISOString(), level, event, ...fields })
-    console.log(line)
+/**
+ * The relay's log: one JSON object per line, on standard output. A line says what happened and
+ * nothing else: no packet, no token, no credential ever reaches it.
+ */
+export function logger(level: LogLevel = 'info') {
+  return (event: string, fields: Record<string, unknown> = {}): void => {
+    if (level === 'off') return
+    console.log(JSON.stringify({ ts: new Date().toISOString(), level: 'info', event, ...fields }))
   }
 }
+
+export type Log = ReturnType<typeof logger>

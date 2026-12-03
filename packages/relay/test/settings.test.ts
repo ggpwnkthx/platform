@@ -11,14 +11,13 @@ function peer(user: string, db: string, extra: string[] = []): Peer {
   header.writeUInt32BE(8 + body.length)
   header.writeUInt32BE(196610, 4)
   const end = new Peer(() => {})
-  end.push(new Uint8Array(header))
-  end.push(new Uint8Array(body))
+  end.push(header)
+  end.push(body)
   return end
 }
 
 test('rejects ambiguous startup fields and enforces a single database', async () => {
   expect(await startup(peer('reader', 'app'), 'app')).toMatchObject({
-    kind: 'login',
     user: 'reader',
   })
   for (const input of [
