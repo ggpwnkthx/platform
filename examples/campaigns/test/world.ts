@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { setDefaultTimeout } from 'bun:test'
-import { extensions } from '../dev/pglite.ts'
+import site from '../platform.json'
 import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
 
@@ -10,31 +10,26 @@ import { fromPglite, pgliteParsers } from '@platform/core/pglite'
 // a test is given, and the hook is what is left waiting.
 setDefaultTimeout(30_000)
 
-const text = (path: string) => Bun.file(new URL(`../../../${path}`, import.meta.url)).text()
+const inSite = (path: string) => new URL(`../${path}`, import.meta.url)
 
 /**
  * The campaigns example installed in a PostgreSQL of its own, in memory, as a deployment
  * installs it: the migration, then the example's own SQL files, in the order the site
- * lists them, and then the people the dev mode is given (`pgliteSql`).
+ * lists them, and then what PostgreSQL in the page is given (`pglite`): its extensions, and
+ * the example people.
  */
 export async function world() {
+  const { extensions } = await import(inSite(site.pglite.extensions).href)
   const pg = await PGlite.create({
     parsers: pgliteParsers,
     extensions: { btree_gist, ...extensions },
   })
   const db = fromPglite(pg)
   for (const file of [
-    'packages/core/migrations/0001_platform.sql',
-    'examples/campaigns/sql/roles.sql',
-    'examples/campaigns/sql/campaigns.sql',
-    'examples/campaigns/sql/audiences.sql',
-    'examples/campaigns/sql/places.sql',
-    'examples/campaigns/sql/measurement.sql',
-    'examples/campaigns/sql/views.sql',
-    'examples/campaigns/sql/demo.sql',
-    'examples/campaigns/dev/people.sql',
+    new URL('../../../packages/core/migrations/0001_platform.sql', import.meta.url),
+    ...[...site.sql, ...site.pglite.sql].map(inSite),
   ])
-    await pg.exec(await text(file))
+    await pg.exec(await Bun.file(file).text())
   /** PGlite holds one session: become a person the way the dev mode does. */
   const as = async (role: string): Promise<Db> => {
     await pg.query('RESET SESSION AUTHORIZATION')

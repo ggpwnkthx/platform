@@ -1,4 +1,4 @@
--- The example's people, for PostgreSQL in the page alone (platform.json's `pgliteSql`): the
+-- The example's people, for PostgreSQL in the page alone (platform.json's `pglite.sql`): the
 -- dev mode, the tests and the browser checks. A server is given none of them: its people are
 -- the ones its administrator makes, and they sign in through the issuer.
 --

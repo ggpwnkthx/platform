@@ -19,10 +19,17 @@ site's own [renderers](interface.md#draw-a-column-the-sites-own-way) and
 [widgets](interface.md#write-a-column-the-sites-own-way), by name, with
 `registerRenderers` from `@platform/ui/renderers` and `registerWidgets` from
 `@platform/ui/site`, and say what the [types an extension brings](interface.md#a-type-an-extension-brings)
-are with `registerTypes`. An optional `pglite` path names a module of the development
-site alone, whose `extensions` PGlite loads, so that the site's SQL may create them. An
-optional `pgliteSql` array lists SQL that PGlite applies after `sql` and a server is never
-given, such as example people: on a server, people are the roles its administrator makes.
+are with `registerTypes`. An optional `pglite` object holds what PostgreSQL in the page
+is given and a server never is: its `extensions` path names a module whose `extensions`
+PGlite loads, so that the site's SQL may create them, and its `sql` array lists SQL that
+PGlite applies after `sql`, such as example people: on a server, people are the roles its
+administrator makes.
+
+```json
+{
+  "pglite": { "extensions": "dev/pglite.ts", "sql": ["dev/people.sql"] }
+}
+```
 
 ## Apply the Campaigns example to a server
 

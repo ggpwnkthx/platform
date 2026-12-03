@@ -35,10 +35,16 @@ interface SiteFolder {
    * to write the theme's CSS variables, so it imports nothing that needs a page.
    */
   theme?: string
-  /** A module of the dev mode alone: its `extensions` are given to PGlite, beside btree_gist. */
-  pglite?: string
-  /** SQL for PGlite alone, after `sql`: the example people a server is not given. */
-  pgliteSql?: string[]
+  /**
+   * What PostgreSQL in the page is given and a server is not: the dev mode and the tests
+   * read it, `bun run dev` and a deployment never do.
+   */
+  pglite?: {
+    /** A module whose `extensions` are given to PGlite, beside btree_gist. */
+    extensions?: string
+    /** SQL applied after `sql`, such as the example people a server is not given. */
+    sql?: string[]
+  }
   /**
    * The words of the issuer's sign-in pages (`buildSignIn`): a module whose default export
    * is `defineSignIn({...})` from `@platform/ui/sign-in`. The pages are drawn in the theme.
@@ -71,12 +77,14 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     const files = [
       join(repository, 'packages/core/migrations/0001_platform.sql'),
       ...(folder.sql ?? []),
-      ...(folder.pgliteSql ?? []),
+      ...(folder.pglite?.sql ?? []),
     ]
     return [
       ...lines,
       `import { inPage } from ${JSON.stringify(join(root, 'dev/inpage.ts'))}`,
-      folder.pglite ? `import { extensions } from ${from(folder.pglite)}` : 'const extensions = {}',
+      folder.pglite?.extensions
+        ? `import { extensions } from ${from(folder.pglite.extensions)}`
+        : 'const extensions = {}',
       ...files.map((file, at) => `import sql${at} from ${from(file, '?raw')}`),
       `export const startInPage = inPage([${files.map((_, at) => `sql${at}`).join(', ')}], extensions)`,
     ].join('\n')

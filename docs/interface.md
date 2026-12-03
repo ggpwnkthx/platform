@@ -150,8 +150,8 @@ and `public.geometry` are both a `geometry`; a list of them is not. A column of 
 type may still name a renderer of the site's own, as any column may.
 
 The development site runs PostgreSQL in the page, and an extension must be there too.
-The module `platform.json` names as `pglite` gives PGlite its extensions, and the site's
-SQL creates them as a server's would:
+The module `platform.json` names as `pglite.extensions` gives PGlite its extensions, and
+the site's SQL creates them as a server's would:
 
 ```ts
 import { postgis } from '@electric-sql/pglite-postgis'

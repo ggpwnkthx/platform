@@ -11,6 +11,8 @@
   "extensions": "extensions/index.tsx",
   "theme": "theme/index.ts",
   "signIn": "sign-in.tsx",
-  "pglite": "dev/pglite.ts",
-  "pgliteSql": ["dev/people.sql"]
+  "pglite": {
+    "extensions": "dev/pglite.ts",
+    "sql": ["dev/people.sql"]
+  }
 }

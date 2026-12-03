@@ -14,11 +14,12 @@ export default site(import.meta.dirname)
 ```
 
 `platform.json` lists the SQL files the development site applies after the platform
-migration (`apply`) and, optionally, a module of site extensions (`extensions`) and a
-module of the development site alone that gives PGlite the PostgreSQL extensions the
-site's SQL creates (`pglite`), a module of the site's own look (`theme`, below), and a
-module of the words on its sign-in pages (`signIn`, [below](#the-sign-in-pages)). See
-[the Campaigns example](../../examples/campaigns).
+migration (`sql`) and, optionally, a module of site extensions (`extensions`), a module
+of the site's own look (`theme`, below), a module of the words on its sign-in pages
+(`signIn`, [below](#the-sign-in-pages)), and what PostgreSQL in the page is given and a
+server is not (`pglite`): a module that gives PGlite the PostgreSQL extensions the site's
+SQL creates (`extensions`) and SQL applied after the site's (`sql`), such as example
+people. See [the Campaigns example](../../examples/campaigns).
 
 | Command, in the site's folder | Result |
 | --- | --- |

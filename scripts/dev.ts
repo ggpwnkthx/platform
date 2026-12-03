@@ -15,7 +15,7 @@
  * `ca.crt` in the browser, or accept the warning once. Everything else is made new on every
  * start and thrown away on every stop.
  *
- * The server is given the site's SQL without the example people of the page (`pgliteSql`):
+ * The server is given the site's SQL without the example people of the page (`pglite.sql`):
  * its one person is the administrator, PLATFORM_ADMIN or else `git config user.email`, who
  * makes everyone else (deploy/sql/administrator.sql gives them CREATEROLE).
  *
@@ -244,7 +244,7 @@ try {
   })
 
   // The platform and the site, in the order platform.json names them, as one transaction: the
-  // sample's deferred constraints need it. Its `pgliteSql`, the page's people, is not for here:
+  // sample's deferred constraints need it. Its `pglite.sql`, the page's people, is not for here:
   // the administrator makes the people, so they are given the deployment's bootstrap
   // (deploy/sql/administrator.sql), which lets them make roles and admit them to the platform.
   const folder = JSON.parse(readFileSync(join(siteDir, 'platform.json'), 'utf8')) as {
