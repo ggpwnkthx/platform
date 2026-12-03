@@ -106,7 +106,17 @@ describe('the diagram of a schema', () => {
   test('a row of a card is where the card says it is, so that an arrow lands on it', () => {
     const { tables } = model()
     const columns = tables.find((t) => t.id === 'objectives')?.columns ?? []
-    expect(columns.map((c) => c.y)).toEqual([53, 71, 89])
+    expect(columns.map((c) => c.y)).toEqual([50, 70, 90])
+  })
+
+  test("a card's head is as tall as its name needs, and the name is said once", () => {
+    const { tables } = model()
+    // The name of a table of the schema's own says what the title says: one line.
+    const objectives = tables.find((t) => t.id === 'objectives')
+    expect(objectives?.head).toBe(40)
+    // A table of another schema is named with its schema: two lines.
+    const elsewhere = tables.find((t) => t.id === 'audiences.audiences')
+    expect(elsewhere?.head).toBe(56)
   })
 
   test('a card with many columns folds to the columns that matter, and a click opens it', () => {
@@ -227,8 +237,8 @@ describe('the layout of a diagram', () => {
     const objectives = laid.tables.objectives
     const contracts = laid.tables.contracts
     // The third row of the first card, and the first row of the second.
-    expect(route?.points[0]?.y).toBe((objectives?.y ?? 0) + 89)
-    expect(route?.points[route.points.length - 1]?.y).toBe((contracts?.y ?? 0) + 53)
+    expect(route?.points[0]?.y).toBe((objectives?.y ?? 0) + 90)
+    expect(route?.points[route.points.length - 1]?.y).toBe((contracts?.y ?? 0) + 50)
   })
 
   test('the tables of a schema are gathered in a box of their own', async () => {
@@ -240,5 +250,33 @@ describe('the layout of a diagram', () => {
     // The card of a table is inside its schema's box.
     expect(objectives?.x).toBeGreaterThan(box?.x ?? 0)
     expect(audiences?.x).toBeLessThan(box?.x ?? 0)
+  })
+
+  test('a label lies over no card and over no other label', async () => {
+    const laid = await layoutOf(model())
+    const cards = Object.values(laid.tables)
+    const boxes = laid.edges
+      .filter((edge) => edge.label.text)
+      .map((edge) => ({
+        x: edge.label.x - (edge.label.text.length * 6.6 + 14) / 2,
+        y: edge.label.y - 9,
+        w: edge.label.text.length * 6.6 + 14,
+        h: 18,
+      }))
+    const overlaps = (a: (typeof boxes)[number], b: (typeof boxes)[number]) =>
+      a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+    for (const box of boxes) {
+      for (const card of cards) {
+        const over = {
+          x: card.x,
+          y: card.y,
+          w: card.width,
+          h: card.height,
+        }
+        expect(overlaps(box, over)).toBe(false)
+      }
+    }
+    for (const [at, box] of boxes.entries())
+      for (const other of boxes.slice(at + 1)) expect(overlaps(box, other)).toBe(false)
   })
 })
