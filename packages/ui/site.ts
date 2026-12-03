@@ -24,4 +24,13 @@ export type { Row, Table } from './src/data/table.ts'
 export { registerTypes, type SiteType } from '@platform/core'
 /** The site's look: the provider the interface is drawn in, and the brand it goes by. */
 export { defineTheme, type SiteTheme } from './src/theme.ts'
-export { BrandMark, ThemeProvider, useBrand, type Brand } from './src/ui/ThemeProvider.tsx'
+export {
+  BrandMark,
+  ThemeProvider,
+  useBrand,
+  useColorScheme,
+  type Brand,
+  type ColorScheme,
+  type Scheme,
+} from './src/ui/ThemeProvider.tsx'
+export { ColorSchemeToggle } from './src/ui/ColorScheme.tsx'

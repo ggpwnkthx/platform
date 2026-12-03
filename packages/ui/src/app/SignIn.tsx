@@ -1,8 +1,9 @@
-import { Alert, Button, Card, Center, Stack, Title } from '@mantine/core'
+import { Alert, Button, Card, Center, Group, Stack, Title } from '@mantine/core'
 import { describe } from '@platform/core'
 import { useState } from 'react'
 import { startInPage } from 'virtual:platform-site'
 import { session, signInAs } from '../session/session.ts'
+import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
 import { BrandMark } from '../ui/ThemeProvider.tsx'
 
 /**
@@ -18,7 +19,10 @@ export function SignIn() {
     <Center mih="100vh" component="main">
       <Card withBorder w={480} padding="xl">
         <Stack>
-          <BrandMark size="lg" />
+          <Group justify="space-between" wrap="nowrap">
+            <BrandMark size="lg" />
+            <ColorSchemeToggle />
+          </Group>
           <Title order={1} size="h2">
             Sign in
           </Title>

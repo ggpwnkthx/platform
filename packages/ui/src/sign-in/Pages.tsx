@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Center,
+  Group,
   PasswordInput,
   Stack,
   Text,
@@ -14,6 +15,7 @@ import {
 import type { Page, PageState } from '@platform/auth/pages'
 import { KeyRound, Mail } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
 import { BrandMark, useBrand } from '../ui/ThemeProvider.tsx'
 import type { SignInWords } from './words.ts'
 
@@ -37,13 +39,16 @@ export function SignInPages({ state, words }: { state: PageState | null; words: 
       <Stack w="100%" maw={440}>
         <Card withBorder padding="xl">
           <Stack>
-            {extra.site ? (
-              <Anchor href={extra.site} underline="never" c="inherit">
+            <Group justify="space-between" wrap="nowrap">
+              {extra.site ? (
+                <Anchor href={extra.site} underline="never" c="inherit">
+                  <BrandMark size="lg" />
+                </Anchor>
+              ) : (
                 <BrandMark size="lg" />
-              </Anchor>
-            ) : (
-              <BrandMark size="lg" />
-            )}
+              )}
+              <ColorSchemeToggle />
+            </Group>
             <Body page={page} extra={extra} name={name} tagline={words.tagline} />
           </Stack>
         </Card>

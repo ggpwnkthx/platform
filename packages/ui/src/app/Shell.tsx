@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { AdminPane } from '../admin/AdminPane.tsx'
 import { StatementDialog } from '../change/StatementDialog.tsx'
 import { signOut, useSession } from '../session/session.ts'
+import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
 import { Frame } from '../ui/Frame.tsx'
 import { BrandMark } from '../ui/ThemeProvider.tsx'
 import { PaneFold, PaneList, PaneSection } from '../ui/Pane.tsx'
@@ -88,6 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
             Ctrl K
           </Text>
         </Button>
+        <ColorSchemeToggle />
         <Menu position="bottom-end">
           <Menu.Target>
             <UnstyledButton aria-label={`Signed in as ${signed.identity.username}`}>
