@@ -53,7 +53,7 @@ export class Session {
     this.#role = answer.user
     this.#authenticated = true
     this.#relay.addKey(answer.key)
-    this.#relay.auth.add({ result: 'ok' })
+    this.#relay.auth.inc({ result: 'ok' })
     clearTimeout(this.#deadline)
     this.#pump.pumpClient()
     this.#pump.pumpDatabase()
@@ -67,12 +67,12 @@ export class Session {
     }
     const socket = upstream(this.#relay.settings)
     socket.on('error', () => {
-      this.#relay.upstreamFailures.add({ reason: 'socket' })
+      this.#relay.upstreamFailures.inc({ reason: 'socket' })
       this.close('upstream_failure')
     })
     socket.once('secureConnect', () => {
       if (socket.alpnProtocol !== 'postgresql') {
-        this.#relay.upstreamFailures.add({ reason: 'alpn' })
+        this.#relay.upstreamFailures.inc({ reason: 'alpn' })
         this.close('upstream_failure')
         return
       }
@@ -139,7 +139,7 @@ export class Session {
     if (this.#cleaned) return
     const role = this.#role
     this.cleanup()
-    this.#relay.sessions.add({ outcome })
+    this.#relay.sessions.inc({ outcome })
     this.#relay.logger.info('session.closed', {
       ip: this.ip,
       role,

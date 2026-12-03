@@ -1,16 +1,14 @@
 import { test, expect } from 'bun:test'
 import { logLevel } from '../src/log.ts'
-import { Metrics } from '../src/metrics.ts'
+import { RelayMetrics } from '../src/metrics.ts'
 
-test('the exposition says what every family is', () => {
-  const metrics = new Metrics()
-  const sessions = metrics.counter('relay_sessions_total', 'Sessions, by how they ended.')
-  const active = metrics.gauge('relay_active_sessions', 'Sessions open now.')
-  sessions.add({ outcome: 'ok' })
-  sessions.add({ outcome: 'ok' })
-  sessions.add({ outcome: 'expired' })
-  active.set({}, 3)
-  const text = metrics.render()
+test('the exposition says what every family is', async () => {
+  const metrics = new RelayMetrics()
+  metrics.sessions.inc({ outcome: 'ok' })
+  metrics.sessions.inc({ outcome: 'ok' })
+  metrics.sessions.inc({ outcome: 'expired' })
+  metrics.active.set(3)
+  const text = await metrics.render()
   expect(text).toContain('# HELP relay_sessions_total Sessions, by how they ended.')
   expect(text).toContain('# TYPE relay_sessions_total counter')
   expect(text).toContain('relay_sessions_total{outcome="ok"} 2')
@@ -19,22 +17,26 @@ test('the exposition says what every family is', () => {
   expect(text).toContain('relay_active_sessions 3')
 })
 
-test('a label value is escaped, and a counter only goes up', () => {
-  const metrics = new Metrics()
-  const counter = metrics.counter('relay_sessions_total', 'Sessions.')
-  counter.add({ outcome: 'a"b\\c' })
-  counter.add({ outcome: 'a"b\\c' }, -1)
-  expect(metrics.render()).toContain('relay_sessions_total{outcome="a\\"b\\\\c"} 1')
+test('every family keeps its name and its type', async () => {
+  const text = await new RelayMetrics().render()
+  for (const family of [
+    'relay_upgrade_total',
+    'relay_sessions_total',
+    'relay_auth_total',
+    'relay_upstream_failures_total',
+    'relay_bytes_total',
+  ])
+    expect(text).toContain(`# TYPE ${family} counter`)
+  for (const family of ['relay_active_sessions', 'relay_pending_bytes'])
+    expect(text).toContain(`# TYPE ${family} gauge`)
 })
 
-test('every series of a family carries the same label names', () => {
-  const metrics = new Metrics()
-  const counter = metrics.counter('relay_sessions_total', 'Sessions.')
-  counter.add({ outcome: 'ok' })
-  counter.add({ outcome: 'ok', extra: 'x' })
-  // The extra name is not one of the family's, so it is dropped and the series is the same.
-  expect(metrics.render()).toContain('relay_sessions_total{outcome="ok"} 2')
-  expect(metrics.render()).not.toContain('extra=')
+test('two relays keep their own counts', async () => {
+  const one = new RelayMetrics()
+  const other = new RelayMetrics()
+  one.upgrades.inc({ result: 'upgraded' })
+  expect(await one.render()).toContain('relay_upgrade_total{result="upgraded"} 1')
+  expect(await other.render()).not.toContain('relay_upgrade_total{result="upgraded"}')
 })
 
 test('the log level is one of the three the relay knows', () => {

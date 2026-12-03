@@ -1,3 +1,4 @@
+import type { Counter, Gauge } from '@prometheus-io/client'
 import type { ServerWebSocket } from 'bun'
 import type { TLSSocket } from 'node:tls'
 import { Peer } from './channel.ts'
@@ -16,8 +17,8 @@ const MAX_PENDING = 4 * 1024 * 1024
 
 /** What the pump counts, as it moves the bytes. */
 export interface PumpMetrics {
-  readonly bytes: { add(data: { direction: string }, value: number): void }
-  readonly pending: { set(data: { direction: string }, value: number): void }
+  readonly bytes: Counter<'direction'>
+  readonly pending: Gauge<'direction'>
 }
 
 /**
@@ -126,7 +127,7 @@ export class Pump {
       this.#metrics.pending.set({ direction: 'to_client' }, this.#pendingBytes)
       if (this.#ws.send(bytes)) {
         this.#bytesOut += bytes.length
-        this.#metrics.bytes.add({ direction: 'to_client' }, bytes.length)
+        this.#metrics.bytes.inc({ direction: 'to_client' }, bytes.length)
         resolve()
         continue
       }
@@ -142,7 +143,7 @@ export class Pump {
     const socket = this.#db
     if (!socket || this.#closed) return
     const flushed = socket.write(bytes)
-    this.#metrics.bytes.add({ direction: 'to_database' }, bytes.length)
+    this.#metrics.bytes.inc({ direction: 'to_database' }, bytes.length)
     this.#metrics.pending.set({ direction: 'to_database' }, socket.writableLength ?? 0)
     if (!flushed || (socket.writableLength ?? 0) > HIGH_WATER) await waitForDrain(socket)
   }

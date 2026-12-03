@@ -1,6 +1,6 @@
 import type { Server } from 'bun'
 import { Logger } from './log.ts'
-import { Metrics } from './metrics.ts'
+import { RelayMetrics } from './metrics.ts'
 import { settings, type Settings } from './settings.ts'
 import { RelayState } from './state.ts'
 import { MAX_MESSAGE } from './message.ts'
@@ -26,7 +26,7 @@ export interface Relay {
  * both ways, and counts what it does.
  */
 export function startRelay(cfg: Settings): Relay {
-  const metrics = new Metrics()
+  const metrics = new RelayMetrics()
   const logger = new Logger(cfg.logLevel ?? 'info')
   const relay = new RelayState(cfg, metrics, logger)
   const server = Bun.serve<SessionData>({
@@ -58,16 +58,16 @@ export function startRelay(cfg: Settings): Relay {
 }
 
 /** The metrics, on their own listener: they are not served where the browser connects. */
-function startMetrics(cfg: Settings, metrics: Metrics): Server<undefined> | undefined {
+function startMetrics(cfg: Settings, metrics: RelayMetrics): Server<undefined> | undefined {
   const bind = cfg.metricsBind ?? 'off'
   if (!bind || bind === 'off') return undefined
   return Bun.serve({
     hostname: bind,
     port: cfg.metricsPort ?? 9091,
-    fetch: (request) => {
+    fetch: async (request) => {
       const path = new URL(request.url).pathname
       if (path === '/metrics')
-        return new Response(metrics.render(), {
+        return new Response(await metrics.render(), {
           headers: { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' },
         })
       if (path === '/health') return new Response('ok', { status: 200 })

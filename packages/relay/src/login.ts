@@ -16,10 +16,10 @@ export type Login =
 
 function protocolRefusal(relay: State, error: unknown): Login {
   if (error instanceof ClientError) {
-    relay.auth.add({ result: 'protocol_error' })
+    relay.auth.inc({ result: 'protocol_error' })
     return { kind: 'refused', outcome: 'protocol_error' }
   }
-  relay.upstreamFailures.add({ reason: error instanceof UpstreamError ? 'protocol' : 'unknown' })
+  relay.upstreamFailures.inc({ reason: error instanceof UpstreamError ? 'protocol' : 'unknown' })
   return { kind: 'refused', outcome: 'upstream_failure' }
 }
 
@@ -44,7 +44,7 @@ export async function login(
   }
   if (started.kind === 'cancel') return { kind: 'cancel', packet: started.cancel }
   if (!relay.allowsRole(started.user)) {
-    relay.auth.add({ result: 'role_not_allowed' })
+    relay.auth.inc({ result: 'role_not_allowed' })
     return { kind: 'refused', outcome: 'role_refused' }
   }
   const socket = upstream(relay.settings)
@@ -54,7 +54,7 @@ export async function login(
     if (db.inbox.buffered > MAX_PENDING) pump.fault('overload')
   })
   socket.on('error', () => {
-    relay.upstreamFailures.add({ reason: 'socket' })
+    relay.upstreamFailures.inc({ reason: 'socket' })
     pump.fault('upstream_failure')
   })
   socket.on('close', () => pump.fault('ok'))
@@ -62,11 +62,11 @@ export async function login(
   try {
     await connected(socket)
   } catch {
-    relay.upstreamFailures.add({ reason: 'tls' })
+    relay.upstreamFailures.inc({ reason: 'tls' })
     return { kind: 'refused', outcome: 'upstream_failure' }
   }
   if (socket.alpnProtocol !== 'postgresql') {
-    relay.upstreamFailures.add({ reason: 'alpn' })
+    relay.upstreamFailures.inc({ reason: 'alpn' })
     return { kind: 'refused', outcome: 'upstream_failure' }
   }
   let denied: Outcome | null = null
@@ -85,7 +85,7 @@ export async function login(
     })
   } catch (error) {
     if (denied) {
-      relay.auth.add({ result: denied })
+      relay.auth.inc({ result: denied })
       return { kind: 'refused', outcome: denied }
     }
     return protocolRefusal(relay, error)

@@ -1,8 +1,8 @@
+import type { Counter, Gauge } from '@prometheus-io/client'
 import type { Server, ServerWebSocket } from 'bun'
 import { Counters } from './counters.ts'
 import { Gate } from './gate.ts'
-import type { Metric, Metrics } from './metrics.ts'
-import { RelayMetrics } from './relay-metrics.ts'
+import type { RelayMetrics } from './metrics.ts'
 import { Session } from './session.ts'
 import type { SessionData } from './pump.ts'
 import type { Settings } from './settings.ts'
@@ -34,11 +34,11 @@ export interface State extends SessionMetrics {
 
 /** The metrics a session writes into. */
 export interface SessionMetrics {
-  readonly auth: { add(data: { result: string }): void }
-  readonly sessions: { add(data: { outcome: string }): void }
-  readonly upstreamFailures: { add(data: { reason: string }): void }
-  readonly bytes: { add(data: { direction: string }, value: number): void }
-  readonly pending: { set(data: { direction: string }, value: number): void }
+  readonly auth: Counter<'result'>
+  readonly sessions: Counter<'outcome'>
+  readonly upstreamFailures: Counter<'reason'>
+  readonly bytes: Counter<'direction'>
+  readonly pending: Gauge<'direction'>
 }
 
 /**
@@ -52,31 +52,30 @@ export class RelayState implements State, SessionMetrics {
   readonly #allowed: Set<string> | null
   readonly #gate: Gate
   /** The metrics a session writes into. */
-  readonly upgrades: Metric
-  readonly sessions: Metric
-  readonly auth: Metric
-  readonly upstreamFailures: Metric
-  readonly active: Metric
-  readonly bytes: Metric
-  readonly pending: Metric
+  readonly upgrades: Counter<'result'>
+  readonly sessions: Counter<'outcome'>
+  readonly auth: Counter<'result'>
+  readonly upstreamFailures: Counter<'reason'>
+  readonly active: Gauge
+  readonly bytes: Counter<'direction'>
+  readonly pending: Gauge<'direction'>
   #sessionsOpen = 0
 
   constructor(
     cfg: Settings,
-    metrics: Metrics,
+    metrics: RelayMetrics,
     logger: { info(event: string, data: Record<string, unknown>): void }
   ) {
     this.#cfg = cfg
     this.#logger = logger
     this.#allowed = cfg.allowedRoles?.length ? new Set(cfg.allowedRoles) : null
-    const families = new RelayMetrics(metrics)
-    this.upgrades = families.upgrades
-    this.sessions = families.sessions
-    this.auth = families.auth
-    this.upstreamFailures = families.upstreamFailures
-    this.active = families.active
-    this.bytes = families.bytes
-    this.pending = families.pending
+    this.upgrades = metrics.upgrades
+    this.sessions = metrics.sessions
+    this.auth = metrics.auth
+    this.upstreamFailures = metrics.upstreamFailures
+    this.active = metrics.active
+    this.bytes = metrics.bytes
+    this.pending = metrics.pending
     this.#gate = new Gate(
       cfg,
       () => this.#sessionsOpen,
@@ -118,13 +117,13 @@ export class RelayState implements State, SessionMetrics {
   /** The request for a session, and the answer to it. */
   fetch(request: Request, bun: Server<SessionData>): Response | undefined {
     const answer = this.#gate.fetch(request, bun)
-    if (answer === undefined) this.upgrades.add({ result: 'upgraded' })
+    if (answer === undefined) this.upgrades.inc({ result: 'upgraded' })
     return answer
   }
 
   /** An upgrade that was refused, and what it is counted as. */
   private denied(reason: string, status: number, ip: string | undefined): Response {
-    this.upgrades.add({ result: 'denied_' + reason })
+    this.upgrades.inc({ result: 'denied_' + reason })
     this.#logger.info('upgrade.denied', { reason, ip: ip ?? null })
     const headers = status === 503 ? { 'retry-after': '1' } : undefined
     return new Response(
@@ -141,7 +140,7 @@ export class RelayState implements State, SessionMetrics {
     const ip = ws.data.ip
     this.#sessionsOpen += 1
     this.#counters.takeAddress(ip)
-    this.active.set({}, this.#sessionsOpen)
+    this.active.set(this.#sessionsOpen)
     ws.data.session = new Session(this, ws)
   }
 
@@ -156,7 +155,7 @@ export class RelayState implements State, SessionMetrics {
     if (!session) return
     ws.data.session = undefined
     this.#sessionsOpen -= 1
-    this.active.set({}, this.#sessionsOpen)
+    this.active.set(this.#sessionsOpen)
     session.end('client_closed')
     this.#counters.releaseAddress(session.ip)
   }

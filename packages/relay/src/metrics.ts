@@ -1,105 +1,76 @@
+import { Counter, Gauge, Registry } from '@prometheus-io/client'
+
 /**
- * The relay's counters, in the Prometheus text exposition format. The relay carries no runtime
- * dependencies, so the format is written here rather than pulled in. Nothing is labelled with a
- * role, a user or an address: a label's value is a series, and those would be unbounded.
+ * The relay's counters, in the Prometheus text exposition format.
+ *
+ * One registry belongs to one relay: two relays in the same process keep their own counts,
+ * and a scrape of one says nothing of the other. Nothing is labelled with a role, a user or
+ * an address: a label's value is a series, and those would be unbounded.
  */
+export class RelayMetrics {
+  /** The registry these metrics live in, and the only one they are exposed from. */
+  readonly registry = new Registry()
+  /** WebSocket upgrades, by result. */
+  readonly upgrades: Counter<'result'>
+  /** Sessions, by how they ended. */
+  readonly sessions: Counter<'outcome'>
+  /** Authentications, by result. */
+  readonly auth: Counter<'result'>
+  /** Upstream failures, by reason. */
+  readonly upstreamFailures: Counter<'reason'>
+  /** Sessions open now. */
+  readonly active: Gauge
+  /** Bytes proxied, by direction. */
+  readonly bytes: Counter<'direction'>
+  /** Bytes queued, by direction. */
+  readonly pending: Gauge<'direction'>
 
-export type Labels = Record<string, string>
-
-/** One measured series: a value and the labels that name it. */
-interface Series {
-  labels: Labels
-  value: number
-}
-
-/** A counter or a gauge: a named family of series that share a set of label names. */
-export class Metric {
-  readonly #series = new Map<string, Series>()
-  #names: string[] | null = null
-
-  constructor(
-    readonly type: 'counter' | 'gauge',
-    readonly name: string,
-    readonly help: string
-  ) {}
-
-  /** Add to a counter, or set a gauge's value. */
-  add(labels: Labels, value = 1): void {
-    if (this.type === 'gauge') {
-      this.set(labels, value)
-      return
-    }
-    // A counter only goes up: a negative addition is not a thing that happened.
-    if (value < 0) return
-    this.#seriesOf(labels).value += value
-  }
-
-  /** Set a value, for a gauge or for a counter that has been read elsewhere. */
-  set(labels: Labels, value: number): void {
-    this.#seriesOf(labels).value = value
-  }
-
-  /** The family, as the exposition says it. */
-  lines(): string[] {
-    const out = [`# HELP ${this.name} ${this.help}`, `# TYPE ${this.name} ${this.type}`]
-    for (const series of this.#series.values()) {
-      const labels = this.#key(series.labels)
-      out.push(`${this.name}${labels ? `{${labels}}` : ''} ${series.value}`)
-    }
-    return out
-  }
-
-  #seriesOf(labels: Labels): Series {
-    const named = this.#normalize(labels)
-    const key = this.#key(named)
-    const existing = this.#series.get(key)
-    if (existing) return existing
-    const series: Series = { labels: named, value: 0 }
-    this.#series.set(key, series)
-    return series
-  }
-
-  /** Every series of a family carries the same label names, as Prometheus expects. */
-  #normalize(labels: Labels): Labels {
-    if (!this.#names) this.#names = Object.keys(labels).sort()
-    const named: Labels = {}
-    for (const name of this.#names) named[name] = labels[name] ?? ''
-    return named
-  }
-
-  #key(labels: Labels): string {
-    return Object.entries(labels)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([name, value]) => `${name}="${escapeValue(value)}"`)
-      .join(',')
-  }
-}
-
-/** A label's value, as the exposition says it. */
-function escapeValue(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')
-}
-
-/** The relay's metrics: a set of families, rendered for a scrape. */
-export class Metrics {
-  readonly #metrics: Metric[] = []
-
-  counter(name: string, help: string): Metric {
-    const metric = new Metric('counter', name, help)
-    this.#metrics.push(metric)
-    return metric
-  }
-
-  gauge(name: string, help: string): Metric {
-    const metric = new Metric('gauge', name, help)
-    this.#metrics.push(metric)
-    return metric
+  constructor() {
+    this.upgrades = new Counter({
+      name: 'relay_upgrade_total',
+      help: 'WebSocket upgrades, by result.',
+      labelNames: ['result'],
+      registers: [this.registry],
+    })
+    this.sessions = new Counter({
+      name: 'relay_sessions_total',
+      help: 'Sessions, by how they ended.',
+      labelNames: ['outcome'],
+      registers: [this.registry],
+    })
+    this.auth = new Counter({
+      name: 'relay_auth_total',
+      help: 'Authentications, by result.',
+      labelNames: ['result'],
+      registers: [this.registry],
+    })
+    this.upstreamFailures = new Counter({
+      name: 'relay_upstream_failures_total',
+      help: 'Upstream failures, by reason.',
+      labelNames: ['reason'],
+      registers: [this.registry],
+    })
+    this.active = new Gauge({
+      name: 'relay_active_sessions',
+      help: 'Sessions open now.',
+      registers: [this.registry],
+    })
+    this.bytes = new Counter({
+      name: 'relay_bytes_total',
+      help: 'Bytes proxied, by direction.',
+      labelNames: ['direction'],
+      registers: [this.registry],
+    })
+    this.pending = new Gauge({
+      name: 'relay_pending_bytes',
+      help: 'Bytes queued, by direction.',
+      labelNames: ['direction'],
+      registers: [this.registry],
+    })
   }
 
   /** The exposition, as Prometheus reads it. */
-  render(): string {
-    const lines: string[] = []
-    for (const metric of this.#metrics) lines.push(...metric.lines())
-    return `${lines.join('\n')}\n`
+  render(): Promise<string> {
+    return this.registry.metrics()
   }
 }
