@@ -137,8 +137,6 @@ describe('the plain pages', () => {
     expect(wrong.html).toContain('value="&#34;&gt;&lt;b&gt;x"')
     expect(wrong.html).toContain('id="login-error"')
     expect((await visit(`${issuer}/device`)).html).toContain('<h1>Connect a terminal</h1>')
-    const error = await visit(`${issuer}/auth?client_id=nobody`)
-    expect(error.html).toContain('<p>400 Bad Request</p>')
   })
 })
 

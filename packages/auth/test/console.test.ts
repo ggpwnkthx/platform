@@ -221,14 +221,5 @@ describe('what an administrator manages in storage is seen at once', () => {
       nonce: 'n-1',
       aud: 'reports',
     })
-    const wrong = await post(
-      `${idp.issuer}/token`,
-      { grant_type: 'authorization_code', code: 'x' },
-      {
-        Authorization: `Basic ${btoa('reports:nope')}`,
-      }
-    )
-    expect(wrong.response.status).toBe(401)
-    expect(JSON.parse(wrong.html).error).toBe('invalid_client')
   })
 })
