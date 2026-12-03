@@ -4,7 +4,7 @@
  */
 import type { PageState } from './types.ts'
 
-export const escapeHTML = (value: unknown) =>
+const escapeHTML = (value: unknown) =>
   `${value ?? ''}`.replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&#34;', "'": '&#39;' })[c]!

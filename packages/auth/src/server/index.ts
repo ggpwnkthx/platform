@@ -5,6 +5,3 @@
  */
 export { createApp } from './app.ts'
 export { ACCOUNT_LIMIT, ADDRESS_LIMIT } from './state.ts'
-export { log } from '../log.ts'
-export type { Identity } from '../identity.ts'
-export type { Peer } from './types.ts'

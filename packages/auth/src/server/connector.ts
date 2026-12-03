@@ -21,7 +21,7 @@ const settingsOf = (ctx: Context, chosen: ConnectorConfig) => {
 }
 
 /** The password form: what was typed before, and whether it did not match. */
-export const passwordPage = (
+const passwordPage = (
   ctx: Context,
   req: AuthRequest,
   connectors: ConnectorConfig[],
