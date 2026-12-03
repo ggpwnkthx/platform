@@ -3,7 +3,6 @@
 
 import { beforeAll, describe, expect, test } from 'bun:test'
 import {
-  allOf,
   catalog,
   type Catalog,
   type Db,
@@ -14,7 +13,6 @@ import {
   readGroups,
   reachesOf,
   selectRows,
-  setLinks,
   tableColumns,
   transaction,
 } from '@platform/core'
@@ -47,7 +45,9 @@ const rowsOf = async (
 
 describe('a table’s columns, as the interface meets them', () => {
   test('a join table is a link, its own column is what the link carries, and two to one table are told apart', () => {
-    const tags = joinsOf(seen, 'campaigns_audiences', 'audiences').find((j) => j.table === 'audience_tags')!
+    const tags = joinsOf(seen, 'campaigns_audiences', 'audiences').find(
+      (j) => j.table === 'audience_tags'
+    )!
     expect(tags.uniquePair).toBe(true)
     expect(tags.payload).toEqual(['position'])
     const links = columnsOf('markets', 'campaigns_places')
@@ -121,7 +121,11 @@ describe('the rows of a table', () => {
       )
     ).rows[0]!.id
     const found = await rowsOf('contracts', {
-      filter: allOf({ column: 'tenants', op: 'has_any', value: [northwind] }),
+      filter: {
+        groups: [
+          { any: false, conditions: [{ column: 'tenants', op: 'has_any', value: [northwind] }] },
+        ],
+      },
     })
     expect(found.rows.map((r) => r.label).sort()).toEqual([
       'NW-2026-014 Mor Furniture spring',
@@ -142,7 +146,11 @@ describe('the rows of a table', () => {
     ])
     const bob = await w.as('bob@example.com')
     expect(
-      await readGroups(bob, { schema: 'campaigns_audiences', table: 'audiences', column: 'ttl_unit' })
+      await readGroups(bob, {
+        schema: 'campaigns_audiences',
+        table: 'audiences',
+        column: 'ttl_unit',
+      })
     ).toEqual([
       { key: 'months', count: 2 },
       { key: 'weeks', count: 1 },
@@ -158,7 +166,8 @@ describe('links and the rows that stand on a row', () => {
         `SELECT id FROM campaigns_audiences.audiences WHERE name = 'Mor Furniture store visitors'`
       )
     ).rows[0]!.id
-    const path = columnsOf('audiences', 'campaigns_audiences').find((c) => c.name === 'tags')!.link!.path
+    const path = columnsOf('audiences', 'campaigns_audiences').find((c) => c.name === 'tags')!.link!
+      .path
     const tags = await linkedRows(alice, seen, path, audience)
     expect(tags.map((t) => [t.label, t.payload?.position])).toEqual([
       ['sofa', 0],
@@ -167,7 +176,7 @@ describe('links and the rows that stand on a row', () => {
     ])
   })
 
-  test('a row is made with its links in one statement; links are written inside a transaction only', async () => {
+  test('a row is made with its links in one statement', async () => {
     const tenant = (
       await alice.query<{ id: string }>(
         `SELECT id FROM campaigns.tenants WHERE role = 'tenant_northwind'`
@@ -187,7 +196,7 @@ describe('links and the rows that stand on a row', () => {
         `SELECT id FROM campaigns.contracts WHERE label = 'Made with a tenant'`
       )
     ).rows[0]!.id
-    expect(setLinks(alice, path, id, [])).rejects.toThrow('inside a transaction')
+    expect((await linkedRows(alice, seen, path, id)).map((one) => one.id)).toEqual([tenant])
   })
 
   test('what stands on a row: a contract’s objectives and contacts, and nothing it may not read', async () => {

@@ -7,15 +7,31 @@ import {
   groupText,
   isRelationOperator,
   pattern,
-  type RelationReach,
   type RelationOperator,
+  type RelationReach,
 } from './query.ts'
+
+/** The rows that are asked for: the table, and what narrows it. */
+export interface Asked {
+  schema: string
+  table: string
+  filter?: Filter
+  search?: string
+  searchable?: readonly string[]
+  /** How each relation of the table is reached, for the conditions that cross one. */
+  reaches?: Record<string, RelationReach>
+  /** The group whose rows are read: the column, and the key of the group. */
+  group?: { column: string; key: string }
+}
 
 /**
  * The rows a relation reaches, and how the row reaches them. The tables are derived
  * and named, so that neither of them can be mistaken for the table being read — a row
  * that points at a row of its own table is the case that needs it.
  */
+const linkTable = (eb: Eb, reach: RelationReach) =>
+  eb.selectFrom(`${reach.schema}.${reach.table}`).selectAll().as('rel')
+const one = sql.lit(1).as('one')
 
 /**
  * A condition on a relation: what a row is linked to. It is a question about other
@@ -23,7 +39,7 @@ import {
  */
 function relationCondition(
   eb: Eb,
-  base: { schema: string; table: string },
+  base: string,
   reach: RelationReach,
   op: RelationOperator,
   values: string[]
@@ -34,73 +50,50 @@ function relationCondition(
   if (!wanted.length) return eb.lit(op !== 'has_any')
   // A column that points at one row: the condition is on the column itself.
   if (reach.kind === 'column') {
-    const column = `${base.schema}.${base.table}.${reach.column}`
+    const column = `${base}.${reach.column}`
     if (op === 'has_any') return eb(column, 'in', wanted)
     // A row with no link is linked to none of them: a column with nothing in it says so.
     if (op === 'has_none') return eb.or([eb(column, 'is', null), eb(column, 'not in', wanted)])
     // All of them: a column holds one row, so it is linked to all of them only if there is
     // one of them, and it points at that one.
-    if (wanted.length === 1) return eb(column, '=', wanted[0])
-    return eb.lit(false)
+    return wanted.length === 1 ? eb(column, '=', wanted[0]) : eb.lit(false)
   }
-  const rel = eb.selectFrom(`${reach.schema}.${reach.table}`).selectAll().as('rel')
-  const linked = eb.exists(
-    eb
-      .selectFrom(rel)
-      .select(sql.lit(1).as('one'))
-      .where(eb.ref(`rel.${reach.fk}`), '=', eb.ref(`${base.schema}.${base.table}.id`))
-      .where(eb.ref(`rel.${reach.target}`), 'in', wanted)
-  )
-  switch (op) {
-    case 'has_any':
-      return linked
-    case 'has_none':
-      return eb.not(linked)
-    case 'has_all': {
-      // Every one of them: as many of the links as were asked for.
-      const counted = eb
-        .selectFrom(rel)
-        .select(eb.fn.count(`rel.${reach.target}`).distinct().as('held'))
-        .where(eb.ref(`rel.${reach.fk}`), '=', eb.ref(`${base.schema}.${base.table}.id`))
-        .where(eb.ref(`rel.${reach.target}`), 'in', wanted)
-      return eb(counted, '=', wanted.length)
-    }
-  }
+  const held = eb
+    .selectFrom(linkTable(eb, reach))
+    .where(eb.ref(`rel.${reach.fk}`), '=', eb.ref(`${base}.id`))
+    .where(eb.ref(`rel.${reach.target}`), 'in', wanted)
+  // Every one of them: as many of the links as were asked for.
+  if (op === 'has_all')
+    return eb(
+      held.select(eb.fn.count(`rel.${reach.target}`).distinct().as('held')),
+      '=',
+      wanted.length
+    )
+  const linked = eb.exists(held.select(one))
+  return op === 'has_any' ? linked : eb.not(linked)
 }
 
 /**
  * The names of the rows a relation reaches, searched along with the columns of the table
  * being read: a story is found by the name of its section, or of one of its tags.
  */
-function labelCondition(
-  eb: Eb,
-  base: { schema: string; table: string },
-  reach: RelationReach,
-  term: string
-): Expression<SqlBool> | null {
-  const label = reach.label
-  if (!label) return null
-  const found = pattern(term, 'any')
+function labelCondition(eb: Eb, base: string, reach: RelationReach, found: string) {
+  if (!reach.label) return []
   const key = reach.target_column ?? 'id'
-  if (reach.kind === 'column') {
-    const rel = eb.selectFrom(`${reach.schema}.${reach.table}`).selectAll().as('rel')
+  const rel = eb.selectFrom(linkTable(eb, reach)).select(one)
+  const named = (column: string) => (eb2: Eb) => eb2(asText(column), 'ilike', found)
+  if (reach.kind === 'column')
     return eb.exists(
-      eb
-        .selectFrom(rel)
-        .select(sql.lit(1).as('one'))
-        .where(eb.ref(`rel.${key}`), '=', eb.ref(`${base.schema}.${base.table}.${reach.column}`))
-        .where((eb2) => eb2(asText(`rel.${label}`), 'ilike', found))
+      rel
+        .where(eb.ref(`rel.${key}`), '=', eb.ref(`${base}.${reach.column}`))
+        .where(named(`rel.${reach.label}`))
     )
-  }
-  const rel = eb.selectFrom(`${reach.schema}.${reach.table}`).selectAll().as('rel')
   const other = eb.selectFrom(`${reach.target_schema}.${reach.target_table}`).selectAll().as('t')
   return eb.exists(
-    eb
-      .selectFrom(rel)
+    rel
       .innerJoin(other, `t.${key}`, `rel.${reach.target}`)
-      .select(sql.lit(1).as('one'))
-      .where(eb.ref(`rel.${reach.fk}`), '=', eb.ref(`${base.schema}.${base.table}.id`))
-      .where((eb2) => eb2(asText(`t.${label}`), 'ilike', found))
+      .where(eb.ref(`rel.${reach.fk}`), '=', eb.ref(`${base}.id`))
+      .where(named(`t.${reach.label}`))
   )
 }
 
@@ -109,52 +102,33 @@ function labelCondition(
  * relation reaches. A condition on a relation is asked of the table that holds the links,
  * and needs the reach that finds them.
  */
-export const predicate =
-  (options: {
-    filter: Filter
-    search: string
-    searchable: readonly string[]
-    base?: { schema: string; table: string }
-    /** How each relation of the table is reached. */
-    reaches?: Record<string, RelationReach>
-    /** The group whose rows are read: the column, and the key of the group. */
-    group?: { column: string; key: string }
-  }) =>
-  (eb: Eb) => {
-    const { filter, search, searchable, base } = options
-    const paths = options.reaches ?? {}
-    const term = search.trim()
-    const named = base
-      ? Object.values(paths)
-          .map((reach) => labelCondition(eb, base, reach, term))
-          .filter((one): one is Expression<SqlBool> => !!one)
-      : []
-    return eb.and([
-      // The group is a condition of its own: the rows of that group, and no other.
-      ...(options.group
-        ? [sql<SqlBool>`${groupText(options.group.column)} = ${options.group.key}`]
-        : []),
-      ...filter.groups.flatMap((group) => {
-        // A group is asked with the others, and every group is asked. A group of one
-        // condition is that condition; a group that is empty asks nothing.
-        const conditions = group.conditions.map((one) => {
-          const reach = paths[one.column]
-          if (isRelationOperator(one.op)) {
-            if (!reach || !base) return eb.lit(false)
-            return relationCondition(eb, base, reach, one.op, [one.value].flat().map(String))
-          }
-          return condition(eb, one.column, one)
-        })
-        if (!conditions.length) return []
-        return [group.any ? eb.or(conditions) : eb.and(conditions)]
-      }),
-      ...(term && searchable.length
-        ? [
-            eb.or([
-              ...searchable.map((c) => eb(asText(c), 'ilike', pattern(term, 'any'))),
-              ...named,
-            ]),
-          ]
-        : []),
-    ])
-  }
+export const predicate = (asked: Asked) => (eb: Eb) => {
+  const base = `${asked.schema}.${asked.table}`
+  const reaches = asked.reaches ?? {}
+  const found = pattern(asked.search?.trim())
+  return eb.and([
+    // The group is a condition of its own: the rows of that group, and no other.
+    ...(asked.group ? [sql<SqlBool>`${groupText(asked.group.column)} = ${asked.group.key}`] : []),
+    ...(asked.filter?.groups ?? []).flatMap((group) => {
+      // A group is asked with the others, and every group is asked. A group of one
+      // condition is that condition; a group that is empty asks nothing.
+      const conditions = group.conditions.map((one) => {
+        if (!isRelationOperator(one.op)) return condition(eb, one)
+        const reach = reaches[one.column]
+        return reach
+          ? relationCondition(eb, base, reach, one.op, [one.value].flat().map(String))
+          : eb.lit(false)
+      })
+      if (!conditions.length) return []
+      return [group.any ? eb.or(conditions) : eb.and(conditions)]
+    }),
+    ...(asked.search?.trim() && asked.searchable?.length
+      ? [
+          eb.or([
+            ...asked.searchable.map((c) => eb(asText(c), 'ilike', found)),
+            ...Object.values(reaches).flatMap((reach) => labelCondition(eb, base, reach, found)),
+          ]),
+        ]
+      : []),
+  ])
+}

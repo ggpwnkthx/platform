@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { allOf } from '@platform/core'
+import type { Filter } from '@platform/core'
 import {
   asked,
   grouped,
@@ -55,10 +55,17 @@ describe('rows already read', () => {
   })
 
   test('every group of a filter is asked; within one, all its conditions or any', () => {
-    const all = allOf(
-      { column: 'state', op: 'starts_with', value: 'idle' },
-      { column: 'size', op: 'not_null', value: null }
-    )
+    const all: Filter = {
+      groups: [
+        {
+          any: false,
+          conditions: [
+            { column: 'state', op: 'starts_with', value: 'idle' },
+            { column: 'size', op: 'not_null', value: null },
+          ],
+        },
+      ],
+    }
     expect(names(asked(rows, readings, { ...none, filter: all }))).toEqual([
       'advertisers',
       'Objectives',

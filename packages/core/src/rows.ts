@@ -1,34 +1,14 @@
-import { ident } from './sql/kit.ts'
 import { sql } from 'kysely'
 import type { Db } from './db.ts'
+import { type Asked, predicate } from './rows/conditions.ts'
 import { k } from './rows/k.ts'
 import { run } from './rows/query.ts'
-import { predicate } from './rows/conditions.ts'
-import type { Filter, RelationReach } from './rows/query.ts'
+import { ident } from './sql/kit.ts'
 
-export {
-  countLinked,
-  insertRowWithLinks,
-  insertWithLinksStatement,
-  linkedRows,
-  setLinks,
-} from './rows/links.ts'
-export { linkedRowsOf } from './rows/page-links.ts'
-export { findRows, namesOf } from './rows/names.ts'
-
-export interface RowQuery {
-  schema: string
-  table: string
+export interface RowQuery extends Asked {
   columns: string[]
   /** The columns read as another type than their own, and the type: `{ boundary: 'jsonb' }`. */
   read?: Reads
-  searchable?: string[]
-  filter?: Filter
-  /** How each relation of the table is reached, for the conditions that cross one. */
-  reaches?: Record<string, RelationReach>
-  search?: string
-  /** The group whose rows are read: the column, and the key of the group. */
-  group?: { column: string; key: string }
   /** Column names; a leading `-` sorts descending. */
   sort?: string[]
   limit: number
@@ -51,19 +31,8 @@ const selection = (columns: string[], read: Reads = {}) =>
 
 /** A page of rows and the count of rows the same predicate allows under row security. */
 export async function selectRows(db: Db, q: RowQuery) {
-  const where = predicate({
-    filter: q.filter ?? { groups: [] },
-    search: q.search ?? '',
-    searchable: q.searchable ?? [],
-    base: { schema: q.schema, table: q.table },
-    reaches: q.reaches ?? {},
-    group: q.group,
-  })
-  let page = k
-    .withSchema(q.schema)
-    .selectFrom(q.table)
-    .select(selection(q.columns, q.read))
-    .where(where)
+  const from = k.withSchema(q.schema).selectFrom(q.table).where(predicate(q))
+  let page = from.select(selection(q.columns, q.read))
   for (const name of q.sort ?? [])
     page = page.orderBy(name.replace(/^-/, ''), (o) =>
       (name.startsWith('-') ? o.desc() : o.asc()).nullsLast()
@@ -71,28 +40,9 @@ export async function selectRows(db: Db, q: RowQuery) {
   const rows = await run(db, page.limit(q.limit).offset(q.offset ?? 0))
   const counted = await run<{ total: number }>(
     db,
-    k
-      .withSchema(q.schema)
-      .selectFrom(q.table)
-      .select(sql<number>`count(*)::int`.as('total'))
-      .where(where)
+    from.select(sql<number>`count(*)::int`.as('total'))
   )
   return { rows: rows.rows, total: counted.rows[0]?.total ?? 0 }
-}
-
-export async function selectRow(
-  db: Db,
-  schema: string,
-  table: string,
-  columns: string[],
-  id: string,
-  read?: Reads
-) {
-  const found = await run(
-    db,
-    k.withSchema(schema).selectFrom(table).select(selection(columns, read)).where('id', '=', id)
-  )
-  return found.rows[0] ?? null
 }
 
 /** Rows by their keys, with the columns the reader names: those they may read. */
@@ -111,6 +61,14 @@ export async function rowsById(
   )
   return found.rows
 }
+export const selectRow = async (
+  db: Db,
+  schema: string,
+  table: string,
+  columns: string[],
+  id: string,
+  read?: Reads
+) => (await rowsById(db, schema, table, columns, [id], read))[0] ?? null
 
 /**
  * The statement that writes a row, and the values it holds. What is shown before it runs is
@@ -122,12 +80,15 @@ export interface SqlStatement {
   sql: string
   parameters?: readonly unknown[]
 }
-
 export interface Statement extends SqlStatement {
   parameters: readonly unknown[]
 }
 
-export { insertStatement } from './rows/insert.ts'
+/** The one row a write is of: its key, and the version the reader saw, where one is given. */
+const one = (parameters: unknown[], key: string, version?: number | string) => {
+  const where = `"id" = $${parameters.push(key)}`
+  return version === undefined ? where : `${where} AND "version" = $${parameters.push(version)}`
+}
 
 export function updateStatement(
   schema: string,
@@ -136,19 +97,10 @@ export function updateStatement(
   values: object,
   version?: number | string
 ): Statement {
-  const held = Object.entries(values)
-  const parameters: unknown[] = held.map(([, value]) => value)
-  const sets = held.map(([column], at) => `${ident(column)} = $${at + 1}`)
-  const where = [`${ident('id')} = $${parameters.length + 1}`]
-  parameters.push(key)
-  if (version !== undefined) {
-    where.push(`${ident('version')} = $${parameters.length + 1}`)
-    parameters.push(version)
-  }
-  return {
-    sql: `UPDATE ${ident(schema, table)} SET ${sets.join(', ')} WHERE ${where.join(' AND ')}`,
-    parameters,
-  }
+  const parameters = Object.values(values)
+  const sets = Object.keys(values).map((column, at) => `${ident(column)} = $${at + 1}`)
+  const where = one(parameters, key, version)
+  return { sql: `UPDATE ${ident(schema, table)} SET ${sets.join(', ')} WHERE ${where}`, parameters }
 }
 
 export function deleteStatement(
@@ -157,11 +109,9 @@ export function deleteStatement(
   key: string,
   version?: number | string
 ): Statement {
-  const parameters: unknown[] = [key]
-  const where = [`${ident('id')} = $1`]
-  if (version !== undefined) {
-    where.push(`${ident('version')} = $2`)
-    parameters.push(version)
+  const parameters: unknown[] = []
+  return {
+    sql: `DELETE FROM ${ident(schema, table)} WHERE ${one(parameters, key, version)}`,
+    parameters,
   }
-  return { sql: `DELETE FROM ${ident(schema, table)} WHERE ${where.join(' AND ')}`, parameters }
 }

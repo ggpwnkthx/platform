@@ -2,8 +2,10 @@ import { type Compilable, type Expression, type ExpressionBuilder, sql, type Sql
 import type { Db } from '../db.ts'
 import { ident } from '../sql/kit.ts'
 
-/** The conditions a column may carry. */
-export const columnOperators = [
+/** The conditions a relation may carry: what a row is linked to. */
+export const relationOperators = ['has_any', 'has_none', 'has_all'] as const
+/** The conditions a column may carry, and after them a relation's. */
+export const operators = [
   'eq',
   'neq',
   'contains',
@@ -18,17 +20,15 @@ export const columnOperators = [
   'not_in',
   'is_null',
   'not_null',
+  ...relationOperators,
 ] as const
-/** The conditions a relation may carry: what a row is linked to. */
-export const relationOperators = ['has_any', 'has_none', 'has_all'] as const
-export const operators = [...columnOperators, ...relationOperators] as const
 export type Operator = (typeof operators)[number]
-export type ColumnOperator = (typeof columnOperators)[number]
 export type RelationOperator = (typeof relationOperators)[number]
 export const valueless: readonly Operator[] = ['is_null', 'not_null']
 export const isRelationOperator = (op: Operator): op is RelationOperator =>
   (relationOperators as readonly Operator[]).includes(op)
 export interface Condition {
+  column: string
   op: Operator
   value: unknown
 }
@@ -42,60 +42,11 @@ export interface Condition {
 export interface FilterGroup {
   /** Whether one of the group's conditions is enough: "any" rather than "all". */
   any: boolean
-  /** The conditions of the group, each on a column of its own. */
-  conditions: { column: string; op: Operator; value: unknown }[]
+  conditions: Condition[]
 }
 
 /** The conditions of a filter: its groups. */
 export type Filter = { groups: FilterGroup[] }
-
-/** A filter of one group, and every condition of it asked. */
-export const allOf = (
-  ...conditions: { column: string; op: Operator; value: unknown }[]
-): Filter => ({
-  groups: [{ any: false, conditions }],
-})
-
-/**
- * How a row reaches the rows of a relation: through a column of its own, or through a
- * table of links. The same reach reads their names, tests their columns, and counts them.
- */
-export type RelationReach =
-  | {
-      kind: 'column'
-      /** The table the other rows live in. */
-      schema: string
-      table: string
-      /** The column of the row that points at them. */
-      column: string
-      /**
-       * The column of theirs the key points at: usually `id`. A key made by hand may
-       * point at another column, and the reach follows the key as it is written.
-       */
-      target_column?: string
-      /** The column of theirs that is searched, when the search follows it. */
-      label?: string
-    }
-  | {
-      kind: 'rows'
-      /** The table the links live in. */
-      schema: string
-      table: string
-      /** The column of that table that points back at the row. */
-      fk: string
-      /** The column of that table that holds their id. */
-      target: string
-      /** The table the other row lives in. */
-      target_schema: string
-      target_table: string
-      /**
-       * The column of the other table the link's key points at: usually `id`. The link
-       * holds the value of that column, and the other row is found by it.
-       */
-      target_column?: string
-      /** The column of theirs that is searched, when the search follows it. */
-      label?: string
-    }
 
 /**
  * How a row reaches the rows of a relation held in a table of links: a join table, or
@@ -103,12 +54,12 @@ export type RelationReach =
  */
 export interface RelationPath {
   kind: 'rows'
-  /** The table the related rows live in. */
+  /** The table the links live in. */
   schema: string
   table: string
-  /** The column in that table that points back at the row. */
+  /** The column of that table that points back at the row. */
   fk: string
-  /** The column that holds the other row's id. */
+  /** The column of that table that holds the other row's id. */
   target: string
   /** The table the other row lives in. */
   target_schema: string
@@ -123,6 +74,27 @@ export interface RelationPath {
    * the link is worth, or when it began. They are read, never written here.
    */
   payload?: readonly string[]
+}
+
+/**
+ * How a row reaches the rows of a relation: through a column of its own, or through a
+ * table of links. The same reach reads their names, tests their columns, and counts them.
+ */
+export type RelationReach = (
+  | {
+      kind: 'column'
+      /** The table the other rows live in. */
+      schema: string
+      table: string
+      /** The column of the row that points at them. */
+      column: string
+      /** The column of theirs the key points at: usually `id`. */
+      target_column?: string
+    }
+  | RelationPath
+) & {
+  /** The column of theirs that is searched, when the search follows it. */
+  label?: string
 }
 
 /** Runs what Kysely wrote on the caller's own connection. */
@@ -140,29 +112,23 @@ export const asText = (column: string) => sql<string>`cast(${sql.ref(column)} as
  * of that group are the same text, so the two always agree.
  */
 export const groupText = (column: string) => sql<string>`cast(${sql.raw(ident(column))} as text)`
-/** `%` and `_` are what the reader typed, not wildcards. */
-const escaped = (value: unknown) => String(value ?? '').replace(/([\\%_])/g, '\\$1')
-/** A pattern that matches the text anywhere, at its start, or at its end. */
-export const pattern = (value: unknown, where: 'any' | 'start' | 'end') =>
-  where === 'start'
-    ? `${escaped(value)}%`
-    : where === 'end'
-      ? `%${escaped(value)}`
-      : `%${escaped(value)}%`
+/** A pattern for ILIKE: `%` and `_` are what the reader typed, not wildcards. */
+export const pattern = (value: unknown, before = '%', after = '%') =>
+  before + String(value ?? '').replace(/([\\%_])/g, '\\$1') + after
 const comparisons = { gt: '>', gte: '>=', lt: '<', lte: '<=' } as const
 
-export function condition(eb: Eb, column: string, { op, value }: Condition): Expression<SqlBool> {
+export function condition(eb: Eb, { column, op, value }: Condition): Expression<SqlBool> {
   switch (op) {
     case 'eq':
       return eb(column, 'is not distinct from', value)
     case 'neq':
       return eb(column, 'is distinct from', value)
     case 'contains':
-      return eb(asText(column), 'ilike', pattern(value, 'any'))
+      return eb(asText(column), 'ilike', pattern(value))
     case 'starts_with':
-      return eb(asText(column), 'ilike', pattern(value, 'start'))
+      return eb(asText(column), 'ilike', pattern(value, ''))
     case 'ends_with':
-      return eb(asText(column), 'ilike', pattern(value, 'end'))
+      return eb(asText(column), 'ilike', pattern(value, '%', ''))
     // Full-text search: the words of the text, in any form PostgreSQL's parser reduces them to,
     // against what the reader typed as a web search would read it ("a phrase", -not, or).
     case 'matches':

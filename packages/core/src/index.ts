@@ -17,30 +17,25 @@ export * from './metadata.ts'
 export * from './rows.ts'
 export { registerTypes, siteType, type SiteType } from './site-types.ts'
 export {
+  insertStatement,
+  insertWithLinksStatement,
   linkStatements,
-  madeLinkStatement,
-  madeRelationStatement,
-} from './rows/link-statements.ts'
-export { readGroups, type Group, type GroupRead } from './rows/groups.ts'
-export {
-  pointingRows,
-  type Pointing,
-  type PointingRow,
-} from './rows/pointing.ts'
-export type { LinkedRow } from './rows/links.ts'
+  linkedRows,
+  rowInsert,
+} from './rows/links.ts'
+export { readGroups } from './rows/groups.ts'
+export { findRows, namesOf } from './rows/names.ts'
+export { pointingRows } from './rows/pointing.ts'
 export {
   operators,
-  columnOperators,
   relationOperators,
   isRelationOperator,
   type Operator,
-  type ColumnOperator,
   type RelationOperator,
   valueless,
   type Condition,
   type Filter,
   type FilterGroup,
-  allOf,
   type RelationPath,
   type RelationReach,
   run,
@@ -51,7 +46,6 @@ export * from './sql/layouts.ts'
 export * from './sql/column-change.ts'
 export * from './sql/column.ts'
 export { k } from './rows/k.ts'
-export { heardFilter } from './rows/filter.ts'
 export * from './sql/constraints.ts'
 export * from './sql/privileges.ts'
 export * from './sql/policies.ts'

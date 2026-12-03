@@ -1,37 +1,23 @@
-import type { Statement } from '../rows.ts'
-import { rowInsert } from './insert.ts'
 import { sql } from 'kysely'
-import { columnsOf, labelColumn } from '../catalog/labels.ts'
+import { columnsOf } from '../catalog/labels.ts'
 import type { Catalog } from '../catalog/types.ts'
-import { type Db, inTransaction } from '../db.ts'
+import type { Db } from '../db.ts'
+import type { Statement } from '../rows.ts'
+import { id, ident } from '../sql/kit.ts'
 import { k } from './k.ts'
-import { linkStatements } from './link-statements.ts'
-import { asText, run } from './query.ts'
-import type { RelationPath } from './query.ts'
+import { namesOf } from './names.ts'
+import { asText, type RelationPath, run } from './query.ts'
 
 /**
  * The links of a row: the rows it is linked to, through a join table or through the
  * table of children. The same path reads them, writes them, and filters by them.
  */
 
-/** A row a row is linked to: its id, the name it is known by, and what the link carries. */
-export interface LinkedRow {
-  id: string
-  label: string
-  /** The columns of the link beside its two keys, when it carries any. */
-  payload: Record<string, unknown> | null
-}
-
 /**
- * The rows a row is linked to, and how it is linked to them: the ids of the other side,
- * and the names they are known by. A relation is a join table, or the table of children.
+ * The rows a row is linked to: the ids of the other side, the names they are known by, and
+ * what each link carries beside its two keys, when it carries anything.
  */
-export async function linkedRows(
-  db: Db,
-  catalog: Catalog,
-  path: RelationPath,
-  baseId: string
-): Promise<LinkedRow[]> {
+export async function linkedRows(db: Db, catalog: Catalog, path: RelationPath, baseId: string) {
   // The payload is read only where the reader may read it: a column they may not see is
   // not named in the statement, which PostgreSQL would refuse.
   const payload = (path.payload ?? []).filter((column) =>
@@ -44,113 +30,68 @@ export async function linkedRows(
       .selectFrom(path.table)
       .select([
         asText(path.target).as('id'),
-        ...payload.map((column) => sql`${sql.ref(column)}`.as(column)),
+        ...payload.map((column) => sql.ref(column).as(column)),
       ])
       .where(path.fk, '=', baseId)
   )
-  const ids = links.rows.map((row) => String(row.id))
-  if (!ids.length) return []
-  const names = new Map(
-    (await readLinkLabels(db, catalog, path, ids)).map((row) => [row.id, row.label])
-  )
-  return links.rows.map((row) => {
-    const id = String(row.id)
-    const carried: Record<string, unknown> = {}
-    for (const column of payload) carried[column] = row[column]
-    return { id, label: names.get(id) ?? id, payload: payload.length ? carried : null }
-  })
-}
-
-/** Resolve the label by the key the link points at, which can be a column other than id. */
-export async function readLinkLabels(db: Db, catalog: Catalog, path: RelationPath, ids: string[]) {
-  const key = path.target_column ?? 'id'
-  const label = labelColumn(catalog, path.target_schema, path.target_table)
-  const found = await run<{ id: string; label: string }>(
+  const names = await namesOf(
     db,
-    k
-      .withSchema(path.target_schema)
-      .selectFrom(path.target_table)
-      .select([asText(key).as('id'), asText(label || key).as('label')])
-      .where(asText(key), 'in', ids)
-  ).catch(() => null) // The caller can show the ids when PostgreSQL refuses to read the labels.
-  return found?.rows ?? []
-}
-
-/** How many rows a row is linked to. */
-export async function countLinked(db: Db, path: RelationPath, baseId: string): Promise<number> {
-  const counted = await run<{ total: number }>(
-    db,
-    k
-      .withSchema(path.schema)
-      .selectFrom(path.table)
-      .select(sql<number>`count(*)::int`.as('total'))
-      .where(path.fk, '=', baseId)
+    catalog,
+    path.target_schema,
+    path.target_table,
+    links.rows.map((row) => String(row.id)),
+    path.target_column
   )
-  return counted.rows[0]?.total ?? 0
+  return links.rows.map((row) => ({
+    id: String(row.id),
+    label: names.find((one) => one.id === String(row.id))?.label ?? String(row.id),
+    payload: payload.length
+      ? Object.fromEntries(payload.map((column) => [column, row[column]]))
+      : null,
+  }))
 }
 
 /**
- * The links of one row, held while they are written. Two editors of the same row
- * would otherwise overwrite each other's links: the second one writes the set it read,
- * and the first one's changes are gone.
- *
- * The lock is an advisory one, taken on the row's own name, because a row lock would
- * need a right on the table that a reader of the links does not always hold: the platform
- * grants its rights column by column, and a lock is asked for over the whole table.
- *
- * The lock is held until the transaction ends, so the links are written inside one: the
- * lock is what holds the read and the write against another writer, and outside a
- * transaction it is gone before the read begins.
+ * The statements that write the links of a row, and the values they hold: the rows to add,
+ * and the rows to take away. The difference from what the reader saw is what is shown,
+ * and what is shown is what runs.
  */
-async function lockLinks(db: Db, path: RelationPath, baseId: string) {
-  if (!inTransaction(db))
-    throw new Error(
-      'The links of a row are written inside a transaction: run this in transaction().'
-    )
-  const key = `${path.schema}.${path.table}.${baseId}`
-  const statement = sql`SELECT pg_advisory_xact_lock(hashtextextended(${sql.val(key)}, 0))`
-  const { sql: text, parameters } = statement.compile(k)
-  await db.query(text, [...parameters])
-}
-
-/**
- * The links of a row, as they are now written: the ones added, and the ones taken away.
- * The pair is unique where the join says so, so a link written twice is one link.
- */
-export async function setLinks(
-  db: Db,
+export function linkStatements(
   path: RelationPath,
-  baseId: string,
-  ids: string[]
-): Promise<{ added: number; removed: number }> {
-  await lockLinks(db, path, baseId)
-  const held = await run<{ id: string }>(
-    db,
-    k
-      .withSchema(path.schema)
-      .selectFrom(path.table)
-      .select(asText(path.target).as('id'))
-      .where(path.fk, '=', baseId)
-  )
-  const current = held.rows.map((row) => row.id)
-  const wanted = [...new Set(ids.filter((one) => one !== ''))]
-  const added = wanted.filter((one) => !current.includes(one))
-  const removed = current.filter((one) => !wanted.includes(one))
-  // The statements that write the links are ours, and are the ones that are shown.
-  for (const statement of linkStatements(path, baseId, added, removed)) {
-    await db.query(statement.sql, [...statement.parameters])
-  }
-  return { added: added.length, removed: removed.length }
+  base: string,
+  added: string[],
+  removed: string[]
+): Statement[] {
+  const [table, fk, target] = [ident(path.schema, path.table), ident(path.fk), ident(path.target)]
+  const write = (sql: string) => (value: string) => ({ sql, parameters: [base, value] })
+  return [
+    ...added.map(
+      write(`INSERT INTO ${table} (${fk}, ${target})
+            VALUES ($1, $2) ON CONFLICT DO NOTHING`)
+    ),
+    ...removed.map(
+      write(`DELETE FROM ${table}
+            WHERE ${fk} = $1 AND ${target} = $2`)
+    ),
+  ]
 }
 
-/**
- * A new row and the links it starts with, written in one statement: the id of the new
- * row is used to write its links, and never leaves the statement. The links are rows of
- * the join table, and the pair is unique, so a link written twice is one link.
- */
+export function rowInsert(schema: string, table: string, values: object) {
+  const held = Object.entries(values)
+  return held.length
+    ? sql`INSERT INTO ${id(schema, table)} (${sql.join(held.map(([column]) => id(column)))}) VALUES (${sql.join(held.map(([, value]) => sql.val(value)))})`
+    : sql`INSERT INTO ${id(schema, table)} DEFAULT VALUES`
+}
+
+export function insertStatement(schema: string, table: string, values: object): Statement {
+  const { sql, parameters } = rowInsert(schema, table, values).compile(k)
+  return { sql, parameters }
+}
+
 /**
  * The statement that makes a row with its links, as one statement: the new row's id never
- * leaves it, and the links to it are written in the same breath. It is shown before it runs.
+ * leaves it, and the links to it are written in the same breath. The links are rows of the
+ * join table, and the pair is unique, so a link written twice is one link.
  */
 export function insertWithLinksStatement(
   schema: string,
@@ -158,30 +99,16 @@ export function insertWithLinksStatement(
   values: object,
   links: { path: RelationPath; ids: string[] }[]
 ): Statement {
-  const wanted = links.flatMap((link) =>
-    link.ids.filter(Boolean).map((one) => ({ path: link.path, one }))
-  )
   const insert = rowInsert(schema, table, values)
+  const wanted = links.flatMap(({ path, ids }) => ids.filter(Boolean).map((one) => ({ path, one })))
   if (!wanted.length) return insert.compile(k)
-  const ctes = [sql`new_row AS (${insert} RETURNING id)`]
-  wanted.forEach(({ path, one }, at) => {
-    ctes.push(
+  const ctes = wanted.map(
+    ({ path, one }, at) =>
       sql`${sql.id(`link_${at + 1}`)} AS (INSERT INTO ${sql.id(path.schema, path.table)} (${sql.id(path.fk)}, ${sql.id(
         path.target
       )}) SELECT new_row.id, ${sql.val(one)} FROM new_row ON CONFLICT DO NOTHING)`
-    )
-  })
-  return sql`WITH ${sql.join(ctes)} SELECT 1`.compile(k)
-}
-
-export async function insertRowWithLinks(
-  db: Db,
-  schema: string,
-  table: string,
-  values: object,
-  links: { path: RelationPath; ids: string[] }[]
-): Promise<number> {
-  const statement = insertWithLinksStatement(schema, table, values, links)
-  const result = await db.query(statement.sql, [...statement.parameters])
-  return result.command === 'INSERT' ? (result.rowCount ?? 0) : 1
+  )
+  return sql`WITH ${sql.join([sql`new_row AS (${insert} RETURNING id)`, ...ctes])} SELECT 1`.compile(
+    k
+  )
 }
