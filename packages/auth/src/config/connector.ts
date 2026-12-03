@@ -13,17 +13,9 @@
  */
 import type { ConnectorConfig } from './types.ts'
 
-const KNOWN = new Set([
-  'issuer',
-  'clientID',
-  'clientSecret',
-  'redirectURI',
-  'scopes',
-  'insecureSkipEmailVerified',
-  'userNameKey',
-  'claimMapping',
-])
-const MAPPED = new Set(['email', 'preferred_username'])
+const KNOWN =
+  'issuer clientID clientSecret redirectURI scopes insecureSkipEmailVerified userNameKey claimMapping'
+const MAPPED = ['email', 'preferred_username']
 
 /** A connector's settings, as they are read. */
 export interface Settings {
@@ -42,7 +34,7 @@ export function settings(connector: ConnectorConfig, issuer: string): Settings {
   const c = connector.config
   const problem = (message: string) => new Error(`connector ${connector.id}: ${message}`)
   for (const key of Object.keys(c))
-    if (!KNOWN.has(key)) throw problem(`config.${key} is not supported.`)
+    if (!KNOWN.split(' ').includes(key)) throw problem(`config.${key} is not supported.`)
   const text = (key: string, required = true) => {
     const value = c[key]
     if (typeof value === 'string' && (value || !required)) return value
@@ -53,7 +45,7 @@ export function settings(connector: ConnectorConfig, issuer: string): Settings {
   if (typeof mapping !== 'object' || Array.isArray(mapping))
     throw problem('config.claimMapping must be a mapping.')
   for (const [key, value] of Object.entries(mapping)) {
-    if (!MAPPED.has(key)) throw problem(`config.claimMapping.${key} is not supported.`)
+    if (!MAPPED.includes(key)) throw problem(`config.claimMapping.${key} is not supported.`)
     if (typeof value !== 'string') throw problem(`config.claimMapping.${key} must be text.`)
   }
   const scopes = c.scopes ?? ['openid', 'profile', 'email']

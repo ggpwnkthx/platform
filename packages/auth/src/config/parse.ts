@@ -6,23 +6,13 @@
  * as a restriction on who may sign in, is never silently assumed.
  */
 import { resolve } from 'node:path'
-import { connector, staticClient, staticPassword, storage } from './sections.ts'
-import type { Config } from './types.ts'
-import { duration, expandEnv, list, object, optional, string, strings } from './values.ts'
+import { settings } from './connector.ts'
+import type { Client, Config, ConnectorConfig, StaticPassword, StorageConfig } from './types.ts'
+import { duration, expandEnv, list, object, oneOf, optional, string, strings } from './values.ts'
 
 /** The top-level keys the issuer knows. */
-const known = new Set([
-  'issuer',
-  'storage',
-  'web',
-  'frontend',
-  'oauth2',
-  'expiry',
-  'staticClients',
-  'connectors',
-  'enablePasswordDB',
-  'staticPasswords',
-])
+const known =
+  'issuer storage web frontend oauth2 expiry staticClients connectors enablePasswordDB staticPasswords'
 
 export async function loadConfig(file: string): Promise<Config> {
   const path = resolve(file)
@@ -39,7 +29,8 @@ export async function loadConfig(file: string): Promise<Config> {
 export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m)): Config {
   const root = object(raw, 'the configuration')
   for (const key of Object.keys(root))
-    if (!known.has(key)) warn(`auth ignores the configuration's ${key}: it is not supported.`)
+    if (!known.split(' ').includes(key))
+      warn(`auth ignores the configuration's ${key}: it is not supported.`)
 
   const issuer = string(root.issuer, 'issuer').replace(/\/+$/, '')
   const url = new URL(issuer)
@@ -60,8 +51,7 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
       warn(`auth ignores frontend.${key}: the pages are the client's own (frontend.site).`)
   const extra = object(frontend.extra ?? {}, 'frontend.extra')
   const site = string(frontend.site, 'frontend.site').replace(/\/+$/, '')
-  const pages = new URL(site)
-  if (!/^https?:$/.test(pages.protocol))
+  if (!/^https?:$/.test(new URL(site).protocol))
     throw new Error('frontend.site: it must be an http(s) URL, where the pages are.')
 
   const oauth2 = object(root.oauth2 ?? {}, 'oauth2')
@@ -101,4 +91,89 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
     enablePasswordDB,
     staticPasswords,
   }
+}
+
+/** Where the tables live: in memory, in a SQLite file or in PostgreSQL. */
+export function storage(s: Record<string, unknown>): StorageConfig {
+  const type = string(s.type, 'storage.type')
+  const c = object(s.config ?? {}, 'storage.config')
+  if (type === 'memory') return { type }
+  if (type === 'sqlite3') return { type, file: string(c.file, 'storage.config.file') }
+  if (type === 'postgres') {
+    const ssl = object(c.ssl ?? {}, 'storage.config.ssl')
+    const sslMode = oneOf(optional(ssl.mode) ?? 'verify-full', 'storage.config.ssl.mode', [
+      'disable',
+      'require',
+      'verify-ca',
+      'verify-full',
+    ])
+    return {
+      type,
+      host: optional(c.host) ?? 'localhost',
+      port: Number(c.port ?? 5432),
+      database: optional(c.database) ?? 'postgres',
+      user: optional(c.user) ?? 'postgres',
+      password: optional(c.password) ?? '',
+      sslMode,
+      caFile: optional(ssl.caFile),
+    }
+  }
+  throw new Error(`storage.type: ${type} is not supported: use sqlite3, postgres or memory.`)
+}
+
+/** An application that may sign in: it is known here, with the ways it may sign in. */
+export function staticClient(item: unknown, i: number): Client {
+  const c = object(item, `staticClients[${i}]`)
+  const id = string(c.id, `staticClients[${i}].id`)
+  const isPublic = c.public === true
+  const secret = optional(c.secret) ?? ''
+  if (!isPublic && !secret) throw new Error(`client ${id}: give it a secret, or public: true.`)
+  return {
+    id,
+    secret: isPublic ? '' : secret,
+    name: optional(c.name) ?? id,
+    public: isPublic,
+    redirectURIs: strings(c.redirectURIs ?? [], `client ${id}'s redirectURIs`),
+    allowedConnectors: strings(c.allowedConnectors ?? [], `client ${id}'s allowedConnectors`),
+  }
+}
+
+/** An account with a password, held in the configuration rather than in the database. */
+export function staticPassword(item: unknown, i: number): StaticPassword {
+  const p = object(item, `staticPasswords[${i}]`)
+  const email = string(p.email, `staticPasswords[${i}].email`).toLowerCase()
+  const fromEnv = optional(p.hashFromEnv)
+  const hash = fromEnv ? (process.env[fromEnv] ?? '') : (optional(p.hash) ?? '')
+  if (!/^\$2[aby]?\$/.test(hash))
+    throw new Error(
+      `password ${email}: ${fromEnv ? `the environment's ${fromEnv}` : 'hash'} is not a bcrypt hash.`
+    )
+  return {
+    email,
+    hash,
+    username: optional(p.username) ?? email.split('@')[0]!,
+    userID: optional(p.userID) ?? email,
+    name: optional(p.name) ?? '',
+  }
+}
+
+/** The connectors: each one's settings are checked as it is read. */
+export function connector(item: unknown, i: number, issuer: string): ConnectorConfig {
+  const c = object(item, `connectors[${i}]`)
+  const id = string(c.id, `connectors[${i}].id`)
+  const type = string(c.type, `connectors[${i}].type`)
+  if (type !== 'oidc') throw new Error(`connector ${id}: type ${type} is not supported, only oidc.`)
+  if (id === 'local') throw new Error('connector local: the name is the password database.')
+  const connector: ConnectorConfig = {
+    id,
+    type,
+    name: optional(c.name) ?? id,
+    config: expandEnv(object(c.config ?? {}, `connector ${id}'s config`)) as Record<
+      string,
+      unknown
+    >,
+  }
+  // Its settings are checked now, so one the issuer cannot honour stops it at start.
+  settings(connector, issuer)
+  return connector
 }

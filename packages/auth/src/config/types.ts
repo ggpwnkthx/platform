@@ -3,6 +3,8 @@
  * password accounts it knows without asking the database. The keys are named as Dex named
  * the same things, so a configuration written for Dex is close enough to read here.
  */
+import type { Account } from '../identity.ts'
+
 export type SslMode = 'disable' | 'require' | 'verify-ca' | 'verify-full'
 
 export interface Client {
@@ -19,13 +21,7 @@ export interface ConnectorConfig {
   name: string
   config: Record<string, unknown>
 }
-export interface StaticPassword {
-  email: string
-  hash: string
-  username: string
-  userID: string
-  name: string
-}
+export type StaticPassword = Omit<Account, 'emailVerified'>
 export type StorageConfig =
   | { type: 'memory' }
   | { type: 'sqlite3'; file: string }

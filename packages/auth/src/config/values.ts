@@ -7,14 +7,10 @@
 export function duration(value: unknown, name: string): number {
   const text = `${value}`
   const units: Record<string, number> = { h: 3600, m: 60, s: 1, ms: 0.001 }
-  let rest = text
   let total = 0
-  while (rest) {
-    const match = /^(\d+(?:\.\d+)?)(ms|h|m|s)/.exec(rest)
-    if (!match) throw new Error(`${name}: ${text} is not a duration such as 1h or 5m.`)
-    total += Number(match[1]) * units[match[2]!]!
-    rest = rest.slice(match[0].length)
-  }
+  if (/^(\d+(\.\d+)?(ms|h|m|s))+$/.test(text))
+    for (const [, n, unit] of text.matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g))
+      total += Number(n) * units[unit!]!
   if (!(total > 0)) throw new Error(`${name}: ${text} is not a duration such as 1h or 5m.`)
   return total
 }
