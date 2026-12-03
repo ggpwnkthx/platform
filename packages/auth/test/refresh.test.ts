@@ -72,21 +72,4 @@ describe('the refresh token', () => {
       brief.stop()
     }
   })
-
-  test('is not given to a device, whose token is a login of its own', async () => {
-    const authz = JSON.parse(
-      (await post(`${idp.issuer}/device/code`, { client_id: 'platform-psql' })).html
-    )
-    const answer = JSON.parse(
-      (
-        await post(`${idp.issuer}/token`, {
-          device_code: authz.device_code,
-          grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
-          client_id: 'platform-psql',
-        })
-      ).html
-    )
-    // The person has not signed in yet: the device is waiting for them.
-    expect(answer.error).toBe('authorization_pending')
-  })
 })

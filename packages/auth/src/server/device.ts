@@ -2,11 +2,12 @@
  * The device flow, as libpq asks for it: a device asks for a code, a person types that code
  * in the browser, and the device polls the token endpoint until the person has signed in.
  */
+import type { Client } from '../config/types.ts'
 import { random } from '../keys.ts'
 import { log } from '../log.ts'
 import type { Context } from './context.ts'
 import { choose } from './signin.ts'
-import { authenticate, granted } from './tokens.ts'
+import { authenticate, granted, issue } from './tokens.ts'
 import type { AuthRequest, Peer } from './types.ts'
 
 /** The letters a person's code is made of: none of them look like another. */
@@ -90,4 +91,28 @@ export const devicePage = async (ctx: Context, request: Request, url: URL, peer?
   }
   ctx.authRequests.set(req.id, req)
   return choose(ctx, req)
+}
+
+/** The device code: what a terminal polls for, until the person has signed in. */
+export const deviceGrant = async (
+  ctx: Context,
+  request: Request,
+  client: Client,
+  params: URLSearchParams
+) => {
+  const key = params.get('device_code')
+  const device = ctx.devices.peek(key)
+  if (!device || device.clientId !== client.id)
+    return ctx.respond.oauthError(request, 'invalid_grant', 'The device code is not valid.')
+  if (device.expires <= Date.now())
+    return ctx.respond.oauthError(request, 'expired_token', 'The device code has expired.')
+  if (!device.identity)
+    return ctx.respond.oauthError(
+      request,
+      'authorization_pending',
+      'The person has not signed in yet.'
+    )
+  ctx.devices.delete(device.deviceCode)
+  ctx.userCodes.delete(device.userCode)
+  return issue(ctx, request, client, device.scopes, device.identity)
 }
