@@ -109,8 +109,8 @@ clients      (id text PRIMARY KEY, secret text, name text, public boolean,
 connectors   (id text PRIMARY KEY, type text, name text, config jsonb)  -- type: oidc
 passwords    (email text PRIMARY KEY, hash text, username text, user_id text,
               name text, email_verified boolean)                        -- hash: bcrypt, $2a$ $2b$ $2y$
-refresh_tokens (id text PRIMARY KEY, client_id text, connector_id text, user_id text,
-              username text, preferred_username text, name text, email text,
+refresh_tokens (id text PRIMARY KEY, client_id text, family text, connector_id text,
+              user_id text, username text, preferred_username text, name text, email text,
               email_verified boolean, auth_time bigint, scopes text, created bigint,
               expires bigint, used bigint)                              -- id: the hash of the token
 ```
