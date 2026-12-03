@@ -3,7 +3,8 @@
  */
 import type { ConnectorConfig } from '../config/types.ts'
 import { log } from '../log.ts'
-import * as oidc from '../oidc/index.ts'
+import { finish as upstreamFinish, start as upstreamStart } from '../oidc/flow.ts'
+import { settings } from '../oidc/settings.ts'
 import type { Context } from './context.ts'
 import { loggable } from './http.ts'
 import { finish } from './signin.ts'
@@ -12,7 +13,7 @@ import type { AuthRequest, Peer } from './types.ts'
 /** A connector's settings, or the error page that says it cannot be used. */
 const settingsOf = (ctx: Context, chosen: ConnectorConfig) => {
   try {
-    return oidc.settings(chosen, ctx.issuer)
+    return settings(chosen, ctx.issuer)
   } catch (error) {
     log('connector misconfigured', { connector: chosen.id, error: `${(error as Error).message}` })
     return ctx.respond.errorPage(500, `${chosen.name} is not configured correctly.`)
@@ -101,10 +102,10 @@ export const connector = async (
   const chosen = connectors.find((c) => c.id === id)
   if (!chosen) return ctx.respond.errorPage(404, `There is no way to sign in called ${id}.`)
   if (chosen.type === 'oidc') {
-    const settings = settingsOf(ctx, chosen)
-    if (settings instanceof Response) return settings
+    const upstream = settingsOf(ctx, chosen)
+    if (upstream instanceof Response) return upstream
     try {
-      const { url: to, pending } = await oidc.start(settings, req.id)
+      const { url: to, pending } = await upstreamStart(upstream, req.id)
       req.upstream = { connector: chosen.id, ...pending }
       return ctx.respond.redirect(to)
     } catch (error) {
@@ -137,10 +138,10 @@ export const callback = async (ctx: Context, request: Request, url: URL, peer?: 
       400,
       `${chosen.name} refused the sign-in: ${q.get('error_description') || q.get('error')}`
     )
-  const settings = settingsOf(ctx, chosen)
-  if (settings instanceof Response) return settings
+  const upstream = settingsOf(ctx, chosen)
+  if (upstream instanceof Response) return upstream
   try {
-    const identity = await oidc.finish(settings, chosen.id, q.get('code') ?? '', req.upstream)
+    const identity = await upstreamFinish(upstream, chosen.id, q.get('code') ?? '', req.upstream)
     return finish(ctx, req, identity, ctx.respond.addressOf(request, peer))
   } catch (error) {
     log('upstream sign-in failed', {
