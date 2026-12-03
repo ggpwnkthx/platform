@@ -208,28 +208,38 @@ function KeyPath({ id, data, markerEnd }: EdgeProps<KeyEdge>) {
     route.from !== focus &&
     route.to !== focus
   const path = route.points.map((point, at) => `${at ? 'L' : 'M'}${point.x} ${point.y}`).join(' ')
+  const classes = ['diagram-edge', route.cross ? 'cross' : '', focus && !away ? 'near' : '']
+    .filter(Boolean)
+    .join(' ')
   return (
-    <BaseEdge
-      id={id}
-      path={path}
-      markerEnd={markerEnd}
-      style={{ opacity: away ? 0.18 : 1 }}
-      className={['diagram-edge', route.cross ? 'cross' : '', focus && !away ? 'near' : '']
-        .filter(Boolean)
-        .join(' ')}
-      label={route.label.text}
-      labelX={route.label.x}
-      labelY={route.label.y}
-      labelShowBg={route.label.text !== ''}
-      labelBgPadding={[3, 6]}
-      labelBgBorderRadius={5}
-      labelStyle={{ fontSize: 11, fontWeight: 500 }}
-      labelBgStyle={{
-        fill: 'var(--mantine-color-body)',
-        stroke: 'var(--platform-border)',
-        strokeWidth: 1,
-      }}
-    />
+    <>
+      {/* The key is drawn twice: once in the ground of the board, and once in the accent of
+          the page, so that it is read against whatever it runs over. */}
+      <path
+        className={`diagram-edge-casing${route.cross ? ' cross' : ''}`}
+        d={path}
+        style={{ opacity: away ? 0.18 : 1 }}
+      />
+      <BaseEdge
+        id={id}
+        path={path}
+        markerEnd={markerEnd}
+        style={{ opacity: away ? 0.18 : 1 }}
+        className={classes}
+        label={route.label.text}
+        labelX={route.label.x}
+        labelY={route.label.y}
+        labelShowBg={route.label.text !== ''}
+        labelBgPadding={[3, 7]}
+        labelBgBorderRadius={5}
+        labelStyle={{ fontSize: 12, fontWeight: 500 }}
+        labelBgStyle={{
+          fill: 'var(--mantine-color-body)',
+          stroke: 'var(--platform-border)',
+          strokeWidth: 1,
+        }}
+      />
+    </>
   )
 }
 

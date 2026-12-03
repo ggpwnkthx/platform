@@ -258,9 +258,9 @@ describe('the layout of a diagram', () => {
     const boxes = laid.edges
       .filter((edge) => edge.label.text)
       .map((edge) => ({
-        x: edge.label.x - (edge.label.text.length * 6.6 + 14) / 2,
+        x: edge.label.x - (edge.label.text.length * 6.6 + 16) / 2,
         y: edge.label.y - 9,
-        w: edge.label.text.length * 6.6 + 14,
+        w: edge.label.text.length * 6.6 + 16,
         h: 18,
       }))
     const overlaps = (a: (typeof boxes)[number], b: (typeof boxes)[number]) =>

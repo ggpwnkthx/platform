@@ -13,7 +13,7 @@ import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
  * as tall as it needs to be (a table whose name says it has one line, a qualified name two),
  * so the card is measured here and the drawing measures itself the same way.
  */
-export const card = { width: 224, row: 20 } as const
+export const card = { width: 208, row: 20 } as const
 
 /**
  * A name that says the same as the title says it once: the card's head carries the title,
@@ -258,16 +258,16 @@ export async function layoutOf(model: DiagramModel): Promise<DiagramLayout> {
       'elk.direction': 'RIGHT',
       'elk.edgeRouting': 'ORTHOGONAL',
       'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-      'elk.spacing.nodeNode': '24',
-      'elk.spacing.edgeNode': '18',
-      'elk.spacing.edgeEdge': '12',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '48',
+      'elk.spacing.nodeNode': '16',
+      'elk.spacing.edgeNode': '12',
+      'elk.spacing.edgeEdge': '10',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '40',
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
     },
     children: model.schemas.map((schema) => ({
       id: groupId(schema.name),
-      layoutOptions: { 'elk.padding': 'top=32,left=14,bottom=14,right=14' },
+      layoutOptions: { 'elk.padding': 'top=30,left=10,bottom=10,right=10' },
       children: model.tables
         .filter((t) => t.schema === schema.name)
         .map((t) => ({
@@ -400,7 +400,7 @@ function placeOf(
   cards: Box[]
 ): { x: number; y: number } | null {
   // The label's text is monospaced, so its width is the length of it.
-  const w = text.length * 6.6 + 14
+  const w = text.length * 6.6 + 16
   for (const along of [0.22, 0.38, 0.54, 0.7, 0.86]) {
     const x = run.from.x + (run.to.x - run.from.x) * along
     const y = Math.min(run.from.y, run.to.y) - 12

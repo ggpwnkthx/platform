@@ -97,6 +97,11 @@ const platformTokens = {
     '--platform-staged': 'var(--mantine-color-yellow-1)',
     '--platform-removed': 'var(--mantine-color-red-0)',
     '--platform-chosen': 'var(--mantine-primary-color-1)',
+    // The ground the diagram is drawn on, and the frame of a card on it: a card is lifted
+    // from the ground, and the frame is what says where the card ends.
+    '--platform-board': 'var(--mantine-color-gray-2)',
+    '--platform-frame': 'var(--mantine-color-gray-4)',
+    '--platform-head': 'var(--mantine-color-gray-1)',
     // A key is the accent of the page: the column that holds it, and the arrow that leaves
     // it. The filled accent reads on the light ground, and its light shade on the dark one.
     '--platform-key': 'var(--mantine-primary-color-filled)',
@@ -121,6 +126,9 @@ const platformTokens = {
       'color-mix(in srgb, var(--mantine-color-red-filled) 22%, var(--mantine-color-body))',
     '--platform-chosen':
       'color-mix(in srgb, var(--mantine-primary-color-filled) 22%, var(--mantine-color-body))',
+    '--platform-board': 'var(--mantine-color-dark-8)',
+    '--platform-frame': 'var(--mantine-color-dark-3)',
+    '--platform-head': 'var(--mantine-color-dark-6)',
     '--platform-key': 'var(--mantine-primary-color-3)',
     '--platform-key-soft': 'color-mix(in srgb, var(--mantine-primary-color-3) 16%, transparent)',
   },

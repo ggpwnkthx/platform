@@ -85,8 +85,12 @@
 .react-flow {
   /* The diagram's own colours, in the page's scheme. */
   color-scheme: inherit;
-  --xy-background-color-default: var(--mantine-color-body);
-  --xy-background-pattern-dots-color-default: var(--platform-border-soft);
+  --xy-background-color-default: transparent;
+  --xy-background-pattern-dots-color-default: color-mix(
+    in srgb,
+    var(--mantine-color-text) 10%,
+    transparent
+  );
   --xy-background-pattern-lines-color-default: var(--platform-border-soft);
   --xy-background-pattern-cross-color-default: var(--platform-border);
   --xy-controls-button-background-color-default: var(--mantine-color-body);
@@ -146,15 +150,23 @@
 .diagram {
   height: calc(100dvh - 168px);
   min-height: 24rem;
+  /* The board the diagram is drawn on: a ground of its own, so that the cards are lifted
+     from it and the keys are read against it. */
+  border: 1px solid var(--platform-border);
+  border-radius: 10px;
+  background: var(--platform-board);
+  overflow: hidden;
 }
 
 /* The diagram: a card of a table, and the keys between them. The card's rows are as tall as
    the layout was told they are, so that a key lands on the row of the column it names. */
+/* The box of a schema: it is drawn in no colour of its own, for a fill would lie over the
+   keys that run through it; its border and its name say where the schema ends. */
 .diagram-schema {
   position: relative;
   border: 1px solid var(--platform-border);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--platform-surface) 45%, transparent);
+  background: transparent;
 }
 .diagram-schema.elsewhere {
   border-style: dashed;
@@ -172,11 +184,13 @@
 }
 .diagram-table {
   position: relative;
-  width: 224px;
-  border: 1px solid var(--platform-border);
+  width: 208px;
+  border: 1px solid var(--platform-frame);
   border-radius: 8px;
   background: var(--mantine-color-body);
-  box-shadow: var(--mantine-shadow-sm);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 8px 16px rgba(0, 0, 0, 0.1);
   cursor: pointer;
 }
 .diagram-table.elsewhere {
@@ -193,7 +207,8 @@
   border-color: var(--platform-key);
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--platform-key) 30%, transparent),
-    var(--mantine-shadow-md);
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 8px 16px rgba(0, 0, 0, 0.1);
 }
 .diagram-table.away {
   opacity: 0.25;
@@ -206,14 +221,15 @@
   height: var(--diagram-head);
   padding: 4px 10px;
   overflow: hidden;
-  border-bottom: 1px solid var(--platform-border-soft);
+  border-bottom: 1px solid var(--platform-border);
   border-radius: 7px 7px 0 0;
-  background: var(--platform-surface);
+  background: var(--platform-head);
 }
 .diagram-table.elsewhere .diagram-table-head {
   background: transparent;
 }
 .diagram-table-title {
+  font-size: 15px;
   line-height: 1.25;
 }
 .diagram-table-name {
@@ -233,7 +249,7 @@
 }
 /* The types are in a column of their own, so that they line up and can be read down. */
 .diagram-column-type {
-  flex: 0 0 80px;
+  flex: 0 0 68px;
   font-size: 11px;
   text-align: right;
 }
@@ -260,11 +276,11 @@
 /* The handles are the ends of a key: a filled one at the column that holds it, an empty one
    at the column it points at. */
 .diagram-handle {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   min-width: 0;
   min-height: 0;
-  border: 1.5px solid var(--mantine-color-body);
+  border: 2px solid var(--mantine-color-body);
   border-radius: 2px;
   background: var(--platform-key);
 }
@@ -273,16 +289,32 @@
   border-color: var(--platform-key);
 }
 .diagram-edge {
+  fill: none;
   stroke: var(--platform-key);
-  stroke-width: 1.6;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 .diagram-edge.cross {
   stroke: var(--platform-muted);
-  stroke-dasharray: 5 4;
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+/* The ground the key is drawn over, so that it is read apart from the board it runs on. */
+.diagram-edge-casing {
+  fill: none;
+  stroke: var(--platform-board);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.diagram-edge-casing.cross {
+  stroke-dasharray: 6 5;
 }
 /* A key of the table under the pointer is drawn the stronger, the others out of the way. */
 .diagram-edge.near {
-  stroke-width: 2.2;
+  stroke-width: 3;
 }
 .react-flow__edge-text {
   font-family: var(--mantine-font-family-monospace);
