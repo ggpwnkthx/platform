@@ -46,6 +46,18 @@ try {
   })
   await expect(page.getByText('Mor Furniture Phoenix spring', { exact: true })).toBeVisible()
 
+  // The page is loaded again: the reader is still signed in, and the issuer is not asked
+  // for another sign-in: the sign-in is kept in the browser.
+  let asked = 0
+  page.on('request', (request) => {
+    if (request.url().startsWith(issuer)) asked += 1
+  })
+  await page.reload()
+  await expect(page.getByRole('button', { name: `Signed in as ${role}` })).toBeVisible({
+    timeout: 15000,
+  })
+  expect(asked).toBe(0)
+
   const result = Bun.spawnSync(['bun', 'test', 'packages/relay/test/live.test.ts'], {
     stdout: 'inherit',
     stderr: 'inherit',
