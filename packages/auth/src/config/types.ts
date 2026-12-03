@@ -3,6 +3,8 @@
  * password accounts it knows without asking the database. The keys are named as Dex named
  * the same things, so a configuration written for Dex is close enough to read here.
  */
+export type SslMode = 'disable' | 'require' | 'verify-ca' | 'verify-full'
+
 export interface Client {
   id: string
   secret: string
@@ -34,7 +36,7 @@ export type StorageConfig =
       database: string
       user: string
       password: string
-      sslMode: 'disable' | 'require' | 'verify-ca' | 'verify-full'
+      sslMode: SslMode
       caFile?: string
     }
 

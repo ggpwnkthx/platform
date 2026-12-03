@@ -4,7 +4,7 @@
  */
 import { settings } from '../oidc/settings.ts'
 import type { Client, ConnectorConfig, StaticPassword, StorageConfig } from './types.ts'
-import { expandEnv, object, optional, string, strings } from './values.ts'
+import { expandEnv, object, oneOf, optional, string, strings } from './values.ts'
 
 /** Where the tables live: in memory, in a SQLite file or in PostgreSQL. */
 export function storage(s: Record<string, unknown>): StorageConfig {
@@ -14,9 +14,12 @@ export function storage(s: Record<string, unknown>): StorageConfig {
   if (type === 'sqlite3') return { type, file: string(c.file, 'storage.config.file') }
   if (type === 'postgres') {
     const ssl = object(c.ssl ?? {}, 'storage.config.ssl')
-    const sslMode = (optional(ssl.mode) ?? 'verify-full') as 'disable'
-    if (!['disable', 'require', 'verify-ca', 'verify-full'].includes(sslMode))
-      throw new Error(`storage.config.ssl.mode: ${sslMode} is not supported.`)
+    const sslMode = oneOf(optional(ssl.mode) ?? 'verify-full', 'storage.config.ssl.mode', [
+      'disable',
+      'require',
+      'verify-ca',
+      'verify-full',
+    ])
     return {
       type,
       host: optional(c.host) ?? 'localhost',

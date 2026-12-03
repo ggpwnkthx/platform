@@ -32,6 +32,14 @@ export function expandEnv(value: unknown): unknown {
   return value
 }
 
+/** One of the values allowed, or what is wrong with the one given. */
+export function oneOf<T extends string>(value: unknown, name: string, allowed: readonly T[]): T {
+  const text = `${value}`
+  if (!(allowed as readonly string[]).includes(text))
+    throw new Error(`${name}: ${text} is not supported.`)
+  return text as T
+}
+
 export function object(value: unknown, name: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error(`${name} must be a mapping.`)
