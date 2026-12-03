@@ -6,7 +6,7 @@
  *   GET  /auth                               authorization code flow; PKCE (S256) for public clients
  *   GET  /auth/{connector}, POST /auth/local the chosen way of signing in
  *   GET  /callback                           an upstream OIDC provider's answer
- *   POST /token                              authorization_code and device_code grants
+ *   POST /token                              authorization_code, refresh_token and device_code grants
  *   POST /device/code                        device authorization (RFC 8628), as libpq asks for it
  *   GET  /device, POST /device               where a person types a device's code
  *   GET  /assets/*, …, /robots.txt           the pages' files (src/pages.ts)
@@ -14,9 +14,11 @@
  *
  * Every sign-in goes straight back to the application: there is no consent screen and no
  * session, so each one asks the person's connector again. What is in flight (sign-ins, codes, device requests) is held in memory.
+ * A refresh token is the one thing kept in storage: with it the token is renewed without the
+ * person's connector being asked again, so a reader stays signed in while they work.
  */
 import type { Client, Config, ConnectorConfig } from './config.ts'
-import { loadSigner, random, same } from './keys.ts'
+import { hash, loadSigner, random, same } from './keys.ts'
 import * as oidc from './oidc.ts'
 import type { Storage } from './storage.ts'
 import { Pages } from './pages.ts'
@@ -165,6 +167,8 @@ export async function createApp(config: Config, storage: Storage) {
     byAccount.sweep()
     for (const [userCode, deviceCode] of userCodes)
       if (!devices.peek(deviceCode)) userCodes.delete(userCode)
+    // The refresh tokens that have ended, and the used ones a little later.
+    void storage.sweepRefreshTokens(Date.now()).catch(() => undefined)
   }, 60_000)
   sweeper.unref()
   // An unknown account is checked against this, so a wrong address takes as long as a wrong password.
@@ -178,7 +182,7 @@ export async function createApp(config: Config, storage: Storage) {
     device_authorization_endpoint: `${issuer}/device/code`,
     response_types_supported: ['code'],
     response_modes_supported: ['query'],
-    grant_types_supported: ['authorization_code', DEVICE_GRANT],
+    grant_types_supported: ['authorization_code', 'refresh_token', DEVICE_GRANT],
     subject_types_supported: ['public'],
     id_token_signing_alg_values_supported: ['RS256'],
     code_challenge_methods_supported: ['S256'],
@@ -310,12 +314,43 @@ export async function createApp(config: Config, storage: Storage) {
     ]).toString('base64url')
   }
 
+  /**
+   * A refresh token for the person: opaque, random, and kept by its hash alone. With it the
+   * token may be renewed without asking the person's connector again, which is what keeps a
+   * reader signed in while they work.
+   *
+   * Every token of a chain carries the hash of the token it began with, so that a copied
+   * token ends its own chain alone.
+   */
+  const mintRefresh = async (
+    client: Client,
+    scopes: string[],
+    identity: Identity,
+    family?: string
+  ) => {
+    const token = random(32)
+    const id = await hash(token)
+    const now = Date.now()
+    await storage.addRefreshToken({
+      id,
+      clientId: client.id,
+      family: family ?? id,
+      identity,
+      scopes,
+      created: now,
+      expires: now + expiry.refreshTokens * 1000,
+      used: 0,
+    })
+    return token
+  }
+
   const issue = async (
     request: Request,
     client: Client,
     scopes: string[],
     identity: Identity,
-    nonce = ''
+    nonce = '',
+    refresh?: string
   ) => {
     const now = Math.floor(Date.now() / 1000)
     const claims: Record<string, unknown> = {
@@ -344,6 +379,11 @@ export async function createApp(config: Config, storage: Storage) {
         auth_time: identity.authTime,
         ...(nonce ? { nonce } : {}),
       })
+    // The refresh token, with the token it may renew: the reader's session goes on.
+    if (refresh) {
+      body.refresh_token = refresh
+      body.refresh_expires_in = Math.floor(expiry.refreshTokens)
+    }
     return json(request, body)
   }
 
@@ -604,7 +644,33 @@ export async function createApp(config: Config, storage: Storage) {
             'The code_verifier does not match the code challenge.'
           )
       }
-      return issue(request, client, code.scopes, code.identity, code.nonce)
+      return issue(
+        request,
+        client,
+        code.scopes,
+        code.identity,
+        code.nonce,
+        await mintRefresh(client, code.scopes, code.identity)
+      )
+    }
+    if (grant === 'refresh_token') {
+      const presented = params.get('refresh_token') ?? ''
+      const found = presented ? await storage.refreshToken(await hash(presented)) : undefined
+      if (!found || found.clientId !== client.id)
+        return oauthError(request, 'invalid_grant', 'The refresh token is not valid.')
+      if (found.used) {
+        // The token was used already, so a copy of it is in use: the chain it belongs to
+        // ends, and the person signs in again.
+        await storage.revokeRefreshTokens(found.family)
+        log('refresh token reused', { email: found.identity.email, client: found.clientId })
+        return oauthError(request, 'invalid_grant', 'The refresh token has already been used.')
+      }
+      if (found.expires <= Date.now())
+        return oauthError(request, 'invalid_grant', 'The refresh token has expired.')
+      // A token is good once: it is used, and another one takes its place.
+      await storage.useRefreshToken(found.id)
+      const refresh = await mintRefresh(client, found.scopes, found.identity, found.family)
+      return issue(request, client, found.scopes, found.identity, '', refresh)
     }
     if (grant === DEVICE_GRANT) {
       const key = params.get('device_code')
@@ -622,7 +688,7 @@ export async function createApp(config: Config, storage: Storage) {
     return oauthError(
       request,
       'unsupported_grant_type',
-      'Only authorization_code and device_code are supported.'
+      'Only authorization_code, refresh_token and device_code are supported.'
     )
   }
 

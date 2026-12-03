@@ -38,6 +38,7 @@ expiry:
   idTokens: 1h # ID and access tokens
   authRequests: 24h
   deviceRequests: 5m
+  refreshTokens: 168h # the tokens that renew the access token, and go on
 
 staticClients:
   # A page in a browser: public, authorization code with PKCE.

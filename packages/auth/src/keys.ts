@@ -60,6 +60,15 @@ export const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url'
 export const random = (bytes = 24) =>
   Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString('base64url')
 
+/**
+ * The hash of a secret, as the key it is found by. A secret that is kept by its hash alone
+ * cannot be read back out of the table that keeps it.
+ */
+export const hash = async (secret: string) =>
+  Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))).toString(
+    'base64url'
+  )
+
 /** The comparison of two secrets in constant time. */
 export function same(a: string, b: string) {
   const x = new TextEncoder().encode(a)

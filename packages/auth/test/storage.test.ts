@@ -131,7 +131,12 @@ describe('the configuration', () => {
     expect(config.issuer).toBe('https://idp.example.test')
     expect(config.basePath).toBe('')
     expect(config.http).toEqual({ hostname: '0.0.0.0', port: 5556 })
-    expect(config.expiry).toEqual({ idTokens: 86400, authRequests: 86400, deviceRequests: 300 })
+    expect(config.expiry).toEqual({
+      idTokens: 86400,
+      authRequests: 86400,
+      deviceRequests: 300,
+      refreshTokens: 604800,
+    })
     expect(config.storage).toEqual({ type: 'memory' })
     expect(parseConfig({ issuer: 'http://x/dex', web: { http: '[::]:80' } }, quiet)).toMatchObject({
       basePath: '/dex',

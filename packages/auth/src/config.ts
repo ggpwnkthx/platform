@@ -62,7 +62,13 @@ export interface Config {
     extra: Record<string, string>
   }
   /** Lifetimes in seconds. */
-  expiry: { idTokens: number; authRequests: number; deviceRequests: number }
+  expiry: {
+    idTokens: number
+    authRequests: number
+    deviceRequests: number
+    /** How long a refresh token is a login: it may renew the token it was given with. */
+    refreshTokens: number
+  }
   staticClients: Client[]
   connectors: ConnectorConfig[]
   enablePasswordDB: boolean
@@ -160,6 +166,7 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
       idTokens: duration(expiry.idTokens ?? '24h', 'expiry.idTokens'),
       authRequests: duration(expiry.authRequests ?? '24h', 'expiry.authRequests'),
       deviceRequests: duration(expiry.deviceRequests ?? '5m', 'expiry.deviceRequests'),
+      refreshTokens: duration(expiry.refreshTokens ?? '168h', 'expiry.refreshTokens'),
     },
     staticClients: list(root.staticClients, 'staticClients').map(staticClient),
     connectors,
