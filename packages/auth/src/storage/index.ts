@@ -5,6 +5,4 @@
  * the platform, through the `identity` views) is seen at once.
  */
 export { Storage } from './store.ts'
-export { RefreshTokens } from './refresh.ts'
-export type { RefreshToken } from './refresh.ts'
 export type { Account } from '../identity.ts'

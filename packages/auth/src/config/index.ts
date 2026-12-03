@@ -4,7 +4,7 @@
  * (src/config/parse.ts) and has the shape told in src/config/types.ts.
  */
 export { loadConfig, parseConfig } from './parse.ts'
-export { duration, expandEnv } from './values.ts'
+export { duration } from './values.ts'
 export type {
   Client,
   Config,
