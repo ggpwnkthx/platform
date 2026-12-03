@@ -2,8 +2,8 @@ import { id, InvalidName, sql, stmt } from './kit.ts'
 import { dropOf, named } from './kinds.ts'
 
 /**
- * What a schema holds beside its tables: views, functions and procedures, triggers,
- * sequences and extensions. A body, a query or a condition is the owner's own SQL, written as it
+ * What a schema holds beside its tables: views, functions and procedures, triggers and
+ * sequences. A body, a query or a condition is the owner's own SQL, written as it
  * is; PostgreSQL parses the statement, and runs one statement only, so it is the judge of it.
  */
 const body = (text: unknown, what: string) => {
@@ -122,37 +122,16 @@ export function triggerStatement(draft: TriggerDraft) {
 export interface SequenceDraft {
   schema: string
   name: string
-  type?: 'smallint' | 'integer' | 'bigint'
   start?: number | null
   increment?: number | null
-  minimum?: number | null
-  maximum?: number | null
-  cycle?: boolean
 }
-const whole = (value: unknown, what: string) => {
-  if (value === null || value === undefined || value === '') return null
-  const n = Number(value)
-  if (!Number.isSafeInteger(n)) throw new InvalidName(`${what} is a whole number`)
-  return n
-}
-function sequenceWords(draft: Omit<SequenceDraft, 'schema' | 'name'>, restart = false) {
-  const words: string[] = []
-  if (draft.type)
-    words.push(
-      `AS ${['smallint', 'integer', 'bigint'].includes(draft.type) ? draft.type : 'bigint'}`
-    )
-  const add = (word: string, value: unknown, what: string) => {
-    const n = whole(value, what)
-    if (n !== null) words.push(`${word} ${n}`)
+export function sequenceStatement(draft: SequenceDraft) {
+  const word = (words: string, value: unknown, what: string) => {
+    if (value === null || value === undefined || value === '') return ''
+    if (!Number.isSafeInteger(Number(value))) throw new InvalidName(`${what} is a whole number`)
+    return ` ${words} ${Number(value)}`
   }
-  add('INCREMENT BY', draft.increment, 'The step')
-  add('MINVALUE', draft.minimum, 'The least value')
-  add('MAXVALUE', draft.maximum, 'The greatest value')
-  add(restart ? 'RESTART WITH' : 'START WITH', draft.start, 'The start')
-  if (draft.cycle !== undefined) words.push(draft.cycle ? 'CYCLE' : 'NO CYCLE')
-  return words.join(' ')
-}
-export const sequenceStatement = (draft: SequenceDraft) =>
-  stmt`CREATE SEQUENCE ${id(draft.schema, named(draft.name, 'sequence'))}${sql.raw(
-    sequenceWords(draft) ? ` ${sequenceWords(draft)}` : ''
+  return stmt`CREATE SEQUENCE ${id(draft.schema, named(draft.name, 'sequence'))}${sql.raw(
+    word('INCREMENT BY', draft.increment, 'The step') + word('START WITH', draft.start, 'The start')
   )}`
+}

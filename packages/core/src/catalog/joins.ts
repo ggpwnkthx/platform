@@ -1,4 +1,4 @@
-import { systemColumns } from '../sql/columns.ts'
+import { systemColumns } from '../sql/column.ts'
 import type { ColumnInfo, IndexInfo, JoinInfo, RelationInfo } from './types.ts'
 
 /**

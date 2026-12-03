@@ -1,9 +1,9 @@
 import { grantee, id, InvalidName, list, raw, sql, stmt } from './kit.ts'
-import { catalogPlace, grantKinds, kinds } from './kinds.ts'
+import { catalogPlace, type KindName, kinds } from './kinds.ts'
 
 /**
  * Grants beyond a schema and its tables: the rights new objects start with (default
- * privileges), the rights on a sequence, a function or a type, and on the database itself.
+ * privileges), and the rights on a sequence, a function or a type.
  */
 export const defaultObjects = {
   TABLES: ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'],
@@ -20,7 +20,6 @@ export const objectPrivileges = {
   DOMAIN: kinds.domain.privileges,
 } as const
 export type ObjectKind = keyof typeof objectPrivileges
-export const databasePrivileges = ['CONNECT', 'CREATE', 'TEMPORARY'] as const
 
 function privilegesOf(asked: readonly string[], known: readonly string[]) {
   const out = asked.map((p) => p.trim().toUpperCase())
@@ -71,9 +70,8 @@ export interface ObjectGrantDraft {
 export function objectGrantStatement(draft: ObjectGrantDraft, revoke = false) {
   const known = objectPrivileges[draft.objects]
   if (!known) throw new InvalidName(`${draft.objects} is not an object that is granted`)
-  const kind = grantKinds[draft.objects]
   const what = privilegesOf(draft.privileges, known)
-  const on = sql`${raw(kinds[kind].word)} ${catalogPlace(kind, draft.name)}`
+  const on = sql`${raw(draft.objects)} ${catalogPlace(draft.objects.toLowerCase() as KindName, draft.name)}`
   return revoke
     ? stmt`REVOKE ${what} ON ${on} FROM ${who(draft.grantee)}`
     : stmt`GRANT ${what} ON ${on} TO ${who(draft.grantee)}${option(draft.grantable)}`

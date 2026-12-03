@@ -21,9 +21,6 @@ export interface TypeDraft {
   values?: string[]
   /** A domain's type, or a range's subtype: `integer`, `numeric(10,2)`, `date`. */
   base?: string
-  notNull?: boolean
-  /** A domain's default, in SQL. */
-  default?: string
   /** A domain's test, in SQL, about VALUE: `VALUE > 0`. */
   check?: string
   /** A composite's columns, as PostgreSQL writes them: `street text, city text`. */
@@ -39,14 +36,10 @@ export function typeStatement(draft: TypeDraft) {
       return stmt`CREATE TYPE ${name} AS (${raw(draft.columns, 'columns')})`
     case 'range':
       return stmt`CREATE TYPE ${name} AS RANGE (SUBTYPE = ${raw(draft.base, 'subtype')})`
-    case 'domain': {
-      const parts = [
-        draft.default?.trim() ? ` DEFAULT ${draft.default.trim()}` : '',
-        draft.notNull ? ' NOT NULL' : '',
-        draft.check?.trim() ? ` CHECK (${draft.check.trim()})` : '',
-      ].join('')
-      return stmt`CREATE DOMAIN ${name} AS ${raw(draft.base, 'type it is made of')}${sql.raw(parts)}`
-    }
+    case 'domain':
+      return stmt`CREATE DOMAIN ${name} AS ${raw(draft.base, 'type it is made of')}${sql.raw(
+        draft.check?.trim() ? ` CHECK (${draft.check.trim()})` : ''
+      )}`
     default:
       throw new InvalidName('Choose what kind of type it is.')
   }

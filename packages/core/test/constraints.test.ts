@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import {
   checkConstraintStatement,
-  columnStatements,
+  columnChange,
   foreignKeyStatement,
-  notNullStatement,
   uniqueConstraintStatement,
 } from '../src/index.ts'
+
+const articles = { schema: 'newsroom', table: 'articles' }
 
 describe('the statements a constraint is written as', () => {
   test('a unique key is named as PostgreSQL names it', () => {
@@ -26,28 +27,38 @@ describe('the statements a constraint is written as', () => {
     expect(statement).toContain('ADD CONSTRAINT "articles_section_fkey" FOREIGN KEY ("section")')
     expect(statement).toContain('REFERENCES "newsroom"."sections" (id) ON DELETE RESTRICT')
   })
-  test('a check is the owner’s own SQL, and is named after the column it is about', () => {
+  test('a check is the owner’s own SQL, and is named after its table', () => {
     expect(checkConstraintStatement('newsroom', 'articles', 'word_count >= 0')).toContain(
       'ADD CONSTRAINT "articles_check" CHECK (word_count >= 0)'
     )
-    expect(
-      checkConstraintStatement('newsroom', 'articles', 'word_count >= 0', undefined, 'word_count')
-    ).toContain('ADD CONSTRAINT "articles_word_count_check" CHECK (word_count >= 0)')
   })
   test('a column may not be empty, and may be again', () => {
-    expect(notNullStatement('newsroom', 'articles', 'title')).toContain(
-      'ALTER COLUMN "title" SET NOT NULL'
-    )
+    const title = {
+      name: 'title',
+      label: 'title',
+      type_name: 'text',
+      required: false,
+      system: false,
+      computed: false,
+      views: {},
+      renderers: {},
+      said: [],
+    }
+    const draft = { name: 'title', type: 'text', views: {}, renderers: {} }
+    expect(columnChange(articles, { ...draft, required: true }, title)).toEqual([
+      'ALTER TABLE "newsroom"."articles" ALTER COLUMN "title" SET NOT NULL;',
+    ])
+    expect(columnChange(articles, draft, { ...title, required: true })).toEqual([
+      'ALTER TABLE "newsroom"."articles" ALTER COLUMN "title" DROP NOT NULL;',
+    ])
   })
   test('a column that points at another is indexed', () => {
-    const statements = columnStatements('newsroom', 'articles', {
+    const statements = columnChange(articles, {
       name: 'section',
-      type: 'relation',
+      type: 'uuid',
       relation: 'sections',
     })
     expect(statements.some((one) => one.includes('FOREIGN KEY ("section")'))).toBe(true)
-    expect(
-      statements.some((one) => one.includes('CREATE INDEX ON "newsroom"."articles" ("section")'))
-    ).toBe(true)
+    expect(statements).toContain('CREATE INDEX ON "newsroom"."articles" ("section");')
   })
 })

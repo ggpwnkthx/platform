@@ -1,5 +1,5 @@
 import { siteType } from '../site-types.ts'
-import { systemColumns } from '../sql/columns.ts'
+import { systemColumns } from '../sql/column.ts'
 import { type Catalog, systemSchema } from './types.ts'
 
 export const tableOf = (catalog: Catalog, schema: string, table: string) =>

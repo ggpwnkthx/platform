@@ -1,9 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  tableTarget,
   createRoleStatements,
-  columnStatements,
-  columnTarget,
+  columnChange,
   membershipStatement,
   metadataRemoval,
   metadataStatement,
@@ -12,6 +10,8 @@ import {
   policyStatement,
   renderersValue,
 } from '../src/index.ts'
+
+const places = { schema: 'newsroom', table: 'places' }
 
 describe('policies, roles and the model', () => {
   test('a policy is written as PostgreSQL reads it', () => {
@@ -46,37 +46,34 @@ describe('policies, roles and the model', () => {
     )
   })
   test('a column carries real constraints, and its own saying', () => {
-    const statements = columnStatements('newsroom', 'places', {
+    const statements = columnChange(places, {
       name: 'spot',
       type: 'public.geometry',
-      modifiers: ['Point', '4326'],
       required: true,
       indexed: true,
       note: "Where it's at",
     })
-    expect(statements.slice(0, 3)).toEqual([
-      'ALTER TABLE "newsroom"."places" ADD COLUMN "spot" "public"."geometry"("Point", 4326) NOT NULL;',
+    // A column that says nothing appears everywhere, and nothing is written of it.
+    expect(statements).toEqual([
+      'ALTER TABLE "newsroom"."places" ADD COLUMN "spot" "public"."geometry" NOT NULL;',
       'CREATE INDEX ON "newsroom"."places" ("spot");',
       `COMMENT ON COLUMN "newsroom"."places"."spot" IS 'Where it''s at';`,
     ])
-    // A column that says nothing appears everywhere, and nothing is written of it.
-    expect(statements).toHaveLength(3)
-    expect(() => columnStatements('n', 't', { name: 'id', type: 'text' })).toThrow(
+    expect(() => columnChange(places, { name: 'id', type: 'text' })).toThrow(
       'made with every table'
     )
-    expect(() =>
-      columnStatements('n', 't', { name: 'n', type: 'integer', default: '1; drop' })
-    ).toThrow('not a number')
   })
   test('metadata is written by the item’s names, and a null takes a key away', () => {
-    const articles = tableTarget('newsroom', 'articles')
+    const articles = {
+      scope: 'table',
+      schema: 'newsroom',
+      table: 'articles',
+      column: null,
+    } as const
     expect(metadataStatement(articles, 'icon', 'file-text')).toContain(
       `VALUES ('table', 'newsroom', 'articles', NULL, 'icon', '"file-text"'::jsonb)`
     )
     expect(metadataRemoval(articles, 'color')).toStartWith('DELETE FROM platform.item_metadata')
-    expect(metadataStatement(columnTarget('n', 't', 'c'), 'display_name', 'C')).toContain(
-      "'column'"
-    )
   })
 })
 

@@ -4,6 +4,7 @@ import {
   type ColumnRow,
   checkConstraintStatement,
   columnChange,
+  columnMetadata,
   columnTypes,
   commentTableStatement,
   type ConstraintInfo,
@@ -19,7 +20,6 @@ import {
   type IndexDraft,
   indexDraftStatement,
   indexMethods,
-  itemMetadata,
   keepVersionsStatement,
   onDeleteOf,
   ownerOf,
@@ -157,7 +157,7 @@ export const columns: Kind<ColumnRow, ColumnForm> = {
   async read(db, where, signed) {
     const schema = where.schema!
     const name = where.table!
-    const said = await itemMetadata(db, schema, name)
+    const said = await columnMetadata(db, schema, name)
     const of = (one: { schema: string; table: string }) =>
       one.schema === schema && one.table === name
     return tableColumns(signed.catalog, schema, name, said, signed.presentations)
@@ -184,7 +184,7 @@ export const columns: Kind<ColumnRow, ColumnForm> = {
             : null,
           views: column.views,
           renderers: column.renderers,
-          said: said.filter((one) => one.scope === 'column' && one.column_name === column.name),
+          said: said.filter((one) => one.column_name === column.name),
           unique: signed.catalog.constraints.some(
             (c) => of(c) && c.type === 'u' && c.columns.length === 1 && c.columns[0] === column.name
           ),
@@ -264,9 +264,6 @@ export const columns: Kind<ColumnRow, ColumnForm> = {
           identity: !!row.identity,
           generated: row.generated ?? '',
           choices: row.choices ?? undefined,
-          min: row.min,
-          max: row.max,
-          maxLength: row.maxLength,
         }
       : { name: '', type: 'text', views: { list: 'show', row: 'show', filter: 'show' } },
   create: (form, where) => columnChange({ schema: where.schema!, table: where.table }, form),

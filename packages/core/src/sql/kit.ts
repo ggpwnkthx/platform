@@ -90,8 +90,8 @@ export function pgName(name: string): string {
  * A name the catalog writes as a qualified one (`schema.name`, either part quoted),
  * quoted again by the kit. The catalog's text is never passed through.
  */
-export function qualified(written: string, what = 'object'): Sql {
-  const refused = () => new InvalidName(`Choose one of the schema's ${what}s`)
+export function qualified(written: string): Sql {
+  const refused = () => new InvalidName("Choose one of the schema's objects")
   const parts = [...written.trim().matchAll(/"((?:[^"]|"")*)"|([^."]+)|(\.)/g)]
   const names: string[] = []
   let expectName = true

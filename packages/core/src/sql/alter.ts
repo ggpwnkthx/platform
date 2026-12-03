@@ -1,105 +1,27 @@
-import type { MetadataRow } from '../metadata.ts'
-import { metadataColumns } from './metadata.ts'
-import { id, InvalidName, list, lit, sql, stmt } from './kit.ts'
-import { dropOf, kindName, named, renameOf } from './kinds.ts'
-import { systemColumns } from './column.ts'
+import { id, lit, stmt, text } from './kit.ts'
+import { commentOn, dropOf, kindName, named, renameOf } from './kinds.ts'
 
 /**
- * What changes a thing that is already there: its name, its owner, a column's type and its
- * default, and a schema that goes. PostgreSQL keeps every other name that points at the
- * thing — a constraint, a policy, a view — in step by itself; the platform's own metadata names
- * its item by name, so a rename carries it across in the same transaction.
+ * The tables and the schemas themselves: made, renamed, noted and taken away. PostgreSQL
+ * keeps every other name that points at a thing — a constraint, a policy, a view — in step
+ * by itself.
  */
-
+export const createTableStatements = (schema: string, name: string): string[] => [
+  stmt`SELECT platform.create_table(${lit(schema)}, ${lit(name)})`,
+]
+/** A table made another way keeps the versions of its rows from now on, as a new one does. */
+export const keepVersionsStatement = (schema: string, name: string) =>
+  stmt`SELECT platform.keep_versions(${lit(text(id(schema, name)))})`
 export const renameTableStatement = (schema: string, from: string, to: string, kind = 'r') =>
   renameOf({ kind: kindName(kind), schema, name: from }, to, 'table')
-export function renameColumnStatement(schema: string, table: string, from: string, to: string) {
-  if (systemColumns.includes(from))
-    throw new InvalidName(`${from} is made with every table, and keeps its name.`)
-  if (systemColumns.includes(to.trim()))
-    throw new InvalidName(`${to} is a name every table holds already.`)
-  return renameOf({ kind: 'column', schema, table, name: from }, to, 'column')
-}
+export const commentTableStatement = (schema: string, table: string, note: string, kind = 'r') =>
+  commentOn({ kind: kindName(kind), schema, name: table }, note)
+export const dropTableStatement = (schema: string, table: string, kind = 'r') =>
+  dropOf({ kind: kindName(kind), schema, name: table })
+export const dropColumnStatement = (schema: string, table: string, column: string) =>
+  dropOf({ kind: 'column', schema, table, name: column })
+
+/** A schema that is made: an empty one, owned by the reader. */
+export const schemaStatement = (name: string) => stmt`CREATE SCHEMA ${id(named(name, 'schema'))}`
 /** A schema that goes. PostgreSQL refuses while anything is left in it (RESTRICT). */
 export const dropSchemaStatement = (schema: string) => dropOf({ kind: 'schema', name: schema })
-
-/**
- * A schema that is made: an empty one, owned by the reader or by the role it names.
- * Nothing is in it yet, and nothing is in it that the owner may not make.
- */
-export const schemaStatement = (name: string, owner?: string | null) =>
-  stmt`CREATE SCHEMA ${id(named(name, 'schema'))}${owner?.trim() ? sql` AUTHORIZATION ${id(owner.trim())}` : sql.raw('')}`
-
-/**
- * A column's new type. Without a conversion PostgreSQL converts each value as an assignment
- * would; with one, the expression is the owner's own SQL, as a check's is.
- */
-export function columnTypeStatement(
-  schema: string,
-  table: string,
-  column: string,
-  type: string,
-  using?: string | null
-) {
-  if (systemColumns.includes(column))
-    throw new InvalidName(`${column} is made with every table, and keeps its type.`)
-  const conversion = using?.trim()
-  return stmt`ALTER TABLE ${id(schema, table)} ALTER COLUMN ${id(column)} TYPE ${sql.raw(named(type, 'type'))}${sql.raw(
-    conversion ? ` USING (${conversion})` : ''
-  )}`
-}
-/** A column's default, as SQL: what a new row holds when nothing is given. Empty takes it away. */
-export function columnDefaultStatement(
-  schema: string,
-  table: string,
-  column: string,
-  expression?: string | null
-) {
-  if (systemColumns.includes(column))
-    throw new InvalidName(`${column} is made with every table, and keeps its default.`)
-  const body = expression?.trim()
-  return body
-    ? stmt`ALTER TABLE ${id(schema, table)} ALTER COLUMN ${id(column)} SET DEFAULT ${sql.raw(body)}`
-    : stmt`ALTER TABLE ${id(schema, table)} ALTER COLUMN ${id(column)} DROP DEFAULT`
-}
-
-/**
- * The metadata of a renamed item, carried across. Row security lets the owner of an item
- * write its rows, and an item that is gone or not made yet is owned by nobody: so the rows
- * are taken away under the old name, before the rename, and written again under the new one
- * after it. The values are the ones the reader was shown, written as literals.
- */
-export type Place = { schema: string; table?: string | null; column?: string | null }
-export function metadataMove(rows: readonly MetadataRow[], from: Place, to: Place) {
-  if (!rows.length) return { before: [], after: [] }
-  const where = [
-    sql`schema_name = ${lit(from.schema)}`,
-    ...(from.table ? [sql`table_name = ${lit(from.table)}`] : []),
-    ...(from.column ? [sql`scope = 'column' AND column_name = ${lit(from.column)}`] : []),
-  ]
-  const moved = rows.map((row) => {
-    const same = (a: string | null | undefined, b: string | null | undefined) => !b || a === b
-    const ours =
-      same(row.schema_name, from.schema) &&
-      same(row.table_name, from.table) &&
-      same(row.column_name, from.column)
-    if (!ours) throw new InvalidName('A saying of another item cannot move with this one.')
-    return sql`(${lit(row.scope)}, ${lit(to.schema)}, ${lit(from.table && row.table_name === from.table ? (to.table ?? row.table_name) : row.table_name)}, ${lit(
-      from.column && row.column_name === from.column
-        ? (to.column ?? row.column_name)
-        : row.column_name
-    )}, ${lit(row.key)}, ${lit(JSON.stringify(row.value ?? null))}::jsonb)`
-  })
-  return {
-    before: [stmt`DELETE FROM platform.item_metadata WHERE ${list(where, ' AND ')}`],
-    after: [
-      stmt`INSERT INTO platform.item_metadata (${sql.raw(metadataColumns)})
-VALUES ${list(moved, ',\n       ')}`,
-    ],
-  }
-}
-/** A rename, with the item's metadata taken away before it and written again after it. */
-export function carried(rows: readonly MetadataRow[], from: Place, to: Place, rename: string) {
-  const move = metadataMove(rows, from, to)
-  return [...move.before, rename, ...move.after]
-}

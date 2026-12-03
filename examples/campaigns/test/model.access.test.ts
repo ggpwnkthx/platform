@@ -15,7 +15,6 @@ import {
   renameTableStatement,
   roles,
   sqlState,
-  tableTarget,
   transaction,
   unchanged,
   viewStatement,
@@ -73,7 +72,11 @@ describe('the model, changed as its owner', () => {
   test('a renamed table carries what its owner said of it', async () => {
     const admin = await as('admin@example.com')
     await runAll(admin, [
-      metadataStatement(tableTarget('campaigns', 'briefs'), 'display_name', 'Briefs'),
+      metadataStatement(
+        { scope: 'table', schema: 'campaigns', table: 'briefs', column: null },
+        'display_name',
+        'Briefs'
+      ),
     ])
     const said = await itemMetadata(admin, 'campaigns', 'briefs')
     await runAll(admin, [renameTableStatement('campaigns', 'briefs', 'creative_briefs')])

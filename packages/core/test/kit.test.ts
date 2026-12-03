@@ -84,9 +84,7 @@ describe('a name the catalog wrote', () => {
 })
 
 describe('the kinds of thing PostgreSQL keeps', () => {
-  test('are said once: the word, the way it is named, and what may be done to it', () => {
-    expect(kinds.table.word).toBe('TABLE')
-    expect(kinds['materialized view'].word).toBe('MATERIALIZED VIEW')
+  test('are said once: the way each is named, and what may be granted on it', () => {
     expect(kinds.sequence.privileges).toEqual(['USAGE', 'SELECT', 'UPDATE'])
     expect(kinds.function.by).toBe('signature')
     expect(kinds.policy.by).toBe('on')
@@ -110,16 +108,13 @@ describe('the kinds of thing PostgreSQL keeps', () => {
     ).toBe('ALTER POLICY "old" ON "newsroom"."articles" RENAME TO "new";')
     expect(() => renameOf({ kind: 'schema', name: 'old' }, '  ')).toThrow('Name the schema.')
   })
-  test('are owned by one template, and a kind without an owner says so', () => {
+  test('are owned by one template', () => {
     expect(ownerOf({ kind: 'schema', name: 'newsroom' }, 'owner_role')).toBe(
       'ALTER SCHEMA "newsroom" OWNER TO "owner_role";'
     )
     expect(ownerOf({ kind: 'table', schema: 'newsroom', name: 'articles' }, 'owner_role')).toBe(
       'ALTER TABLE "newsroom"."articles" OWNER TO "owner_role";'
     )
-    expect(() =>
-      ownerOf({ kind: 'policy', schema: 'newsroom', table: 't', name: 'p' }, 'x')
-    ).toThrow('no owner of its own')
   })
   test('are commented on by one template, and an empty comment takes it away', () => {
     expect(commentOn({ kind: 'table', schema: 'newsroom', name: 'articles' }, 'a note')).toBe(
