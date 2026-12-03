@@ -16,6 +16,7 @@ import { type ComponentType, useSyncExternalStore } from 'react'
 import { startInPage } from 'virtual:platform-site'
 import { loadConfig, type RuntimeConfig } from '../config.ts'
 import { openSession, type Session } from './connect.ts'
+import { browser, forget, keep, remembered } from './kept.ts'
 import { signedIn, signIn } from './signin.ts'
 
 /**
@@ -35,7 +36,8 @@ export interface InPage {
 
 /**
  * The reader's sign-in: one PostgreSQL login, who PostgreSQL says they are, and the catalog
- * as they may see it. It lives in memory and nowhere else, so a page load starts signed out.
+ * as they may see it. It lives in memory, and the token is kept in the browser's session
+ * storage (`kept.ts`), so that loading the page again does not end the sign-in.
  */
 export interface Signed {
   db: Session
@@ -84,6 +86,10 @@ async function enter(role: string, token: string | null) {
   // The reader is another one: every query is read again, and not with the rows of the
   // one who was here before.
   age += 1
+  // The sign-in is kept, so that the next page load finds it and does not ask the issuer
+  // for another one. It is kept only once the database has accepted it.
+  const store = browser()
+  if (store && token) keep(store, token, role)
   const ends = token ? expiresAt(token) : null
   // A sign-in ends when its token does.
   if (ends !== null)
@@ -97,6 +103,9 @@ function leave(reason?: string) {
   clearTimeout(expiry)
   void signed?.db.close()
   signed = null
+  // The sign-in that was kept is kept no longer: the reader has ended it.
+  const store = browser()
+  if (store) forget(store)
   // The rows of the one who was here are not the rows of the one who comes.
   age += 1
   notice = reason ?? startInPage?.notice ?? null
@@ -113,9 +122,18 @@ export async function start() {
       return
     }
     const answer = await signedIn(config)
-    if (answer) await enter(answer.role, answer.token)
+    if (answer) {
+      await enter(answer.role, answer.token)
+      return
+    }
+    // The issuer has nothing to say: the sign-in that was kept is taken up again, so that
+    // a page loaded again does not ask the issuer for a new one.
+    const store = browser()
+    const kept = store ? remembered(store, config) : null
+    if (kept) await enter(kept.role, kept.token)
   } catch (error) {
-    notice = describe(error).title
+    // The database refused the sign-in, so the one that was kept is no good either.
+    if (!refused(error)) notice = describe(error).title
   }
 }
 

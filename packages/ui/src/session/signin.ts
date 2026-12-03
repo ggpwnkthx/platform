@@ -4,8 +4,9 @@ import type { RuntimeConfig } from '../config.ts'
 
 /**
  * The sign-in: authorization code with PKCE against the one configured issuer, as a public
- * client. The token is handed back to the caller and kept nowhere; sessionStorage holds the
- * PKCE verifier across the redirect and is cleared when the page returns.
+ * client. The token is handed back to the caller, which keeps it in the browser's session
+ * storage (`kept.ts`), so that a page loaded again does not end the sign-in; sessionStorage
+ * holds the PKCE verifier across the redirect and is cleared when the page returns.
  */
 const held = 'platform.signin'
 const issuer = (config: RuntimeConfig) =>
