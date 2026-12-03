@@ -16,6 +16,14 @@ const issuer = (config: RuntimeConfig) =>
   })
 const redirectUri = () => `${location.origin}/`
 
+/** A sign-in: the token, the role it names, and the refresh token that may renew it. */
+export interface Answer {
+  token: string
+  role: string
+  /** The refresh token, when the issuer gave one: it renews the token without a sign-in. */
+  refresh?: string
+}
+
 /** Leaves for the issuer. The page comes back with its answer in the address. */
 export async function signIn(config: RuntimeConfig, returnTo: string): Promise<never> {
   const verifier = oidc.randomPKCECodeVerifier()
@@ -33,7 +41,7 @@ export async function signIn(config: RuntimeConfig, returnTo: string): Promise<n
 }
 
 /** The issuer's answer, when the address carries one: the token, its role, and where to go back to. */
-export async function signedIn(config: RuntimeConfig) {
+export async function signedIn(config: RuntimeConfig): Promise<Answer | null> {
   const answer = new URLSearchParams(location.search)
   if (!answer.has('state') || !(answer.has('code') || answer.has('error'))) return null
   const { verifier, state, returnTo } = JSON.parse(sessionStorage.getItem(held) ?? '{}')
@@ -45,10 +53,29 @@ export async function signedIn(config: RuntimeConfig) {
     pkceCodeVerifier: verifier,
     expectedState: state,
   })
+  return answered(config, tokens)
+}
+
+/**
+ * A new token, from the refresh token: the reader signs in again without being asked, and
+ * the issuer asks their connector again neither.
+ */
+export async function renewed(config: RuntimeConfig, refresh: string): Promise<Answer> {
+  const tokens = await oidc.refreshTokenGrant(await issuer(config), refresh)
+  // The issuer may give another refresh token, or none: the one we have is good until it ends.
+  return answered(config, tokens, refresh)
+}
+
+/** The tokens the issuer gave: the one that is a JWT, the role it names, and the refresh token. */
+async function answered(
+  config: RuntimeConfig,
+  tokens: { access_token?: string; id_token?: string; refresh_token?: string },
+  refresh?: string
+): Promise<Answer> {
   // PostgreSQL's validator reads a signed token: whichever of the two is one.
   const token = [tokens.access_token, tokens.id_token].find((t) => t?.split('.').length === 3)
   if (!token) throw new Error('The issuer returned no signed token.')
   const role = roleOf(token, config.claim)
   if (!role) throw new Error(`The token names no database role in its ${config.claim} claim.`)
-  return { token, role }
+  return { token, role, refresh: tokens.refresh_token ?? refresh }
 }

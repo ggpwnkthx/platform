@@ -17,7 +17,7 @@ import { startInPage } from 'virtual:platform-site'
 import { loadConfig, type RuntimeConfig } from '../config.ts'
 import { openSession, type Session } from './connect.ts'
 import { browser, forget, keep, remembered } from './kept.ts'
-import { signedIn, signIn } from './signin.ts'
+import { renewed, signedIn, signIn } from './signin.ts'
 
 /**
  * The dev mode, which `packages/ui/dev` plugs in through `virtual:platform-site` when the site
@@ -72,7 +72,8 @@ const read = async (db: Session) => {
   )
   return { db, identity, catalog, presentations }
 }
-async function enter(role: string, token: string | null) {
+async function enter(role: string, token: string | null, refresh?: string) {
+  const previous = signed?.db
   const db = startInPage
     ? await startInPage.open(role)
     : openSession({ ...config!, role, token: token ?? '' })
@@ -82,6 +83,8 @@ async function enter(role: string, token: string | null) {
     void db.close()
     throw error
   }
+  // The session that was here is closed: the reader's is the one now.
+  void previous?.close()
   notice = null
   // The reader is another one: every query is read again, and not with the rows of the
   // one who was here before.
@@ -89,15 +92,44 @@ async function enter(role: string, token: string | null) {
   // The sign-in is kept, so that the next page load finds it and does not ask the issuer
   // for another one. It is kept only once the database has accepted it.
   const store = browser()
-  if (store && token) keep(store, token, role)
+  if (store && token) keep(store, token, role, refresh)
   const ends = token ? expiresAt(token) : null
-  // A sign-in ends when its token does.
+  // A sign-in ends when its token does: unless it may be renewed, which it may when the
+  // issuer gave a refresh token with it.
   if (ends !== null)
     expiry = setTimeout(
-      () => leave('Your sign-in expired. Sign in again to continue.'),
+      () => void (refresh ? renew() : leave('Your sign-in expired. Sign in again to continue.')),
       Math.min(Math.max(0, ends - Date.now()), 2 ** 31 - 1)
     )
   tell()
+}
+
+/**
+ * The token is renewed with the refresh token that was kept: the reader signs in again
+ * without being asked, and the issuer asks their connector again neither.
+ *
+ * The token the issuer gives is good once, and the one it was made from may not be used
+ * again: a renewal that is tried twice takes the newest one.
+ */
+async function renew(tries = 3, given?: string) {
+  clearTimeout(expiry)
+  const store = browser()
+  const refresh = given ?? (store ? remembered(store, config!)?.refresh : null)
+  if (!refresh) return leave('Your sign-in expired. Sign in again to continue.')
+  let newest = refresh
+  try {
+    const answer = await renewed(config!, refresh)
+    newest = answer.refresh ?? refresh
+    await enter(answer.role, answer.token, answer.refresh)
+  } catch {
+    // The issuer may be busy, or the database: try again in a moment, before the sign-in
+    // is ended.
+    if (tries > 1) {
+      expiry = setTimeout(() => void renew(tries - 1, newest), 5000)
+      return
+    }
+    leave('Your sign-in could not be renewed. Sign in again to continue.')
+  }
 }
 function leave(reason?: string) {
   clearTimeout(expiry)
@@ -123,19 +155,34 @@ export async function start() {
     }
     const answer = await signedIn(config)
     if (answer) {
-      await enter(answer.role, answer.token)
+      await enter(answer.role, answer.token, answer.refresh)
       return
     }
     // The issuer has nothing to say: the sign-in that was kept is taken up again, so that
     // a page loaded again does not ask the issuer for a new one.
     const store = browser()
     const kept = store ? remembered(store, config) : null
-    if (kept) await enter(kept.role, kept.token)
+    if (store && kept) {
+      try {
+        if (kept.token) await enter(kept.role, kept.token, kept.refresh)
+        else if (kept.refresh) {
+          // The token has ended: it is renewed with the refresh token, without a sign-in.
+          const answer = await renewed(config, kept.refresh)
+          await enter(answer.role, answer.token, answer.refresh)
+        }
+      } catch {
+        // The refresh token is no good: the sign-in ends with it.
+        forget(store)
+        notice = 'Your sign-in could not be renewed. Sign in again to continue.'
+      }
+    }
   } catch (error) {
     // The database refused the sign-in, so the one that was kept is no good either.
     if (!refused(error)) notice = describe(error).title
   }
 }
+
+/** The renewed sign-in: a new token, and the refresh token that goes with it. */
 
 export const session = {
   get: () => signed,
