@@ -8,9 +8,9 @@
  * The configuration is YAML or JSON, or a TypeScript/JavaScript module whose default export
  * is the configuration or a function that returns it. SIGINT and SIGTERM stop it.
  */
-import { loadConfig } from './config.ts'
-import { createApp, log } from './server.ts'
-import { Storage } from './storage.ts'
+import { loadConfig } from './config/index.ts'
+import { createApp, log } from './server/index.ts'
+import { Storage } from './storage/index.ts'
 
 const args = Bun.argv.slice(2).filter((arg) => arg !== 'serve')
 if (args.length !== 1 || args[0]!.startsWith('-')) {

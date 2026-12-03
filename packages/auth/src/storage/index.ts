@@ -4,7 +4,7 @@
  * alone; the other three are read on every sign-in, so a row written by an administrator (in
  * the platform, through the `identity` views) is seen at once.
  */
-export { Storage } from './storage/store.ts'
-export { RefreshTokens } from './storage/refresh.ts'
-export type { RefreshToken } from './storage/refresh.ts'
-export type { Account } from './storage/types.ts'
+export { Storage } from './store.ts'
+export { RefreshTokens } from './refresh.ts'
+export type { RefreshToken } from './refresh.ts'
+export type { Account } from './types.ts'

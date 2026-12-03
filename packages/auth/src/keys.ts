@@ -7,7 +7,7 @@
  * PostgreSQL's pg_oidc_validator finds the key by the token's `kid` and reads `use`, `kid`
  * and `kty` from every published key, so all of them are always present.
  */
-import type { Storage } from './storage.ts'
+import type { Storage } from './storage/index.ts'
 
 const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } as const
 

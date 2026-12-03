@@ -8,8 +8,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { duration, parseConfig } from '../src/config.ts'
-import { Storage } from '../src/storage.ts'
+import { duration, parseConfig } from '../src/config/index.ts'
+import { Storage } from '../src/storage/index.ts'
 import { claims, HASH, header, PASSWORD, passwordSignIn, post, start } from './helpers.ts'
 
 const authorize = (issuer: string) =>
@@ -233,7 +233,7 @@ describe('the configuration', () => {
         file,
         `export default async () => ({ issuer: 'https://' + ['idp', 'example'].join('.') })`
       )
-      const { loadConfig } = await import('../src/config.ts')
+      const { loadConfig } = await import('../src/config/index.ts')
       expect((await loadConfig(file)).issuer).toBe('https://idp.example')
     } finally {
       rmSync(dir, { recursive: true, force: true })

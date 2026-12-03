@@ -1,7 +1,7 @@
 /** Starts the issuer on a free port, with its issuer the address it is reached at. */
-import { parseConfig } from '../src/config.ts'
-import { createApp } from '../src/server.ts'
-import { Storage } from '../src/storage.ts'
+import { parseConfig } from '../src/config/index.ts'
+import { createApp } from '../src/server/index.ts'
+import { Storage } from '../src/storage/index.ts'
 
 export const PASSWORD = 'correct horse'
 export const HASH = await Bun.password.hash(PASSWORD, { algorithm: 'bcrypt', cost: 4 })

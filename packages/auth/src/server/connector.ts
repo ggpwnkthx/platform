@@ -3,7 +3,7 @@
  */
 import type { ConnectorConfig } from '../config/types.ts'
 import { log } from '../log.ts'
-import * as oidc from '../oidc.ts'
+import * as oidc from '../oidc/index.ts'
 import type { Context } from './context.ts'
 import { loggable } from './http.ts'
 import { finish } from './signin.ts'

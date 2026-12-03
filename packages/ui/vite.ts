@@ -175,7 +175,7 @@ function platformTheme(dir: string, withSignIn = false): Plugin {
 }
 
 /**
- * The issuer's sign-in pages (packages/auth, src/pages.ts there), built from sign-in.html into
+ * The issuer's sign-in pages (packages/auth, src/pages/index.ts there), built from sign-in.html into
  * `<site>/.dist-auth`, which the issuer serves as its `frontend.dir`: the interface's
  * components in the site's theme, with the words its `signIn` module gives. The issuer shows
  * them at its own path, so every address in them is relative (`base: './'`).

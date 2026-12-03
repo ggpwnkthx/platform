@@ -169,7 +169,7 @@ where its edge is.
 
 ## The pages
 
-The issuer says which page to show and what is on it, as a `Page` ([`src/pages.ts`](src/pages.ts)):
+The issuer says which page to show and what is on it, as a `Page` ([`src/pages/index.ts`](src/pages/index.ts)):
 
 | Page          | What is on it                                                                                  |
 | ------------- | ---------------------------------------------------------------------------------------------- |

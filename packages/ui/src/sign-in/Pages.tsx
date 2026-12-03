@@ -21,7 +21,7 @@ import type { SignInWords } from './words.ts'
 
 /**
  * The issuer's sign-in pages (packages/auth): the issuer says which page and what is on it
- * (`PageState`, src/pages.ts there), and these draw it in the interface's look, with the
+ * (`PageState`, src/pages/index.ts there), and these draw it in the interface's look, with the
  * site's words. The forms are plain forms that post to the issuer, as it reads them: their
  * fields' names, and the ids e2e/compose.ts signs in by, are the contract.
  */

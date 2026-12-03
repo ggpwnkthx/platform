@@ -7,7 +7,7 @@ import { ThemeProvider } from '../src/ui/ThemeProvider.tsx'
 
 /**
  * The issuer's sign-in pages, drawn from the state the issuer gives them (packages/auth,
- * src/pages.ts). Their forms are the issuer's contract: the fields' names and where they
+ * src/pages/index.ts). Their forms are the issuer's contract: the fields' names and where they
  * post, and the ids e2e/compose.ts signs in by.
  */
 const draw = (state: PageState | null, words = {}) =>

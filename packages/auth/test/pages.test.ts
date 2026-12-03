@@ -1,6 +1,6 @@
 /**
  * The sign-in pages: the issuer says which page and what is on it, and a site's build draws
- * it (`frontend.dir`, src/pages.ts). Here the build is a stand-in document; the platform's
+ * it (`frontend.dir`, src/pages/index.ts). Here the build is a stand-in document; the platform's
  * own pages are built and tested by examples/campaigns/test/sign-in.test.ts and drawn by
  * packages/ui/test/sign-in.test.tsx. Without a build the pages are plain forms, which the
  * other tests of this package sign in through.
@@ -9,7 +9,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { PageState } from '../src/pages.ts'
+import type { PageState } from '../src/pages/index.ts'
 import { action, PASSWORD, post, start, visit } from './helpers.ts'
 
 const authorize = (issuer: string) =>

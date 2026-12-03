@@ -9,10 +9,10 @@
     "platform-auth": "src/main.ts"
   },
   "exports": {
-    ".": "./src/server.ts",
-    "./config": "./src/config.ts",
-    "./storage": "./src/storage.ts",
-    "./pages": "./src/pages.ts"
+    ".": "./src/server/index.ts",
+    "./config": "./src/config/index.ts",
+    "./storage": "./src/storage/index.ts",
+    "./pages": "./src/pages/index.ts"
   },
   "devDependencies": {
     "openid-client": "6.9.1"
