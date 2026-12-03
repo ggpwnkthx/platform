@@ -1,7 +1,7 @@
 /**
  * The tables the issuer keeps, in PostgreSQL and in SQLite. They are the same tables: in
  * PostgreSQL the lists are text[] and the connector settings jsonb; in SQLite both are JSON
- * text, and the booleans are integers.
+ * text, and the booleans are integers. A row of either is read with `flag` and `strings`.
  */
 export const postgresTables = [
   `CREATE TABLE IF NOT EXISTS signing_keys (
@@ -32,3 +32,11 @@ export const sqliteTables = postgresTables.map((ddl) =>
     .replace(/boolean NOT NULL DEFAULT false/g, 'integer NOT NULL DEFAULT 0')
     .replace(/boolean/g, 'integer')
 )
+
+/** A boolean, as PostgreSQL and SQLite write it. */
+export const flag = (value: unknown) =>
+  value === true || value === 1 || value === '1' || value === 't'
+
+/** A list of strings, as JSON text or as a list. */
+export const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value : JSON.parse(`${value || '[]'}`)

@@ -13,8 +13,7 @@ import { SQL } from 'bun'
 import type { Client, ConnectorConfig, StorageConfig } from '../config/types.ts'
 import type { Account } from '../identity.ts'
 import { RefreshTokens } from './refresh.ts'
-import { postgresTables, sqliteTables } from './tables.ts'
-import { flag, strings } from './values.ts'
+import { flag, postgresTables, sqliteTables, strings } from './tables.ts'
 
 export class Storage {
   /** The refresh tokens, which are kept apart: they have a life of their own. */

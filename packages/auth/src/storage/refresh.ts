@@ -7,7 +7,7 @@
  */
 import type { SQL } from 'bun'
 import type { Identity } from '../identity.ts'
-import { flag } from './values.ts'
+import { flag } from './tables.ts'
 
 export interface RefreshToken {
   /** The hash of the token. */
