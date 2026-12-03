@@ -1,9 +1,8 @@
-import type { Db } from './db.ts'
+import { type Db, read } from './db.ts'
 import {
   defaultViews,
   type MetadataScope,
   metadataColumns,
-  type MetadataTarget,
   renderersKey,
   type ViewMode,
   viewsKey,
@@ -16,68 +15,29 @@ export interface MetadataRow {
   key: string
   value: unknown
 }
-export interface MetadataEntry {
-  id: string
-  key: string
-  value: unknown
-  version: number
-  updated_at: string
-  updated_by: string
-}
-
-export const presentationKeys = ['display_name', 'icon', 'color'] as const
-const columns = metadataColumns
-/** The metadata of one item. Row security returns the rows the caller may reach, no others. */
-export async function metadata(db: Db, target: MetadataTarget) {
-  const result = await db.query<MetadataEntry>(
-    `SELECT id::text AS id, key, value, version::int AS version, updated_at::text AS updated_at, updated_by
-       FROM platform.item_metadata
-      WHERE scope = $1 AND schema_name = $2
-        AND table_name IS NOT DISTINCT FROM $3::text AND column_name IS NOT DISTINCT FROM $4::text
-      ORDER BY key`,
-    [target.scope, target.schema, target.table, target.column]
-  )
-  return result.rows
-}
 /** Every column's metadata of one table, in one statement. */
-export async function columnMetadata(db: Db, schema: string, table: string) {
-  const result = await db.query<MetadataRow>(
-    `SELECT ${columns} FROM platform.item_metadata
+export const columnMetadata = (db: Db, schema: string, table: string) =>
+  read<MetadataRow>(
+    db,
+    `SELECT ${metadataColumns} FROM platform.item_metadata
       WHERE scope = 'column' AND schema_name = $1 AND table_name = $2 ORDER BY column_name, key`,
     [schema, table]
   )
-  return result.rows
-}
-/** Every saying of a schema, or of a table and its columns: what a rename carries across. */
-export async function itemMetadata(db: Db, schema: string, table?: string | null) {
-  const result = await db.query<MetadataRow>(
-    `SELECT ${columns} FROM platform.item_metadata
-      WHERE schema_name = $1 AND ($2::text IS NULL OR table_name = $2) ORDER BY 1, 3, 4, 5`,
-    [schema, table ?? null]
+export const presentations = (db: Db) =>
+  read<MetadataRow>(
+    db,
+    `SELECT ${metadataColumns} FROM platform.item_metadata
+      WHERE key = 'display_name' OR (scope = 'table' AND key = 'display_column')`
   )
-  return result.rows
-}
-export async function presentations(db: Db): Promise<MetadataRow[]> {
-  const result = await db.query<MetadataRow>(
-    `SELECT ${columns} FROM platform.item_metadata
-      WHERE key = ANY($1::text[]) OR (scope = 'table' AND key = 'display_column')`,
-    [[...presentationKeys]]
-  )
-  return result.rows
-}
 
 // ---------------------------------------------------------------------------- presentation
 
 export interface Presentation {
   displayName: string | null
-  icon: string | null
-  color: string | null
   displayColumn: string | null
 }
 const noPresentation: Presentation = {
   displayName: null,
-  icon: null,
-  color: null,
   displayColumn: null,
 }
 export type PresentationIndex = Record<string, Presentation>
@@ -85,8 +45,6 @@ const itemKey = (schema: string, table?: string | null, column?: string | null) 
   [schema, table, column].filter(Boolean).join('.')
 const slots = {
   display_name: 'displayName',
-  icon: 'icon',
-  color: 'color',
   display_column: 'displayColumn',
 } as const
 export function indexPresentations(rows: readonly MetadataRow[]): PresentationIndex {
@@ -110,16 +68,14 @@ export const presentationOf = (
 // ----------------------------------------------------------------------------------- views
 
 export type Situation = 'list' | 'row' | 'filter'
-export const situations: Situation[] = ['list', 'row', 'filter']
 /** `readonly` means something in the row form only: shown, never an input. */
-export const situationModes: Record<Situation, ViewMode[]> = {
+const situationModes: Record<Situation, ViewMode[]> = {
   list: ['show', 'hide'],
   row: ['show', 'readonly', 'hide'],
   filter: ['show', 'hide'],
 }
 export type ColumnViews = Record<Situation, ViewMode> & Record<string, ViewMode | undefined>
 export const everyView: ColumnViews = { ...defaultViews }
-export const validViewName = (name: string) => /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(name.trim())
 const modeOf = (value: unknown): ViewMode | null =>
   value === true
     ? 'show'
@@ -148,12 +104,12 @@ export interface RendererChoice {
   options: Record<string, unknown>
 }
 export type ColumnRenderers = Record<string, RendererChoice | undefined>
-export const validRendererName = validViewName
 function choiceOf(value: unknown): RendererChoice | null {
   const said = typeof value === 'string' ? { renderer: value } : value
   if (!said || typeof said !== 'object' || Array.isArray(said)) return null
   const { renderer, options } = said as { renderer?: unknown; options?: unknown }
-  if (typeof renderer !== 'string' || !validRendererName(renderer)) return null
+  if (typeof renderer !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(renderer.trim()))
+    return null
   const given = options && typeof options === 'object' && !Array.isArray(options) ? options : {}
   return { renderer: renderer.trim(), options: given as Record<string, unknown> }
 }
@@ -166,14 +122,6 @@ export function parseRenderers(value: unknown): ColumnRenderers {
   }
   return renderers
 }
-/** The saying as it is written: a name alone where a renderer takes no options. */
-export const renderersValue = (renderers: ColumnRenderers) =>
-  Object.fromEntries(
-    Object.entries(renderers).flatMap(([situation, choice]) =>
-      choice ? [[situation, Object.keys(choice.options).length ? choice : choice.renderer]] : []
-    )
-  )
-
 /** What a table's columns say of themselves, by column. */
 export function indexColumns(rows: readonly MetadataRow[]) {
   const index: Record<

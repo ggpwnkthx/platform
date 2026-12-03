@@ -1,4 +1,4 @@
-import type { Db } from '../db.ts'
+import { type Db, read } from '../db.ts'
 
 /** A session on the database, as PostgreSQL shows it to the caller. */
 export interface SessionInfo {
@@ -40,15 +40,9 @@ export interface ExtensionInfo {
  * The database as a whole, as the caller may see it: the sessions on it, the tables by
  * size, and the extensions that are installed or could be.
  */
-export const sessions = async (db: Db) =>
-  (await db.query<SessionInfo>('SELECT * FROM platform.catalog_sessions ORDER BY since')).rows
-
-export const tableStats = async (db: Db) =>
-  (
-    await db.query<TableStatsInfo>(
-      'SELECT * FROM platform.catalog_table_stats ORDER BY bytes DESC, 1, 2'
-    )
-  ).rows
-
-export const extensions = async (db: Db) =>
-  (await db.query<ExtensionInfo>('SELECT * FROM platform.catalog_extensions ORDER BY 1')).rows
+export const sessions = (db: Db) =>
+  read<SessionInfo>(db, 'SELECT * FROM platform.catalog_sessions ORDER BY since')
+export const tableStats = (db: Db) =>
+  read<TableStatsInfo>(db, 'SELECT * FROM platform.catalog_table_stats ORDER BY bytes DESC, 1, 2')
+export const extensions = (db: Db) =>
+  read<ExtensionInfo>(db, 'SELECT * FROM platform.catalog_extensions ORDER BY 1')

@@ -1,4 +1,4 @@
-import type { Db } from './db.ts'
+import { type Db, read } from './db.ts'
 
 export interface RoleInfo {
   name: string
@@ -51,52 +51,47 @@ export interface ReachInfo {
   truncate: boolean
   trigger: boolean
 }
+/**
+ * The roles the caller may see: the people who sign in, and the groups that hold what they
+ * may do. PostgreSQL says who may see them.
+ */
+export const visibleRoles = (db: Db) =>
+  read<RoleInfo>(
+    db,
+    `SELECT r.*, pg_has_role(r.name::name, 'MEMBER WITH ADMIN OPTION') AS admits
+       FROM platform.visible_roles() r ORDER BY r.name`
+  )
 /** The roles and memberships the caller may see: the platform's functions answer for them. */
-export async function roles(db: Db) {
-  const found = await db.query<RoleInfo>(`
-    SELECT r.*, pg_has_role(r.name::name, 'MEMBER WITH ADMIN OPTION') AS admits
-      FROM platform.visible_roles() r`)
-  const memberships = await db.query<MembershipInfo>('SELECT * FROM platform.visible_memberships()')
-  return { roles: found.rows, memberships: memberships.rows }
-}
+export const roles = async (db: Db) => ({
+  roles: await visibleRoles(db),
+  memberships: await read<MembershipInfo>(db, 'SELECT * FROM platform.visible_memberships()'),
+})
 
 /** Row policies, and whether each applies to the caller by name, through a group or as PUBLIC. */
-export async function policies(db: Db, schema: string, table?: string): Promise<PolicyInfo[]> {
-  const result = await db.query<PolicyInfo>(
-    `SELECT * FROM platform.access_policies
-      WHERE schema = $1 AND ($2::text IS NULL OR "table" = $2) ORDER BY 2, 3`,
-    [schema, table ?? null]
+export const policies = (db: Db, schema: string, table: string) =>
+  read<PolicyInfo>(
+    db,
+    'SELECT * FROM platform.access_policies WHERE schema = $1 AND "table" = $2 ORDER BY 3',
+    [schema, table]
   )
-  return result.rows
-}
 
-/** Every grant in a schema, from the ACLs themselves: the schema, its tables, their columns. */
-export async function grants(db: Db, schema: string, table?: string | null): Promise<GrantInfo[]> {
-  const result = await db.query<GrantInfo>(
-    `SELECT * FROM platform.access_grants WHERE schema = $1
-      ${table === undefined ? '' : 'AND "table" IS NOT DISTINCT FROM $2::text'}
-      ORDER BY "table" NULLS FIRST, "column" NULLS FIRST, grantee, privilege`,
-    table === undefined ? [schema] : [schema, table]
+/** The grants of a table and its columns, or of the schema itself (no table), from the ACLs. */
+export const grants = (db: Db, schema: string, table: string | null) =>
+  read<GrantInfo>(
+    db,
+    `SELECT * FROM platform.access_grants
+      WHERE schema = $1 AND "table" IS NOT DISTINCT FROM $2::text
+      ORDER BY "column" NULLS FIRST, grantee, privilege`,
+    [schema, table]
   )
-  return result.rows
-}
 
 /**
  * What each role may do in a schema: PostgreSQL's own answer for that role, so a right
  * held through a group or through PUBLIC counts.
  */
-export async function reach(
-  db: Db,
-  schema: string,
-  only: { role?: string; table?: string } = {}
-): Promise<ReachInfo[]> {
-  const result = await db.query<ReachInfo>('SELECT * FROM platform.reach($1, $2, $3)', [
-    schema,
-    only.role ?? null,
-    only.table ?? null,
-  ])
-  return result.rows
-}
+export const reach = (db: Db, schema: string, only: { role?: string } = {}) =>
+  read<ReachInfo>(db, 'SELECT * FROM platform.reach($1, $2)', [schema, only.role ?? null])
+
 /**
  * A version of a row. The kept ones are those a write ended, with when, by whom and how; the
  * current one is the row itself, which no write has ended (`until` is null).
@@ -115,22 +110,16 @@ export interface VersionInfo {
   /** The version that came after, where it is kept too: what the write changed it into. */
   next: Record<string, unknown> | null
 }
-const versionColumns = `schema_name AS schema, table_name AS table, id::text AS id,
-  version::int AS version, since::text AS since, until::text AS until, ended_by, ended_how, data`
 
 /** The kept versions of one row that the reader may read, newest first. */
-export async function rowVersions(
-  db: Db,
-  schema: string,
-  table: string,
-  id: string
-): Promise<VersionInfo[]> {
-  const result = await db.query<VersionInfo>(
-    `SELECT ${versionColumns}, lag(data) OVER (ORDER BY since DESC) AS next
+export const rowVersions = (db: Db, schema: string, table: string, id: string) =>
+  read<VersionInfo>(
+    db,
+    `SELECT schema_name AS schema, table_name AS table, id::text AS id, version::int AS version,
+            since::text AS since, until::text AS until, ended_by, ended_how, data,
+            lag(data) OVER (ORDER BY since DESC) AS next
        FROM platform.row_versions
       WHERE relation = to_regclass(format('%I.%I', $1::text, $2::text)) AND id = $3::uuid
       ORDER BY since DESC`,
     [schema, table, id]
   )
-  return result.rows
-}

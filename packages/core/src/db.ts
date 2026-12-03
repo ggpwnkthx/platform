@@ -1,10 +1,6 @@
 /** Public package/database version. Keep aligned with package.json and the installation SQL. */
 export const VERSION = '0.5.1'
 
-export interface Field {
-  name: string
-  dataTypeID: number
-}
 /** What PostgreSQL said beside a statement that it ran: a WARNING, a NOTICE, an INFO. */
 export interface Notice {
   severity?: string
@@ -13,7 +9,7 @@ export interface Notice {
 }
 export interface Result<Row = Record<string, unknown>> {
   rows: Row[]
-  fields: Field[]
+  fields: { name: string; dataTypeID: number }[]
   command: string
   rowCount: number | null
   /** What PostgreSQL said while the statement ran. */
@@ -41,6 +37,10 @@ export interface Db {
   query<Row = Record<string, unknown>>(text: string, params?: unknown[]): Promise<Result<Row>>
   exec?(script: string): Promise<Result[]>
 }
+
+/** The rows a statement answers with. */
+export const read = async <Row>(db: Db, text: string, params?: unknown[]) =>
+  (await db.query<Row>(text, params)).rows
 
 /**
  * The connections that are inside a transaction of the platform's own making. A statement
@@ -117,11 +117,10 @@ export function expiresAt(token: string): number | null {
 }
 
 /** The interface is built for one version of the database, and says which way another differs. */
-export type VersionMismatch = 'older' | 'newer'
 export function versionMismatch(installation?: string | null, built: string = VERSION) {
   const parts = (v: string) => v.split('.').map(Number)
   if (!installation || [installation, built].some((v) => !/^\d+\.\d+\.\d+$/.test(v))) return null
   const [a, b] = [parts(installation), parts(built)]
   const at = [0, 1, 2].find((i) => a[i] !== b[i])
-  return at === undefined ? null : ((a[at]! < b[at]! ? 'older' : 'newer') as VersionMismatch)
+  return at === undefined ? null : a[at]! < b[at]! ? 'older' : 'newer'
 }

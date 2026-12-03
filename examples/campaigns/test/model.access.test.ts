@@ -8,7 +8,6 @@ import {
   createTableStatements,
   type Db,
   grantStatement,
-  itemMetadata,
   layoutStatement,
   metadataStatement,
   reach,
@@ -78,7 +77,11 @@ describe('the model, changed as its owner', () => {
         'Briefs'
       ),
     ])
-    const said = await itemMetadata(admin, 'campaigns', 'briefs')
+    const said = (
+      await admin.query(
+        `SELECT key FROM platform.item_metadata WHERE schema_name = 'campaigns' AND table_name = 'briefs'`
+      )
+    ).rows
     await runAll(admin, [renameTableStatement('campaigns', 'briefs', 'creative_briefs')])
     expect(said.length).toBeGreaterThan(0)
     expect((await catalog(admin)).tables.some((t) => t.name === 'creative_briefs')).toBe(true)
@@ -102,8 +105,8 @@ describe('the model, changed as its owner', () => {
 describe('access, as PostgreSQL answers it', () => {
   test('a viewer holds some of the objectives’ columns, and the role graph is the caller’s own', async () => {
     const admin = await as('admin@example.com')
-    const held = await reach(admin, 'campaigns', { role: 'campaigns_viewers', table: 'objectives' })
-    expect(held[0]?.select).toBe('some')
+    const held = await reach(admin, 'campaigns', { role: 'campaigns_viewers' })
+    expect(held.find((one) => one.table === 'objectives')?.select).toBe('some')
     const carol = await as('carol@example.com')
     const graph = await roles(carol)
     expect(graph.memberships.every((m) => m.member === 'carol@example.com')).toBe(true)

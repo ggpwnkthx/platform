@@ -8,7 +8,6 @@ import {
   parseRenderers,
   parseViews,
   policyStatement,
-  renderersValue,
 } from '../src/index.ts'
 
 const places = { schema: 'newsroom', table: 'places' }
@@ -97,10 +96,6 @@ describe('what columns say', () => {
     })
     expect(parsed).toEqual({
       list: { renderer: 'truncate', options: {} },
-      row: { renderer: 'template', options: { template: '» {value}' } },
-    })
-    expect(renderersValue(parsed)).toEqual({
-      list: 'truncate',
       row: { renderer: 'template', options: { template: '» {value}' } },
     })
   })

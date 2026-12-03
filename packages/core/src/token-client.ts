@@ -68,33 +68,33 @@ type QueryClass = new (config: {
  */
 export function fromPg(client: PgClient): Db {
   const Query = (client.constructor as unknown as { Query: QueryClass }).Query
+  /** A statement sent, with what PostgreSQL says while it runs: a session runs one at a time. */
+  const sent = <T>(query: () => object | string, answer: (result: unknown, said: Notice[]) => T) =>
+    new Promise<T>((resolve, reject) => {
+      const notices: Notice[] = []
+      const heard: Heard = (said) => notices.push(said)
+      client.on?.('notice', heard)
+      client.query(query(), (error, result) => {
+        client.off?.('notice', heard)
+        if (error) reject(error)
+        else resolve(answer(result, notices))
+      })
+    })
   return {
     query: <Row>(text: string, params: unknown[] = []) =>
-      new Promise<Result<Row>>((resolve, reject) => {
-        const query = new Query({ text, values: params })
-        query.requiresPreparation = () => true
-        // What PostgreSQL says while this statement runs: a session runs one at a time.
-        const notices: Notice[] = []
-        const heard: Heard = (said) => notices.push(said)
-        client.on?.('notice', heard)
-        client.query(query, (error, result) => {
-          client.off?.('notice', heard)
-          if (error) reject(error)
-          else resolve(Object.assign(result as Result<Row>, { notices }))
-        })
-      }),
+      sent(
+        () =>
+          Object.assign(new Query({ text, values: params }), { requiresPreparation: () => true }),
+        (result, notices) => Object.assign(result as Result<Row>, { notices })
+      ),
     // The reader's own script: the simple protocol, so PostgreSQL splits it and answers each.
     exec: (text) =>
-      new Promise<Result[]>((resolve, reject) => {
-        const notices: Notice[] = []
-        const heard: Heard = (said) => notices.push(said)
-        client.on?.('notice', heard)
-        client.query(text, (error, result) => {
-          client.off?.('notice', heard)
-          if (error) return reject(error)
-          const all = (Array.isArray(result) ? result : [result]) as Result[]
-          resolve(all.map((one, at) => ({ ...one, notices: at === all.length - 1 ? notices : [] })))
-        })
-      }),
+      sent(
+        () => text,
+        (result, notices) => {
+          const all = [result].flat() as Result[]
+          return all.map((one, at) => ({ ...one, notices: at === all.length - 1 ? notices : [] }))
+        }
+      ),
   }
 }
