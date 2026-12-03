@@ -1,10 +1,12 @@
-import type { Server } from 'bun'
+import type { Server, ServerWebSocket } from 'bun'
+import { Counters } from './counters.ts'
+import { Gate } from './gate.ts'
+import { MAX_MESSAGE } from './limits.ts'
 import { Logger } from './log.ts'
 import { RelayMetrics } from './metrics.ts'
-import { settings, type Settings } from './settings.ts'
-import { RelayState } from './state.ts'
-import { MAX_MESSAGE } from './limits.ts'
 import type { SessionData } from './pump.ts'
+import { Session } from './session.ts'
+import { settings, type Settings } from './settings.ts'
 
 export { settings, type Settings } from './settings.ts'
 
@@ -28,21 +30,22 @@ export interface Relay {
 export function startRelay(cfg: Settings): Relay {
   const metrics = new RelayMetrics()
   const logger = new Logger(cfg.logLevel ?? 'info')
-  const relay = new RelayState(cfg, metrics, logger)
+  const counters = new Counters()
+  const gate = new Gate(cfg, counters, metrics, logger)
   const server = Bun.serve<SessionData>({
     hostname: cfg.listen,
     port: cfg.listenPort,
     tls: { cert: cfg.cert, key: cfg.key },
-    fetch: (request, bun) => relay.fetch(request, bun),
+    fetch: (request, bun) => gate.fetch(request, bun),
     websocket: {
       maxPayloadLength: MAX_MESSAGE,
       perMessageDeflate: false,
       // The session's own lifetime ends the session, not an idle timer.
       idleTimeout: 0,
-      open: (ws) => relay.open(ws),
-      message: (ws, message) => relay.message(ws, message),
-      close: (ws) => relay.close(ws),
-      drain: (ws) => relay.drain(ws),
+      open: (ws) => open(cfg, counters, metrics, logger, ws),
+      message: (ws, message) => ws.data.session?.receive(message),
+      close: (ws) => close(counters, metrics, ws),
+      drain: (ws) => ws.data.session?.flush(),
     },
   })
   const metricsServer = startMetrics(cfg, metrics)
@@ -55,6 +58,29 @@ export function startRelay(cfg: Settings): Relay {
       metricsServer?.stop(true)
     },
   }
+}
+
+/** A session begins: it is counted, and it holds a slot for its address. */
+function open(
+  cfg: Settings,
+  counters: Counters,
+  metrics: RelayMetrics,
+  logger: Logger,
+  ws: ServerWebSocket<SessionData>
+): void {
+  counters.takeSession(ws.data.ip)
+  metrics.active.set(counters.open)
+  ws.data.session = new Session(cfg, metrics, counters, logger, ws)
+}
+
+/** A session ends: it is counted, and its address's slot is given back. */
+function close(counters: Counters, metrics: RelayMetrics, ws: ServerWebSocket<SessionData>): void {
+  const session = ws.data.session
+  if (!session) return
+  ws.data.session = undefined
+  counters.releaseSession(session.ip)
+  metrics.active.set(counters.open)
+  session.end('client_closed')
 }
 
 /** The metrics, on their own listener: they are not served where the browser connects. */

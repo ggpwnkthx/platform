@@ -1,11 +1,11 @@
 import { Peer } from './channel.ts'
 import { MAX_PENDING } from './limits.ts'
-import type { Outcome } from './outcome.ts'
+import type { RelayMetrics } from './metrics.ts'
+import type { Admission, Outcome } from './outcome.ts'
 import { authenticate, ClientError, startup, UpstreamError } from './protocol.ts'
 import type { Pump } from './pump.ts'
-import type { State } from './state.ts'
-import { upstream } from './upstream.ts'
-
+import type { Settings } from './settings.ts'
+import { AlpnError, secure, upstream } from './upstream.ts'
 
 /** What a login ended in: a session, or a refusal. */
 export type Login =
@@ -13,12 +13,12 @@ export type Login =
   | { kind: 'refused'; outcome: Outcome }
   | { kind: 'cancel'; packet: Buffer }
 
-function protocolRefusal(relay: State, error: unknown): Login {
+function protocolRefusal(metrics: RelayMetrics, error: unknown): Login {
   if (error instanceof ClientError) {
-    relay.auth.inc({ result: 'protocol_error' })
+    metrics.auth.inc({ result: 'protocol_error' })
     return { kind: 'refused', outcome: 'protocol_error' }
   }
-  relay.upstreamFailures.inc({ reason: error instanceof UpstreamError ? 'protocol' : 'unknown' })
+  metrics.upstreamFailures.inc({ reason: error instanceof UpstreamError ? 'protocol' : 'unknown' })
   return { kind: 'refused', outcome: 'upstream_failure' }
 }
 
@@ -30,73 +30,62 @@ function protocolRefusal(relay: State, error: unknown): Login {
  * how long it lives. Everything the browser sends after that is carried, not read.
  */
 export async function login(
-  relay: State,
+  settings: Settings,
+  metrics: RelayMetrics,
   pump: Pump,
   /** Whether this role may have the session, and for how long. */
-  admit: (user: string, expiry: number | null) => boolean
+  admit: (user: string, expiry: number | null) => Admission
 ): Promise<Login> {
   let started: Awaited<ReturnType<typeof startup>>
   try {
-    started = await startup(pump.client, relay.database)
+    started = await startup(pump.client, settings.database)
   } catch (error) {
-    return protocolRefusal(relay, error)
+    return protocolRefusal(metrics, error)
   }
   if (started.kind === 'cancel') return { kind: 'cancel', packet: started.cancel }
-  if (!relay.allowsRole(started.user)) {
-    relay.auth.inc({ result: 'role_not_allowed' })
+  const roles = settings.allowedRoles ?? []
+  if (roles.length > 0 && !roles.includes(started.user)) {
+    metrics.auth.inc({ result: 'role_not_allowed' })
     return { kind: 'refused', outcome: 'role_refused' }
   }
-  const socket = upstream(relay.settings)
+  const socket = upstream(settings)
   const db = new Peer((bytes) => pump.toDatabase(bytes))
+  // The listeners are registered before the handshake, so that the bytes PostgreSQL sends as
+  // soon as it is connected are not missed.
   socket.on('data', (chunk: Buffer) => {
     db.push(new Uint8Array(chunk))
     if (db.inbox.buffered > MAX_PENDING) pump.fault('overload')
   })
   socket.on('error', () => {
-    relay.upstreamFailures.inc({ reason: 'socket' })
+    metrics.upstreamFailures.inc({ reason: 'socket' })
     pump.fault('upstream_failure')
   })
   socket.on('close', () => pump.fault('ok'))
   pump.attach(socket, db)
   try {
-    await connected(socket)
-  } catch {
-    relay.upstreamFailures.inc({ reason: 'tls' })
+    await secure(socket)
+  } catch (error) {
+    metrics.upstreamFailures.inc({ reason: error instanceof AlpnError ? 'alpn' : 'tls' })
     return { kind: 'refused', outcome: 'upstream_failure' }
   }
-  if (socket.alpnProtocol !== 'postgresql') {
-    relay.upstreamFailures.inc({ reason: 'alpn' })
-    return { kind: 'refused', outcome: 'upstream_failure' }
-  }
-  let denied: Outcome | null = null
+  let denied: Outcome | undefined
   let key: string | undefined
   try {
     key = await authenticate(pump.client, db, started.packet, (expiry) => {
-      if (expiry !== null && Number.isFinite(expiry) && expiry <= Date.now()) {
-        denied = 'auth_refused'
+      const verdict = admit(started.user, expiry)
+      if (!verdict.ok) {
+        denied = verdict.outcome
         return false
       }
-      if (relay.roleCount(started.user) >= relay.perRole) {
-        denied = 'role_refused'
-        return false
-      }
-      return admit(started.user, expiry)
+      return true
     })
   } catch (error) {
     if (denied) {
-      relay.auth.inc({ result: denied })
+      metrics.auth.inc({ result: denied })
       return { kind: 'refused', outcome: denied }
     }
-    return protocolRefusal(relay, error)
+    return protocolRefusal(metrics, error)
   }
   if (!key) return { kind: 'refused', outcome: 'auth_refused' }
   return { kind: 'session', key, user: started.user }
-}
-
-/** The TLS handshake, or the failure of it. */
-function connected(socket: import('node:tls').TLSSocket): Promise<void> {
-  return new Promise((resolve, reject) => {
-    socket.once('secureConnect', resolve)
-    socket.once('error', reject)
-  })
 }

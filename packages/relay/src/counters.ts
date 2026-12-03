@@ -1,27 +1,35 @@
 /**
- * What the relay keeps while it runs: how many sessions one address, one role, and one
- * backend key hold at once.
+ * What the relay counts while it runs: how many sessions are open, how many one address, one
+ * role, and one backend key hold at once.
  *
- * The counters are here, apart from the relay's own state, because a session takes a slot
+ * The counters are here, apart from the relay's own listener, because a session takes a slot
  * when it opens and gives it back when it ends, and both happen far from the listener.
  */
 export class Counters {
   readonly #addresses = new Map<string, number>()
   readonly #roles = new Map<string, number>()
   readonly #keys = new Set<string>()
+  #open = 0
+
+  /** How many sessions are open now. */
+  get open(): number {
+    return this.#open
+  }
 
   /** The number of sessions one address holds. */
   addressCount(address: string): number {
     return this.#addresses.get(address) ?? 0
   }
 
-  /** Take a slot for an address. */
-  takeAddress(address: string): void {
+  /** A session opens: it is counted, and it holds a slot for its address. */
+  takeSession(address: string): void {
+    this.#open += 1
     this.#addresses.set(address, this.addressCount(address) + 1)
   }
 
-  /** Give an address's slot back. */
-  releaseAddress(address: string): void {
+  /** A session ends: it is no longer open, and its address's slot is given back. */
+  releaseSession(address: string): void {
+    this.#open -= 1
     const n = this.addressCount(address) - 1
     if (n > 0) this.#addresses.set(address, n)
     else this.#addresses.delete(address)

@@ -1,20 +1,14 @@
-import type { Counter, Gauge } from '@prometheus-io/client'
 import type { ServerWebSocket } from 'bun'
 import type { TLSSocket } from 'node:tls'
 import { Peer } from './channel.ts'
 import { HIGH_WATER, MAX_PENDING } from './limits.ts'
+import type { RelayMetrics } from './metrics.ts'
 import type { Session } from './session.ts'
 
 /** What Bun keeps for an upgraded socket. */
 export interface SessionData {
   ip: string
   session?: Session
-}
-
-/** What the pump counts, as it moves the bytes. */
-export interface PumpMetrics {
-  readonly bytes: Counter<'direction'>
-  readonly pending: Gauge<'direction'>
 }
 
 /**
@@ -25,7 +19,7 @@ export interface PumpMetrics {
  */
 export class Pump {
   readonly #ws: ServerWebSocket<SessionData>
-  readonly #metrics: PumpMetrics
+  readonly #metrics: RelayMetrics
   readonly #fault: (outcome: 'overload' | 'client_closed' | 'upstream_failure' | 'ok') => void
   readonly #client: Peer
   readonly #pending: { bytes: Uint8Array; resolve: () => void }[] = []
@@ -38,7 +32,7 @@ export class Pump {
 
   constructor(
     ws: ServerWebSocket<SessionData>,
-    metrics: PumpMetrics,
+    metrics: RelayMetrics,
     fault: (outcome: 'overload' | 'client_closed' | 'upstream_failure' | 'ok') => void
   ) {
     this.#ws = ws
