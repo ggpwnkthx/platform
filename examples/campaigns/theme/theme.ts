@@ -22,7 +22,8 @@ import logo from './logo.svg'
  * - The radius is the tokens' 0.625rem scale (sm 6px, md 8px, lg 10px, xl 14px), and a
  *   component is drawn with md, as shadcn's controls are.
  *
- * The tokens' dark theme is not carried over: the interface has the light scheme alone.
+ * The tokens' dark theme is not carried over: the interface's dark scheme keeps the
+ * same four colours on the dark ground of Mantine's own palette.
  */
 const orange: MantineColorsTuple = [
   '#fef4f1',

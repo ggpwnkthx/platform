@@ -89,8 +89,29 @@ The sign-in pages share the look: they are drawn in the same provider and theme
 ([below](#the-sign-in-pages)).
 
 The provider and the brand are also in `@platform/ui/site` (`ThemeProvider`, `useBrand`,
-`BrandMark`) for a site's own components. The light scheme is the only one: the frame's
-hand-written rules (`src/theme.css`) have no dark counterparts yet.
+`BrandMark`) for a site's own components.
+
+## The colour scheme
+
+The interface has two schemes, light and dark. Until the reader chooses one, the page
+follows their system; the choice is remembered (in the browser's own storage, under
+Mantine's key), and the button in the header — and beside the brand on the sign-in
+pages — turns the page from one to the other. A site's own components may use the same
+button (`ColorSchemeToggle`) or ask the page for the scheme (`useColorScheme`); both are
+in `@platform/ui/site`.
+
+The two schemes are one stylesheet: the light variables are the ground, and the dark ones
+are laid over them when the page says so (`data-mantine-color-scheme`, which Mantine sets
+from the reader's choice or their system). `color-scheme` says which ground it is, so
+that the browser's own parts follow. The stylesheet also asks the reader's system when
+the page has not said otherwise, and `public/color-scheme.js` says it before the page's
+own scripts run: the reader must not see a flash of the wrong ground.
+
+The colours that differ between the schemes are the platform's tokens (`--platform-*`,
+written in `src/theme.ts`): a rule in `src/theme.css` names a token and not a colour of
+Mantine's palette, for a colour of the palette is of one scheme and a token is of both.
+A site's own colours are the same in both schemes; only the ground and the words on it
+change.
 
 ## The sign-in pages
 

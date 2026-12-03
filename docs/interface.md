@@ -198,3 +198,11 @@ published build, Run sends the script to PostgreSQL using the simple query proto
 a dedicated connection inside a transaction. PostgreSQL splits the script and applies
 its transaction rules. The page displays results and notices. Explain shows a query
 plan. Explain and measure executes the statement and rolls back its transaction.
+
+## The colour scheme
+
+The interface has a light scheme and a dark one. The page follows the reader's system
+until they choose, and the button in the header — beside the brand on the sign-in pages
+— turns the page from one to the other; the choice is remembered for the next visit. The
+grid of rows, the diagram of a schema, and the SQL editor are drawn in the same scheme
+as the page around them.
