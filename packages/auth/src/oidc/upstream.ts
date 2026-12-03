@@ -40,14 +40,8 @@ export interface Pending {
   verifier: string
 }
 
-/** A client that was made, and the settings it was made for. */
-interface Known {
-  at: number
-  config: Configuration
-}
-
-/** The clients that were made, one for each set of settings. */
-const clients = new Map<string, Known>()
+/** The clients that were made, one for each set of settings, and when. */
+const clients = new Map<string, { at: number; config: Configuration }>()
 
 /** How many clients are kept: a connector whose settings changed leaves its old one behind. */
 const kept = 32
@@ -107,19 +101,6 @@ function complain(error: unknown): string {
   return error instanceof Error ? error.message : `${error}`
 }
 
-/** The code exchanged for the tokens, and the provider's refusal if there is one. */
-async function grant(config: Configuration, url: URL, pending: Pending) {
-  try {
-    return await authorizationCodeGrant(config, url, {
-      expectedState: pending.state,
-      expectedNonce: pending.nonce,
-      pkceCodeVerifier: pending.verifier,
-    })
-  } catch (error) {
-    throw new Error(complain(error))
-  }
-}
-
 /** Where the person is sent, and what is remembered until they come back. */
 export async function start(
   s: Settings,
@@ -145,7 +126,13 @@ export async function callback(
   url: URL,
   pending: Pending
 ): Promise<Identity> {
-  const tokens = await grant(await clientOf(s), url, pending)
+  const tokens = await authorizationCodeGrant(await clientOf(s), url, {
+    expectedState: pending.state,
+    expectedNonce: pending.nonce,
+    pkceCodeVerifier: pending.verifier,
+  }).catch((error) => {
+    throw new Error(complain(error))
+  })
   const claims = tokens.claims()
   if (!claims) throw new Error('its token endpoint answered with no ID token')
   const email = claims[s.emailKey]

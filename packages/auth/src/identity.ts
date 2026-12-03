@@ -36,14 +36,9 @@ export const subject = (identity: Identity) => {
   const field = (tag: number, text: string) => {
     const bytes = Buffer.from(text)
     const length: number[] = []
-    for (let n = bytes.length; ; n >>>= 7) {
-      if (n < 128) {
-        length.push(n)
-        break
-      }
-      length.push((n & 127) | 128)
-    }
-    return Buffer.concat([Buffer.from([tag, ...length]), bytes])
+    let n = bytes.length
+    for (; n > 127; n >>>= 7) length.push((n & 127) | 128)
+    return Buffer.concat([Buffer.from([tag, ...length, n]), bytes])
   }
   const fields = [field(0x0a, identity.userId), field(0x12, identity.connectorId)]
   return Buffer.concat(fields).toString('base64url')
