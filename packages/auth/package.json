@@ -9,9 +9,9 @@
     "platform-auth": "src/main.ts"
   },
   "exports": {
-    ".": "./src/server/index.ts",
-    "./config": "./src/config/index.ts",
-    "./storage": "./src/storage/index.ts",
+    ".": "./src/server/app.ts",
+    "./config": "./src/config/parse.ts",
+    "./storage": "./src/storage/store.ts",
     "./pages": "./src/pages/index.ts"
   },
   "dependencies": {

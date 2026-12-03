@@ -3,7 +3,7 @@
  * are refused before the password is checked, and every one is logged.
  */
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test'
-import { ACCOUNT_LIMIT, ADDRESS_LIMIT } from '../src/server/index.ts'
+import { ACCOUNT_LIMIT, ADDRESS_LIMIT } from '../src/server/state.ts'
 import { answer, HASH, PASSWORD, shown, start, visit } from './helpers.ts'
 
 const accounts = [

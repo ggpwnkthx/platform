@@ -5,10 +5,10 @@
  */
 import { expect } from 'bun:test'
 import * as oidc from 'openid-client'
-import { parseConfig } from '../src/config/index.ts'
+import { parseConfig } from '../src/config/parse.ts'
 import type { PageState } from '../src/pages/index.ts'
-import { createApp } from '../src/server/index.ts'
-import { Storage } from '../src/storage/index.ts'
+import { createApp } from '../src/server/app.ts'
+import { Storage } from '../src/storage/store.ts'
 
 export const PASSWORD = 'correct horse'
 export const HASH = await Bun.password.hash(PASSWORD, { algorithm: 'bcrypt', cost: 4 })
