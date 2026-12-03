@@ -97,6 +97,11 @@ const platformTokens = {
     '--platform-staged': 'var(--mantine-color-yellow-1)',
     '--platform-removed': 'var(--mantine-color-red-0)',
     '--platform-chosen': 'var(--mantine-primary-color-1)',
+    // A key is the accent of the page: the column that holds it, and the arrow that leaves
+    // it. The filled accent reads on the light ground, and its light shade on the dark one.
+    '--platform-key': 'var(--mantine-primary-color-filled)',
+    '--platform-key-soft':
+      'color-mix(in srgb, var(--mantine-primary-color-filled) 12%, transparent)',
   },
   dark: {
     '--platform-border': 'var(--mantine-color-dark-4)',
@@ -116,6 +121,8 @@ const platformTokens = {
       'color-mix(in srgb, var(--mantine-color-red-filled) 22%, var(--mantine-color-body))',
     '--platform-chosen':
       'color-mix(in srgb, var(--mantine-primary-color-filled) 22%, var(--mantine-color-body))',
+    '--platform-key': 'var(--mantine-primary-color-3)',
+    '--platform-key-soft': 'color-mix(in srgb, var(--mantine-primary-color-3) 16%, transparent)',
   },
 }
 

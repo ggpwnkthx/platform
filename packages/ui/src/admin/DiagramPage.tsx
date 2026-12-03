@@ -1,5 +1,5 @@
 import { Loader } from '@mantine/core'
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { useNavigate, useParams } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { nameOf } from '../app/names.ts'
 import { useSession } from '../session/session.ts'
@@ -35,13 +35,8 @@ export function DiagramPage() {
       title={`Diagram of ${nameOf(presentations, schema)}`}
       description={
         <>
-          Each arrow is a foreign key, from the column that holds it to the column it points at. A
-          table with a broken border is in another schema: the key reaches across the boundary to
-          it. Open a table to change it, or go back to{' '}
-          <Link to="/admin/schemas/$schema" params={{ schema }}>
-            the schema
-          </Link>
-          .
+          Each arrow is a foreign key, from the column that holds it to the column it points at.
+          Double-click a table to open it.
         </>
       }
     >

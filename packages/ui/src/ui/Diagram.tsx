@@ -1,10 +1,11 @@
-import { Paper, Text } from '@mantine/core'
+import { Text } from '@mantine/core'
 import {
   Background,
   BaseEdge,
   Controls,
   Handle,
   MarkerType,
+  MiniMap,
   Panel,
   Position,
   ReactFlow,
@@ -16,13 +17,24 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react'
-import { useCallback, useContext, useEffect, useMemo, useState, createContext } from 'react'
+import { ChevronUp, Plus } from 'lucide-react'
 import {
+  type CSSProperties,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
+import {
+  card,
   type DiagramLayout,
   type DiagramModel,
   type DiagramPoint,
   type DiagramTable,
   neighboursOf,
+  saysMore,
 } from './diagram.ts'
 
 /** A table of the diagram, as a card. */
@@ -62,6 +74,7 @@ function SchemaBox({ data }: NodeProps<GroupNode>) {
     </div>
   )
 }
+
 /**
  * The card of a table: its head, and a row for each column the card draws. The rows are as
  * tall as the layout was told, and the handles on them are where the layout put the keys:
@@ -70,28 +83,64 @@ function SchemaBox({ data }: NodeProps<GroupNode>) {
 function TableCard({ data }: NodeProps<TableNode>) {
   const table = data.table
   const { focus, near } = useContext(focusOf)
-  const middle = table.height / 2
   // A table that is not next to the one under the pointer is put out of the way.
-  const away = near && !near.has(table.id) && table.id !== focus
+  const away = !!near && !near.has(table.id) && table.id !== focus
+  const classes = [
+    'diagram-table',
+    table.elsewhere ? 'elsewhere' : '',
+    away ? 'away' : '',
+    focus === table.id ? 'focus' : '',
+    near?.has(table.id) ? 'near' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <div
-      className={table.elsewhere ? 'diagram-table elsewhere' : 'diagram-table'}
-      style={{ opacity: away ? 0.2 : 1 }}
+      className={classes}
+      style={
+        {
+          '--diagram-head': `${table.head}px`,
+          '--diagram-row': `${card.row}px`,
+        } as CSSProperties
+      }
+      title={
+        table.elsewhere
+          ? `${table.name} is in another schema: the key reaches across the boundary to it.`
+          : `${table.title}: click to ${table.folded ? 'show' : 'fold'} its columns, double-click to open it.`
+      }
     >
       <div className="diagram-table-head">
-        <Text fw={600} size="sm" truncate>
+        <Text fw={600} size="sm" truncate className="diagram-table-title">
           {table.title}
         </Text>
-        <Text size="xs" c="dimmed" truncate>
-          {table.name}
-        </Text>
+        {saysMore(table.name, table.title) && (
+          <Text size="xs" c="dimmed" truncate className="diagram-table-name">
+            {table.name}
+          </Text>
+        )}
       </div>
       {table.columns.map((column) => (
-        <div className="diagram-table-row" key={column.name}>
-          <Text size="xs" ff="monospace" c={column.key ? 'indigo' : undefined} truncate>
+        <div
+          className={`diagram-table-row${column.key ? ' key' : ''}${column.pointed ? ' pointed' : ''}`}
+          key={column.name}
+        >
+          <Text
+            size="sm"
+            ff="monospace"
+            truncate
+            className="diagram-column-name"
+            title={column.name}
+          >
             {column.name}
           </Text>
-          <Text size="xs" c="dimmed" truncate>
+          <Text
+            size="xs"
+            ff="monospace"
+            c="dimmed"
+            truncate
+            className="diagram-column-type"
+            title={column.type}
+          >
             {column.type}
           </Text>
           {column.pointed && (
@@ -100,7 +149,7 @@ function TableCard({ data }: NodeProps<TableNode>) {
               position={Position.Left}
               id={`in::${column.name}`}
               style={{ top: column.y }}
-              className="diagram-handle"
+              className="diagram-handle in"
             />
           )}
           {column.key && (
@@ -109,15 +158,17 @@ function TableCard({ data }: NodeProps<TableNode>) {
               position={Position.Right}
               id={`out::${column.name}`}
               style={{ top: column.y }}
-              className="diagram-handle"
+              className="diagram-handle out"
             />
           )}
         </div>
       ))}
-      {table.hidden > 0 && (
-        <div className="diagram-table-row">
-          <Text size="xs" c="dimmed">
-            {table.hidden} more columns
+      {/* A card that folds says so in its last row, and that row is where the fold is. */}
+      {table.foldable && (
+        <div className="diagram-table-more">
+          {table.hidden > 0 ? <Plus size={12} /> : <ChevronUp size={12} />}
+          <Text size="xs" c="dimmed" truncate>
+            {table.hidden > 0 ? `${table.hidden} more columns` : 'fewer columns'}
           </Text>
         </div>
       )}
@@ -128,15 +179,15 @@ function TableCard({ data }: NodeProps<TableNode>) {
             type="target"
             position={Position.Left}
             id="in"
-            style={{ top: middle }}
-            className="diagram-handle"
+            style={{ top: table.height / 2 }}
+            className="diagram-handle in"
           />
           <Handle
             type="source"
             position={Position.Right}
             id="out"
-            style={{ top: middle }}
-            className="diagram-handle"
+            style={{ top: table.height / 2 }}
+            className="diagram-handle out"
           />
         </>
       )}
@@ -151,27 +202,45 @@ function KeyPath({ id, data, markerEnd }: EdgeProps<KeyEdge>) {
   if (!route) return null
   // A key is in sight when either of the tables it joins is.
   const away =
-    near && !near.has(route.from) && !near.has(route.to) && route.from !== focus && route.to !== focus
+    !!near &&
+    !near.has(route.from) &&
+    !near.has(route.to) &&
+    route.from !== focus &&
+    route.to !== focus
   const path = route.points.map((point, at) => `${at ? 'L' : 'M'}${point.x} ${point.y}`).join(' ')
   return (
     <BaseEdge
       id={id}
       path={path}
       markerEnd={markerEnd}
-      style={{ opacity: away ? 0.2 : 1 }}
-      className={route.cross ? 'diagram-edge cross' : 'diagram-edge'}
+      style={{ opacity: away ? 0.18 : 1 }}
+      className={['diagram-edge', route.cross ? 'cross' : '', focus && !away ? 'near' : '']
+        .filter(Boolean)
+        .join(' ')}
       label={route.label.text}
       labelX={route.label.x}
       labelY={route.label.y}
       labelShowBg={route.label.text !== ''}
-      labelBgPadding={[4, 2]}
-      labelBgBorderRadius={3}
+      labelBgPadding={[3, 6]}
+      labelBgBorderRadius={5}
+      labelStyle={{ fontSize: 11, fontWeight: 500 }}
+      labelBgStyle={{
+        fill: 'var(--mantine-color-body)',
+        stroke: 'var(--platform-border)',
+        strokeWidth: 1,
+      }}
     />
   )
 }
 
 const nodeTypes = { table: TableCard, group: SchemaBox }
 const edgeTypes = { key: KeyPath }
+
+/**
+ * How the view is fitted to the diagram: the whole of it, and no further out than the cards
+ * can be read at. A schema too big for the page is panned over, with the map beside it.
+ */
+const fitOptions = { padding: 0.05, minZoom: 0.75, maxZoom: 1, duration: 0 } as const
 
 /**
  * The diagram of a schema: the cards, the keys between them, and the legend. A table that is
@@ -241,7 +310,7 @@ function DiagramFlow(props: {
     if (!layout) return []
     return layout.edges.map((route) => {
       const key = model.edges.find((e) => e.id === route.id)
-      const color = route.cross ? 'var(--platform-muted)' : 'var(--mantine-primary-color-filled)'
+      const color = route.cross ? 'var(--platform-muted)' : 'var(--platform-key)'
       return {
         id: route.id,
         type: 'key' as const,
@@ -260,9 +329,11 @@ function DiagramFlow(props: {
   }, [layout, model])
 
   // The cards arrive after the first paint, ELK having said where they go: the view is fitted
-  // to them once they are measured.
+  // to them once they are measured. The view is not fitted further than the diagram can be
+  // read at: a schema too big for the page is panned over, with the map beside it to say
+  // where the reader is.
   useEffect(() => {
-    if (ready && layout) fitView({ padding: 0.1, duration: 0 })
+    if (ready && layout) fitView(fitOptions)
   }, [ready, layout, fitView])
 
   const open = useCallback(
@@ -293,7 +364,8 @@ function DiagramFlow(props: {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView
-        minZoom={0.1}
+        fitViewOptions={fitOptions}
+        minZoom={0.2}
         nodesConnectable={false}
         nodesDraggable={false}
         elementsSelectable={false}
@@ -302,17 +374,28 @@ function DiagramFlow(props: {
         onNodeMouseLeave={() => setFocus(null)}
         onNodeClick={fold}
         onNodeDoubleClick={open}
+        attributionPosition="bottom-left"
         aria-label={`Diagram of ${model.schema}`}
       >
-        <Background />
-        <Panel position="top-right">
-          <Paper withBorder shadow="xs" p="xs" radius="sm">
-            <Text size="xs" c="dimmed">
-              A key leaves by the column that holds it. A table with a broken border is in another
-              schema: the key reaches across the boundary to it.
-            </Text>
-          </Paper>
+        <Background gap={20} size={1.2} />
+        <Panel position="top-right" className="diagram-legend">
+          <div className="diagram-legend-row">
+            <span className="diagram-legend-mark key" />a column that holds a key
+          </div>
+          <div className="diagram-legend-row">
+            <span className="diagram-legend-mark pointed" />a column a key points at
+          </div>
+          <div className="diagram-legend-row">
+            <span className="diagram-legend-mark elsewhere" />a table in another schema
+          </div>
         </Panel>
+        <MiniMap
+          pannable
+          zoomable
+          nodeColor={(node) => (node.type === 'group' ? 'transparent' : 'var(--platform-surface)')}
+          nodeStrokeColor={() => 'var(--platform-border)'}
+          maskColor="color-mix(in srgb, var(--mantine-color-text) 12%, transparent)"
+        />
         <Controls showInteractive={false} />
       </ReactFlow>
     </focusOf.Provider>

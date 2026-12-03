@@ -86,7 +86,7 @@
   /* The diagram's own colours, in the page's scheme. */
   color-scheme: inherit;
   --xy-background-color-default: var(--mantine-color-body);
-  --xy-background-pattern-dots-color-default: var(--platform-muted);
+  --xy-background-pattern-dots-color-default: var(--platform-border-soft);
   --xy-background-pattern-lines-color-default: var(--platform-border-soft);
   --xy-background-pattern-cross-color-default: var(--platform-border);
   --xy-controls-button-background-color-default: var(--mantine-color-body);
@@ -119,6 +119,16 @@
     transparent
   );
   --xy-selection-border-default: 1px dotted var(--mantine-primary-color-filled);
+  --xy-minimap-background-color-default: var(--mantine-color-body);
+  --xy-minimap-mask-background-color-default: color-mix(
+    in srgb,
+    var(--mantine-color-text) 14%,
+    transparent
+  );
+  --xy-minimap-node-background-color-default: var(--mantine-color-body);
+  --xy-minimap-node-border-color-default: var(--platform-border);
+  --xy-minimap-node-color-default: var(--mantine-color-text);
+  --xy-minimap-node-stroke-color-default: var(--platform-border);
 }
 .rdg-cell[aria-readonly="true"] {
   color: var(--mantine-color-dimmed);
@@ -134,70 +144,198 @@
   background: var(--platform-chosen);
 }
 .diagram {
-  height: calc(100vh - 160px);
+  height: calc(100dvh - 168px);
+  min-height: 24rem;
 }
 
 /* The diagram: a card of a table, and the keys between them. The card's rows are as tall as
    the layout was told they are, so that a key lands on the row of the column it names. */
 .diagram-schema {
+  position: relative;
   border: 1px solid var(--platform-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--platform-surface) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--platform-surface) 45%, transparent);
 }
 .diagram-schema.elsewhere {
   border-style: dashed;
 }
+/* The schema's name sits on its border, as the label of the box the cards are gathered in. */
 .diagram-schema-name {
   position: absolute;
-  top: 8px;
+  top: -9px;
   left: 14px;
-  letter-spacing: 0.02em;
+  padding: 0 8px;
+  border: 1px solid var(--platform-border);
+  border-radius: 999px;
+  background: var(--mantine-color-body);
+  line-height: 1.5;
 }
 .diagram-table {
-  width: 240px;
+  position: relative;
+  width: 224px;
   border: 1px solid var(--platform-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--mantine-color-body);
-  overflow: hidden;
+  box-shadow: var(--mantine-shadow-sm);
+  cursor: pointer;
 }
 .diagram-table.elsewhere {
   border-style: dashed;
   background: var(--platform-surface);
+  box-shadow: none;
+  cursor: default;
+}
+.diagram-table:hover {
+  border-color: var(--platform-key);
+}
+/* The table under the pointer, and the tables a key joins it to, keep their border. */
+.diagram-table.focus {
+  border-color: var(--platform-key);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--platform-key) 30%, transparent),
+    var(--mantine-shadow-md);
+}
+.diagram-table.away {
+  opacity: 0.25;
 }
 .diagram-table-head {
-  height: 44px;
-  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  height: var(--diagram-head);
+  padding: 4px 10px;
   overflow: hidden;
   border-bottom: 1px solid var(--platform-border-soft);
+  border-radius: 7px 7px 0 0;
+  background: var(--platform-surface);
+}
+.diagram-table.elsewhere .diagram-table-head {
+  background: transparent;
+}
+.diagram-table-title {
+  line-height: 1.25;
+}
+.diagram-table-name {
+  line-height: 1.3;
 }
 .diagram-table-row {
-  height: 18px;
-  line-height: 18px;
-  padding: 0 8px;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  overflow: hidden;
+  height: var(--diagram-row);
+  padding: 0 10px;
 }
-.diagram-table-row > * {
-  line-height: 18px;
+.diagram-column-name {
+  flex: 1 1 auto;
+  min-width: 0;
 }
+/* The types are in a column of their own, so that they line up and can be read down. */
+.diagram-column-type {
+  flex: 0 0 80px;
+  font-size: 11px;
+  text-align: right;
+}
+/* A column that holds a key says so in the accent of the page; a column a key points at is
+   tinted, and the arrow arrives at it. */
+.diagram-table-row.key .diagram-column-name {
+  color: var(--platform-key);
+  font-weight: 500;
+}
+.diagram-table-row.pointed {
+  background: var(--platform-key-soft);
+}
+/* The last row of a card that folds: what the fold is, and where it is done. */
+.diagram-table-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--diagram-row);
+  padding: 0 10px;
+  border-top: 1px dashed var(--platform-border);
+  border-radius: 0 0 7px 7px;
+  color: var(--mantine-color-dimmed);
+}
+/* The handles are the ends of a key: a filled one at the column that holds it, an empty one
+   at the column it points at. */
 .diagram-handle {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   min-width: 0;
   min-height: 0;
-  border: 0;
-  background: var(--mantine-primary-color-filled);
-  opacity: 0;
+  border: 1.5px solid var(--mantine-color-body);
+  border-radius: 2px;
+  background: var(--platform-key);
+}
+.diagram-handle.in {
+  background: var(--mantine-color-body);
+  border-color: var(--platform-key);
 }
 .diagram-edge {
-  stroke: var(--mantine-primary-color-filled);
-  stroke-width: 1.5;
+  stroke: var(--platform-key);
+  stroke-width: 1.6;
 }
 .diagram-edge.cross {
   stroke: var(--platform-muted);
   stroke-dasharray: 5 4;
+}
+/* A key of the table under the pointer is drawn the stronger, the others out of the way. */
+.diagram-edge.near {
+  stroke-width: 2.2;
+}
+.react-flow__edge-text {
+  font-family: var(--mantine-font-family-monospace);
+}
+/* The legend: what the marks in the diagram mean, in words beside them. */
+.diagram-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--platform-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mantine-color-body) 90%, transparent);
+  box-shadow: var(--mantine-shadow-sm);
+  font-size: 11px;
+  color: var(--mantine-color-dimmed);
+}
+.diagram-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.diagram-legend-mark {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.diagram-legend-mark.key {
+  background: var(--platform-key);
+}
+.diagram-legend-mark.pointed {
+  border: 1px solid var(--platform-key);
+  background: var(--platform-key-soft);
+}
+.diagram-legend-mark.elsewhere {
+  border: 1px dashed var(--mantine-color-dimmed);
+}
+/* The map of the diagram: where the reader is in a schema too big for the page. */
+.react-flow__minimap {
+  width: 160px;
+  height: 110px;
+  border: 1px solid var(--platform-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+/* React Flow's own mark, at the foot of the canvas, where it lies over nothing. */
+.react-flow__attribution {
+  left: 50%;
+  right: auto;
+  bottom: 0;
+  margin: 0;
+  transform: translateX(-50%);
 }
 
 /* The administration's overview: its sections as tiles, as many to a row as fit. */

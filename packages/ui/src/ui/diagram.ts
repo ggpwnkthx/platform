@@ -8,8 +8,23 @@ import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
  * told the size of a card and the handles on it are put where the rows are.
  */
 
-/** A card of a table: its width, the height of its head, and the height of a row of columns. */
-export const card = { width: 240, head: 44, row: 18 } as const
+/**
+ * A card of a table: its width, and the height of a row of columns. The head of a card is
+ * as tall as it needs to be (a table whose name says it has one line, a qualified name two),
+ * so the card is measured here and the drawing measures itself the same way.
+ */
+export const card = { width: 224, row: 20 } as const
+
+/**
+ * A name that says the same as the title says it once: the card's head carries the title,
+ * and the name under it only when the name says more than the title — a table of another
+ * schema, whose name says which schema it is in.
+ */
+export const saysMore = (name: string, title: string) =>
+  name.toLowerCase().replace(/[._]/g, ' ') !== title.toLowerCase().replace(/[._]/g, ' ')
+
+/** The height of a card's head: one line for a name that says it, two for a qualified one. */
+const headOf = (name: string, title: string) => (saysMore(name, title) ? 56 : 40)
 
 /** The columns every table has, which say nothing of the table's own shape. */
 const system = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'version'])
@@ -45,6 +60,8 @@ export interface DiagramTable {
   columns: DiagramColumn[]
   /** The columns the card leaves out. */
   hidden: number
+  /** The height of the card's head. */
+  head: number
   height: number
 }
 
@@ -114,8 +131,9 @@ export function diagramOf(
         ? all.filter((c) => keys.has(`${t.name}.${c.name}`) || targets.has(`${t.name}.${c.name}`))
         : all
     ).map(column)
+    const head = headOf(t.name, title(schema, t.name))
     columns.forEach((c, at) => {
-      c.y = card.head + at * card.row + card.row / 2
+      c.y = head + at * card.row + card.row / 2
     })
     const hidden = all.length - columns.length
     tables.push({
@@ -128,7 +146,9 @@ export function diagramOf(
       foldable,
       columns,
       hidden,
-      height: card.head + columns.length * card.row + (hidden > 0 ? card.row : 0),
+      head,
+      // A card that folds has a last row that says so, and it is a row like any other.
+      height: head + columns.length * card.row + (foldable ? card.row : 0),
     })
   }
 
@@ -151,7 +171,8 @@ export function diagramOf(
       foldable: false,
       columns: [],
       hidden: 0,
-      height: card.head,
+      head: headOf(id, title(other, name)),
+      height: headOf(id, title(other, name)),
     })
   }
 
@@ -237,16 +258,16 @@ export async function layoutOf(model: DiagramModel): Promise<DiagramLayout> {
       'elk.direction': 'RIGHT',
       'elk.edgeRouting': 'ORTHOGONAL',
       'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-      'elk.spacing.nodeNode': '30',
-      'elk.spacing.edgeNode': '24',
-      'elk.spacing.edgeEdge': '16',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '70',
+      'elk.spacing.nodeNode': '24',
+      'elk.spacing.edgeNode': '18',
+      'elk.spacing.edgeEdge': '12',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '48',
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
     },
     children: model.schemas.map((schema) => ({
       id: groupId(schema.name),
-      layoutOptions: { 'elk.padding': 'top=28,left=12,bottom=12,right=12' },
+      layoutOptions: { 'elk.padding': 'top=32,left=14,bottom=14,right=14' },
       children: model.tables
         .filter((t) => t.schema === schema.name)
         .map((t) => ({
@@ -291,7 +312,10 @@ export async function layoutOf(model: DiagramModel): Promise<DiagramLayout> {
       height = Math.max(height, y + (child.height ?? 0))
     }
   }
-  const edges = (laid.edges ?? [])?.map((e, number) => {
+  // The keys, and where each one's label goes. The labels are laid out first come, first
+  // served: a label is put where it does not write over another label and does not lie over
+  // a card, for a card is read and a label is only read once.
+  const drawn = (laid.edges ?? []).map((e) => {
     const section = e.sections?.[0]
     // A key inside a group is drawn in that group's own places; a key that crosses from one
     // group to another is drawn in the diagram's.
@@ -304,23 +328,53 @@ export async function layoutOf(model: DiagramModel): Promise<DiagramLayout> {
       ? [at(section.startPoint), ...(section.bendPoints ?? []).map(at), at(section.endPoint)]
       : []
     const key = model.edges.find((edge) => edge.id === e.id)
-    const label = labelAt(points, number)
+    const run = runOf(points)
     return {
       id: e.id,
       points,
-      label: { text: label ? (key?.label ?? '') : '', ...(label ?? { x: 0, y: 0 }) },
+      run,
+      text: run ? (key?.label ?? '') : '',
       cross: key?.cross ?? false,
     }
   })
+  const cards = Object.values(tables).map((t) => ({ x: t.x, y: t.y, w: t.width, h: t.height }))
+  const placed: Box[] = []
+  const edges = drawn
+    .sort((a, b) => runLength(b.run) - runLength(a.run))
+    .map((edge) => {
+      const label = edge.run ? placeOf(edge.run, edge.text, placed, cards) : null
+      return {
+        id: edge.id,
+        points: edge.points,
+        label: { text: label ? edge.text : '', ...(label ?? { x: 0, y: 0 }) },
+        cross: edge.cross,
+      }
+    })
   return { tables, groups, edges, width, height }
 }
 
+/** A place on the drawing: the box a label takes, or the box a card takes. */
+interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** Two places on the drawing that share ground. */
+const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+
+/** The length of a key's run: the longer it is, the more room a label has on it. */
+const runLength = (run: { from: DiagramPoint; to: DiagramPoint } | null) =>
+  run ? Math.hypot(run.to.x - run.from.x, run.to.y - run.from.y) : 0
+
 /**
- * Where a key's label goes: on the longest straight run of its route, above it. A short key
- * needs no label — the card it leaves from holds the column, and the arrow points at the one
- * it reaches — and a long one has room for it, away from the cards.
+ * The longest straight run of a key's route: the label goes on it, for a run is the one
+ * place a label has room. A short key needs no label — the card it leaves from holds the
+ * column, and the arrow points at the one it reaches.
  */
-function labelAt(points: DiagramPoint[], at: number): { x: number; y: number } | null {
+function runOf(points: DiagramPoint[]): { from: DiagramPoint; to: DiagramPoint } | null {
   const length = (from: DiagramPoint, to: DiagramPoint) => Math.hypot(to.x - from.x, to.y - from.y)
   const total = points.slice(1).reduce((sum, to, index) => sum + length(points[index]!, to), 0)
   if (total < 180) return null
@@ -330,13 +384,33 @@ function labelAt(points: DiagramPoint[], at: number): { x: number; y: number } |
     const straight = length(from, to)
     if (straight > run.length) run = { from, to, length: straight }
   }
-  // Two keys that share a channel would write over each other: each is placed a little
-  // further along the run than the last.
-  const along = 0.3 + 0.18 * (at % 3)
-  return {
-    x: run.from.x + (run.to.x - run.from.x) * along,
-    y: Math.min(run.from.y, run.to.y) - 12,
+  return { from: run.from, to: run.to }
+}
+
+/**
+ * Where a key's label goes: on the run, above it. The run is tried at a few places along it,
+ * and the first one that writes over no other label and lies over no card is taken; where
+ * there is none, the key is drawn without a label, for the card it leaves from holds the
+ * column and the arrow points at the one it reaches.
+ */
+function placeOf(
+  run: { from: DiagramPoint; to: DiagramPoint },
+  text: string,
+  placed: Box[],
+  cards: Box[]
+): { x: number; y: number } | null {
+  // The label's text is monospaced, so its width is the length of it.
+  const w = text.length * 6.6 + 14
+  for (const along of [0.22, 0.38, 0.54, 0.7, 0.86]) {
+    const x = run.from.x + (run.to.x - run.from.x) * along
+    const y = Math.min(run.from.y, run.to.y) - 12
+    const box = { x: x - w / 2, y: y - 9, w, h: 18 }
+    if (placed.some((other) => overlaps(box, other))) continue
+    if (cards.some((card) => overlaps(box, card))) continue
+    placed.push(box)
+    return { x, y }
   }
+  return null
 }
 
 /** The group of a schema's tables: the box the schema's cards are gathered in. */
