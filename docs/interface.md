@@ -185,7 +185,9 @@ the rest of the diagram out of the way. Double-clicking a table takes the reader
 table's page. A schema too big for the page is panned over, with the map in the corner to
 say where the reader is.
 
-The cards are laid out by ELK, which is fetched when a diagram is first drawn.
+The cards are laid out by ELK, which is fetched when a diagram is first drawn. The diagram is
+drawn on a board of its own: the cards are lifted from it, and the keys are drawn over it
+with a ground under them, so that a key is read apart from what it runs over.
 
 ## Change the model or permissions
 
