@@ -31,7 +31,7 @@ test('the relay holds a role to the sessions it may hold', { timeout: 10000 }, a
       const ws = await open(url, { tls: { ca: cert }, headers: { Origin: origin } })
       ws.send(start)
       await said(ws)
-      ws.send(answer)
+      ws.send(answer())
       return closed(ws)
     }
     const first = session()

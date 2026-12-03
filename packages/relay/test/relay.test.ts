@@ -37,7 +37,7 @@ test('WSS to verified direct TLS: OAuth, query, cancellation and fail-closed log
       expect(bytes.includes(Buffer.from('user\0reader\0'))).toBe(true)
       s.write(challenge)
       s.once('data', (response: Buffer) => {
-        expect(response.equals(answer)).toBe(true)
+        expect(response.equals(answer())).toBe(true)
         s.write(Buffer.concat([auth(0), message('K', backendKey), message('Z', Buffer.from('I'))]))
         s.pipe(s)
       })
@@ -86,7 +86,7 @@ test('WSS to verified direct TLS: OAuth, query, cancellation and fail-closed log
         if ((event as MessageEvent).data[0] === 90) resolve(undefined)
       })
     })
-    ws.send(answer)
+    ws.send(answer())
     await ready
     const query = message('Q', Buffer.from('SELECT 1\0'))
     ws.send(query)

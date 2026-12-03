@@ -29,15 +29,17 @@ export function auth(n: number, data = ''): Buffer {
   return message('R', Buffer.concat([word(n), Buffer.from(data)]))
 }
 
-/** The browser's answer to the OAUTHBEARER challenge. */
-export const answer = message(
-  'p',
-  Buffer.concat([
-    Buffer.from('OAUTHBEARER\0'),
-    word(19),
-    Buffer.from('n,,\x01auth=Bearer t\x01\x01'),
-  ])
-)
+/** The browser's answer to the OAUTHBEARER challenge, carrying the token it signs in with. */
+export function answer(token = 't'): Buffer {
+  return message(
+    'p',
+    Buffer.concat([
+      Buffer.from('OAUTHBEARER\0'),
+      word(18 + token.length),
+      Buffer.from(`n,,\x01auth=Bearer ${token}\x01\x01`),
+    ])
+  )
+}
 
 /** Bytes as they arrive: Bun hands them over as buffers, not as arrays. */
 export type Bytes = Buffer
