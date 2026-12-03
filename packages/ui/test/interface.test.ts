@@ -34,6 +34,36 @@ test('the hand-written rules name the primary colour, never a colour of their ow
   expect(css).not.toMatch(/--mantine-color-(indigo|blue|violet)-/)
 })
 
+test('the stylesheet carries the light scheme and the dark one', () => {
+  const css = themeCss()
+  // The light scheme is the ground, and the dark one is laid over it when the page says so.
+  expect(css).toContain(':root {')
+  expect(css).toContain('color-scheme: light;')
+  expect(css).toContain('--mantine-color-body: #fff;')
+  expect(css).toContain(":root[data-mantine-color-scheme='dark'] {")
+  expect(css).toContain('--mantine-color-body: var(--mantine-color-dark-7);')
+  expect(css).toContain('color-scheme: dark;')
+  // And the dark one is laid over it when the reader's system asks for it, and the page has
+  // not said otherwise: the page's own script has not run yet.
+  expect(css).toContain('@media (prefers-color-scheme: dark) {')
+  expect(css).toContain(":root:not([data-mantine-color-scheme='light']) {")
+})
+
+test("the platform's tokens are the same in both schemes, and the dark ones are dark", () => {
+  const css = themeCss()
+  expect(css).toContain('--platform-border: var(--mantine-color-gray-3);')
+  expect(css).toContain('--platform-border: var(--mantine-color-dark-4);')
+  expect(css).toContain('--platform-chosen: var(--mantine-primary-color-1);')
+  expect(css).toContain('--platform-chosen: color-mix(')
+})
+
+test("the hand-written rules name the platform's tokens, not a colour of one scheme", async () => {
+  const css = await Bun.file(new URL('../src/theme.css', import.meta.url)).text()
+  // A colour of Mantine's palette is of one scheme; a token is of both.
+  expect(css).not.toMatch(/--mantine-color-(gray|dark|yellow|red)-\d/)
+  expect(css).toContain('var(--platform-border)')
+})
+
 test('the consistency rules are in force and cannot be silenced', async () => {
   const biome = await Bun.file(new URL('../../../biome.json', import.meta.url)).json()
   const plugins = (biome.plugins as { path: string }[]).map((p) => p.path)

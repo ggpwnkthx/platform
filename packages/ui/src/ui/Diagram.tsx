@@ -241,9 +241,7 @@ function DiagramFlow(props: {
     if (!layout) return []
     return layout.edges.map((route) => {
       const key = model.edges.find((e) => e.id === route.id)
-      const color = route.cross
-        ? 'var(--mantine-color-gray-5)'
-        : 'var(--mantine-primary-color-filled)'
+      const color = route.cross ? 'var(--platform-muted)' : 'var(--mantine-primary-color-filled)'
       return {
         id: route.id,
         type: 'key' as const,

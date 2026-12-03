@@ -1,7 +1,11 @@
 /* The rules the theme's variables do not reach. The variables themselves are a file the
    build writes from the platform's theme and the site's (theme.ts, `virtual:platform-theme.css`),
    imported before this one, with the light scheme's dimmed words and links; here the accent is
-   always the primary colour, never a named one. */
+   always the primary colour, never a named one.
+
+   The colours that differ between the schemes are the platform's tokens (theme.ts): a rule
+   names `--platform-border` and not a colour of Mantine's, for the token is the same colour
+   in each scheme, and the dark one is written where the token is. */
 
 /* The frame: a header, a pane and the page. Mantine's AppShell writes its sizes into a
    <style>, so the frame is these few rules instead. */
@@ -16,10 +20,10 @@
 }
 .frame > header {
   grid-column: 1 / -1;
-  border-bottom: 1px solid var(--mantine-color-gray-3);
+  border-bottom: 1px solid var(--platform-border);
 }
 .frame > nav {
-  border-right: 1px solid var(--mantine-color-gray-3);
+  border-right: 1px solid var(--platform-border);
   overflow: auto;
 }
 .frame > main {
@@ -52,22 +56,82 @@
   flex: 1;
   min-height: 0;
 }
+/* The grid of rows (react-data-grid) and the diagram (React Flow) say their colours with
+   `light-dark()`, which the browser resolves by the reader's system and not by the page's
+   scheme. Their colours are therefore named here, in the page's own: the variables are
+   the same in both schemes, for each names a colour that is. */
 .rdg {
   block-size: 100%;
   --rdg-font-size: var(--mantine-font-size-sm);
+  --rdg-color: var(--mantine-color-text);
+  --rdg-background-color: var(--mantine-color-body);
+  --rdg-border-color: var(--platform-border);
+  --rdg-summary-border-color: var(--platform-border);
+  --rdg-header-background-color: var(--platform-surface);
+  --rdg-header-draggable-background-color: var(--platform-border-soft);
+  --rdg-row-hover-background-color: color-mix(in srgb, var(--mantine-color-text) 5%, transparent);
+  --rdg-row-selected-background-color: color-mix(
+    in srgb,
+    var(--mantine-primary-color-filled) 14%,
+    transparent
+  );
+  --rdg-row-selected-hover-background-color: color-mix(
+    in srgb,
+    var(--mantine-primary-color-filled) 24%,
+    transparent
+  );
+  --rdg-frozen-column-shadow-color: color-mix(in srgb, var(--mantine-color-text) 15%, transparent);
+}
+.react-flow {
+  /* The diagram's own colours, in the page's scheme. */
+  color-scheme: inherit;
+  --xy-background-color-default: var(--mantine-color-body);
+  --xy-background-pattern-dots-color-default: var(--platform-muted);
+  --xy-background-pattern-lines-color-default: var(--platform-border-soft);
+  --xy-background-pattern-cross-color-default: var(--platform-border);
+  --xy-controls-button-background-color-default: var(--mantine-color-body);
+  --xy-controls-button-background-color-hover-default: var(--mantine-color-default-hover);
+  --xy-controls-button-border-color-default: var(--platform-border);
+  --xy-controls-button-color-default: var(--mantine-color-text);
+  --xy-controls-button-color-hover-default: var(--mantine-color-text);
+  --xy-attribution-background-color-default: color-mix(
+    in srgb,
+    var(--mantine-color-body) 50%,
+    transparent
+  );
+  --xy-node-background-color-default: var(--mantine-color-body);
+  --xy-node-group-background-color-default: color-mix(
+    in srgb,
+    var(--platform-surface) 25%,
+    transparent
+  );
+  --xy-node-color-default: var(--mantine-color-text);
+  --xy-node-border-default: 1px solid var(--platform-boundary);
+  --xy-handle-background-color-default: var(--mantine-color-text);
+  --xy-handle-border-color-default: var(--mantine-color-body);
+  --xy-edge-stroke-default: var(--platform-border);
+  --xy-edge-stroke-selected-default: var(--mantine-primary-color-filled);
+  --xy-edge-label-background-color-default: var(--mantine-color-body);
+  --xy-edge-label-color-default: var(--mantine-color-text);
+  --xy-selection-background-color-default: color-mix(
+    in srgb,
+    var(--mantine-primary-color-filled) 12%,
+    transparent
+  );
+  --xy-selection-border-default: 1px dotted var(--mantine-primary-color-filled);
 }
 .rdg-cell[aria-readonly="true"] {
-  color: var(--mantine-color-gray-7);
+  color: var(--mantine-color-dimmed);
 }
 .rdg-cell.staged {
-  background: var(--mantine-color-yellow-1);
+  background: var(--platform-staged);
 }
 .rdg-row.removed {
   text-decoration: line-through;
-  background: var(--mantine-color-red-0);
+  background: var(--platform-removed);
 }
 .rdg-cell.chosen {
-  background: var(--mantine-primary-color-1);
+  background: var(--platform-chosen);
 }
 .diagram {
   height: calc(100vh - 160px);
@@ -76,9 +140,9 @@
 /* The diagram: a card of a table, and the keys between them. The card's rows are as tall as
    the layout was told they are, so that a key lands on the row of the column it names. */
 .diagram-schema {
-  border: 1px solid var(--mantine-color-gray-3);
+  border: 1px solid var(--platform-border);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--mantine-color-gray-0) 55%, transparent);
+  background: color-mix(in srgb, var(--platform-surface) 55%, transparent);
 }
 .diagram-schema.elsewhere {
   border-style: dashed;
@@ -91,20 +155,20 @@
 }
 .diagram-table {
   width: 240px;
-  border: 1px solid var(--mantine-color-gray-3);
+  border: 1px solid var(--platform-border);
   border-radius: 6px;
   background: var(--mantine-color-body);
   overflow: hidden;
 }
 .diagram-table.elsewhere {
   border-style: dashed;
-  background: var(--mantine-color-gray-0);
+  background: var(--platform-surface);
 }
 .diagram-table-head {
   height: 44px;
   padding: 4px 8px;
   overflow: hidden;
-  border-bottom: 1px solid var(--mantine-color-gray-2);
+  border-bottom: 1px solid var(--platform-border-soft);
 }
 .diagram-table-row {
   height: 18px;
@@ -132,7 +196,7 @@
   stroke-width: 1.5;
 }
 .diagram-edge.cross {
-  stroke: var(--mantine-color-gray-5);
+  stroke: var(--platform-muted);
   stroke-dasharray: 5 4;
 }
 
