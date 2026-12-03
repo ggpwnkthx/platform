@@ -175,12 +175,15 @@ for the visit. Saved layouts, gallery, and kanban stay with table rows.
 
 A schema's diagram draws its tables as cards, with the keys between them as arrows. An
 arrow leaves by the column that holds the key and arrives at the column it points at, so
-the diagram says which column is the key and not only that there is one. The tables of
+the diagram says which column is the key and not only that there is one. A column that
+holds a key is written in the accent of the page, and a column that a key points at is
+tinted; the legend at the top of the diagram says what the marks mean. The tables of
 another schema that a key reaches are drawn in a box of their own, so the boundary a key
 crosses is visible; a card with many columns is folded to the columns that matter, and a
 click opens it. A table under the pointer keeps the tables a key joins it to in sight and
-the rest of the diagram out of the way. Opening a table takes the reader to the table's
-page.
+the rest of the diagram out of the way. Double-clicking a table takes the reader to the
+table's page. A schema too big for the page is panned over, with the map in the corner to
+say where the reader is.
 
 The cards are laid out by ELK, which is fetched when a diagram is first drawn.
 
