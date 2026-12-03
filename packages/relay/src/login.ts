@@ -1,12 +1,11 @@
 import { Peer } from './channel.ts'
+import { MAX_PENDING } from './limits.ts'
 import type { Outcome } from './outcome.ts'
 import { authenticate, ClientError, startup, UpstreamError } from './protocol.ts'
 import type { Pump } from './pump.ts'
 import type { State } from './state.ts'
 import { upstream } from './upstream.ts'
 
-/** Bytes queued for either end before the session is closed rather than grown. */
-const MAX_PENDING = 4 * 1024 * 1024
 
 /** What a login ended in: a session, or a refusal. */
 export type Login =

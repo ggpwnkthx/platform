@@ -3,7 +3,7 @@ import { Logger } from './log.ts'
 import { RelayMetrics } from './metrics.ts'
 import { settings, type Settings } from './settings.ts'
 import { RelayState } from './state.ts'
-import { MAX_MESSAGE } from './message.ts'
+import { MAX_MESSAGE } from './limits.ts'
 import type { SessionData } from './pump.ts'
 
 export { settings, type Settings } from './settings.ts'

@@ -1,5 +1,6 @@
 import { expiresAt } from '@platform/core/db'
 import type { Peer } from './channel.ts'
+import { MAX_FRAME } from './limits.ts'
 
 /** The client's packets were wrong: the session ends without blaming the database. */
 export class ClientError extends Error {}
@@ -65,7 +66,7 @@ function lengthWord(value: number): Buffer {
 async function frame(peer: Peer, check: (condition: boolean) => void): Promise<Buffer> {
   const header = await read(peer, 5)
   const size = header.readUInt32BE(1)
-  check(size >= 4 && size <= 65536)
+  check(size >= 4 && size <= MAX_FRAME)
   return size === 4 ? header : Buffer.concat([header, await read(peer, size - 4)])
 }
 

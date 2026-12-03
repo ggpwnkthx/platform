@@ -2,6 +2,7 @@ import type { Counter, Gauge } from '@prometheus-io/client'
 import type { ServerWebSocket } from 'bun'
 import type { TLSSocket } from 'node:tls'
 import { Peer } from './channel.ts'
+import { HIGH_WATER, MAX_PENDING } from './limits.ts'
 import type { Session } from './session.ts'
 
 /** What Bun keeps for an upgraded socket. */
@@ -9,11 +10,6 @@ export interface SessionData {
   ip: string
   session?: Session
 }
-
-/** Bytes queued towards the browser before the relay waits for the socket to drain. */
-const HIGH_WATER = 256 * 1024
-/** Bytes queued for either end before the session is closed rather than grown. */
-const MAX_PENDING = 4 * 1024 * 1024
 
 /** What the pump counts, as it moves the bytes. */
 export interface PumpMetrics {
