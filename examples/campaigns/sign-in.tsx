@@ -3,7 +3,7 @@ import { defineSignIn } from '@platform/ui/sign-in'
 
 /**
  * Campaigns' words on the issuer's sign-in pages: platform.json names this module
- * (`signIn`). The pages are drawn in the site's theme (theme/theme.ts), as the interface is.
+ * (`signIn`). The pages are drawn in the site's theme (theme/index.ts), as the interface is.
  */
 export default defineSignIn({
   tagline: 'Plan, buy and measure campaigns for every tenant.',

@@ -50,7 +50,7 @@ through the platform's issuer and makes everyone else on the Roles page.
 
 ## The interface's look
 
-[`theme/theme.ts`](theme/theme.ts), named by `theme` in `platform.json`, gives the
+[`theme/index.ts`](theme/index.ts), named by `theme` in `platform.json`, gives the
 interface Campaigns' name, its mark (in ESQ orange) as logo and icon, and the ESQ design
 tokens in Mantine's terms: ESQ orange as the accent, ESQ red, green and blue in place of
 Mantine's, neutral grey, Roboto and Figtree served beside the site, and the tokens'

@@ -116,7 +116,7 @@ offers other ways to sign in, and the sign-in pictures need the manual's own.
 The pictures show the Campaigns example site's own look: its name and logo (the
 **Campaigns** mark in the header), orange buttons and highlights, its own red, green and
 blue, Roboto text and Figtree headings, and its own words on the sign-in pages. The site
-sets these in `examples/campaigns/theme/theme.ts` and `examples/campaigns/sign-in.tsx`.
+sets these in `examples/campaigns/theme/index.ts` and `examples/campaigns/sign-in.tsx`.
 Another site's Platform has the same pages and buttons, but in its own look.
 
 Values that change every time the demo is installed or a picture is taken, such as row

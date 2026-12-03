@@ -27,7 +27,7 @@ import {
 import { rendererOf } from '@platform/ui/renderers'
 import { siteWidgets } from '@platform/ui/site'
 // The site's own renderers, as the site plugin imports them.
-import '../extensions/extensions.tsx'
+import '../extensions/index.tsx'
 import { world } from './world.ts'
 
 let w: Awaited<ReturnType<typeof world>>

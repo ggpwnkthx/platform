@@ -8,8 +8,8 @@
     "sql/views.sql",
     "sql/demo.sql"
   ],
-  "extensions": "extensions/extensions.tsx",
-  "theme": "theme/theme.ts",
+  "extensions": "extensions/index.tsx",
+  "theme": "theme/index.ts",
   "signIn": "sign-in.tsx",
   "pglite": "dev/pglite.ts",
   "pgliteSql": ["dev/people.sql"]

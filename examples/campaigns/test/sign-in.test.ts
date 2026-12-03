@@ -1,5 +1,5 @@
 // One look for the interface and the sign-in page: the site's build builds the sign-in page
-// from the interface's components in the site's theme (theme/theme.ts), with its words
+// from the interface's components in the site's theme (theme/index.ts), with its words
 // (sign-in/sign-in.tsx), and the site serves it as a document of its own. The issuer sends
 // the browser there and is asked for the state of the page.
 
