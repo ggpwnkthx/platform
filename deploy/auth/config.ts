@@ -12,6 +12,8 @@
  *   AUTH_HTTP_PORT          Its port. Default: 5556.
  *   PLATFORM_PUBLIC_ORIGIN  The site's origin: the interface's redirect and CORS origin.
  *   AUTH_TOKEN_LIFETIME     How long a token is a login. Default: 1h.
+ *   AUTH_REFRESH_LIFETIME   How long a refresh token may renew the token it was given
+ *                            with. Default: 168h (7 days).
  *   AUTH_STORAGE_FILE       SQLite storage. Default: /var/lib/auth/auth.db.
  *   AUTH_POSTGRES_HOST      PostgreSQL storage instead: a host, or a socket's directory.
  *   AUTH_POSTGRES_DATABASE  Its database (default: platform), AUTH_POSTGRES_USER its role
@@ -80,6 +82,10 @@ export default function configuration() {
       // does not. Keep this as short as people will tolerate signing in again.
       idTokens: env('AUTH_TOKEN_LIFETIME', '1h'),
       deviceRequests: '5m',
+      // The refresh token renews the token without the person's connector being asked
+      // again, so a reader stays signed in while they work. It is good once: every use
+      // gives another one, and the person's own tokens end when a used one is seen again.
+      refreshTokens: env('AUTH_REFRESH_LIFETIME', '168h'),
     },
     staticClients: [
       // The interface: a public client, authorization code with PKCE.

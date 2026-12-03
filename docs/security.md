@@ -12,7 +12,9 @@ The browser and relay are both inside the credential path.
   loading the page again does not end the sign-in. Session storage also carries redirect
   state and the PKCE verifier until the callback. A kept sign-in is used only for the
   issuer and the client it was issued to, and only until the token expires: the issuer
-  signs no session of its own, so there is nothing to renew a token with.
+  gives a refresh token with it, which renews it, and the sign-in goes on. The refresh
+  token is good once: a used one that is presented again ends every token of that person,
+  and the reader signs in again.
 - The relay accepts binary WebSockets on `/pg` over TLS from exact configured HTTPS
   origins. It validates startup fields, restricts sessions to the configured database,
   can restrict requested roles, and enforces address, role, total-session, and lifetime

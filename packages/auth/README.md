@@ -30,6 +30,7 @@ PostgreSQL.
 | The platform's                           | Asks for                                                                                                                   | Here                                                                            |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Interface (`packages/ui`, openid-client) | Discovery, authorization code with PKCE as a public client, a signed token whose `email` names the role, CORS for the site | `/.well-known/openid-configuration`, `/auth`, `/token`, `web.allowedOrigins`    |
+| The same interface, later                | A new token, without the person's connector being asked again                                                              | The refresh token grant, with a refresh token beside every token                |
 | psql (libpq 18)                          | Device authorization, with no scope (the server's rule says `scope=""`)                                                    | `/device/code`, `/device`, the device-code grant; no scope means `openid email` |
 | PostgreSQL (`pg_oidc_validator`)         | A JWT with a `kid`, published with `use`, `kid` and `kty`; `iss` equal to the issuer; a live `exp`; the `email` claim      | RS256 access and ID tokens, the key kept in storage, `/keys`                    |
 | Compose stack                            | One container, SQLite, a local break-glass account from `AUTH_ADMIN_HASH`, the site's pages                                | `storage.type: sqlite3`, `staticPasswords` with `hashFromEnv`, `frontend.dir`   |
@@ -44,18 +45,29 @@ calls it, the HTTP exchanges of libpq 18's `oauth-curl.c`, PostgreSQL 18 with
 
 ### Not here
 
-Refresh tokens, the consent screen, sessions and logout, userinfo, introspection and
-revocation, second factors, and an HTTPS listener (terminate TLS in front, as the platform's
-Traefik does). Of upstream sign-in, OpenID Connect alone: no LDAP or Active Directory, no
-SAML, and no GitHub, which signs people in with OAuth 2 but not OpenID Connect. Nor a
-provider's groups: a person's role is the email the provider vouches for, and what the role
-may do is PostgreSQL's business.
+The consent screen, sessions and logout, userinfo, introspection and revocation, second
+factors, and an HTTPS listener (terminate TLS in front, as the platform's Traefik does). Of
+upstream sign-in, OpenID Connect alone: no LDAP or Active Directory, no SAML, and no GitHub,
+which signs people in with OAuth 2 but not OpenID Connect. Nor a provider's groups: a
+person's role is the email the provider vouches for, and what the role may do is
+PostgreSQL's business.
 
 A configuration that asks for one of these is refused at start, as is a connector setting
 the issuer does not honour; an unknown top-level key is reported and ignored.
 
 What is in flight (sign-ins, codes, device codes) is held in memory, so one process serves an
 issuer. A restart loses only the sign-ins under way; tokens survive it.
+
+### The refresh token
+
+The token a person signs in with ends, as every token does. The refresh token that comes
+with it renews it, so that a reader stays signed in while they work, and their connector is
+not asked again for a token the database has already accepted.
+
+It is good once: every use gives another one, and the old one is remembered as used. A used
+token that is presented again was copied, so every token of that person for that client ends
+and the person signs in again. The issuer keeps the hash of the token and nothing else, so a
+copy of its table is no use to anyone, and the token is bound to the client it was given to.
 
 ## Configuration
 
@@ -69,8 +81,8 @@ See [`config.example.yaml`](config.example.yaml).
 | `storage`                             | `sqlite3` (`config.file`), `postgres` (`config.host`, a directory for a socket, `port`, `database`, `user`, `password`, `ssl.mode`, `ssl.caFile`), or `memory`.                                                                                                       |
 | `web.http`, `web.allowedOrigins`      | Listen address; the browser origins allowed on discovery, keys, token and device code.                                                                                                                                                                                |
 | `web.trustedProxies`                  | The addresses of the proxies in front, whose `X-Forwarded-For` is believed. Default: none, so the peer is the person.                                                                                                                                                 |
-| `frontend`                            | `dir` (the built pages), `issuer` (the name on the plain pages), `extra` (values the pages are given). Any other key is reported and ignored.                                                                                                                       |
-| `expiry`                              | `idTokens` (default 24h), `authRequests` (24h), `deviceRequests` (5m), as Go durations.                                                                                                                                                                               |
+| `frontend`                            | `dir` (the built pages), `issuer` (the name on the plain pages), `extra` (values the pages are given). Any other key is reported and ignored.                                                                                                                         |
+| `expiry`                              | `idTokens` (default 24h), `authRequests` (24h), `deviceRequests` (5m), `refreshTokens` (168h), as Go durations.                                                                                                                                                       |
 | `staticClients`                       | `id`, `name`, `secret` or `public: true`, `redirectURIs`, `allowedConnectors`.                                                                                                                                                                                        |
 | `connectors`                          | `type: oidc`, `id`, `name`, `config`: `issuer`, `clientID`, `clientSecret`, `redirectURI` (default `<issuer>/callback`), `scopes`, `insecureSkipEmailVerified`, `userNameKey`, `claimMapping.email`, `claimMapping.preferred_username`. Any other setting is refused. |
 | `enablePasswordDB`, `staticPasswords` | The `local` connector; `email`, `hash` or `hashFromEnv`, `username`, `userID`.                                                                                                                                                                                        |
@@ -81,9 +93,10 @@ always true.
 
 ## Storage
 
-The issuer makes these tables and writes only `signing_keys`. The other three are read on
-every sign-in, so a row an administrator writes is used at once. In PostgreSQL the lists are
-`text[]` and `config` is `jsonb`; in SQLite both are JSON text. With PostgreSQL storage,
+The issuer makes these tables and writes only `signing_keys` and `refresh_tokens`. The other
+three are read on every sign-in, so a row an administrator writes is used at once. In
+PostgreSQL the lists are `text[]` and `config` is `jsonb`; in SQLite both are JSON text.
+With PostgreSQL storage,
 [`deploy/auth/manage.sql`](../../deploy/auth/manage.sql) puts views over the last three in an
 `identity` schema, which the interface shows under Tables → Sign-in.
 
@@ -94,6 +107,10 @@ clients      (id text PRIMARY KEY, secret text, name text, public boolean,
 connectors   (id text PRIMARY KEY, type text, name text, config jsonb)  -- type: oidc
 passwords    (email text PRIMARY KEY, hash text, username text, user_id text,
               name text, email_verified boolean)                        -- hash: bcrypt, $2a$ $2b$ $2y$
+refresh_tokens (id text PRIMARY KEY, client_id text, connector_id text, user_id text,
+              username text, preferred_username text, name text, email text,
+              email_verified boolean, auth_time bigint, scopes text, created bigint,
+              expires bigint, used bigint)                              -- id: the hash of the token
 ```
 
 An email is looked up in lower case, and `email_verified` left NULL counts as verified.
@@ -112,6 +129,10 @@ The signing key is made on the first start and kept in storage. Every key there 
 and the newest signs. The keys are read when the issuer starts: to rotate, insert a new key
 and restart it, then, once the tokens the old key signed have expired, delete that key and
 restart it again.
+
+A refresh token comes with the token a person signs in with, and renews it: the same claims,
+a new `exp`, and the time of the original sign-in in `auth_time`. It is opaque, and of no
+use to anyone but the client it was given to.
 
 ## Failed sign-ins
 
