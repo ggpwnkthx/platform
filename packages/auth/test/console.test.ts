@@ -62,12 +62,13 @@ describe('the interface signs in', () => {
       }
     )
     expect(payload.email).toBe('admin@example.test')
-    // pg_oidc_validator reads the token's kid, and use, kid and kty of every key.
+    // pg_oidc_validator reads the token's kid, and finds that key among the published ones.
+    // The shape of a published key is checked once, in storage.test.ts.
     const { kid } = header(tokens.access_token)
     const { keys } = (await (await fetch(`${idp.issuer}/keys`)).json()) as {
       keys: Record<string, string>[]
     }
-    expect(keys.find((k) => k.kid === kid)).toMatchObject({ kty: 'RSA', use: 'sig', alg: 'RS256' })
+    expect(keys.find((k) => k.kid === kid)).toBeTruthy()
   })
 
   test('the subject is the one Dex gives the same account', async () => {

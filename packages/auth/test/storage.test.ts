@@ -7,10 +7,10 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { createRemoteJWKSet, exportJWK, generateKeyPair, jwtVerify } from 'jose'
 import { duration, parseConfig } from '../src/config/index.ts'
 import { Storage } from '../src/storage/index.ts'
-import { claims, HASH, header, PASSWORD, passwordSignIn, post, start } from './helpers.ts'
+import { claims, HASH, header, passwordSignIn, post, start } from './helpers.ts'
 
 const authorize = (issuer: string) =>
   `${issuer}/auth?client_id=platform-console&redirect_uri=https%3A%2F%2Fapp.example.test%2F&response_type=code&scope=openid+email&code_challenge=x&code_challenge_method=S256`
@@ -55,6 +55,44 @@ test('SQLite keeps the signing key, so tokens outlive a restart', async () => {
     } finally {
       second.stop()
       await second.storage.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a key already in storage signs the tokens', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'platform-auth-'))
+  const file = join(dir, 'idp.db')
+  try {
+    // A key made before, and kept: the issuer signs with it, and publishes it.
+    const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true })
+    const jwk = await exportJWK(privateKey)
+    const published = (await exportJWK(publicKey)) as { n: string; e: string }
+    const storage = await Storage.open({ type: 'sqlite3', file })
+    await storage.addKey('the-stored-key', jwk as JsonWebKey)
+    const idp = await start({}, storage)
+    try {
+      const access = await token(idp.issuer)
+      expect(header(access).kid).toBe('the-stored-key')
+      const { keys } = (await (await fetch(`${idp.issuer}/keys`)).json()) as {
+        keys: Record<string, string>[]
+      }
+      expect(keys).toEqual([
+        {
+          kty: 'RSA',
+          n: published.n,
+          e: published.e,
+          kid: 'the-stored-key',
+          use: 'sig',
+          alg: 'RS256',
+        },
+      ])
+      const { payload } = await jwtVerify(access, createRemoteJWKSet(new URL(`${idp.issuer}/keys`)))
+      expect(payload.email).toBe('admin@example.test')
+    } finally {
+      idp.stop()
+      await storage.close()
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -245,7 +283,6 @@ test('healthz answers when storage does', async () => {
   const idp = await start()
   try {
     expect(await (await fetch(`${idp.issuer}/healthz`)).text()).toBe('ok')
-    expect(PASSWORD).toBeTruthy()
   } finally {
     idp.stop()
   }

@@ -6,7 +6,11 @@
  *
  * PostgreSQL's pg_oidc_validator finds the key by the token's `kid` and reads `use`, `kid`
  * and `kty` from every published key, so all of them are always present.
+ *
+ * The tokens themselves are signed by jose: the key in storage is imported as it is, so a
+ * key made before jose came here still signs.
  */
+import { SignJWT, importJWK, type JWK, type JWTPayload } from 'jose'
 import type { Storage } from './storage/store.ts'
 
 const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } as const
@@ -32,8 +36,7 @@ export async function loadSigner(storage: Storage): Promise<Signer> {
     stored = await storage.keys()
   }
   const newest = stored[0]!
-  const key = await crypto.subtle.importKey('jwk', newest.jwk, algorithm, false, ['sign'])
-  const header = encode({ alg: 'RS256', kid: newest.id, typ: 'JWT' })
+  const key = await importJWK(newest.jwk as JWK, 'RS256')
   return {
     jwks: {
       keys: stored.map(({ id, jwk }) => ({
@@ -46,15 +49,13 @@ export async function loadSigner(storage: Storage): Promise<Signer> {
       })),
     },
     async sign(claims) {
-      const input = `${header}.${encode(claims)}`
-      const signature = await crypto.subtle.sign(algorithm, key, new TextEncoder().encode(input))
-      return `${input}.${Buffer.from(signature).toString('base64url')}`
+      // The claims are the token's, whole: nothing is added to them.
+      return new SignJWT(claims as JWTPayload)
+        .setProtectedHeader({ alg: 'RS256', kid: newest.id, typ: 'JWT' })
+        .sign(key)
     },
   }
 }
-
-export const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
-export const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'))
 
 /** A random string for codes and handles: 128 bits or more, base64url. */
 export const random = (bytes = 24) =>
