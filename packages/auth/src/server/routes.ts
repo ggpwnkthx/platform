@@ -16,28 +16,59 @@
  * The issuer draws no page: it says which page is to be shown and what is on it, and the
  * client draws it (src/server/interaction.ts).
  */
-import type { Context } from './context.ts'
-import { interact } from './answer.ts'
-import { deviceCode, devicePage } from './device.ts'
+import type { Context } from './app.ts'
+import { callback, connector, passwordAnswer } from './connector.ts'
+import { deviceAnswer, deviceCode, devicePage } from './device.ts'
 import { token } from './grants.ts'
-import { callback, connector } from './connector.ts'
+import { addressOf, cors, json, oauthError, type Peer } from './http.ts'
+import { page } from './interaction.ts'
 import { authorize } from './signin.ts'
-import type { Peer } from './types.ts'
+import { authenticate, DEVICE_GRANT, SCOPES } from './tokens.ts'
 
 /** The paths the browser may ask about from another origin. */
 const corsPaths = new Set(['/.well-known/openid-configuration', '/keys', '/token', '/device/code'])
 /** The interactions are asked about from the client's own origin, which is the site's. */
 const isCORS = (path: string) => corsPaths.has(path) || path.startsWith('/interaction/')
 
+/** What the issuer publishes about itself: where every endpoint is and what it understands. */
+const discovery = (issuer: string) => ({
+  issuer,
+  authorization_endpoint: `${issuer}/auth`,
+  token_endpoint: `${issuer}/token`,
+  jwks_uri: `${issuer}/keys`,
+  device_authorization_endpoint: `${issuer}/device/code`,
+  response_types_supported: ['code'],
+  response_modes_supported: ['query'],
+  grant_types_supported: ['authorization_code', 'refresh_token', DEVICE_GRANT],
+  subject_types_supported: ['public'],
+  id_token_signing_alg_values_supported: ['RS256'],
+  code_challenge_methods_supported: ['S256'],
+  scopes_supported: SCOPES,
+  token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'],
+  claims_supported:
+    'iss sub aud exp iat auth_time nonce email email_verified name preferred_username'.split(' '),
+})
+
+/** The page the client asks for, or the answer it sends. */
+const interact = async (ctx: Context, request: Request, id: string, address: string) => {
+  const interaction = ctx.interactions.get(id)
+  if (!interaction) return json({ ok: false, error: 'This sign-in has expired. Start again.' }, 404)
+  if (request.method !== 'POST') return json(await page(ctx, interaction))
+  if (interaction.page === 'password') return passwordAnswer(ctx, request, interaction, address)
+  if (interaction.page === 'device') return deviceAnswer(ctx, request, interaction, address)
+  return json({ ok: false, error: 'This page is not answered.' }, 400)
+}
+
 export async function route(ctx: Context, request: Request, peer?: Peer): Promise<Response> {
   const url = new URL(request.url)
-  const base = ctx.base
-  if (base && url.pathname !== base && !url.pathname.startsWith(`${base}/`))
-    return new Response('Not found', { status: 404 })
+  const base = ctx.config.basePath
+  const notFound = () => new Response('Not found', { status: 404 })
+  if (base && url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return notFound()
   const path = url.pathname.slice(base.length) || '/'
+  const address = addressOf(ctx.config, request, peer)
   const { method } = request
   if (method === 'OPTIONS' && isCORS(path)) {
-    const headers = ctx.respond.cors(request)
+    const headers = cors(ctx.config, request)
     if (headers['Access-Control-Allow-Origin']) {
       headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
       headers['Access-Control-Allow-Headers'] =
@@ -48,34 +79,35 @@ export async function route(ctx: Context, request: Request, peer?: Peer): Promis
     return new Response(null, { status: 204, headers })
   }
   const get = method === 'GET' || method === 'HEAD'
+  const post = method === 'POST'
+  const published = { 'Cache-Control': 'public, max-age=60' }
   if (get && path === '/.well-known/openid-configuration')
-    return ctx.respond.json(request, ctx.discovery, 200, {
-      'Cache-Control': 'public, max-age=60',
-    })
-  if (get && path === '/keys')
-    return ctx.respond.json(request, ctx.signer.jwks, 200, {
-      'Cache-Control': 'public, max-age=60',
-    })
+    return json(discovery(ctx.issuer), 200, published)
+  if (get && path === '/keys') return json(ctx.signer.jwks, 200, published)
   if (get && path === '/auth') return authorize(ctx, url)
   if (get && path.startsWith('/auth/')) {
     let id: string
     try {
       id = decodeURIComponent(path.slice(6))
     } catch {
-      return new Response('Not found', { status: 404 })
+      return notFound()
     }
     return connector(ctx, url, id)
   }
-  if (get && path === '/callback') return callback(ctx, request, url, peer)
-  if (method === 'POST' && path === '/token') return token(ctx, request)
-  if (method === 'POST' && path === '/device/code') return deviceCode(ctx, request)
+  if (get && path === '/callback') return callback(ctx, url, address)
+  if (post && (path === '/token' || path === '/device/code')) {
+    const params = new URLSearchParams(await request.text())
+    const client = await authenticate(ctx, request, params)
+    if (!client)
+      return oauthError('invalid_client', 'The client is not known, or its secret is wrong.', 401)
+    return (path === '/token' ? token : deviceCode)(ctx, client, params)
+  }
   if (get && path === '/device') return devicePage(ctx, url)
-  const interaction = /^\/interaction\/([^/]+)$/.exec(path)
-  if (interaction && (get || method === 'POST'))
-    return interact(ctx, request, interaction[1]!, peer)
+  const handle = /^\/interaction\/([^/]+)$/.exec(path)?.[1]
+  if (handle && (get || post)) return interact(ctx, request, handle, address)
   if (get && path === '/healthz') {
     await ctx.storage.ping()
     return new Response('ok')
   }
-  return new Response('Not found', { status: 404 })
+  return notFound()
 }

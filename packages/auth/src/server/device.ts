@@ -8,71 +8,61 @@
 import type { Client } from '../config/types.ts'
 import { random } from '../keys.ts'
 import { log } from '../log.ts'
-import type { Context } from './context.ts'
-import { answer, begin, failed, fields, type Interaction } from './interaction.ts'
+import type { Context } from './app.ts'
+import { json, oauthError, redirect } from './http.ts'
+import { answer, begin, failed, fields, limited, type Interaction } from './interaction.ts'
 import { choose } from './signin.ts'
-import { authenticate, granted, issue } from './tokens.ts'
-import type { AuthRequest, Peer } from './types.ts'
+import type { AuthRequest } from './state.ts'
+import { granted, issue } from './tokens.ts'
 
 /** The letters a person's code is made of: none of them look like another. */
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ'
 
-/** A code a person can type: four letters, a dash, and four more. */
-const userCode = (): string => {
-  const picks = [...crypto.getRandomValues(new Uint8Array(32))].filter((b) => b < 240).slice(0, 8)
-  const chars = picks.map((b) => LETTERS[b % 20]).join('')
-  return `${chars.slice(0, 4)}-${chars.slice(4)}`
+/** A code as a person types it: its letters alone, with the dash after the fourth. */
+const typedCode = (text: string, whole: boolean) => {
+  const typed = text.toUpperCase().replace(/[^A-Z]/g, '')
+  return whole || typed.length > 4 ? `${typed.slice(0, 4)}-${typed.slice(4)}` : typed
 }
 
 /** The device's request for a code: the code it polls with, and the one a person types. */
-export const deviceCode = async (ctx: Context, request: Request) => {
-  const params = await ctx.respond.form(request)
-  const client = await authenticate(ctx, request, params)
-  if (!client)
-    return ctx.respond.oauthError(
-      request,
-      'invalid_client',
-      'The client is not known, or its secret is wrong.',
-      401
-    )
+export const deviceCode = async (ctx: Context, client: Client, params: URLSearchParams) => {
   // libpq asks for no scope unless told to: a database login needs the email.
   const requested = (params.get('scope') ?? '').split(' ').filter(Boolean)
-  const scopes = granted(requested.length ? requested : ['openid', 'email'])
-  let code: string
+  let userCode: string
   do {
-    code = userCode()
-  } while (ctx.userCodes.has(code))
+    const picks = [...crypto.getRandomValues(new Uint8Array(32))].filter((b) => b < 240)
+    userCode = typedCode(
+      picks
+        .slice(0, 8)
+        .map((b) => LETTERS[b % 20])
+        .join(''),
+      true
+    )
+  } while (ctx.userCodes.has(userCode))
   const device = {
     deviceCode: random(32),
-    userCode: code,
+    userCode,
     clientId: client.id,
-    scopes,
+    scopes: granted(requested.length ? requested : ['openid', 'email']),
     expires: Date.now() + ctx.expiry.deviceRequests * 1000,
   }
   ctx.devices.set(device.deviceCode, device)
-  ctx.userCodes.set(code, device.deviceCode)
-  return ctx.respond.json(request, {
+  ctx.userCodes.set(userCode, device.deviceCode)
+  return json({
     device_code: device.deviceCode,
-    user_code: code,
+    user_code: userCode,
     verification_uri: `${ctx.issuer}/device`,
-    verification_uri_complete: `${ctx.issuer}/device?user_code=${code}`,
+    verification_uri_complete: `${ctx.issuer}/device?user_code=${userCode}`,
     expires_in: Math.floor(ctx.expiry.deviceRequests),
     interval: 5,
   })
 }
 
 /** Where a person types the device's code: the client's own page, with the code in it. */
-export const devicePage = async (ctx: Context, url: URL) => {
-  const typed = (url.searchParams.get('user_code') ?? '').toUpperCase().replace(/[^A-Z]/g, '')
-  const code = typed.length > 4 ? `${typed.slice(0, 4)}-${typed.slice(4)}` : typed
-  return ctx.respond.redirect(
-    begin(ctx, {
-      page: 'device',
-      typed: code,
-      invalid: false,
-      expires: Date.now() + ctx.expiry.deviceRequests * 1000,
-    })
-  )
+export const devicePage = (ctx: Context, url: URL) => {
+  const typed = typedCode(url.searchParams.get('user_code') ?? '', false)
+  const expires = Date.now() + ctx.expiry.deviceRequests * 1000
+  return redirect(begin(ctx, { page: 'device', typed, expires }))
 }
 
 /** The code a person typed: whether it names a device, and where the browser goes next. */
@@ -80,31 +70,19 @@ export const deviceAnswer = async (
   ctx: Context,
   request: Request,
   interaction: Interaction,
-  peer?: Peer
+  address: string
 ) => {
-  const address = ctx.respond.addressOf(request, peer)
+  const refused = (reason: string) => log('device code refused', { address, reason })
   const wait = ctx.byAddress.wait(address)
   if (wait) {
-    log('device code refused', { address, reason: 'too many failures' })
-    const response = answer(
-      ctx,
-      request,
-      interaction,
-      false,
-      undefined,
-      429,
-      `Too many failed attempts. Try again in ${Math.ceil(wait / 60)} minute${wait > 60 ? 's' : ''}.`
-    )
-    response.headers.set('Retry-After', `${wait}`)
-    return response
+    refused('too many failures')
+    return limited(ctx, request, interaction, wait)
   }
-  const body = await fields(request)
-  const typed = (body.user_code ?? '').toUpperCase().replace(/[^A-Z]/g, '')
-  const code = `${typed.slice(0, 4)}-${typed.slice(4)}`
+  const code = typedCode((await fields(request)).user_code ?? '', true)
   const device = ctx.devices.get(ctx.userCodes.get(code) ?? null)
   if (!device || device.identity) {
     ctx.byAddress.add(address)
-    log('device code refused', { address, reason: device ? 'already used' : 'no such code' })
+    refused(device ? 'already used' : 'no such code')
     interaction.typed = code
     interaction.invalid = true
     return answer(ctx, request, interaction, false)
@@ -125,30 +103,20 @@ export const deviceAnswer = async (
   try {
     return answer(ctx, request, interaction, true, await choose(ctx, req))
   } catch (error) {
-    return failed(ctx, request, interaction, 500, 'Internal Server Error', (error as Error).message)
+    return failed(ctx, request, interaction, 500, (error as Error).message)
   }
 }
 
 /** The device code: what a terminal polls for, until the person has signed in. */
-export const deviceGrant = async (
-  ctx: Context,
-  request: Request,
-  client: Client,
-  params: URLSearchParams
-) => {
-  const key = params.get('device_code')
-  const device = ctx.devices.peek(key)
+export const deviceGrant = (ctx: Context, client: Client, params: URLSearchParams) => {
+  const device = ctx.devices.peek(params.get('device_code'))
   if (!device || device.clientId !== client.id)
-    return ctx.respond.oauthError(request, 'invalid_grant', 'The device code is not valid.')
+    return oauthError('invalid_grant', 'The device code is not valid.')
   if (device.expires <= Date.now())
-    return ctx.respond.oauthError(request, 'expired_token', 'The device code has expired.')
+    return oauthError('expired_token', 'The device code has expired.')
   if (!device.identity)
-    return ctx.respond.oauthError(
-      request,
-      'authorization_pending',
-      'The person has not signed in yet.'
-    )
+    return oauthError('authorization_pending', 'The person has not signed in yet.')
   ctx.devices.delete(device.deviceCode)
   ctx.userCodes.delete(device.userCode)
-  return issue(ctx, request, client, device.scopes, device.identity)
+  return issue(ctx, client, device.scopes, device.identity)
 }

@@ -5,95 +5,53 @@
 import type { Client } from '../config/types.ts'
 import { hash, same } from '../keys.ts'
 import { log } from '../log.ts'
-import type { Context } from './context.ts'
+import type { Context } from './app.ts'
 import { deviceGrant } from './device.ts'
-import { authenticate, DEVICE_GRANT, issue, mintRefresh } from './tokens.ts'
+import { oauthError } from './http.ts'
+import { DEVICE_GRANT, issue, mintRefresh } from './tokens.ts'
+
+const invalid = (description: string) => oauthError('invalid_grant', description)
 
 /** The code a sign-in ended with, exchanged for the tokens of the person who signed in. */
-const authorizationCode = async (
-  ctx: Context,
-  request: Request,
-  client: Client,
-  params: URLSearchParams
-) => {
+const authorizationCode = async (ctx: Context, client: Client, params: URLSearchParams) => {
   const key = params.get('code')
   const code = ctx.codes.get(key)
   if (key) ctx.codes.delete(key)
-  if (!code || code.clientId !== client.id)
-    return ctx.respond.oauthError(request, 'invalid_grant', 'The code is not valid.')
+  if (!code || code.clientId !== client.id) return invalid('The code is not valid.')
   if (params.get('redirect_uri') !== code.redirectURI)
-    return ctx.respond.oauthError(
-      request,
-      'invalid_grant',
-      'The redirect_uri is not the one the code was issued for.'
-    )
+    return invalid('The redirect_uri is not the one the code was issued for.')
   const verifier = params.get('code_verifier') ?? ''
-  if (code.challenge || verifier) {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
-    if (!verifier || !same(Buffer.from(digest).toString('base64url'), code.challenge))
-      return ctx.respond.oauthError(
-        request,
-        'invalid_grant',
-        'The code_verifier does not match the code challenge.'
-      )
-  }
-  return issue(
-    ctx,
-    request,
-    client,
-    code.scopes,
-    code.identity,
-    code.nonce,
-    await mintRefresh(ctx, client, code.scopes, code.identity)
-  )
+  if ((code.challenge || verifier) && !(verifier && same(await hash(verifier), code.challenge)))
+    return invalid('The code_verifier does not match the code challenge.')
+  const refresh = await mintRefresh(ctx, client, code.scopes, code.identity)
+  return issue(ctx, client, code.scopes, code.identity, code.nonce, refresh)
 }
 
 /** The refresh token, renewed: the person is signed in again without their connector. */
-const refreshToken = async (
-  ctx: Context,
-  request: Request,
-  client: Client,
-  params: URLSearchParams
-) => {
+const refreshToken = async (ctx: Context, client: Client, params: URLSearchParams) => {
   const presented = params.get('refresh_token') ?? ''
   const found = presented ? await ctx.storage.refresh.get(await hash(presented)) : undefined
-  if (!found || found.clientId !== client.id)
-    return ctx.respond.oauthError(request, 'invalid_grant', 'The refresh token is not valid.')
+  if (!found || found.clientId !== client.id) return invalid('The refresh token is not valid.')
   if (found.used) {
     // The token was used already, so a copy of it is in use: the chain it belongs to
     // ends, and the person signs in again.
     await ctx.storage.refresh.revoke(found.family)
     log('refresh token reused', { email: found.identity.email, client: found.clientId })
-    return ctx.respond.oauthError(
-      request,
-      'invalid_grant',
-      'The refresh token has already been used.'
-    )
+    return invalid('The refresh token has already been used.')
   }
-  if (found.expires <= Date.now())
-    return ctx.respond.oauthError(request, 'invalid_grant', 'The refresh token has expired.')
+  if (found.expires <= Date.now()) return invalid('The refresh token has expired.')
   // A token is good once: it is used, and another one takes its place.
   await ctx.storage.refresh.use(found.id)
   const refresh = await mintRefresh(ctx, client, found.scopes, found.identity, found.family)
-  return issue(ctx, request, client, found.scopes, found.identity, '', refresh)
+  return issue(ctx, client, found.scopes, found.identity, '', refresh)
 }
 
-export const token = async (ctx: Context, request: Request) => {
-  const params = await ctx.respond.form(request)
-  const client = await authenticate(ctx, request, params)
-  if (!client)
-    return ctx.respond.oauthError(
-      request,
-      'invalid_client',
-      'The client is not known, or its secret is wrong.',
-      401
-    )
+export const token = async (ctx: Context, client: Client, params: URLSearchParams) => {
   const grant = params.get('grant_type')
-  if (grant === 'authorization_code') return authorizationCode(ctx, request, client, params)
-  if (grant === 'refresh_token') return refreshToken(ctx, request, client, params)
-  if (grant === DEVICE_GRANT) return deviceGrant(ctx, request, client, params)
-  return ctx.respond.oauthError(
-    request,
+  if (grant === 'authorization_code') return authorizationCode(ctx, client, params)
+  if (grant === 'refresh_token') return refreshToken(ctx, client, params)
+  if (grant === DEVICE_GRANT) return deviceGrant(ctx, client, params)
+  return oauthError(
     'unsupported_grant_type',
     'Only authorization_code, refresh_token and device_code are supported.'
   )

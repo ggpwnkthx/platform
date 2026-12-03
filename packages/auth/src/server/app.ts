@@ -4,48 +4,47 @@
  */
 import type { Config } from '../config/types.ts'
 import { loadSigner, random } from '../keys.ts'
-import type { Storage } from '../storage/store.ts'
-import { createAccounts } from './accounts.ts'
-import type { Context } from './context.ts'
-import { createResponders } from './http.ts'
-import { discovery } from './discovery.ts'
 import { log } from '../log.ts'
-import { route } from './routes.ts'
-import { ACCOUNT_LIMIT, ADDRESS_LIMIT, Expiring, Failures, FAILURE_WINDOW } from './state.ts'
+import type { Storage } from '../storage/store.ts'
+import { cors, type Peer } from './http.ts'
 import type { Interaction } from './interaction.ts'
-import type { AuthRequest, Code, DeviceRequest, Peer } from './types.ts'
+import { route } from './routes.ts'
+import { ACCOUNT_LIMIT, ADDRESS_LIMIT, Expiring, FAILURE_WINDOW, Failures } from './state.ts'
+import type { AuthRequest, Code, DeviceRequest } from './state.ts'
+
+/** Everything the issuer's handlers share. */
+const context = async (config: Config, storage: Storage) => ({
+  config,
+  storage,
+  signer: await loadSigner(storage),
+  /** The issuer exactly as tokens carry it. */
+  issuer: config.issuer,
+  /** The lifetimes, in seconds. */
+  expiry: config.expiry,
+  /** The pages the client is to draw, and what they were answered. */
+  interactions: new Expiring<Interaction>(),
+  /** The sign-ins in flight, and the codes they have ended with. */
+  authRequests: new Expiring<AuthRequest>(),
+  codes: new Expiring<Code>(),
+  /** The device requests in flight, and the device code each code a person types names. */
+  devices: new Expiring<DeviceRequest>(),
+  userCodes: new Map<string, string>(),
+  /** Failed attempts, by address and by account. */
+  byAddress: new Failures(ADDRESS_LIMIT, FAILURE_WINDOW),
+  byAccount: new Failures(ACCOUNT_LIMIT, FAILURE_WINDOW),
+  /**
+   * A hash of a password no account has: an unknown account is checked against it, so a
+   * wrong address takes as long as a wrong password.
+   */
+  decoy: Bun.password.hash(random(), { algorithm: 'bcrypt', cost: 10 }),
+})
+export type Context = Awaited<ReturnType<typeof context>>
 
 export async function createApp(config: Config, storage: Storage) {
-  const signer = await loadSigner(storage)
-  const ctx: Context = {
-    config,
-    storage,
-    signer,
-    issuer: config.issuer,
-    base: config.basePath,
-    expiry: config.expiry,
-    accounts: createAccounts(config, storage),
-    respond: createResponders(config),
-    interactions: new Expiring<Interaction>(),
-    authRequests: new Expiring<AuthRequest>(),
-    codes: new Expiring<Code>(),
-    devices: new Expiring<DeviceRequest>(),
-    userCodes: new Map<string, string>(),
-    byAddress: new Failures(ADDRESS_LIMIT, FAILURE_WINDOW),
-    byAccount: new Failures(ACCOUNT_LIMIT, FAILURE_WINDOW),
-    // An unknown account is checked against this, so a wrong address takes as long as a
-    // wrong password.
-    decoy: Bun.password.hash(random(), { algorithm: 'bcrypt', cost: 10 }),
-    discovery: discovery(config.issuer),
-  }
-
+  const ctx = await context(config, storage)
+  const swept = [ctx.interactions, ctx.authRequests, ctx.codes, ctx.devices]
   const sweeper = setInterval(() => {
-    ctx.interactions.sweep()
-    ctx.authRequests.sweep()
-    ctx.codes.sweep()
-    ctx.devices.sweep()
-    ctx.byAddress.sweep()
-    ctx.byAccount.sweep()
+    for (const memory of [...swept, ctx.byAddress, ctx.byAccount]) memory.sweep()
     for (const [userCode, deviceCode] of ctx.userCodes)
       if (!ctx.devices.peek(deviceCode)) ctx.userCodes.delete(userCode)
     // The refresh tokens that have ended, and the used ones a little later.
@@ -57,7 +56,12 @@ export async function createApp(config: Config, storage: Storage) {
     /** Bun.serve's fetch: give it the server, so the peer's address is known. */
     async fetch(request: Request, peer?: Peer): Promise<Response> {
       try {
-        return await route(ctx, request, peer)
+        const response = await route(ctx, request, peer)
+        // What is said in JSON may be read from the origins the configuration allows.
+        if (response.headers.get('content-type')?.startsWith('application/json'))
+          for (const [name, value] of Object.entries(cors(config, request)))
+            response.headers.set(name, value)
+        return response
       } catch (error) {
         log('request failed', {
           path: new URL(request.url).pathname,

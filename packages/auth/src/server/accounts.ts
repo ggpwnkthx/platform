@@ -2,45 +2,38 @@
  * Who is signing in: the application that asks, the ways it may sign in, and the account a
  * password belongs to. The configuration's own are read first, then the database's.
  */
-import type { Client, ConnectorConfig, Config } from '../config/types.ts'
+import type { Client, ConnectorConfig } from '../config/types.ts'
 import type { Account } from '../identity.ts'
 import { log } from '../log.ts'
-import type { Storage } from '../storage/store.ts'
+import type { Context } from './app.ts'
 
-export interface Accounts {
-  findClient(id: string | null): Promise<Client | undefined>
-  connectorsFor(client: Client): Promise<ConnectorConfig[]>
-  findAccount(email: string): Promise<Account | undefined>
+export const findClient = async (ctx: Context, id: string | null): Promise<Client | undefined> =>
+  id
+    ? (ctx.config.staticClients.find((c) => c.id === id) ?? (await ctx.storage.client(id)))
+    : undefined
+
+/** The ways a client may sign in, as its registration allows them: none, if it is not known. */
+export const connectorsOf = async (ctx: Context, clientId: string): Promise<ConnectorConfig[]> => {
+  const client = await findClient(ctx, clientId)
+  if (!client) return []
+  const all: ConnectorConfig[] = ctx.config.enablePasswordDB
+    ? [{ id: 'local', type: 'local', name: 'Email', config: {} }]
+    : []
+  for (const c of [...ctx.config.connectors, ...(await ctx.storage.connectors())]) {
+    if (all.some((a) => a.id === c.id)) continue
+    if (c.type === 'oidc') all.push(c)
+    else
+      log('connector skipped: only oidc connectors are supported', {
+        connector: c.id,
+        type: c.type,
+      })
+  }
+  const allowed = client.allowedConnectors
+  return allowed.length ? all.filter((c) => allowed.includes(c.id)) : all
 }
 
-export function createAccounts(config: Config, storage: Storage): Accounts {
-  const findClient = async (id: string | null): Promise<Client | undefined> =>
-    id ? (config.staticClients.find((c) => c.id === id) ?? (await storage.client(id))) : undefined
-
-  const connectorsFor = async (client: Client): Promise<ConnectorConfig[]> => {
-    const all: ConnectorConfig[] = config.enablePasswordDB
-      ? [{ id: 'local', type: 'local', name: 'Email', config: {} }]
-      : []
-    for (const c of [...config.connectors, ...(await storage.connectors())]) {
-      if (all.some((a) => a.id === c.id)) continue
-      if (c.type === 'oidc') all.push(c)
-      else
-        log('connector skipped: only oidc connectors are supported', {
-          connector: c.id,
-          type: c.type,
-        })
-    }
-    return client.allowedConnectors.length
-      ? all.filter((c) => client.allowedConnectors.includes(c.id))
-      : all
-  }
-
-  const findAccount = async (email: string): Promise<Account | undefined> => {
-    const lower = email.toLowerCase()
-    const known = config.staticPasswords.find((p) => p.email === lower)
-    if (known) return { ...known, emailVerified: true }
-    return storage.account(lower)
-  }
-
-  return { findClient, connectorsFor, findAccount }
+export const findAccount = async (ctx: Context, email: string): Promise<Account | undefined> => {
+  const lower = email.toLowerCase()
+  const known = ctx.config.staticPasswords.find((p) => p.email === lower)
+  return known ? { ...known, emailVerified: true } : ctx.storage.account(lower)
 }

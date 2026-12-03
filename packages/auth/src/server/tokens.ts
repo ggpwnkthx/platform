@@ -5,7 +5,9 @@
 import type { Client } from '../config/types.ts'
 import { subject, type Identity } from '../identity.ts'
 import { hash, random, same } from '../keys.ts'
-import type { Context } from './context.ts'
+import { findClient } from './accounts.ts'
+import type { Context } from './app.ts'
+import { json } from './http.ts'
 
 /** The scopes the issuer knows. */
 export const SCOPES = ['openid', 'email', 'profile']
@@ -50,7 +52,6 @@ export const mintRefresh = async (
 /** The tokens for a person: the access token, and the ID token when it is asked for. */
 export const issue = async (
   ctx: Context,
-  request: Request,
   client: Client,
   scopes: string[],
   identity: Identity,
@@ -89,7 +90,7 @@ export const issue = async (
     body.refresh_token = refresh
     body.refresh_expires_in = Math.floor(ctx.expiry.refreshTokens)
   }
-  return ctx.respond.json(request, body)
+  return json(body)
 }
 
 /** Who is asking: the client, and the secret it gives, if it has one. */
@@ -108,7 +109,7 @@ export const authenticate = async (ctx: Context, request: Request, params: URLSe
       return undefined
     }
   }
-  const client = await ctx.accounts.findClient(id)
+  const client = await findClient(ctx, id)
   if (!client) return undefined
   if (!client.public && !(secret && same(secret, client.secret))) return undefined
   return client

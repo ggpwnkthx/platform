@@ -1,7 +1,36 @@
 /**
- * The memory the issuer keeps while a person signs in: what is in flight, and what has gone
- * wrong lately. Both are forgotten when they end.
+ * The memory the issuer keeps while a person signs in: what is in flight (the sign-in itself,
+ * the code it ends with, and the device request it may approve), and what has gone wrong
+ * lately. All of it ends, and all of it is kept in memory: there is no session, so each
+ * sign-in asks the person's connector again.
  */
+import type { Identity } from '../identity.ts'
+import type { Pending } from '../oidc/upstream.ts'
+
+export interface AuthRequest {
+  id: string
+  clientId: string
+  redirectURI: string
+  scopes: string[]
+  state: string
+  nonce: string
+  challenge: string
+  /** The device code, when this sign-in approves a device. */
+  device?: string
+  upstream?: { connector: string } & Pending
+  expires: number
+}
+export interface Code extends AuthRequest {
+  identity: Identity
+}
+export interface DeviceRequest {
+  deviceCode: string
+  userCode: string
+  clientId: string
+  scopes: string[]
+  identity?: Identity
+  expires: number
+}
 
 /**
  * Entries that are forgotten when they expire, and swept from memory a little later. Anyone
