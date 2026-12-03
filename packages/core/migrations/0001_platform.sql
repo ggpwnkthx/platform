@@ -594,14 +594,6 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
           AND platform.layout_shared(p_shared_with))
 $$;
 
--- A definition with one column called by another name: what RENAME COLUMN carries across.
--- jsonb is written one way, and a quote inside a value is escaped, so only keys are matched.
-CREATE FUNCTION platform.layout_renamed(p_definition jsonb, p_from text, p_to text) RETURNS jsonb
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT replace(p_definition::text, '"column": ' || to_jsonb(p_from)::text,
-                 '"column": ' || to_jsonb(p_to)::text)::jsonb
-$$;
-
 CREATE TABLE platform.layouts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   relation regclass NOT NULL,
@@ -629,18 +621,6 @@ CREATE TABLE platform.layouts (
 -- One default for each of those a table's layouts are shared with.
 CREATE UNIQUE INDEX layouts_default ON platform.layouts (relation, shared_with) WHERE is_default;
 
--- The default layout of a table, for the reader: the one shared with a role they are in, or
--- the one shared with everyone. A role's comes before the table's, and between two of a
--- reader's roles the name that sorts first wins. A default is for a role or for everyone,
--- never for one person: the table says so, and the index above says it once.
-CREATE FUNCTION platform.default_layout(p_relation oid) RETURNS platform.layouts
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT l.* FROM platform.layouts l
-   WHERE l.relation = p_relation AND l.is_default
-     AND platform.layout_shared(l.shared_with)
-   ORDER BY (l.shared_with = 'public'), l.shared_with
-   LIMIT 1
-$$;
 COMMENT ON TABLE platform.layouts IS
   'The named ways a table is read: a grid, a gallery, a kanban, a form, a calendar.';
 SELECT platform.keep_versions('platform.layouts');
@@ -686,13 +666,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON platform.layouts TO platform_users;
 REVOKE ALL ON FUNCTION platform.layout_columns(jsonb), platform.layout_own_columns(jsonb),
   platform.layout_foreign_columns(jsonb),
   platform.reads_layout(oid, jsonb), platform.owns_relation(oid), platform.layout_shared(text),
-  platform.may_share_layout(oid, text, boolean), platform.default_layout(oid),
-  platform.layout_renamed(jsonb, text, text), platform.layout_limit() FROM PUBLIC;
+  platform.may_share_layout(oid, text, boolean), platform.layout_limit() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION platform.layout_columns(jsonb), platform.layout_own_columns(jsonb),
   platform.layout_foreign_columns(jsonb),
   platform.reads_layout(oid, jsonb), platform.owns_relation(oid), platform.layout_shared(text),
-  platform.may_share_layout(oid, text, boolean), platform.default_layout(oid),
-  platform.layout_renamed(jsonb, text, text), platform.layout_limit() TO platform_users;
+  platform.may_share_layout(oid, text, boolean), platform.layout_limit() TO platform_users;
 
 -- ---------------------------------------------------------------------------------------
 -- The catalog and the access rules, as the caller may see them.
@@ -900,27 +878,6 @@ CREATE VIEW platform.catalog_sequences WITH (security_invoker) AS
     JOIN pg_sequence q ON q.seqrelid = c.oid
    WHERE c.relkind = 'S';
 
--- Types made in a schema: enums with their values, domains with their base and rules,
--- composites with their columns, and ranges.
-CREATE VIEW platform.catalog_user_types WITH (security_invoker) AS
-  SELECT s.name AS schema, t.typname::text AS name,
-         CASE t.typtype WHEN 'e' THEN 'enum' WHEN 'd' THEN 'domain' WHEN 'c' THEN 'composite'
-           WHEN 'r' THEN 'range' WHEN 'm' THEN 'multirange' ELSE 'base' END AS kind,
-         ARRAY(SELECT e.enumlabel::text FROM pg_enum e WHERE e.enumtypid = t.oid ORDER BY e.enumsortorder) AS "values",
-         CASE WHEN t.typtype = 'd' THEN format_type(t.typbasetype, t.typtypmod) END AS base,
-         CASE WHEN t.typtype = 'd' THEN t.typnotnull END AS not_null,
-         t.typdefault AS "default",
-         ARRAY(SELECT pg_get_constraintdef(k.oid) FROM pg_constraint k WHERE k.contypid = t.oid ORDER BY k.conname) AS checks,
-         CASE WHEN t.typtype = 'c' THEN (SELECT string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ', ' ORDER BY a.attnum)
-                                          FROM pg_attribute a WHERE a.attrelid = t.typrelid AND a.attnum > 0 AND NOT a.attisdropped) END AS columns,
-         pg_get_userbyid(t.typowner)::text AS owner, obj_description(t.oid, 'pg_type') AS comment,
-         has_type_privilege(t.oid, 'USAGE') AS can_use,
-         pg_has_role(current_user, t.typowner, 'USAGE') AS can_alter
-    FROM pg_type t
-    JOIN platform.catalog_schemas s ON s.oid = t.typnamespace AND s.kind = 'user'
-   WHERE t.typtype IN ('e','d','c','r','m')
-     AND (t.typtype <> 'c' OR (SELECT relkind FROM pg_class WHERE oid = t.typrelid) = 'c');
-
 -- The triggers on a table that are not the platform's own: the guard keeps those.
 CREATE VIEW platform.catalog_triggers WITH (security_invoker) AS
   SELECT c.schema, c.name AS "table", t.tgname::text AS name, pg_get_triggerdef(t.oid) AS definition,
@@ -972,13 +929,6 @@ CREATE VIEW platform.access_object_grants WITH (security_invoker) AS
        WHERE t.typtype IN ('e','d','r','m')
           OR (t.typtype = 'c' AND (SELECT relkind FROM pg_class WHERE oid = t.typrelid) = 'c')
     ) x, LATERAL aclexplode(x.acl) g;
-
--- Grants on the database itself: who may connect, make schemas, make temporary tables.
-CREATE VIEW platform.access_database_grants WITH (security_invoker) AS
-  SELECT CASE WHEN g.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(g.grantee)::text END AS grantee,
-         g.privilege_type::text AS privilege, g.is_grantable AS grantable
-    FROM pg_database d, LATERAL aclexplode(coalesce(d.datacl, acldefault('d', d.datdba))) g
-   WHERE d.datname = current_database();
 
 -- The sessions on this database, as PostgreSQL shows them to the caller: what another role's
 -- session is running is shown only to that role and to members of pg_read_all_stats.
@@ -1039,24 +989,16 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
    ORDER BY 2, 1
 $$;
 
-CREATE FUNCTION platform.schema_reach(p_schema text)
-RETURNS TABLE(role text, usage boolean, "create" boolean)
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT w.name, has_schema_privilege(w.name::name, p_schema, 'USAGE'),
-         has_schema_privilege(w.name::name, p_schema, 'CREATE')
-    FROM platform.roles_in(p_schema) w ORDER BY 1
-$$;
-
 GRANT SELECT ON platform.session, platform.catalog_schemas, platform.catalog_relations,
   platform.catalog_tables, platform.catalog_columns, platform.catalog_constraints,
   platform.catalog_indexes, platform.catalog_index_definitions, platform.catalog_types, platform.access_grants,
   platform.access_policies, platform.access_default_grants, platform.catalog_routines,
-  platform.catalog_sequences, platform.catalog_user_types, platform.catalog_triggers,
+  platform.catalog_sequences, platform.catalog_triggers,
   platform.catalog_views, platform.catalog_extensions, platform.access_object_grants,
-  platform.access_database_grants, platform.catalog_sessions, platform.catalog_table_stats
+  platform.catalog_sessions, platform.catalog_table_stats
   TO platform_users;
-GRANT EXECUTE ON FUNCTION platform.roles_in(text), platform.reach(text, text, text),
-  platform.schema_reach(text) TO platform_users;
+GRANT EXECUTE ON FUNCTION platform.roles_in(text), platform.reach(text, text, text)
+  TO platform_users;
 
 RESET ROLE;
 
