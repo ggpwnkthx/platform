@@ -7,6 +7,7 @@
  */
 import type { SQL } from 'bun'
 import type { Identity } from '../identity.ts'
+import { flag } from './values.ts'
 
 export interface RefreshToken {
   /** The hash of the token. */
@@ -27,8 +28,6 @@ export interface RefreshToken {
   /** When it was used, in milliseconds: a token is good once. */
   used: number
 }
-
-const flag = (value: unknown) => value === true || value === 1 || value === '1' || value === 't'
 
 export class RefreshTokens {
   constructor(private readonly sql: SQL) {}

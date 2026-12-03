@@ -3,7 +3,7 @@
  * a person, and the refresh token that keeps the person signed in.
  */
 import type { Client } from '../config/types.ts'
-import type { Identity } from '../identity.ts'
+import { subject, type Identity } from '../identity.ts'
 import { hash, random, same } from '../keys.ts'
 import type { Context } from './context.ts'
 
@@ -15,27 +15,6 @@ export const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code'
 
 /** The scopes that are asked for, and those that are given. */
 export const granted = (requested: string[]) => SCOPES.filter((s) => requested.includes(s))
-
-/**
- * The subject: a protobuf of the user and connector IDs, as Dex made it, so a subject
- * recorded while the platform ran Dex still names the same person.
- */
-const subject = (identity: Identity) => {
-  const field = (tag: number, text: string) => {
-    const bytes = Buffer.from(text)
-    const length: number[] = []
-    for (let n = bytes.length; ; n >>>= 7) {
-      if (n < 128) {
-        length.push(n)
-        break
-      }
-      length.push((n & 127) | 128)
-    }
-    return Buffer.concat([Buffer.from([tag, ...length]), bytes])
-  }
-  const fields = [field(0x0a, identity.userId), field(0x12, identity.connectorId)]
-  return Buffer.concat(fields).toString('base64url')
-}
 
 /**
  * A refresh token for the person: opaque, random, and kept by its hash alone. With it the

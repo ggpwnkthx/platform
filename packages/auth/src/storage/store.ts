@@ -11,13 +11,10 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { SQL } from 'bun'
 import type { Client, ConnectorConfig, StorageConfig } from '../config/types.ts'
+import type { Account } from '../identity.ts'
 import { RefreshTokens } from './refresh.ts'
 import { postgresTables, sqliteTables } from './tables.ts'
-import type { Account } from './types.ts'
-
-const strings = (value: unknown): string[] =>
-  Array.isArray(value) ? value : JSON.parse(`${value || '[]'}`)
-const flag = (value: unknown) => value === true || value === 1 || value === '1' || value === 't'
+import { flag, strings } from './values.ts'
 
 export class Storage {
   /** The refresh tokens, which are kept apart: they have a life of their own. */

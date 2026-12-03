@@ -2,13 +2,10 @@
  * Who is signing in: the application that asks, the ways it may sign in, and the account a
  * password belongs to. The configuration's own are read first, then the database's.
  */
-import type { Client, ConnectorConfig, Config, StaticPassword } from '../config/types.ts'
+import type { Client, ConnectorConfig, Config } from '../config/types.ts'
+import type { Account } from '../identity.ts'
 import { log } from '../log.ts'
 import type { Storage } from '../storage/store.ts'
-
-export interface Account extends StaticPassword {
-  emailVerified: boolean
-}
 
 export interface Accounts {
   findClient(id: string | null): Promise<Client | undefined>

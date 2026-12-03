@@ -7,4 +7,4 @@
 export { Storage } from './store.ts'
 export { RefreshTokens } from './refresh.ts'
 export type { RefreshToken } from './refresh.ts'
-export type { Account } from './types.ts'
+export type { Account } from '../identity.ts'
