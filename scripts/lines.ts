@@ -52,15 +52,18 @@ for (const [area, patterns] of Object.entries(areas)) {
 console.log(`${'Own source (TS and CSS)'.padEnd(24)} ${String(source).padStart(6)}`)
 
 const tooLong: string[] = []
-for await (const file of new Bun.Glob('packages/auth/src/**/*.ts').scan({
-  cwd: process.cwd(),
-  onlyFiles: true,
-})) {
-  const n = await count(file)
-  if (n >= limit) tooLong.push(`${file} (${n} lines)`)
+/** The files that are held to the limit: the issuer's source, and the relay's own code. */
+const held: Record<string, string[]> = {
+  auth: ['packages/auth/src/**/*.ts'],
+  relay: ['packages/relay/src/**/*.ts', 'packages/relay/test/**/*.ts'],
 }
+for (const [area, patterns] of Object.entries(held))
+  for (const pattern of patterns)
+    for await (const file of new Bun.Glob(pattern).scan({ cwd: process.cwd(), onlyFiles: true })) {
+      const n = await count(file)
+      if (n >= limit) tooLong.push(`${area}: ${file} (${n} lines)`)
+    }
 if (tooLong.length) {
-  for (const file of tooLong)
-    console.error(`auth: a file of the issuer's source is too long: ${file}`)
+  for (const file of tooLong) console.error(`a file is too long: ${file}`)
   process.exit(1)
 }

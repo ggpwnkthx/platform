@@ -14,25 +14,50 @@ bun run relay
 
 The relay reads its settings from the environment (`src/settings.ts`):
 
-| Variable | Default |
-| --- | --- |
-| `RELAY_ORIGINS` | Required. Comma-separated exact HTTPS origins. |
-| `RELAY_TLS_CERT`, `RELAY_TLS_KEY` | Required. PEM files for the relay's own listener. |
-| `PGHOST`, `PGDATABASE` | Required. `PGPORT` defaults to `5432`; `PGSSLROOTCERT` names a private CA. |
-| `RELAY_BIND`, `RELAY_PORT` | `127.0.0.1`, `8081` |
-| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | `32`, `8`, `4` |
-| `RELAY_SESSION_SECONDS` | `900`. A token that expires sooner ends the session sooner. |
-| `RELAY_ALLOWED_ROLES` | Empty: any role PostgreSQL authorizes. |
-| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT` | `127.0.0.1`, `9091`. Set the bind to `off` to disable metrics. |
-| `RELAY_LOG_LEVEL` | `info`. Set `off` to suppress logs. |
+| Variable                                               | Default                                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `RELAY_ORIGINS`                                        | Required. Comma-separated exact HTTPS origins.                             |
+| `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required. PEM files for the relay's own listener.                          |
+| `PGHOST`, `PGDATABASE`                                 | Required. `PGPORT` defaults to `5432`; `PGSSLROOTCERT` names a private CA. |
+| `RELAY_BIND`, `RELAY_PORT`                             | `127.0.0.1`, `8081`                                                        |
+| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | `32`, `8`, `4`                                                             |
+| `RELAY_SESSION_SECONDS`                                | `900`. A token that expires sooner ends the session sooner.                |
+| `RELAY_ALLOWED_ROLES`                                  | Empty: any role PostgreSQL authorizes.                                     |
+| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT`             | `127.0.0.1`, `9091`. Set the bind to `off` to disable metrics.             |
+| `RELAY_LOG_LEVEL`                                      | `info`. Set `off` to suppress logs.                                        |
 
 See [operations](../../docs/operations.md#run-the-relay) for deployment.
 
 ## Layout
 
-`src/server.ts` starts the listener (`startRelay`). `gate.ts` admits a session by
-origin and limits; `protocol.ts` and `login.ts` handle startup and the OAuth exchange;
-`pump.ts` carries the session; `counters.ts` and `metrics.ts` serve the counts.
+The relay is one path, from the upgrade to the cleanup:
+
+`src/server.ts` starts the listeners (`startRelay`) and hands each event to the session it
+belongs to. `src/gate.ts` admits an upgrade: the origin, the limits, the rate.
+`src/session.ts` owns one session: the login, the cancellation, the lifetime, and what is
+given back when it ends. `src/login.ts` reads the startup packet and answers the OAuth
+challenge; `src/protocol.ts` is the wire itself; `src/pump.ts` carries the bytes, both
+ways, with the backpressure; `src/channel.ts` keeps the bytes that have arrived, in order.
+
+`src/counters.ts` counts the sessions, addresses, roles and keys the relay holds.
+`src/metrics.ts` keeps the seven families in Prometheus's own registry, one registry per
+relay. `src/limits.ts` holds the transport's limits, `src/upstream.ts` the verified TLS to
+PostgreSQL and the protocol's ALPN, `src/outcome.ts` the close codes, `src/log.ts` the log,
+and `src/settings.ts` the settings.
+
+## Dependencies
+
+`@prometheus-io/client` keeps the metrics: the registry, the families, and the exposition
+format are its own, so the relay keeps only the seven families it names. `@neondatabase/serverless`
+is the client the integration test speaks with.
+
+The relay keeps its own wire parser (`src/protocol.ts`). PostgreSQL's frames are carried
+byte for byte, and the OAuth exchange is a handful of exact frames in a fixed order: a
+parser that turns the stream into messages would have to be turned back into bytes to
+carry them, and the bytes it made would not be the bytes PostgreSQL sent.
+
+`pg-gateway` and Neon's `wsproxy` were left out: they carry the transport, and neither
+has the relay's OAuth exchange, its session limits or its lifetime.
 
 ## Tests
 
