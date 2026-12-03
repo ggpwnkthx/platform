@@ -67,7 +67,7 @@ BEGIN
   END IF;
   NEW.name := coalesce(nullif(NEW.name, ''), NEW.id);
   NEW.config := coalesce(NEW.config, '{}');
-  -- The settings packages/auth/src/oidc/settings.ts honours, and no others: one it would not honour
+  -- The settings packages/auth/src/config/connector.ts honours, and no others: one it would not honour
   -- is refused here rather than ignored at sign-in.
   IF jsonb_typeof(NEW.config) <> 'object' THEN
     RAISE EXCEPTION 'The provider''s settings are a JSON object.' USING ERRCODE = '23514';

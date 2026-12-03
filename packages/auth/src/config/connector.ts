@@ -11,8 +11,7 @@
  *
  * Every setting there is. Any other is refused: a setting that is not honoured is not set.
  */
-import type { ConnectorConfig } from '../config/types.ts'
-import type { Settings } from './types.ts'
+import type { ConnectorConfig } from './types.ts'
 
 const KNOWN = new Set([
   'issuer',
@@ -25,6 +24,19 @@ const KNOWN = new Set([
   'claimMapping',
 ])
 const MAPPED = new Set(['email', 'preferred_username'])
+
+/** A connector's settings, as they are read. */
+export interface Settings {
+  issuer: string
+  clientID: string
+  clientSecret: string
+  redirectURI: string
+  scopes: string[]
+  insecureSkipEmailVerified: boolean
+  userNameKey: string
+  emailKey: string
+  preferredUsernameKey: string
+}
 
 export function settings(connector: ConnectorConfig, issuer: string): Settings {
   const c = connector.config

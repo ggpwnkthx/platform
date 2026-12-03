@@ -2,7 +2,7 @@
  * The sections of the configuration that have their own rules: the storage, the clients
  * and the password accounts. Each is read on its own and says what is wrong with it.
  */
-import { settings } from '../oidc/settings.ts'
+import { settings } from './connector.ts'
 import type { Client, ConnectorConfig, StaticPassword, StorageConfig } from './types.ts'
 import { expandEnv, object, oneOf, optional, string, strings } from './values.ts'
 

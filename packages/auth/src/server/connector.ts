@@ -1,10 +1,10 @@
 /**
  * The chosen way of signing in: an upstream OpenID Connect provider, or a password.
  */
+import { settings } from '../config/connector.ts'
 import type { ConnectorConfig } from '../config/types.ts'
 import { log } from '../log.ts'
 import { finish as upstreamFinish, start as upstreamStart } from '../oidc/flow.ts'
-import { settings } from '../oidc/settings.ts'
 import type { Context } from './context.ts'
 import { loggable } from './http.ts'
 import { finish } from './signin.ts'
