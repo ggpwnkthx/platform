@@ -34,14 +34,14 @@ The relay is one path, from the upgrade to the cleanup:
 
 `src/server.ts` starts the listeners (`startRelay`) and hands each event to the session it
 belongs to. `src/gate.ts` admits an upgrade: the origin, the limits, the rate.
-`src/session.ts` owns one session: the login, the cancellation, the lifetime, and what is
-given back when it ends. `src/login.ts` reads the startup packet and answers the OAuth
-challenge; `src/protocol.ts` is the wire itself; `src/pump.ts` carries the bytes, both
-ways, with the backpressure; `src/channel.ts` keeps the bytes that have arrived, in order.
+`src/session.ts` owns one session: the login, the cancellation, the lifetime, the bytes
+carried both ways with their backpressure, and what is given back when it ends.
+`src/protocol.ts` is the wire itself: the startup packet and the OAuth exchange.
+`src/channel.ts` keeps the bytes that have arrived from one end, in order.
 
-`src/counters.ts` counts the sessions, addresses, roles and keys the relay holds.
-`src/metrics.ts` keeps the seven families in Prometheus's own registry, one registry per
-relay. `src/limits.ts` holds the transport's limits, `src/upstream.ts` the verified TLS to
+`src/counters.ts` counts the slots the relay's addresses and roles hold, and names what one
+relay holds. `src/metrics.ts` keeps the seven families in Prometheus's own registry, one
+registry per relay. `src/limits.ts` holds the limits, `src/upstream.ts` the verified TLS to
 PostgreSQL and the protocol's ALPN, `src/outcome.ts` the close codes, `src/log.ts` the log,
 and `src/settings.ts` the settings.
 
@@ -65,5 +65,6 @@ has the relay's OAuth exchange, its session limits or its lifetime.
 bun test packages/relay
 ```
 
-The local TLS tests generate certificates with `openssl` from `PATH`. `test/live.test.ts`
-runs only when `TEST_RELAY_URL` names a running relay.
+The local TLS tests generate one certificate with `openssl` from `PATH`, and run against a
+stand-in for PostgreSQL (`test/upstream.ts`). `test/live.test.ts` runs only when
+`TEST_RELAY_URL` names a running relay.
