@@ -3,9 +3,11 @@
 The OpenID Connect issuer PostgreSQL trusts. A person signs in here, with a password or
 through an upstream identity provider, and gets a signed token whose `email` claim names
 their PostgreSQL role; PostgreSQL's `pg_oidc_validator` checks the token and logs them in.
-It is TypeScript for Bun, with no dependencies of its own, and it does what the platform
-asks of an issuer and nothing more. It is the front door: it counts and logs failed sign-ins
-and refuses an address or account that fails too often (see [Failed sign-ins](#failed-sign-ins)).
+It is TypeScript for Bun, with two dependencies of its own — [openid-client](https://github.com/panva/openid-client)
+for the sign-in with an upstream provider and [jose](https://github.com/panva/jose) for the
+tokens it signs — and it does what the platform asks of an issuer and nothing more. It is the
+front door: it counts and logs failed sign-ins and refuses an address or account that fails
+too often (see [Failed sign-ins](#failed-sign-ins)).
 
 It took Dex's place in the platform. Its configuration keys are named as Dex's were, but it
 is not a Dex replacement: it honours exactly the settings listed below, and refuses any
