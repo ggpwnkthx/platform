@@ -1,6 +1,9 @@
 /**
  * The size of the platform's own code, by area: the newline count of its TypeScript, CSS
  * and SQL. `bun run lines`. Tests, the dev mode and the example are counted apart from the source.
+ *
+ * The issuer's own source is held to a size as well: no file of it may reach 200 lines, so
+ * that a file says one thing. A file that does is named here, and the run fails.
  */
 const areas: Record<string, string[]> = {
   Relay: ['packages/relay/src/**/*.ts'],
@@ -26,11 +29,16 @@ const areas: Record<string, string[]> = {
     'playwright.config.ts',
   ],
 }
+/** The largest a file of the issuer's source may be, in lines. */
+const limit = 200
+
+const count = async (file: string) => (await Bun.file(file).text()).split('\n').length - 1
+
 const lines = async (pattern: string) => {
   let total = 0
   for await (const file of new Bun.Glob(pattern).scan({ cwd: process.cwd(), onlyFiles: true })) {
     if (file.includes('node_modules') || file.includes('.dist')) continue
-    total += (await Bun.file(file).text()).split('\n').length - 1
+    total += await count(file)
   }
   return total
 }
@@ -42,3 +50,17 @@ for (const [area, patterns] of Object.entries(areas)) {
   console.log(`${area.padEnd(24)} ${String(n).padStart(6)}`)
 }
 console.log(`${'Own source (TS and CSS)'.padEnd(24)} ${String(source).padStart(6)}`)
+
+const tooLong: string[] = []
+for await (const file of new Bun.Glob('packages/auth/src/**/*.ts').scan({
+  cwd: process.cwd(),
+  onlyFiles: true,
+})) {
+  const n = await count(file)
+  if (n >= limit) tooLong.push(`${file} (${n} lines)`)
+}
+if (tooLong.length) {
+  for (const file of tooLong)
+    console.error(`auth: a file of the issuer's source is too long: ${file}`)
+  process.exit(1)
+}
