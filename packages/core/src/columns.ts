@@ -82,17 +82,16 @@ export function tableColumns(
     names.add(candidate)
     return candidate
   }
+  /** A relation read as rows, known by the table its rows are of, or by the table named. */
   const rowsOf = (
     kind: 'links' | 'children',
     path: RelationPath,
-    label?: string,
-    name = path.target_table
+    known = { schema: path.target_schema, table: path.target_table }
   ): TableColumn => ({
-    name: named(name),
+    name: named(known.table),
     label:
-      label ??
-      presentationOf(presentations, path.target_schema, path.target_table).displayName ??
-      humanized(path.target_table),
+      presentationOf(presentations, known.schema, known.table).displayName ??
+      humanized(known.table),
     column: null,
     kind: 'uuid',
     link: { kind, path },
@@ -116,13 +115,13 @@ export function tableColumns(
         target_column: 'id',
       })
     )
-  const links = joinsOf(catalog, schema, table).flatMap((join) => {
-    const side = joinSide(join, schema, table)
-    if (!side) return []
-    const [back, other] = side === 'left' ? [join.left, join.right] : [join.right, join.left]
+  const joins = joinsOf(catalog, schema, table)
+  const links = joins.map((join) => {
+    const [back, other] =
+      joinSide(join, schema, table) === 'left' ? [join.left, join.right] : [join.right, join.left]
     // Two join tables may lead to the same table (a market's own places and its rivals'):
     // each is then known by its own table.
-    const twin = joinsOf(catalog, schema, table).some(
+    const twin = joins.some(
       (j) => j !== join && [j.left.target_table, j.right.target_table].includes(other.target_table)
     )
     return rowsOf(
@@ -138,11 +137,7 @@ export function tableColumns(
         target_column: other.target_column,
         payload: join.payload,
       },
-      twin
-        ? (presentationOf(presentations, join.schema, join.table).displayName ??
-            humanized(join.table))
-        : undefined,
-      twin ? join.table : other.target_table
+      twin ? join : undefined
     )
   })
   return [

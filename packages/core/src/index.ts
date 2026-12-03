@@ -1,6 +1,5 @@
 export * from './access.ts'
 export * from './catalog/types.ts'
-export type { DefaultGrantInfo, ObjectGrantInfo } from './catalog/grants.ts'
 export * from './catalog/labels.ts'
 export * from './catalog/relations.ts'
 export { identity, catalog, indexDefinitions } from './catalog/query.ts'

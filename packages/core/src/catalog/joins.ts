@@ -11,65 +11,39 @@ import type { ColumnInfo, IndexInfo, JoinInfo, RelationInfo } from './types.ts'
  * the link, so it must be nullable or hold a default of its own — otherwise a link written
  * without it would be refused, and the table is not a link this platform may write.
  */
-export function joinsOf(
+export function joinTables(
   relations: RelationInfo[],
   indexes: IndexInfo[],
   columns: ColumnInfo[]
 ): JoinInfo[] {
-  const tables = new Map<string, RelationInfo[]>()
+  const tables: Record<string, RelationInfo[]> = {}
   for (const relation of relations) {
     const key = `${relation.schema}.${relation.table}`
-    const held = tables.get(key)
-    if (held) held.push(relation)
-    else tables.set(key, [relation])
+    tables[key] = [...(tables[key] ?? []), relation]
   }
-  const joins: JoinInfo[] = []
-  for (const [key, held] of tables) {
-    if (held.length !== 2) continue
+  return Object.values(tables).flatMap((held) => {
+    if (held.length !== 2) return []
     const [left, right] = held as [RelationInfo, RelationInfo]
+    const { schema, table } = left
+    const here = (one: { schema: string; table: string }) =>
+      one.schema === schema && one.table === table
     // A join table is made of the two keys and the columns every table is made with.
-    const own = columns.filter(
-      (column) =>
-        column.schema === left.schema &&
-        column.table === left.table &&
-        !systemColumns.includes(column.name)
-    )
+    const own = columns.filter((column) => here(column) && !systemColumns.includes(column.name))
     // The two keys are columns of the table: a table whose keys are not its own is not one.
-    const pair = new Set([left.column, right.column])
-    if (!own.some((column) => column.name === left.column)) continue
-    if (!own.some((column) => column.name === right.column)) continue
+    const pair = [left.column, right.column]
+    if (!pair.every((key) => own.some((column) => column.name === key))) return []
     // The payload: the columns of the link that are not its keys.
-    const payload = own.filter((column) => !pair.has(column.name))
-    if (payload.some((column) => column.required && !column.default)) continue
+    const payload = own.filter((column) => !pair.includes(column.name))
+    if (payload.some((column) => column.required && !column.default)) return []
     const uniquePair = indexes.some(
       (index) =>
         index.unique &&
-        index.schema === left.schema &&
-        index.table === left.table &&
+        here(index) &&
         index.columns.length === 2 &&
-        pair.has(index.columns[0]!) &&
-        pair.has(index.columns[1]!)
+        index.columns.every((column) => pair.includes(column))
     )
-    if (!uniquePair) continue
-    const [schema = '', table = ''] = key.split('.')
-    joins.push({
-      schema,
-      table,
-      left: {
-        column: left.column,
-        target_schema: left.target_schema,
-        target_table: left.target_table,
-        target_column: left.target_column,
-      },
-      right: {
-        column: right.column,
-        target_schema: right.target_schema,
-        target_table: right.target_table,
-        target_column: right.target_column,
-      },
-      uniquePair,
-      payload: payload.map((column) => column.name),
-    })
-  }
-  return joins
+    return uniquePair
+      ? [{ schema, table, left, right, payload: payload.map((column) => column.name) }]
+      : []
+  })
 }

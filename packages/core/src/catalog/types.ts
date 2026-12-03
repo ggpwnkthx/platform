@@ -1,6 +1,15 @@
-import type { DefaultGrantInfo, ObjectGrantInfo } from './grants.ts'
 import type { RoleInfo } from '../access.ts'
-export type { Identity } from './identity.ts'
+export interface Identity {
+  username: string
+  effective_role: string
+  database: string
+  platform_version: string | null
+  server_version: string
+  can_create_schema: boolean
+  is_operator: boolean
+  /** The roles the caller may admit members to. */
+  admits: string[]
+}
 export interface SchemaInfo {
   name: string
   owner: string
@@ -67,6 +76,11 @@ export interface IndexInfo {
   /** The key of the table itself: the index every row is found by. */
   primary: boolean
 }
+/** One side of a join: its key, and the row the key points at. */
+export type JoinSide = Pick<
+  RelationInfo,
+  'column' | 'target_schema' | 'target_table' | 'target_column'
+>
 /**
  * A table that joins two others: two foreign keys, one to each, and a unique index over
  * both. The pair is what a link is, and the index is what makes it a link and not a copy.
@@ -74,10 +88,8 @@ export interface IndexInfo {
 export interface JoinInfo {
   schema: string
   table: string
-  left: { column: string; target_schema: string; target_table: string; target_column: string }
-  right: { column: string; target_schema: string; target_table: string; target_column: string }
-  /** A unique index covers both columns: the pair may be written with ON CONFLICT. */
-  uniquePair: boolean
+  left: JoinSide
+  right: JoinSide
   /**
    * The columns the link carries beside its two keys: what the link is worth, or when it
    * began. They are written by the database, not by the link, so each is nullable or has
@@ -172,7 +184,26 @@ export interface TriggerInfo {
   enabled: boolean
 }
 
-/** A role of the database: who it is, and what PostgreSQL says of it. */
+/** A default grant: what a role is given on the things made later. */
+export interface DefaultGrantInfo {
+  for_role: string
+  schema: string | null
+  objects: string
+  grantee: string
+  privilege: string
+  grantable: boolean
+}
+
+/** A grant on a thing that is not a table: a sequence, a routine, a type. */
+export interface ObjectGrantInfo {
+  schema: string
+  objects: string
+  name: string
+  grantee: string
+  privilege: string
+  grantable: boolean
+}
+
 export interface Catalog {
   schemas: SchemaInfo[]
   tables: TableInfo[]

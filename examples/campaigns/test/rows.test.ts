@@ -48,7 +48,6 @@ describe('a table’s columns, as the interface meets them', () => {
     const tags = joinsOf(seen, 'campaigns_audiences', 'audiences').find(
       (j) => j.table === 'audience_tags'
     )!
-    expect(tags.uniquePair).toBe(true)
     expect(tags.payload).toEqual(['position'])
     const links = columnsOf('markets', 'campaigns_places')
       .filter((c) => c.link?.kind === 'links')
