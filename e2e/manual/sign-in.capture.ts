@@ -37,7 +37,8 @@ test('signing in to the site', async ({ page }) => {
 
   // More than one way to sign in: the issuer asks which.
   await start.click()
-  await expect(page).toHaveURL(new RegExp(`^${issuer}/auth`))
+  // The pages are the site's own: the issuer sends the browser there.
+  await expect(page).toHaveURL(/\/sign-in\/#i=/)
   await expect(page.getByRole('heading', { name: 'Sign in to Campaigns' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Continue with Example SSO' })).toBeVisible()
   await shot(page, '02-choose', { clip: await around(page) })

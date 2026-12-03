@@ -21,20 +21,17 @@
  *   AUTH_PASSWORD_DB        1: accounts with a password, from the `passwords` table.
  *   AUTH_LOCAL_ADMIN        1: the break-glass administrator, AUTH_ADMIN_EMAIL, with the
  *                           bcrypt hash AUTH_ADMIN_HASH. It turns the password accounts on.
- *   AUTH_SITE               The site's folder, which holds its platform.json. Default: /srv/site.
+ *   AUTH_PAGES_PATH         The path of the sign-in page on the site's address. Default: /sign-in/.
  *   AUTH_TRUSTED_PROXIES    The proxies in front of the issuer, comma-separated, whose
  *                           X-Forwarded-For names the address failed sign-ins are counted and
  *                           logged by. Default: 127.0.0.1,::1, the edge on the Compose stack.
  *
- * The sign-in pages are the site's: building the site (@platform/ui) builds them into
- * <site>/.dist-auth, in the interface's theme with the words of the site's `signIn` module,
- * and this serves them (`frontend.dir`). The pages are given two values (`extra`): `site`,
- * where the site is, and with the local administrator, `admin`, the address the password
- * form opens with.
+ * The sign-in pages are the site's own: the site builds them (@platform/ui) into
+ * <site>/.dist/sign-in, and the issuer sends the browser there (`frontend.site` and
+ * `frontend.path`) and is asked there for the state of the page. The pages are given the
+ * site's address (`extra.site`) and, with the local administrator, `admin`, the address the
+ * password form opens with.
  */
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-
 const env = (name: string, fallback = '') => process.env[name] || fallback
 const on = (name: string) => ['1', 'true', 'yes'].includes(env(name).toLowerCase())
 
@@ -44,9 +41,6 @@ export default function configuration() {
   const origin = env('PLATFORM_PUBLIC_ORIGIN', 'http://localhost:8080')
   const localAdmin = on('AUTH_LOCAL_ADMIN')
   const adminEmail = env('AUTH_ADMIN_EMAIL', 'admin@localhost')
-
-  // The sign-in pages the site's build wrote (packages/ui/vite.ts, buildSignIn).
-  const pages = join(env('AUTH_SITE', '/srv/site'), '.dist-auth')
 
   const postgres = env('AUTH_POSTGRES_HOST')
   return {
@@ -74,8 +68,10 @@ export default function configuration() {
         .filter(Boolean),
     },
     frontend: {
-      ...(existsSync(join(pages, 'index.html')) ? { dir: pages } : {}),
-      extra: { site: origin, ...(localAdmin ? { admin: adminEmail } : {}) },
+      // The pages are the site's own: where the browser is sent to be shown something.
+      site: origin,
+      path: env('AUTH_PAGES_PATH', '/sign-in/'),
+      extra: localAdmin ? { admin: adminEmail } : {},
     },
     expiry: {
       // A token is a login until it expires: REVOKE and NOLOGIN act at once, removal upstream

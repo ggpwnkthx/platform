@@ -52,10 +52,10 @@ COPY package.json bun.lock bunfig.toml ./
 COPY packages/auth/package.json packages/auth/
 RUN bun install --production --frozen-lockfile && rm -rf node_modules/@platform
 
-# The issuer (packages/auth), whose source runs as it is, with the dependencies it needs; its
-# configuration (deploy/auth/config.ts), which reads the environment; and the sign-in pages
-# the site's build wrote beside the site (packages/ui, buildSignIn). `bun run dev` runs this
-# image too, with the working tree's source over the image's.
+# The issuer (packages/auth), whose source runs as it is, with the dependencies it needs; and
+# its configuration (deploy/auth/config.ts), which reads the environment. The sign-in pages
+# are the site's own (packages/ui), and the issuer sends the browser to them. `bun run dev`
+# runs this image too, with the working tree's source over the image's.
 FROM docker.io/oven/bun:${BUN_VERSION}-distroless@${BUN_DISTROLESS_DIGEST} AS auth
 WORKDIR /app
 COPY --from=auth-data --chown=65532:65532 /data /var/lib/auth
@@ -63,7 +63,6 @@ COPY --from=auth-deps /app/node_modules ./node_modules
 COPY packages/auth/package.json ./
 COPY packages/auth/src ./src
 COPY deploy/auth/config.ts /etc/auth/config.ts
-COPY --from=site-build /app/examples/campaigns/.dist-auth/ /srv/site/.dist-auth/
 USER 65532:65532
 EXPOSE 5556
 ENTRYPOINT ["bun", "/app/src/main.ts"]

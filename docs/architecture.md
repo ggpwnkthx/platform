@@ -56,6 +56,6 @@ for visibility rules.
 | [Core](../packages/core) | SQL generation, catalog queries, row operations, and database adapters. |
 | [UI](../packages/ui) | Mantine theme and components, schema-driven forms, hash routes, and SQL review. |
 | [Relay](../packages/relay) | TLS WebSocket listener, PostgreSQL login, session limits, and metrics. |
-| [Auth](../packages/auth) | The OpenID Connect issuer PostgreSQL trusts: password accounts, upstream OIDC providers, the browser and device flows, and the sign-in pages. |
+| [Auth](../packages/auth) | The OpenID Connect issuer PostgreSQL trusts: password accounts, upstream OIDC providers, the browser and device flows, and the state of the sign-in pages, which the interface draws. |
 | [Campaigns](../examples/campaigns) | A site configuration, application schema, and sample data. |
 | [Deployment assets](../deploy) | Infrastructure and SQL references with the compatibility limits described in [operations](operations.md#deployment-assets). |

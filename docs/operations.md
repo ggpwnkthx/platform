@@ -124,8 +124,8 @@ and response headers.
 
 The [Compose file](../deploy/compose/compose.yaml) runs Campaigns with PostgreSQL,
 the platform's issuer, Traefik, the relay, and the built site. It binds published ports
-to loopback. It builds the issuer with the sign-in pages Campaigns' site build writes, in the
-interface's look (the Dockerfile's `auth` target): see
+to loopback. The sign-in pages are the site's own: Campaigns' site build writes them, in the
+interface's look, and the issuer sends the browser to them: see
 [the sign-in pages](../examples/campaigns/README.md#the-sign-in-pages).
 Use a fresh Compose volume for initialization. The stack applies the migration and
 site SQL in one transaction when it initializes the PostgreSQL data directory.

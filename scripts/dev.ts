@@ -31,10 +31,10 @@
  *   podman exec -it platform-dev-postgres psql -U postgres platform
  *
  * The issuer is the Compose stack's image (the root Dockerfile's `auth`) with its
- * configuration, deploy/auth/config.ts, but the working tree's packages/auth and site folder
- * mounted over the image's copies: its sign-in pages are built from the working tree's
- * (packages/ui/vite.ts, buildSignIn) into the site's .dist-auth when it starts, and read by
- * the issuer then: restart `bun run dev` to see a change.
+ * configuration, deploy/auth/config.ts, but the working tree's packages/auth mounted over the
+ * image's copy: restart `bun run dev` to see a change. The sign-in pages are the site's own
+ * (packages/ui/src/sign-in), and the dev server serves them: the issuer sends the browser
+ * there, and asks there for the state of the page.
  *
  * SIGINT or SIGTERM stops the interface, the relay, the issuer and then PostgreSQL, and exits.
  *
@@ -48,7 +48,6 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildSignIn } from '../packages/ui/vite.ts'
 
 const repository = join(import.meta.dirname, '..')
 const siteDir = join(repository, 'examples/campaigns')
@@ -276,10 +275,8 @@ try {
      ALTER ROLE auth SET search_path = auth;`
   )
 
-  // The sign-in pages, in the site's theme: the issuer serves them from the site's folder
-  // (deploy/auth/config.ts), as the Compose stack's does from its build.
-  console.log('Building the sign-in pages …')
-  await buildSignIn(siteDir)
+  // The issuer sends the browser to the site's own sign-in page, which the dev server
+  // serves (deploy/auth/config.ts).
   console.log(`Starting the issuer at ${issuer} …`)
   must([
     'run',
@@ -296,8 +293,6 @@ try {
     `${join(repository, 'packages/auth/src')}:/app/src:ro`,
     '--volume',
     `${join(repository, 'deploy/auth/config.ts')}:/etc/auth/config.ts:ro`,
-    '--volume',
-    `${siteDir}:/srv/site:ro`,
     '--env',
     `AUTH_ISSUER=${issuer}`,
     '--env',
@@ -311,6 +306,9 @@ try {
     // The accounts are rows of the issuer's `passwords` table, kept by the sync below.
     '--env',
     'AUTH_PASSWORD_DB=1',
+    // The dev server serves the sign-in page as a document of its own.
+    '--env',
+    'AUTH_PAGES_PATH=/sign-in.html',
     authImage,
   ])
   await until('The issuer', async () => {
