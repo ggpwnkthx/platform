@@ -1,32 +1,26 @@
-// One look for the interface and the sign-in pages: the site's build builds the issuer's
-// pages from the interface's components in the site's theme (theme/theme.ts), with its
-// words (sign-in/sign-in.tsx), and the issuer serves them.
+// One look for the interface and the sign-in page: the site's build builds the sign-in page
+// from the interface's components in the site's theme (theme/theme.ts), with its words
+// (sign-in/sign-in.tsx), and the site serves it as a document of its own. The issuer sends
+// the browser there and is asked for the state of the page.
 
 import { afterAll, expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildSignIn } from '@platform/ui/vite'
-import { start, visit } from '../../../packages/auth/test/helpers.ts'
 
 const site = join(import.meta.dir, '..')
 const out = await buildSignIn(site, mkdtempSync(join(tmpdir(), 'campaigns-sign-in-')))
-const idp = await start({ frontend: { dir: out, extra: { site: 'https://app.example.test' } } })
-afterAll(() => {
-  idp.stop()
-  rmSync(out, { recursive: true, force: true })
-})
+afterAll(() => rmSync(out, { recursive: true, force: true }))
 
-test("the pages are the site's build, and every file they name is served", async () => {
-  const authorize = `${idp.issuer}/auth?client_id=platform-console&redirect_uri=https%3A%2F%2Fapp.example.test%2F&response_type=code&scope=openid+email&code_challenge=x&code_challenge_method=S256`
-  const first = await visit(authorize)
-  const { html } = await visit(new URL(first.location, idp.issuer).href)
+test('the sign-in page is the site’s own document, with the site’s files beside it', async () => {
+  const html = readFileSync(join(out, 'index.html'), 'utf8')
   expect(html).toContain('<title>Campaigns</title>')
-  expect(html).toContain('<base href="/">')
-  expect(html).toContain('id="sign-in-state"')
+  // The page is drawn by the browser: the state is asked of the issuer, not written in it.
+  expect(html).not.toContain('id="sign-in-state"')
   const files = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map((m) => m[1]!)
   expect(files.some((file) => /^assets\/sign-in-.*\.js$/.test(file))).toBe(true)
-  for (const file of files) expect((await fetch(`${idp.issuer}/${file}`)).status).toBe(200)
+  for (const file of files) expect(existsSync(join(out, file))).toBe(true)
 })
 
 test("they are drawn in the interface's colours and type, with the site's words", () => {

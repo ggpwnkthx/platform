@@ -14,8 +14,8 @@ import { platformName, themeCss } from './src/theme.ts'
  *   export default site(import.meta.dirname)
  *
  * `vite` serves the dev mode (PostgreSQL inside the page, installed with the folder's SQL),
- * `vite build` writes the published site into the folder's `.dist`, and the issuer's sign-in
- * pages (`buildSignIn`) into its `.dist-auth`, and
+ * `vite build` writes the published site into the folder's `.dist`, and the sign-in page
+ * (`buildSignIn`) into its `.dist/sign-in`, and
  * `vite build --mode development` writes the dev mode as files. `vite --mode server` serves
  * the site as it is published, against a real issuer and relay: `bun run dev` runs it so
  * (scripts/dev.ts), with the environment `devServer` reads.
@@ -110,6 +110,9 @@ export const site =
       react(),
       platformSite(dir, mode === 'development'),
       platformTheme(dir, mode !== 'development'),
+      // The sign-in page is the site's own document, so the dev server serves it too, and
+      // it reads the site's words from here.
+      platformSignIn(dir),
       devSignIn(process.env),
     ],
     cacheDir: join(repository, 'node_modules/.vite'),
@@ -175,34 +178,42 @@ function platformTheme(dir: string, withSignIn = false): Plugin {
 }
 
 /**
- * The issuer's sign-in pages (packages/auth, src/pages/index.ts there), built from sign-in.html into
- * `<site>/.dist-auth`, which the issuer serves as its `frontend.dir`: the interface's
- * components in the site's theme, with the words its `signIn` module gives. The issuer shows
- * them at its own path, so every address in them is relative (`base: './'`).
+ * `virtual:platform-sign-in`: the words of the sign-in page, the module the site's
+ * platform.json names (`signIn`), or nothing when it names none. The sign-in page is the
+ * site's own document, so the dev server and the published build both read them from here.
  */
-export async function buildSignIn(dir: string, outDir = join(dir, '.dist-auth')): Promise<string> {
+function platformSignIn(dir: string): Plugin {
   const folder = readFolder(dir)
   const words = 'virtual:platform-sign-in'
+  return {
+    name: 'platform-sign-in-words',
+    resolveId: (id) => (id === words ? `\0${words}` : undefined),
+    load: (id) =>
+      id === `\0${words}`
+        ? folder.signIn
+          ? `export { default } from ${JSON.stringify(resolve(dir, folder.signIn))}`
+          : 'export default null'
+        : undefined,
+  }
+}
+
+/**
+ * The issuer's sign-in page (packages/auth, src/pages/index.ts there), built from
+ * sign-in.html into `<site>/.dist/sign-in`, which the site serves at its own address: the
+ * interface's components in the site's theme, with the words its `signIn` module gives. The
+ * issuer sends the browser there, so every address in the page is relative (`base: './'`).
+ */
+export async function buildSignIn(
+  dir: string,
+  outDir = join(dir, process.env.PLATFORM_DIST ?? '.dist', 'sign-in')
+): Promise<string> {
   await build({
     configFile: false,
     root,
     base: './',
     mode: 'production',
     logLevel: 'warn',
-    plugins: [
-      react(),
-      platformTheme(dir),
-      {
-        name: 'platform-sign-in',
-        resolveId: (id) => (id === words ? `\0${words}` : undefined),
-        load: (id) =>
-          id === `\0${words}`
-            ? folder.signIn
-              ? `export { default } from ${JSON.stringify(resolve(dir, folder.signIn))}`
-              : 'export default null'
-            : undefined,
-      },
-    ],
+    plugins: [react(), platformTheme(dir), platformSignIn(dir)],
     cacheDir: join(repository, 'node_modules/.vite'),
     build: {
       outDir,

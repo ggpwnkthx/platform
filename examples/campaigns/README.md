@@ -63,7 +63,7 @@ are drawn in the same theme. See
 The pages the platform's issuer ([`packages/auth`](../../packages/auth)) shows when
 someone signs in, in `bun run dev` and in the Compose stack, are the interface's
 ([`@platform/ui`](../../packages/ui/README.md#the-sign-in-pages)), built with the site into
-`.dist-auth`: Campaigns' name, mark and colours (above), and its words.
+`.dist/sign-in`: Campaigns' name, mark and colours (above), and its words.
 [`sign-in.tsx`](sign-in.tsx), named by `signIn` in
 [`platform.json`](platform.json), gives the tagline under the heading, the note under the
 sign-in, and the footer's notice and help link.

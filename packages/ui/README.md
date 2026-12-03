@@ -119,15 +119,16 @@ The issuer's ([`packages/auth`](../auth/README.md#the-pages)) pages are this pac
 `src/sign-in/` draws each page the issuer can show (the choice of how to sign in, the
 password form, a terminal's device code, the device signed in, an error) with Mantine's
 components in `ThemeProvider`, so they have the interface's colours, type, name, logo and
-icon. A published build (`vite build`, and `bun run dev` before it starts the issuer) builds
-them after the site, from `sign-in.html`, into `<site>/.dist-auth` (`buildSignIn` in
-`vite.ts`), with relative addresses, for the issuer serves them at its own path; the
-platform's issuer configuration serves that folder as its `frontend.dir`.
+icon. A published build (`vite build`) builds them after the site, from `sign-in.html`, into
+`<site>/.dist/sign-in` (`buildSignIn` in vite.ts), with relative addresses, so that the site
+serves them at `/sign-in/` as a document of their own: nothing of the interface's is on that
+page but what it draws with.
 
-The issuer writes each page's state into the document as JSON, and the pages read it. Their
-forms are plain forms that post to the issuer, as it reads them: the fields' names, and the
-ids `login`, `password`, `user_code` and `submit-login`, are a contract the end-to-end suite
-signs in by.
+The issuer says which page is to be shown and what is on it, and the page asks it for the
+state: the handle of the interaction is in the address's fragment, and the state is asked
+of the issuer (`GET /interaction/{handle}`) and answered to it (`POST /interaction/{handle}`).
+The fields' names, and the ids `login`, `password`, `user_code` and `submit-login`, are a
+contract the end-to-end suite signs in by.
 
 A site gives its words in the module its `platform.json` names (`signIn`), whose default
 export is `defineSignIn`; each is text or components, and what is left out is not shown:
