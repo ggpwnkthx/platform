@@ -35,12 +35,15 @@ try {
     (response) => response.url() === `${issuer}/token` && response.ok()
   )
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  const { access_token, id_token } = (await (await tokenResponse).json()) as {
+  const { access_token, id_token, refresh_token } = (await (await tokenResponse).json()) as {
     access_token?: string
     id_token?: string
+    refresh_token?: string
   }
   const token = [access_token, id_token].find((value) => value?.split('.').length === 3)
   if (!token) throw new Error('The issuer returned no signed token.')
+  // The token comes with a refresh token, which renews it without the person being asked.
+  if (!refresh_token) throw new Error('The issuer returned no refresh token.')
   await expect(page.getByRole('button', { name: `Signed in as ${role}` })).toBeVisible({
     timeout: 15000,
   })
