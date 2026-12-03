@@ -56,9 +56,13 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
 
   const frontend = object(root.frontend ?? {}, 'frontend')
   for (const key of Object.keys(frontend))
-    if (!['dir', 'issuer', 'extra'].includes(key))
-      warn(`auth ignores frontend.${key}: the pages' look is their build's (frontend.dir).`)
+    if (!['site', 'path', 'extra'].includes(key))
+      warn(`auth ignores frontend.${key}: the pages are the client's own (frontend.site).`)
   const extra = object(frontend.extra ?? {}, 'frontend.extra')
+  const site = string(frontend.site, 'frontend.site').replace(/\/+$/, '')
+  const pages = new URL(site)
+  if (!/^https?:$/.test(pages.protocol))
+    throw new Error('frontend.site: it must be an http(s) URL, where the pages are.')
 
   const oauth2 = object(root.oauth2 ?? {}, 'oauth2')
   const responseTypes = strings(oauth2.responseTypes ?? ['code'], 'oauth2.responseTypes')
@@ -79,9 +83,12 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
     allowedOrigins: strings(web.allowedOrigins ?? [], 'web.allowedOrigins'),
     trustedProxies: strings(web.trustedProxies ?? [], 'web.trustedProxies'),
     frontend: {
-      dir: optional(frontend.dir),
-      issuer: optional(frontend.issuer) ?? 'Platform',
-      extra: Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, `${v ?? ''}`])),
+      site,
+      path: optional(frontend.path) ?? '/sign-in/',
+      extra: {
+        site,
+        ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, `${v ?? ''}`])),
+      },
     },
     expiry: {
       idTokens: duration(expiry.idTokens ?? '24h', 'expiry.idTokens'),

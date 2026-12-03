@@ -4,15 +4,20 @@
  *   GET  /.well-known/openid-configuration   discovery
  *   GET  /keys                               the signing keys (JWKS)
  *   GET  /auth                               authorization code flow; PKCE (S256) for public clients
- *   GET  /auth/{connector}, POST /auth/local the chosen way of signing in
+ *   GET  /auth/{connector}                   the chosen way of signing in
  *   GET  /callback                           an upstream OIDC provider's answer
  *   POST /token                              authorization_code, refresh_token and device_code grants
  *   POST /device/code                        device authorization (RFC 8628), as libpq asks for it
- *   GET  /device, POST /device               where a person types a device's code
- *   GET  /assets/*, …, /robots.txt           the pages' files (src/pages/render.ts)
+ *   GET  /device                             where a person types a device's code
+ *   GET  /interaction/{handle}               the page the client is to draw, and its state
+ *   POST /interaction/{handle}               the answer to it
  *   GET  /healthz
+ *
+ * The issuer draws no page: it says which page is to be shown and what is on it, and the
+ * client draws it (src/server/interaction.ts).
  */
 import type { Context } from './context.ts'
+import { interact } from './answer.ts'
 import { deviceCode, devicePage } from './device.ts'
 import { token } from './grants.ts'
 import { callback, connector } from './connector.ts'
@@ -21,6 +26,8 @@ import type { Peer } from './types.ts'
 
 /** The paths the browser may ask about from another origin. */
 const corsPaths = new Set(['/.well-known/openid-configuration', '/keys', '/token', '/device/code'])
+/** The interactions are asked about from the client's own origin, which is the site's. */
+const isCORS = (path: string) => corsPaths.has(path) || path.startsWith('/interaction/')
 
 export async function route(ctx: Context, request: Request, peer?: Peer): Promise<Response> {
   const url = new URL(request.url)
@@ -29,7 +36,7 @@ export async function route(ctx: Context, request: Request, peer?: Peer): Promis
     return new Response('Not found', { status: 404 })
   const path = url.pathname.slice(base.length) || '/'
   const { method } = request
-  if (method === 'OPTIONS' && corsPaths.has(path)) {
+  if (method === 'OPTIONS' && isCORS(path)) {
     const headers = ctx.respond.cors(request)
     if (headers['Access-Control-Allow-Origin']) {
       headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
@@ -50,28 +57,25 @@ export async function route(ctx: Context, request: Request, peer?: Peer): Promis
       'Cache-Control': 'public, max-age=60',
     })
   if (get && path === '/auth') return authorize(ctx, url)
-  if (path.startsWith('/auth/') && (get || method === 'POST')) {
+  if (get && path.startsWith('/auth/')) {
     let id: string
     try {
       id = decodeURIComponent(path.slice(6))
     } catch {
       return new Response('Not found', { status: 404 })
     }
-    if (method === 'POST' && id !== 'local')
-      return new Response('Method not allowed', { status: 405 })
-    return connector(ctx, request, url, id, peer)
+    return connector(ctx, url, id)
   }
   if (get && path === '/callback') return callback(ctx, request, url, peer)
   if (method === 'POST' && path === '/token') return token(ctx, request)
   if (method === 'POST' && path === '/device/code') return deviceCode(ctx, request)
-  if ((get || method === 'POST') && path === '/device') return devicePage(ctx, request, url, peer)
+  if (get && path === '/device') return devicePage(ctx, url)
+  const interaction = /^\/interaction\/([^/]+)$/.exec(path)
+  if (interaction && (get || method === 'POST'))
+    return interact(ctx, request, interaction[1]!, peer)
   if (get && path === '/healthz') {
     await ctx.storage.ping()
     return new Response('ok')
-  }
-  if (get) {
-    const file = ctx.pages.file(path.slice(1))
-    if (file) return file
   }
   return new Response('Not found', { status: 404 })
 }

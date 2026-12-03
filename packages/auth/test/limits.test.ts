@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { ACCOUNT_LIMIT, ADDRESS_LIMIT } from '../src/server/index.ts'
-import { HASH, PASSWORD, post, start, visit } from './helpers.ts'
+import { answer, HASH, PASSWORD, shown, start, visit } from './helpers.ts'
 
 const accounts = [
   { email: 'admin@example.test', hash: HASH, username: 'admin', userID: 'u-admin' },
@@ -18,30 +18,38 @@ const idp = await start({
 })
 afterAll(() => idp.stop())
 
-/** The password form's address, for a fresh sign-in. */
+/** The password page the client is to draw, for a fresh sign-in. */
 async function form(issuer = idp.issuer) {
   const first = await visit(
     `${issuer}/auth?client_id=platform-console&redirect_uri=https%3A%2F%2Fapp.example.test%2F&response_type=code&scope=openid&code_challenge=x&code_challenge_method=S256`
   )
-  return new URL(first.location, issuer).href
+  const { handle, state } = await shown(issuer, first.location)
+  return { handle, action: (state as { action: string }).action }
 }
 const attempt = (to: string, from: string, login: string, password: string) =>
-  post(to, { login, password }, { 'X-Forwarded-For': from })
+  answer(to, { login, password }, { 'X-Forwarded-For': from })
 
 describe('failed password sign-ins', () => {
   test('one address is stopped past its limit, even with the right password', async () => {
     const to = await form()
     for (let i = 0; i < ADDRESS_LIMIT; i++) {
-      const { response } = await attempt(to, '198.51.100.1', `guess${i}@example.test`, 'nope')
+      const { response } = await attempt(
+        to.action,
+        '198.51.100.1',
+        `guess${i}@example.test`,
+        'nope'
+      )
       expect(response.status).toBe(200)
     }
-    const stopped = await attempt(to, '198.51.100.1', 'admin@example.test', PASSWORD)
+    const stopped = await attempt(to.action, '198.51.100.1', 'admin@example.test', PASSWORD)
     expect(stopped.response.status).toBe(429)
     expect(Number(stopped.response.headers.get('retry-after'))).toBeGreaterThan(800)
-    expect(stopped.html).toContain('Too many failed attempts')
+    // The answer says why, in the client's own words.
+    expect(stopped.result.message).toContain('Too many failed attempts')
     // Another address is not.
-    const other = await attempt(to, '198.51.100.2', 'admin@example.test', PASSWORD)
-    expect(other.response.status).toBe(303)
+    const other = await attempt(to.action, '198.51.100.2', 'admin@example.test', PASSWORD)
+    expect(other.response.status).toBe(200)
+    expect(other.result.ok).toBe(true)
   })
 
   test('one account is stopped past its limit, from any address', async () => {
@@ -49,14 +57,13 @@ describe('failed password sign-ins', () => {
     // Spread so that no address reaches its own limit.
     for (let i = 0; i < ACCOUNT_LIMIT; i++) {
       const from = `203.0.113.${Math.floor(i / (ADDRESS_LIMIT - 1)) + 1}`
-      expect((await attempt(to, from, 'Bob@Example.test', 'nope')).response.status).toBe(200)
+      expect((await attempt(to.action, from, 'Bob@Example.test', 'nope')).response.status).toBe(200)
     }
-    const stopped = await attempt(to, '203.0.113.200', 'bob@example.test', PASSWORD)
+    const stopped = await attempt(to.action, '203.0.113.200', 'bob@example.test', PASSWORD)
     expect(stopped.response.status).toBe(429)
     // The account next to it is not.
-    expect(
-      (await attempt(to, '203.0.113.200', 'admin@example.test', PASSWORD)).response.status
-    ).toBe(303)
+    const other = await attempt(to.action, '203.0.113.200', 'admin@example.test', PASSWORD)
+    expect(other.result.ok).toBe(true)
   })
 
   test('an address a client writes itself is not believed', async () => {
@@ -64,10 +71,10 @@ describe('failed password sign-ins', () => {
     try {
       const to = await form(direct.issuer)
       for (let i = 0; i < ADDRESS_LIMIT; i++)
-        await attempt(to, `192.0.2.${i + 1}`, `guess${i}@example.test`, 'nope')
+        await attempt(to.action, `192.0.2.${i + 1}`, `guess${i}@example.test`, 'nope')
       // No proxy is trusted, so every attempt was the peer's, whatever it claimed.
       expect(
-        (await attempt(to, '192.0.2.99', 'admin@example.test', PASSWORD)).response.status
+        (await attempt(to.action, '192.0.2.99', 'admin@example.test', PASSWORD)).response.status
       ).toBe(429)
     } finally {
       direct.stop()
@@ -77,14 +84,14 @@ describe('failed password sign-ins', () => {
   test('the address is the one the trusted proxies were given, read from the right', async () => {
     const to = await form()
     for (let i = 0; i < ADDRESS_LIMIT; i++)
-      await post(
-        to,
+      await answer(
+        to.action,
         { login: `x${i}@example.test`, password: 'nope' },
         // The client wrote the first address; the edge appended the second.
         { 'X-Forwarded-For': `10.9.9.${i}, 198.51.100.77` }
       )
-    const stopped = await post(
-      to,
+    const stopped = await answer(
+      to.action,
       { login: 'admin@example.test', password: PASSWORD },
       { 'X-Forwarded-For': '10.0.0.1, 198.51.100.77' }
     )
@@ -107,10 +114,10 @@ describe('the log', () => {
   test('records each failure, with the account and the address, and never a password', async () => {
     const to = await form()
     process.env.NODE_ENV = 'production'
-    await attempt(to, '198.51.100.40', 'admin@example.test', 'wrong')
-    await attempt(to, '198.51.100.40', 'nobody@example.test', 'wrong')
-    await attempt(to, '198.51.100.40', 'my secret password', 'wrong')
-    await attempt(to, '198.51.100.40', 'admin@example.test', PASSWORD)
+    await attempt(to.action, '198.51.100.40', 'admin@example.test', 'wrong')
+    await attempt(to.action, '198.51.100.40', 'nobody@example.test', 'wrong')
+    await attempt(to.action, '198.51.100.40', 'my secret password', 'wrong')
+    await attempt(to.action, '198.51.100.40', 'admin@example.test', PASSWORD)
     expect(lines.map(({ time: _, ...line }) => line)).toEqual([
       {
         msg: 'sign-in refused',
@@ -143,17 +150,22 @@ describe('the log', () => {
 })
 
 test('wrong device codes count against the address too', async () => {
+  const page = async () => {
+    const first = await visit(`${idp.issuer}/device`)
+    const { state } = await shown(idp.issuer, first.location)
+    return state as { action: string }
+  }
+  const to = await page()
   for (let i = 0; i < ADDRESS_LIMIT; i++) {
-    const { response, html } = await post(
-      `${idp.issuer}/device`,
+    const { response } = await answer(
+      to.action,
       { user_code: 'BBBB-BBBB' },
       { 'X-Forwarded-For': '198.51.100.60' }
     )
     expect(response.status).toBe(200)
-    expect(html).toContain('BBBB-BBBB')
   }
-  const stopped = await post(
-    `${idp.issuer}/device`,
+  const stopped = await answer(
+    to.action,
     { user_code: 'BBBB-BBBB' },
     { 'X-Forwarded-For': '198.51.100.60' }
   )

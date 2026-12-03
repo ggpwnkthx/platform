@@ -1,32 +1,19 @@
 /**
- * The answers the issuer gives: JSON for the API, redirects for the browser, and the pages
- * for a person to read.
+ * The answers the issuer gives: JSON for the API, and redirects for the browser.
  */
 import type { Config } from '../config/types.ts'
-import type { Pages } from '../pages/render.ts'
 import type { Peer } from './types.ts'
-
-const STATUS: Record<number, string> = {
-  400: 'Bad Request',
-  401: 'Unauthorized',
-  404: 'Not Found',
-  429: 'Too Many Requests',
-  500: 'Internal Server Error',
-  502: 'Bad Gateway',
-}
 
 export interface Responders {
   cors(request: Request): Record<string, string>
   json(request: Request, body: unknown, status?: number, headers?: Record<string, string>): Response
   oauthError(request: Request, error: string, description: string, status?: number): Response
   redirect(location: string): Response
-  errorPage(status: number, message: string): Response
-  tooMany(seconds: number): Response
   form(request: Request): Promise<URLSearchParams>
   addressOf(request: Request, peer?: Peer): string
 }
 
-export function createResponders(config: Config, pages: Pages): Responders {
+export function createResponders(config: Config): Responders {
   const cors = (request: Request): Record<string, string> => {
     const origin = request.headers.get('origin')
     if (!origin || !(config.allowedOrigins.includes(origin) || config.allowedOrigins.includes('*')))
@@ -47,17 +34,7 @@ export function createResponders(config: Config, pages: Pages): Responders {
     json(request, { error, error_description: description }, status)
   const redirect = (location: string) =>
     new Response(null, { status: 303, headers: { Location: location } })
-  const errorPage = (status: number, message: string) =>
-    pages.page({ page: 'error', status, title: STATUS[status] ?? `${status}`, message }, status)
   const form = async (request: Request) => new URLSearchParams(await request.text())
-  const tooMany = (seconds: number) => {
-    const page = errorPage(
-      429,
-      `Too many failed attempts. Try again in ${Math.ceil(seconds / 60)} minute${seconds > 60 ? 's' : ''}.`
-    )
-    page.headers.set('Retry-After', `${seconds}`)
-    return page
-  }
 
   /**
    * Who is asking: the peer, or, when the peer is a proxy the configuration trusts, the
@@ -76,7 +53,7 @@ export function createResponders(config: Config, pages: Pages): Responders {
     return address
   }
 
-  return { cors, json, oauthError, redirect, errorPage, tooMany, form, addressOf }
+  return { cors, json, oauthError, redirect, form, addressOf }
 }
 
 /** A typed login, as the log keeps it: an address, or not, since a password is sometimes typed there. */

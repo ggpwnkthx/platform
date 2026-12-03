@@ -6,7 +6,16 @@
  * token is what PostgreSQL's validator reads.
  */
 import { afterAll, describe, expect, test } from 'bun:test'
-import { action, claims, PASSWORD, post, start, visit } from './helpers.ts'
+import {
+  answer as sends,
+  claims,
+  deviceSignIn,
+  PASSWORD,
+  post,
+  shown,
+  start,
+  stateOf,
+} from './helpers.ts'
 
 const DEVICE = 'urn:ietf:params:oauth:grant-type:device_code'
 const idp = await start({
@@ -45,14 +54,12 @@ async function authorizeDevice(
   return { authz, tokenEndpoint: discovery.token_endpoint as string }
 }
 
-/** The person, in a browser: types the code, signs in, and is told the device is signed in. */
+/**
+ * The person, in a browser: types the code in the client's own page, signs in, and is told
+ * the device is signed in.
+ */
 async function approve(verificationURI: string, userCode: string, email = 'admin@example.test') {
-  const page = await visit(verificationURI)
-  expect(page.html).toContain('name="user_code"')
-  const chosen = await post(action(page.html, verificationURI), { user_code: userCode })
-  expect(chosen.response.status).toBe(303)
-  const form = await visit(new URL(chosen.location, idp.issuer).href)
-  return post(action(form.html, idp.issuer), { login: email, password: PASSWORD })
+  return deviceSignIn(idp.issuer, verificationURI, userCode, email, PASSWORD)
 }
 
 describe('psql signs in with the device flow', () => {
@@ -76,8 +83,7 @@ describe('psql signs in with the device flow', () => {
       authz.verification_uri,
       authz.user_code.replace('-', '').toLowerCase()
     )
-    expect(done.response.status).toBe(200)
-    expect(done.html).toContain('psql is signed in')
+    expect(done.state).toMatchObject({ page: 'device-done', client: 'psql' })
 
     const answer = await poll()
     expect(answer.response.status).toBe(200)
@@ -98,14 +104,16 @@ describe('psql signs in with the device flow', () => {
 
   test('verification_uri_complete fills the code in', async () => {
     const { authz } = await authorizeDevice({ client_id: 'platform-psql' })
-    const page = await visit(authz.verification_uri_complete)
-    expect(page.html).toContain(`value="${authz.user_code}"`)
+    const { state } = await shown(idp.issuer, authz.verification_uri_complete)
+    expect(state).toMatchObject({ page: 'device', userCode: authz.user_code })
   })
 
   test('a wrong code is refused on the page', async () => {
-    const page = await post(`${idp.issuer}/device`, { user_code: 'BBBB-BBBB' })
-    expect(page.response.status).toBe(200)
-    expect(page.html).toContain('id="login-error"')
+    const { handle, state } = await shown(idp.issuer, `${idp.issuer}/device`)
+    const wrong = await sends((state as { action: string }).action, { user_code: 'BBBB-BBBB' })
+    expect(wrong.response.status).toBe(200)
+    expect(wrong.result.ok).toBe(false)
+    expect(await stateOf(idp.issuer, handle)).toMatchObject({ page: 'device', invalid: true })
   })
 
   test('a client with a secret authenticates with HTTP Basic, as libpq does with oauth_client_secret', async () => {
@@ -143,8 +151,9 @@ test('an expired device code says so', async () => {
       client_id: 'platform-psql',
     })
     expect(JSON.parse(answer.html).error).toBe('expired_token')
-    const page = await post(`${short.issuer}/device`, { user_code: authz.user_code })
-    expect(page.html).toContain('id="login-error"')
+    const { state } = await shown(short.issuer, `${short.issuer}/device`)
+    const wrong = await sends((state as { action: string }).action, { user_code: authz.user_code })
+    expect(wrong.result.ok).toBe(false)
   } finally {
     short.stop()
   }

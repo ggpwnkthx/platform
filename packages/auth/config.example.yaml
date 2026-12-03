@@ -27,10 +27,11 @@ web:
   # trustedProxies: ["127.0.0.1", "::1"]
 
 frontend:
-  # The built sign-in pages: an index.html and its files, as a site's build writes them
-  # (packages/ui, into <site>/.dist-auth). Without it the pages are plain HTML forms.
-  # dir: ../../examples/campaigns/.dist-auth
-  issuer: Example # the name on the plain pages
+  # The client's own sign-in page: where the browser is sent to be shown something, and
+  # where the issuer is asked for the state of the page. The pages are the site's own
+  # (packages/ui, into <site>/.dist/sign-in).
+  site: http://localhost:8080
+  path: /sign-in/
   extra: # given to the pages as they are
     site: http://localhost:8080
 

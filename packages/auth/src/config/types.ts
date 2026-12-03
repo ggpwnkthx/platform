@@ -51,10 +51,13 @@ export interface Config {
   /** Peers whose X-Forwarded-For is believed: the proxies in front of the issuer. */
   trustedProxies: string[]
   frontend: {
-    /** The built sign-in pages: an index.html and its files (src/pages/render.ts). */
-    dir?: string
-    /** The name the plain pages go by, when there is no `dir`. */
-    issuer: string
+    /**
+     * The client's own pages: where the browser is sent to be shown something. The issuer
+     * draws no page of its own (src/server/interaction.ts).
+     */
+    site: string
+    /** The path of the sign-in page on that address. */
+    path: string
     /** Values the pages are given as they are. */
     extra: Record<string, string>
   }

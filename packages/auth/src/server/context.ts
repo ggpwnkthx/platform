@@ -4,10 +4,10 @@
  */
 import type { Config } from '../config/types.ts'
 import type { Signer } from '../keys.ts'
-import type { Pages } from '../pages/render.ts'
 import type { Storage } from '../storage/store.ts'
 import type { Accounts } from './accounts.ts'
 import type { Responders } from './http.ts'
+import type { Interaction } from './interaction.ts'
 import type { Expiring, Failures } from './state.ts'
 import type { AuthRequest, Code, DeviceRequest } from './types.ts'
 
@@ -15,7 +15,8 @@ export interface Context {
   config: Config
   storage: Storage
   signer: Signer
-  pages: Pages
+  /** The pages the client is to draw, and what they were answered. */
+  interactions: Expiring<Interaction>
   /** The issuer exactly as tokens carry it. */
   issuer: string
   /** The issuer's path, under which every endpoint is served: '' for none. */

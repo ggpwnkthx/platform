@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { connect } from 'node:net'
 import * as oidc from 'openid-client'
 import { loadSigner } from '../src/keys.ts'
-import { action, HASH, PASSWORD, passwordSignIn, post, start, visit } from './helpers.ts'
+import { deviceSignIn, HASH, PASSWORD, passwordSignIn, post, start } from './helpers.ts'
 
 const image = 'docker.io/percona/percona-distribution-postgresql:18'
 const port = 55432
@@ -154,7 +154,7 @@ describe.if(process.env.AUTH_TEST_VALIDATOR === '1')('PostgreSQL 18 with pg_oidc
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
     })
-    const back = await passwordSignIn(address.href)
+    const back = await passwordSignIn(idp.issuer, address.href)
     const tokens = await oidc.authorizationCodeGrant(config, new URL(back.location), {
       pkceCodeVerifier: verifier,
     })
@@ -174,10 +174,13 @@ describe.if(process.env.AUTH_TEST_VALIDATOR === '1')('PostgreSQL 18 with pg_oidc
     const authz = JSON.parse(
       (await post(`${idp.issuer}/device/code`, { client_id: 'platform-psql' })).html
     )
-    const page = await visit(authz.verification_uri_complete)
-    const chosen = await post(action(page.html, idp.issuer), { user_code: authz.user_code })
-    const form = await visit(new URL(chosen.location, idp.issuer).href)
-    await post(action(form.html, idp.issuer), { login: 'alice@example.com', password: PASSWORD })
+    await deviceSignIn(
+      idp.issuer,
+      authz.verification_uri_complete,
+      authz.user_code,
+      'alice@example.com',
+      PASSWORD
+    )
     const { html } = await post(`${idp.issuer}/token`, {
       grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
       device_code: authz.device_code,
@@ -196,6 +199,7 @@ describe.if(process.env.AUTH_TEST_VALIDATOR === '1')('PostgreSQL 18 with pg_oidc
         await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
       ).toString('base64url')
       const back = await passwordSignIn(
+        issuer,
         `${address.replace(idp.issuer, issuer)}&code_challenge=${challenge}&code_challenge_method=S256`
       )
       const { html } = await post(`${issuer}/token`, {

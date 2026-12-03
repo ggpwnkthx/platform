@@ -1,11 +1,15 @@
 /**
  * The device flow, as libpq asks for it: a device asks for a code, a person types that code
  * in the browser, and the device polls the token endpoint until the person has signed in.
+ *
+ * The page where the code is typed is the client's own (src/server/interaction.ts): the
+ * issuer sends the browser there and is told what was typed.
  */
 import type { Client } from '../config/types.ts'
 import { random } from '../keys.ts'
 import { log } from '../log.ts'
 import type { Context } from './context.ts'
+import { answer, begin, failed, fields, type Interaction } from './interaction.ts'
 import { choose } from './signin.ts'
 import { authenticate, granted, issue } from './tokens.ts'
 import type { AuthRequest, Peer } from './types.ts'
@@ -57,27 +61,55 @@ export const deviceCode = async (ctx: Context, request: Request) => {
   })
 }
 
-/** Where a person types the device's code, and what happens when they do. */
-export const devicePage = async (ctx: Context, request: Request, url: URL, peer?: Peer) => {
-  const page = (typed: string, invalid: boolean) =>
-    ctx.pages.page({ page: 'device', action: `${ctx.base}/device`, userCode: typed, invalid })
-  if (request.method !== 'POST') return page(url.searchParams.get('user_code') ?? '', false)
+/** Where a person types the device's code: the client's own page, with the code in it. */
+export const devicePage = async (ctx: Context, url: URL) => {
+  const typed = (url.searchParams.get('user_code') ?? '').toUpperCase().replace(/[^A-Z]/g, '')
+  const code = typed.length > 4 ? `${typed.slice(0, 4)}-${typed.slice(4)}` : typed
+  return ctx.respond.redirect(
+    begin(ctx, {
+      page: 'device',
+      typed: code,
+      invalid: false,
+      expires: Date.now() + ctx.expiry.deviceRequests * 1000,
+    })
+  )
+}
+
+/** The code a person typed: whether it names a device, and where the browser goes next. */
+export const deviceAnswer = async (
+  ctx: Context,
+  request: Request,
+  interaction: Interaction,
+  peer?: Peer
+) => {
   const address = ctx.respond.addressOf(request, peer)
   const wait = ctx.byAddress.wait(address)
   if (wait) {
     log('device code refused', { address, reason: 'too many failures' })
-    return ctx.respond.tooMany(wait)
+    const response = answer(
+      ctx,
+      request,
+      interaction,
+      false,
+      undefined,
+      429,
+      `Too many failed attempts. Try again in ${Math.ceil(wait / 60)} minute${wait > 60 ? 's' : ''}.`
+    )
+    response.headers.set('Retry-After', `${wait}`)
+    return response
   }
-  const typed = ((await ctx.respond.form(request)).get('user_code') ?? '')
-    .toUpperCase()
-    .replace(/[^A-Z]/g, '')
+  const body = await fields(request)
+  const typed = (body.user_code ?? '').toUpperCase().replace(/[^A-Z]/g, '')
   const code = `${typed.slice(0, 4)}-${typed.slice(4)}`
   const device = ctx.devices.get(ctx.userCodes.get(code) ?? null)
   if (!device || device.identity) {
     ctx.byAddress.add(address)
     log('device code refused', { address, reason: device ? 'already used' : 'no such code' })
-    return page(code, true)
+    interaction.typed = code
+    interaction.invalid = true
+    return answer(ctx, request, interaction, false)
   }
+  // The code is right: the person signs in, and the device is signed in with them.
   const req: AuthRequest = {
     id: random(),
     clientId: device.clientId,
@@ -90,7 +122,11 @@ export const devicePage = async (ctx: Context, request: Request, url: URL, peer?
     expires: device.expires,
   }
   ctx.authRequests.set(req.id, req)
-  return choose(ctx, req)
+  try {
+    return answer(ctx, request, interaction, true, await choose(ctx, req))
+  } catch (error) {
+    return failed(ctx, request, interaction, 500, 'Internal Server Error', (error as Error).message)
+  }
 }
 
 /** The device code: what a terminal polls for, until the person has signed in. */

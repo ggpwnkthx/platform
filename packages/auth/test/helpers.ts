@@ -1,12 +1,19 @@
-/** Starts the issuer on a free port, with its issuer the address it is reached at. */
+/**
+ * The issuer, as the tests use it: started on a free port, and driven the way the client's
+ * own page drives it — the issuer says which page is to be shown, the page asks for its
+ * state, and the page answers it.
+ */
 import { expect } from 'bun:test'
 import * as oidc from 'openid-client'
 import { parseConfig } from '../src/config/index.ts'
+import type { PageState } from '../src/pages/index.ts'
 import { createApp } from '../src/server/index.ts'
 import { Storage } from '../src/storage/index.ts'
 
 export const PASSWORD = 'correct horse'
 export const HASH = await Bun.password.hash(PASSWORD, { algorithm: 'bcrypt', cost: 4 })
+/** The client's own pages: the site's address, in the tests. */
+export const SITE = 'https://app.example.test'
 
 export async function start(config: Record<string, unknown> = {}, storage?: Storage) {
   let app: Awaited<ReturnType<typeof createApp>> | undefined
@@ -31,7 +38,8 @@ export async function start(config: Record<string, unknown> = {}, storage?: Stor
           },
           { id: 'platform-psql', name: 'psql', public: true, redirectURIs: ['/device/callback'] },
         ],
-        web: { allowedOrigins: ['https://app.example.test'] },
+        web: { allowedOrigins: [SITE] },
+        frontend: { site: SITE },
         ...config,
       },
       () => undefined
@@ -63,26 +71,85 @@ export const post = (
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
     body: new URLSearchParams(fields),
   })
-/** The form's action on a page the issuer drew. */
-export const action = (html: string, base: string) =>
-  new URL(/<form method="post" action="([^"]+)"/.exec(html)![1]!.replace(/&amp;/g, '&'), base).href
 
-export const claims = (jwt: string) =>
-  JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString())
-export const header = (jwt: string) =>
-  JSON.parse(Buffer.from(jwt.split('.')[0]!, 'base64url').toString())
+/** The handle in the address the issuer sends the browser to. */
+export const handleOf = (address: string) =>
+  new URL(address).hash.replace(/^#/, '').match(/(?:^|&)i=([^&]+)/)?.[1] ?? ''
 
-/** Signs in with the password form, from the authorization URL to the application's redirect. */
+/** The state of the page the client is to draw. */
+export const stateOf = async (issuer: string, handle: string) =>
+  (await (await fetch(`${issuer}/interaction/${handle}`)).json()) as PageState
+
+/**
+ * The page the issuer wants shown: the browser is sent to the client's own sign-in page,
+ * and the state of that page is what the client draws.
+ */
+export async function shown(issuer: string, url: string) {
+  const handle = handleOf(url)
+  if (handle) return { handle, state: await stateOf(issuer, handle), location: url }
+  let step = await visit(url)
+  for (let i = 0; i < 6 && step.response.status === 303; i++) {
+    const next = new URL(step.location, url)
+    const handle = handleOf(next.href)
+    if (handle) return { handle, state: await stateOf(issuer, handle), location: next.href }
+    step = await visit(next.href)
+  }
+  return { handle: '', state: null, location: step.location }
+}
+
+/** The answer the client sends the issuer, and what it is told. */
+export async function answer(
+  action: string,
+  fields: Record<string, string>,
+  headers: Record<string, string> = {}
+) {
+  const response = await fetch(action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...headers },
+    body: JSON.stringify(fields),
+  })
+  return {
+    response,
+    result: (await response.json()) as { ok: boolean; redirect?: string; message?: string },
+  }
+}
+
+/** Signs in with a password: the page the client is to draw, and the answer to it. */
 export async function passwordSignIn(
+  issuer: string,
   authorizationURL: string,
   email = 'admin@example.test',
   password = PASSWORD
 ) {
-  let step = await visit(authorizationURL)
-  if (step.response.status === 303)
-    step = await visit(new URL(step.location, authorizationURL).href)
-  const done = await post(action(step.html, authorizationURL), { login: email, password })
-  return done
+  const { handle, state } = await shown(issuer, authorizationURL)
+  if (state?.page !== 'password')
+    throw new Error(`The issuer did not ask for a password: ${JSON.stringify(state)}`)
+  const done = await answer(state.action, { login: email, password })
+  return { ...done, handle, state, location: done.result.redirect ?? '' }
+}
+
+/** The device flow, as a person goes through it: the code, then the password. */
+export async function deviceSignIn(
+  issuer: string,
+  verificationURI: string,
+  userCode: string,
+  email = 'admin@example.test',
+  password = PASSWORD
+) {
+  const { state } = await shown(issuer, verificationURI)
+  if (state?.page !== 'device')
+    throw new Error(`The issuer did not ask for a code: ${JSON.stringify(state)}`)
+  const typed = await answer((state as { action: string }).action, { user_code: userCode })
+  if (!typed.result.ok) throw new Error('The code was refused.')
+  const next = await shown(issuer, typed.result.redirect!)
+  if (next.state?.page !== 'password')
+    throw new Error(`The issuer did not ask for a password: ${JSON.stringify(next.state)}`)
+  const signedIn = await answer((next.state as { action: string }).action, {
+    login: email,
+    password,
+  })
+  if (!signedIn.result.ok) throw new Error('The password was refused.')
+  return shown(issuer, signedIn.result.redirect!)
 }
 
 /**
@@ -102,8 +169,8 @@ export async function signIn(issuer: string, email = 'admin@example.test', passw
     code_challenge_method: 'S256',
     state,
   })
-  const back = await passwordSignIn(address.href, email, password)
-  expect(back.response.status).toBe(303)
+  const back = await passwordSignIn(issuer, address.href, email, password)
+  expect(back.response.status).toBe(200)
   expect(back.location.startsWith('https://app.example.test/?')).toBe(true)
   const tokens = await oidc.authorizationCodeGrant(config, new URL(back.location), {
     pkceCodeVerifier: verifier,
@@ -111,3 +178,8 @@ export async function signIn(issuer: string, email = 'admin@example.test', passw
   })
   return { config, tokens }
 }
+
+export const claims = (jwt: string) =>
+  JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString())
+export const header = (jwt: string) =>
+  JSON.parse(Buffer.from(jwt.split('.')[0]!, 'base64url').toString())

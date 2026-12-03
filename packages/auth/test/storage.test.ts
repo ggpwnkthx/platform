@@ -22,6 +22,7 @@ async function token(issuer: string, email = 'admin@example.test') {
     await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
   ).toString('base64url')
   const back = await passwordSignIn(
+    issuer,
     authorize(issuer).replace('code_challenge=x', `code_challenge=${challenge}`),
     email
   )
@@ -161,7 +162,10 @@ describe.if(!!process.env.AUTH_TEST_POSTGRES)('PostgreSQL', () => {
 })
 
 describe('the configuration', () => {
-  const base = { issuer: 'https://idp.example.test/' }
+  const base = {
+    issuer: 'https://idp.example.test/',
+    frontend: { site: 'https://app.example.test' },
+  }
   const quiet = () => undefined
 
   test("a Dex configuration's keys, with Dex's defaults", () => {
@@ -176,7 +180,14 @@ describe('the configuration', () => {
       refreshTokens: 604800,
     })
     expect(config.storage).toEqual({ type: 'memory' })
-    expect(parseConfig({ issuer: 'http://x/dex', web: { http: '[::]:80' } }, quiet)).toMatchObject({
+    expect(config.frontend).toEqual({
+      site: 'https://app.example.test',
+      path: '/sign-in/',
+      extra: { site: 'https://app.example.test' },
+    })
+    expect(
+      parseConfig({ ...base, issuer: 'http://x/dex', web: { http: '[::]:80' } }, quiet)
+    ).toMatchObject({
       basePath: '/dex',
       http: { hostname: '::', port: 80 },
     })
@@ -249,6 +260,8 @@ describe('the configuration', () => {
       [{ staticPasswords: [{ email: 'a@b', hash: 'plain' }] }, 'not a bcrypt hash'],
       [{ web: { https: '0.0.0.0:443' } }, 'web.https'],
       [{ issuer: 'ftp://x' }, 'issuer'],
+      [{ frontend: {} }, 'frontend.site is required'],
+      [{ frontend: { site: 'ftp://x' } }, 'frontend.site'],
     ]
     for (const [extra, message] of refused)
       expect(() => parseConfig({ ...base, ...extra }, quiet)).toThrow(message)
@@ -269,7 +282,10 @@ describe('the configuration', () => {
       const file = join(dir, 'config.ts')
       await Bun.write(
         file,
-        `export default async () => ({ issuer: 'https://' + ['idp', 'example'].join('.') })`
+        `export default async () => ({
+           issuer: 'https://' + ['idp', 'example'].join('.'),
+           frontend: { site: 'https://' + ['app', 'example'].join('.') },
+         })`
       )
       const { loadConfig } = await import('../src/config/index.ts')
       expect((await loadConfig(file)).issuer).toBe('https://idp.example')

@@ -1,26 +1,48 @@
 /**
  * The sign-in: the application asks, the issuer asks the person how they sign in, and when
  * they have, the application gets a code it may exchange for tokens.
+ *
+ * The issuer draws no page: it says which page is to be shown and what is on it, and the
+ * client draws it (src/server/interaction.ts). What is here is the choosing of the way to
+ * sign in, and the ending of it.
  */
-import type { ConnectorConfig } from '../config/types.ts'
 import type { Identity } from '../identity.ts'
 import { random } from '../keys.ts'
 import { log } from '../log.ts'
 import type { Context } from './context.ts'
+import { begin, failure } from './interaction.ts'
 import { granted } from './tokens.ts'
 import type { AuthRequest } from './types.ts'
 
-/** The choice of connector, or the one connector there is. */
-export const choose = async (ctx: Context, req: AuthRequest) => {
+/**
+ * The choice of connector, or the one connector there is: the address the browser is sent
+ * to. With one way to sign in, that is the issuer's own; with several, it is the client's
+ * own page, which is told what the choices are.
+ */
+export const choose = async (ctx: Context, req: AuthRequest): Promise<string> => {
   const client = await ctx.accounts.findClient(req.clientId)
   const connectors = client ? await ctx.accounts.connectorsFor(client) : []
-  if (!connectors.length)
-    return ctx.respond.errorPage(500, 'There is no way to sign in to this application.')
-  const link = (c: ConnectorConfig) => `${ctx.base}/auth/${encodeURIComponent(c.id)}?req=${req.id}`
-  if (connectors.length === 1) return ctx.respond.redirect(link(connectors[0]!))
-  return ctx.pages.page({
+  if (!connectors.length) throw new Error('There is no way to sign in to this application.')
+  if (connectors.length === 1) {
+    const only = connectors[0]!
+    // A password is asked for in the client's own page; an upstream provider is asked for
+    // in the provider's.
+    if (only.type === 'local')
+      return begin(ctx, {
+        page: 'password',
+        req,
+        typed: '',
+        invalid: false,
+        expires: req.expires,
+      })
+    return `${ctx.issuer}/auth/${encodeURIComponent(only.id)}?req=${req.id}`
+  }
+  return begin(ctx, {
     page: 'choose',
-    choices: connectors.map((c) => ({ id: c.id, name: c.name, type: c.type, url: link(c) })),
+    req,
+    typed: '',
+    invalid: false,
+    expires: req.expires,
   })
 }
 
@@ -29,16 +51,21 @@ export const authorize = async (ctx: Context, url: URL) => {
   const q = url.searchParams
   if (q.has('req') && !q.has('client_id')) {
     const req = ctx.authRequests.get(q.get('req'))
-    return req
-      ? choose(ctx, req)
-      : ctx.respond.errorPage(400, 'This sign-in has expired. Start again.')
+    if (!req) return failure(ctx, 400, 'Bad Request', 'This sign-in has expired. Start again.')
+    try {
+      return ctx.respond.redirect(await choose(ctx, req))
+    } catch (error) {
+      return failure(ctx, 500, 'Internal Server Error', (error as Error).message, req)
+    }
   }
   const client = await ctx.accounts.findClient(q.get('client_id'))
-  if (!client) return ctx.respond.errorPage(400, 'The application is not known here.')
+  if (!client) return failure(ctx, 400, 'Bad Request', 'The application is not known here.')
   const redirectURI = q.get('redirect_uri') ?? ''
   if (!client.redirectURIs.includes(redirectURI) || !URL.canParse(redirectURI))
-    return ctx.respond.errorPage(
+    return failure(
+      ctx,
       400,
+      'Bad Request',
       'The application asked to be answered at an address it has not registered.'
     )
   const state = q.get('state') ?? ''
@@ -68,16 +95,23 @@ export const authorize = async (ctx: Context, url: URL) => {
     expires: Date.now() + ctx.expiry.authRequests * 1000,
   }
   ctx.authRequests.set(req.id, req)
-  return choose(ctx, req)
+  try {
+    return ctx.respond.redirect(await choose(ctx, req))
+  } catch (error) {
+    return failure(ctx, 500, 'Internal Server Error', (error as Error).message, req)
+  }
 }
 
-/** A person is signed in: the application gets a code, or the device its token. */
+/**
+ * A person is signed in: the application gets a code, or the device its token. The address
+ * the browser is sent to is the application's, or the client's own page for a device.
+ */
 export const finish = async (
   ctx: Context,
   req: AuthRequest,
   identity: Identity,
   address: string
-) => {
+): Promise<string> => {
   ctx.authRequests.delete(req.id)
   log('signed in', {
     email: identity.email,
@@ -89,15 +123,20 @@ export const finish = async (
   if (req.device) {
     const device = ctx.devices.get(req.device)
     if (!device || device.identity)
-      return ctx.respond.errorPage(400, 'The device code has expired. Ask for a new one.')
+      throw new Error('The device code has expired. Ask for a new one.')
     device.identity = identity
-    const client = await ctx.accounts.findClient(device.clientId)
-    return ctx.pages.page({ page: 'device-done', client: client?.name ?? device.clientId })
+    return begin(ctx, {
+      page: 'device-done',
+      device,
+      typed: '',
+      invalid: false,
+      expires: device.expires,
+    })
   }
   const code = random()
   ctx.codes.set(code, { ...req, identity, expires: Date.now() + 600_000 })
   const to = new URL(req.redirectURI)
   to.searchParams.set('code', code)
   if (req.state) to.searchParams.set('state', req.state)
-  return ctx.respond.redirect(to.href)
+  return to.href
 }

@@ -10,7 +10,7 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test'
 import { SignJWT, exportJWK, generateKeyPair } from 'jose'
-import { action, claims, HASH, PASSWORD, post, start, visit } from './helpers.ts'
+import { answer, claims, HASH, PASSWORD, post, shown, start, visit } from './helpers.ts'
 
 const VERIFIER = 'a-verifier-of-forty-three-characters-or-more-0123'
 const CHALLENGE = Buffer.from(
@@ -169,22 +169,24 @@ afterAll(() => {
 
 /** From the platform's sign-in to the issuer's callback, through the company's password form. */
 async function signInCompany(connector: string, email = 'carol@corp.example') {
-  const choice = await visit(authorize(idp.issuer))
-  expect(choice.response.status).toBe(200)
-  const href = new RegExp(`href="([^"]*/auth/${connector}\\?[^"]*)"`).exec(choice.html)![1]!
-  const away = await visit(new URL(href.replace(/&amp;/g, '&'), idp.issuer).href)
+  // The choice of how to sign in is the client's own page: the issuer says what is on it.
+  const { state } = await shown(idp.issuer, authorize(idp.issuer))
+  const choices = (state as { choices: { id: string; url: string }[] }).choices
+  const href = choices.find((c) => c.id === connector)!.url
+  const away = await visit(href)
   const there = new URL(away.location)
   expect(there.origin + there.pathname).toBe(`${company.issuer}/auth`)
   expect(there.searchParams.get('code_challenge_method')).toBe('S256')
   expect(there.searchParams.get('nonce')).toBeTruthy()
+  // The company's own page asks for the password.
   const local = await visit(there.href)
-  const form = await visit(new URL(local.location, company.issuer).href)
-  const signedIn = await post(action(form.html, company.issuer), {
+  const form = await shown(company.issuer, local.location)
+  const signedIn = await answer((form.state as { action: string }).action, {
     login: email,
     password: PASSWORD,
   })
-  expect(signedIn.location.startsWith(`${idp.issuer}/callback?`)).toBe(true)
-  return visit(signedIn.location)
+  expect(signedIn.result.redirect!.startsWith(`${idp.issuer}/callback?`)).toBe(true)
+  return visit(signedIn.result.redirect!)
 }
 
 /** From the platform's sign-in to the provider's answer, and the platform's own. */
@@ -201,9 +203,11 @@ async function signInProvider(issuer: string) {
 
 describe('an upstream provider', () => {
   test('vouches for the email in the platform token', async () => {
-    const choice = await visit(authorize(idp.issuer))
-    expect(choice.html).toContain('Continue with Corporate SSO')
-    expect(choice.html).toContain('Continue with Email')
+    const { state } = await shown(idp.issuer, authorize(idp.issuer))
+    expect(state?.page).toBe('choose')
+    const names = (state as { choices: { name: string }[] }).choices.map((c) => c.name)
+    expect(names).toContain('Corporate SSO')
+    expect(names).toContain('Email')
     const back = await signInCompany('corporate')
     expect(back.response.status).toBe(303)
     const code = new URL(back.location).searchParams.get('code')!
@@ -219,9 +223,10 @@ describe('an upstream provider', () => {
   test('a provider that refuses the client secret is an error page, not a token', async () => {
     await stored('wrong', { clientSecret: 'nope' })
     const back = await signInCompany('wrong')
-    expect(back.response.status).toBe(502)
-    expect(back.html).toContain('The sign-in with wrong failed')
-    expect(back.html).toContain('401 invalid_client')
+    expect(back.response.status).toBe(303)
+    const said = new URL(back.location).searchParams.get('error_description') ?? ''
+    expect(said).toContain('The sign-in with wrong failed')
+    expect(said).toContain('401 invalid_client')
   })
 
   test('an address the provider has not verified is refused, unless told otherwise', async () => {
@@ -229,8 +234,10 @@ describe('an upstream provider', () => {
       VALUES ('dave@corp.example', ${HASH}, 'dave', 'u-dave', 0)`
     await stored('stored', { clientSecret: 'upstream-secret' })
     const refused = await signInCompany('stored', 'dave@corp.example')
-    expect(refused.response.status).toBe(502)
-    expect(refused.html).toContain('has not verified the address dave@corp.example')
+    expect(refused.response.status).toBe(303)
+    expect(new URL(refused.location).searchParams.get('error_description')).toContain(
+      'has not verified the address dave@corp.example'
+    )
     await stored('stored', { clientSecret: 'upstream-secret', insecureSkipEmailVerified: true })
     const allowed = await signInCompany('stored', 'dave@corp.example')
     expect(allowed.response.status).toBe(303)
@@ -238,17 +245,21 @@ describe('an upstream provider', () => {
 
   test('a stored provider with a setting the issuer would not honour is not used', async () => {
     await stored('restricted', { clientSecret: 'upstream-secret', hostedDomains: ['corp.example'] })
-    const choice = await visit(authorize(idp.issuer))
-    const href = /href="([^"]*\/auth\/restricted\?[^"]*)"/.exec(choice.html)![1]!
-    const page = await visit(new URL(href.replace(/&amp;/g, '&'), idp.issuer).href)
-    expect(page.response.status).toBe(500)
-    expect(page.html).toContain('restricted is not configured correctly')
-    expect(page.location).toBe('')
+    const { state } = await shown(idp.issuer, authorize(idp.issuer))
+    const choices = (state as { choices: { id: string; url: string }[] }).choices
+    const href = choices.find((c) => c.id === 'restricted')!.url
+    const page = await visit(href)
+    expect(page.response.status).toBe(303)
+    expect(new URL(page.location).searchParams.get('error_description')).toContain(
+      'restricted is not configured correctly'
+    )
   })
 
   test('a forged answer at the callback goes nowhere', async () => {
     const page = await visit(`${idp.issuer}/callback?state=forged&code=x`)
-    expect(page.response.status).toBe(400)
+    expect(page.response.status).toBe(303)
+    const { state } = await shown(idp.issuer, page.location)
+    expect(state).toMatchObject({ page: 'error', status: 400 })
   })
 })
 
@@ -303,8 +314,10 @@ describe('the platform proves itself to a provider', () => {
     const other = await withProvider(hidden, { clientSecret: 'the-secret' })
     try {
       const done = await signInProvider(other.issuer)
-      expect(done.response.status).toBe(502)
-      expect(done.html).toContain('The sign-in with Corp failed')
+      expect(done.response.status).toBe(303)
+      expect(new URL(done.location).searchParams.get('error_description')).toContain(
+        'The sign-in with Corp failed'
+      )
     } finally {
       other.stop()
       hidden.stop()
@@ -316,8 +329,10 @@ describe('the platform proves itself to a provider', () => {
     const other = await withProvider(other0, { clientSecret: 'the-secret' })
     try {
       const done = await signInProvider(other.issuer)
-      expect(done.response.status).toBe(502)
-      expect(done.html).toContain('The sign-in with Corp failed')
+      expect(done.response.status).toBe(303)
+      expect(new URL(done.location).searchParams.get('error_description')).toContain(
+        'The sign-in with Corp failed'
+      )
     } finally {
       other.stop()
       other0.stop()

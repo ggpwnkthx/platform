@@ -6,7 +6,19 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import * as oidc from 'openid-client'
-import { claims, HASH, header, passwordSignIn, post, signIn, start, visit } from './helpers.ts'
+import {
+  answer,
+  claims,
+  HASH,
+  header,
+  passwordSignIn,
+  post,
+  shown,
+  signIn,
+  start,
+  stateOf,
+  visit,
+} from './helpers.ts'
 
 const idp = await start()
 afterAll(() => idp.stop())
@@ -114,9 +126,11 @@ describe('the authorization request is checked', () => {
       { client_id: 'nobody' },
       { redirect_uri: 'https://evil.example/' },
     ] as Record<string, string>[]) {
-      const { response, html } = await auth(params)
-      expect(response.status).toBe(400)
-      expect(html).toContain('Bad Request')
+      const { response } = await auth(params)
+      expect(response.status).toBe(303)
+      // The error is the client's own page, in the client's own look.
+      const { state } = await shown(idp.issuer, response.headers.get('location')!)
+      expect(state).toMatchObject({ page: 'error', status: 400, title: 'Bad Request' })
     }
   })
 
@@ -136,16 +150,19 @@ describe('the authorization request is checked', () => {
   })
 
   test('a wrong password shows the form again, with what was typed', async () => {
-    const first = await auth({})
-    const form = await visit(new URL(first.location, idp.issuer).href)
-    expect(form.html).toContain('id="login"')
-    const again = await post(new URL(first.location, idp.issuer).href, {
+    const { handle, state } = await shown(idp.issuer, (await auth({})).location)
+    expect(state).toMatchObject({ page: 'password', invalid: false })
+    const again = await answer((state as { action: string }).action, {
       login: 'Admin@Example.test',
       password: 'nope',
     })
     expect(again.response.status).toBe(200)
-    expect(again.html).toContain('id="login-error"')
-    expect(again.html).toContain('value="Admin@Example.test"')
+    expect(again.result.ok).toBe(false)
+    expect(await stateOf(idp.issuer, handle)).toMatchObject({
+      page: 'password',
+      username: 'Admin@Example.test',
+      invalid: true,
+    })
   })
 
   test('a code is used once, by its client, with its verifier and redirect address', async () => {
@@ -157,7 +174,9 @@ describe('the authorization request is checked', () => {
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
     })
-    const code = new URL((await passwordSignIn(address.href)).location).searchParams.get('code')!
+    const code = new URL(
+      (await passwordSignIn(idp.issuer, address.href)).location
+    ).searchParams.get('code')!
     const exchange = (fields: Record<string, string>) =>
       post(`${idp.issuer}/token`, {
         grant_type: 'authorization_code',
@@ -178,15 +197,16 @@ describe('the authorization request is checked', () => {
 test('a hash that is not bcrypt fails the sign-in, and nothing else', async () => {
   await idp.storage
     .sql`INSERT INTO passwords (email, hash, user_id) VALUES ('plain@example.com', 'hunter2', 'u-plain')`
-  const first = await visit(
+  const { handle, state } = await shown(
+    idp.issuer,
     `${idp.issuer}/auth?client_id=platform-console&redirect_uri=https%3A%2F%2Fapp.example.test%2F&response_type=code&scope=openid&code_challenge=x&code_challenge_method=S256`
   )
-  const again = await post(new URL(first.location, idp.issuer).href, {
+  const again = await answer((state as { action: string }).action, {
     login: 'plain@example.com',
     password: 'hunter2',
   })
   expect(again.response.status).toBe(200)
-  expect(again.html).toContain('id="login-error"')
+  expect(await stateOf(idp.issuer, handle)).toMatchObject({ invalid: true })
 })
 
 describe('what an administrator manages in storage is seen at once', () => {
@@ -208,7 +228,7 @@ describe('what an administrator manages in storage is seen at once', () => {
       code_challenge_method: 'S256',
       nonce: 'n-1',
     })
-    const back = await passwordSignIn(address.href, 'Alice@Example.com')
+    const back = await passwordSignIn(idp.issuer, address.href, 'Alice@Example.com')
     const tokens = await oidc.authorizationCodeGrant(config, new URL(back.location), {
       pkceCodeVerifier: verifier,
       expectedNonce: 'n-1',

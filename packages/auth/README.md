@@ -23,9 +23,9 @@ bun test packages/auth
 ```
 
 The platform's stacks run the root Dockerfile's `auth` image with
-[`deploy/auth/config.ts`](../../deploy/auth/config.ts), which reads the environment and serves
-the sign-in pages the site's build wrote: the Compose stack on SQLite, `bun run dev` on
-PostgreSQL.
+[`deploy/auth/config.ts`](../../deploy/auth/config.ts), which reads the environment. The
+issuer draws no page of its own: the sign-in pages are the site's own, and the issuer sends
+the browser to them. The Compose stack runs on SQLite, `bun run dev` on PostgreSQL.
 
 ## What the platform asks of an issuer
 
@@ -35,7 +35,7 @@ PostgreSQL.
 | The same interface, later                | A new token, without the person's connector being asked again                                                              | The refresh token grant, with a refresh token beside every token                |
 | psql (libpq 18)                          | Device authorization, with no scope (the server's rule says `scope=""`)                                                    | `/device/code`, `/device`, the device-code grant; no scope means `openid email` |
 | PostgreSQL (`pg_oidc_validator`)         | A JWT with a `kid`, published with `use`, `kid` and `kty`; `iss` equal to the issuer; a live `exp`; the `email` claim      | RS256 access and ID tokens, the key kept in storage, `/keys`                    |
-| Compose stack                            | One container, SQLite, a local break-glass account from `AUTH_ADMIN_HASH`, the site's pages                                | `storage.type: sqlite3`, `staticPasswords` with `hashFromEnv`, `frontend.dir`   |
+| Compose stack                            | One container, SQLite, a local break-glass account from `AUTH_ADMIN_HASH`, the site's pages                                | `storage.type: sqlite3`, `staticPasswords` with `hashFromEnv`, `frontend.site`  |
 | `bun run dev`                            | PostgreSQL storage over the socket, tables the administrator manages with SQL                                              | `storage.type: postgres`, plain tables (below) read on every sign-in            |
 | Sign-in pages (`packages/ui`)            | Pages in the interface's components and the site's theme, built with the site                                              | [The pages](#the-pages)                                                         |
 | Identity providers                       | Upstream sign-in a company already has                                                                                     | The `oidc` connector                                                            |
@@ -171,13 +171,14 @@ where its edge is.
 
 ## The pages
 
-The issuer says which page to show and what is on it, as a `Page` ([`src/pages/index.ts`](src/pages/index.ts)):
+The issuer draws no page. It says which page is to be shown and what is on it, as a `Page`
+([`src/pages/index.ts`](src/pages/index.ts)):
 
 | Page          | What is on it                                                                                  |
 | ------------- | ---------------------------------------------------------------------------------------------- |
 | `choose`      | `choices` (each `id`, `name`, `type`, `url`): the ways to sign in, when there is more than one |
-| `password`    | `action`, `back`, `username`, `invalid`; the form posts `login` and `password` to `action`     |
-| `device`      | `action`, `userCode`, `invalid`; the form posts `user_code` to `action`                        |
+| `password`    | `action`, `back`, `username`, `invalid`; the form sends `login` and `password` to `action`     |
+| `device`      | `action`, `userCode`, `invalid`; the form sends `user_code` to `action`                        |
 | `device-done` | `client`, the application's name                                                               |
 | `error`       | `status`, `title` (the status's name), `message`                                               |
 
@@ -185,22 +186,28 @@ and every page gets `extra`, the configuration's `frontend.extra` as it is. The 
 stacks set two: `site`, the site's address, and with the local break-glass account, `admin`,
 the address the password form opens with.
 
-`frontend.dir` is a build of the pages: a folder with an `index.html` and the files it
-names. Every page is that one document, with a `<base>` at the issuer's path, so its
-relative addresses (`./assets/…`) reach the folder's files from any page, and the page's
-state as JSON in `<script type="application/json" id="sign-in-state">`, written so that no
-value can close the element. The forms are plain forms that post to the issuer, so what the
-issuer reads does not depend on the pages. The folder's files are served at the issuer's
-path (`index.html` itself is not; what the build names under `assets/` is cached for good),
-and `robots.txt` asks search engines to stay away unless the folder has its own. The pages
-are sent with a policy that loads scripts, styles, fonts and images from the issuer alone;
-`form-action` is left open, because a form's answer leads on to the application.
+**How a page is shown.** The browser is sent to the client's own sign-in page
+(`frontend.site` and `frontend.path`: the site's address, and the path of the page on it),
+with the handle of the interaction in the address's fragment, so that no server's log has
+it. The page asks the issuer for the state of the page it is to draw
+(`GET /interaction/{handle}`), draws it in its own look, and sends the answer back
+(`POST /interaction/{handle}`). The state is the only thing the issuer says about a page,
+and it is the only thing the client needs: every address in it is the issuer's own, in full,
+because the page is drawn at the client's address and not at the issuer's.
 
-The platform's pages are built by [`@platform/ui`](../ui/README.md#the-sign-in-pages) with the
-site, in the interface's components and the site's theme, into `<site>/.dist-auth`, which
-[`deploy/auth/config.ts`](../../deploy/auth/config.ts) serves. Without `frontend.dir` the pages
-are plain HTML forms with the same names and addresses, unstyled: the issuer on its own, as
-its tests sign in through it.
+The answer is JSON (`{ ok, redirect }`), and the client is sent where the issuer says: to the
+application, with a code, when the password was right, or to another page of its own, when
+the code of a device was right. A form that posts, without the script, is answered with a
+redirect instead, so the same endpoints serve both.
+
+**The pages of the platform** are the site's own: [`@platform/ui`](../ui/README.md#the-sign-in-pages)
+builds them with the site, in the interface's components and the site's theme, into
+`<site>/.dist/sign-in`, which the site serves at `/sign-in/`. The issuer names that address
+in `frontend.site`, and the browser is sent there.
+
+**What the issuer no longer does.** It serves no file of its own: no page, no script, no
+style, no `robots.txt`. Everything it says about a page is said in JSON, and the page is
+the client's.
 
 ## Tests
 

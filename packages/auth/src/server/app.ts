@@ -4,7 +4,6 @@
  */
 import type { Config } from '../config/types.ts'
 import { loadSigner, random } from '../keys.ts'
-import { Pages } from '../pages/render.ts'
 import type { Storage } from '../storage/store.ts'
 import { createAccounts } from './accounts.ts'
 import type { Context } from './context.ts'
@@ -13,21 +12,21 @@ import { discovery } from './discovery.ts'
 import { log } from '../log.ts'
 import { route } from './routes.ts'
 import { ACCOUNT_LIMIT, ADDRESS_LIMIT, Expiring, Failures, FAILURE_WINDOW } from './state.ts'
+import type { Interaction } from './interaction.ts'
 import type { AuthRequest, Code, DeviceRequest, Peer } from './types.ts'
 
 export async function createApp(config: Config, storage: Storage) {
   const signer = await loadSigner(storage)
-  const pages = Pages.load(config)
   const ctx: Context = {
     config,
     storage,
     signer,
-    pages,
     issuer: config.issuer,
     base: config.basePath,
     expiry: config.expiry,
     accounts: createAccounts(config, storage),
-    respond: createResponders(config, pages),
+    respond: createResponders(config),
+    interactions: new Expiring<Interaction>(),
     authRequests: new Expiring<AuthRequest>(),
     codes: new Expiring<Code>(),
     devices: new Expiring<DeviceRequest>(),
@@ -41,6 +40,7 @@ export async function createApp(config: Config, storage: Storage) {
   }
 
   const sweeper = setInterval(() => {
+    ctx.interactions.sweep()
     ctx.authRequests.sweep()
     ctx.codes.sweep()
     ctx.devices.sweep()
