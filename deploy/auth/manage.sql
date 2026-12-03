@@ -13,7 +13,7 @@
 --
 -- Each view names its rows by its own key, the column a person writes, and repeats it as `id`,
 -- the column the site's pages address a row by. The issuer reads all three on every sign-in,
--- so a change is seen at once. The tables are the ones packages/auth/src/storage.ts makes.
+-- so a change is seen at once. The tables are the ones packages/auth/src/storage/tables.ts makes.
 --
 -- `bun run dev` applies this once the issuer has made its tables, as the server's superuser,
 -- with deployment.admin naming the administrator, who is made a member of auth_admins. It is
@@ -67,7 +67,7 @@ BEGIN
   END IF;
   NEW.name := coalesce(nullif(NEW.name, ''), NEW.id);
   NEW.config := coalesce(NEW.config, '{}');
-  -- The settings packages/auth/src/oidc.ts honours, and no others: one it would not honour
+  -- The settings packages/auth/src/oidc/settings.ts honours, and no others: one it would not honour
   -- is refused here rather than ignored at sign-in.
   IF jsonb_typeof(NEW.config) <> 'object' THEN
     RAISE EXCEPTION 'The provider''s settings are a JSON object.' USING ERRCODE = '23514';
