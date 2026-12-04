@@ -1,4 +1,4 @@
-import { expect } from '../fixtures.ts'
+import { expect, signIn } from '../fixtures.ts'
 import { chapter, test } from './shoot.ts'
 
 const shot = chapter('getting-started')
@@ -8,6 +8,8 @@ const pane = { x: 0, y: 56, width: 260, height: 420 }
 const linkTables = { ...pane, height: 480 }
 /** The right of the header, with the menu of the person signed in open under it. */
 const account = { x: 1000, y: 0, width: 400, height: 150 }
+/** The right of the header itself: the Find… button, the colour scheme's and the name. */
+const header = { x: 1090, y: 0, width: 310, height: 56 }
 
 test('getting started', async ({ page }) => {
   // The development site's sign-in: one button for each demo person.
@@ -64,4 +66,18 @@ test('getting started', async ({ page }) => {
   await page.getByRole('button', { name: 'Signed in as alice@example.com' }).click()
   await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
   await shot(page, '07-account-menu', { clip: account })
+})
+
+test('light and dark', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/advertisers')
+  // The button in the header, beside the reader's name. It says what it will do.
+  const toggle = page.getByRole('button', { name: 'Dark mode' })
+  await expect(toggle).toBeVisible()
+  await shot(page, '08-color-scheme', { clip: header })
+  await toggle.click()
+  await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible()
+  await shot(page, '09-dark-mode')
+  // The choice is remembered: the page comes back in the scheme it was left in.
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Light mode' })).toBeVisible()
 })

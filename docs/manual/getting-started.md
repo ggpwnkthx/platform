@@ -14,7 +14,8 @@ Platform signs you in on a sign-in page of its own. Your organization chooses th
 you can sign in there: with an email address and a password, through your organization's
 own sign-in (for example your company account), or both.
 
-1. Open the Platform address your administrator gave you. The **Sign in** card appears.
+1. Open the Platform address your administrator gave you. The **Sign in** card appears. At
+   its top right is a button that turns the page from light to dark, as everywhere else.
 2. Click **Sign in with your organization**.
 
    ![The published site's Sign in card: the Campaigns mark, the heading Sign in and an orange Sign in with your organization button.](images/sign-in/01-site.png)
@@ -46,10 +47,12 @@ own sign-in (for example your company account), or both.
    page you were going to, or, if you opened Platform's own address, on the first table you
    may read.
 
-A sign-in lasts for a time your administrator sets, but only in the page you signed in
-on: if you reload the page or open Platform in a new tab, you sign in again. When the time
-runs out, Platform goes back to the **Sign in** card and says **Your sign-in expired. Sign
-in again to continue.**
+A sign-in lasts for a time your administrator sets. The browser keeps it in the tab you
+signed in on, so a page loaded again in that tab finds you signed in; a new tab, or a new
+window, asks again. When the time runs out, Platform signs you in again by itself, without
+asking you anything, as long as your sign-in service can renew your sign-in. If it cannot,
+Platform goes back to the **Sign in** card and says **Your sign-in expired. Sign in again
+to continue.**
 
 ### When the sign-in doesn't go through
 
@@ -94,7 +97,8 @@ the demo people, each with the groups they are in. Click a person to become them
 ![The development version's Sign in card: the Campaigns mark, the note PostgreSQL runs inside this page, with the site installed. Choose who to be., and a button for each of the four demo people with the groups they are in.](images/getting-started/01-sign-in.png)
 
 *The development version's **Sign in** card lists the demo people instead of sending you
-to a sign-in page.*
+to a sign-in page. The person you choose is kept in the tab, so loading the page again
+finds you as them.*
 
 ## Find your way around
 
@@ -109,7 +113,8 @@ The page has three parts:
 
 - The header, along the top. On the left are the site's name and logo (here
   **Campaigns**) and the four sections: **Tables**, **Views**, **SQL** and **Admin**. On
-  the right are the **Find…** button and your own name.
+  the right are the **Find…** button, the button that turns the page from light to dark,
+  and your own name.
 - The pane, on the left. It lists what is in the section you are in. In **Tables**
   and **Views** it starts with a **Schema** picker, and the table or view you have open is
   highlighted.
@@ -183,6 +188,24 @@ when you press **Enter**.*
 
 Each table shows up twice: once to open its rows, and once (with its database name, like
 `campaigns_places.markets`) to open its columns and permissions under **Admin**.
+
+## Light and dark
+
+Platform has a light look and a dark one. Until you choose one, the page follows your
+computer's own setting. The button in the header, beside your name, turns the page from
+one to the other; it says which one it will do, in words.
+
+![The right of the header: the Find… button, a moon button, and alice@example.com.](images/getting-started/08-color-scheme.png)
+
+*The button beside your name says **Dark mode** while the page is light, and **Light mode**
+while it is dark.*
+
+![The Advertisers table as alice, in the dark look.](images/getting-started/09-dark-mode.png)
+
+*The same page in the dark look: the grid is drawn in the scheme of the page around it.*
+
+Your choice is remembered: the next page you open in that browser is in the scheme you left
+it in. The **Sign in** card and the sign-in pages have the same button.
 
 ## Sign out
 

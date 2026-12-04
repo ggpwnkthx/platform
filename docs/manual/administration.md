@@ -156,20 +156,32 @@ and make things in it (**CREATE**).
 
 ## See the diagram
 
-On a schema's page, click **Diagram**. Each box is a table, with its columns (but not
-its `id`, `created_at`, `updated_at`, `created_by`, `updated_by` and `version`); each line
-is a foreign key from one table to another, labelled with the column that holds it.
-Tables of other schemas that connect to this one are shown too, by name, without their
-columns. The link **the schema** under the title takes you back to the schema's page.
+On a schema's page, click **Diagram**. Each box is a table. A box draws the columns that
+matter: the ones that hold a key to another table, and the ones a key points at. A table
+with many columns is folded to those, and its last line says how many are left out (**+
+9 more columns**); click the box and they are all shown, click it again and they are
+folded away. Each arrow is a foreign key, from the column that holds it to the column it
+points at, and says which column that is. Tables of other schemas that connect to this
+one are shown too, by name, without their columns.
 
 ![The Diagram of Campaigns: table boxes linked by foreign-key lines.](images/administration/11-diagram.png)
 
-*The diagram of **Campaigns** with the tables of other schemas that point at it.*
+*The diagram of **Campaigns** with the tables of other schemas that point at it. The legend
+at the top right says what the marks mean: a filled square is a column that holds a key, an
+empty one a column a key points at, and a broken border a table in another schema.*
+
+![The Objectives table with its columns open, the ones that hold keys and the ones they point at.](images/administration/12-diagram-columns.png)
+
+*A table with many columns is folded to the ones that matter. Clicking the box opens it.*
+
+Double-click a table's box to open the table itself, where you can change its columns and
+permissions. A table of another schema is administered in that schema, so double-clicking
+one does nothing.
 
 Use the **+** and **−** buttons at the bottom left to zoom, and the button below them to
-fit the whole diagram on the screen. Drag the background to move around. Double-click a
-table's box to open its columns and permissions; a table of another schema opens from
-that schema's own diagram.
+fit the whole diagram on the screen. Drag the background to move around; the map at the
+bottom right says where you are in a schema too big for the page. A table under the pointer
+keeps the tables a key joins it to in sight, and the rest of the diagram out of the way.
 
 ## Look after storage
 
@@ -177,7 +189,7 @@ that schema's own diagram.
 by changed or removed rows that hasn't been reclaimed yet), and when it was last
 vacuumed.
 
-![The Storage page: Tables by size, from campaigns_places.geoframes down.](images/administration/12-storage.png)
+![The Storage page: Tables by size, from campaigns_places.geoframes down.](images/administration/13-storage.png)
 
 *The largest tables first.*
 
@@ -188,7 +200,7 @@ Where you own a table or may maintain it, a pencil icon lets you run upkeep on i
    plans with) or **REINDEX** (rebuild its indexes) under **Upkeep**.
 3. Click **Review statements**, then **Run**.
 
-![The upkeep panel for campaigns.objectives, with Upkeep set to ANALYZE.](images/administration/13-storage-upkeep.png)
+![The upkeep panel for campaigns.objectives, with Upkeep set to ANALYZE.](images/administration/14-storage-upkeep.png)
 
 *Choosing the upkeep to run on `campaigns.objectives`.*
 
@@ -202,7 +214,7 @@ and which is offered. Where you may:
   offered version.
 - The bin icon removes an installed extension.
 
-![The Extensions page: btree_gist, plpgsql and postgis installed; postgis_raster and postgis_topology offered.](images/administration/14-extensions.png)
+![The Extensions page: btree_gist, plpgsql and postgis installed; postgis_raster and postgis_topology offered.](images/administration/15-extensions.png)
 
 *Three extensions are installed; two more are offered.*
 

@@ -61,18 +61,26 @@ test('schemas, the diagram, storage and extensions', async ({ page }) => {
   await expect(page.locator('.react-flow__edge').first()).toBeAttached()
   await shot(page, '11-diagram')
 
+  // A card with many columns is folded to the ones that matter; a click opens it.
+  const objectives = page.locator('.diagram-card').filter({
+    has: page.locator('.diagram-table-title', { hasText: /^Objectives$/ }),
+  })
+  await objectives.click()
+  await expect(objectives.getByText('fewer columns')).toBeVisible()
+  await shot(page, '12-diagram-columns')
+
   const pane = page.getByRole('navigation', { name: 'Pane' })
   await pane.getByRole('link', { name: 'Storage' }).click()
   const sizes = page.getByRole('grid', { name: 'Tables by size' })
   await expect(sizes).toContainText('campaigns_places.geoframes')
-  await shot(page, '12-storage')
+  await shot(page, '13-storage')
   await sizes.getByRole('button', { name: 'Change table campaigns.objectives' }).click()
   const upkeep = page.getByRole('dialog', { name: 'Change table campaigns.objectives' })
   await expect(upkeep.getByRole('button', { name: 'Review statements' })).toBeVisible()
-  await shot(page, '13-storage-upkeep', { of: upkeep, height: 200 })
+  await shot(page, '14-storage-upkeep', { of: upkeep, height: 200 })
   await upkeep.getByRole('button', { name: 'Cancel' }).click()
 
   await pane.getByRole('link', { name: 'Extensions' }).click()
   await expect(page.getByRole('grid', { name: 'Extensions' })).toContainText('postgis')
-  await shot(page, '14-extensions')
+  await shot(page, '15-extensions')
 })

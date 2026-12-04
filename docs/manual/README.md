@@ -28,7 +28,7 @@ site's look; see [About the screenshots](#about-the-screenshots).
 1. [Getting started](getting-started.md): signing in, with an email address and a
    password or through your organization, and what to do when the sign-in doesn't go
    through; the page layout, the **Tables**, **Views**, **SQL** and **Admin** sections,
-   and the **Find…** palette (Ctrl+K).
+   the **Find…** palette (Ctrl+K), and the light and dark looks of the page.
 2. [Browsing data](browsing-data.md): grid, gallery and kanban views, search, filters,
    sorting, grouping, columns, saved layouts, and sharing a view by its address.
 3. [Editing data](editing-data.md): changing cells, paste and fill, **Review statements**
@@ -118,6 +118,9 @@ The pictures show the Campaigns example site's own look: its name and logo (the
 blue, Roboto text and Figtree headings, and its own words on the sign-in pages. The site
 sets these in `examples/campaigns/theme/index.ts` and `examples/campaigns/sign-in.tsx`.
 Another site's Platform has the same pages and buttons, but in its own look.
+
+The pictures are in the light look of the page, except the one in
+[Getting started](getting-started.md#light-and-dark), which shows the dark one.
 
 Values that change every time the demo is installed or a picture is taken, such as row
 IDs, the exact time a row was made or changed, and the code psql prints when it signs
