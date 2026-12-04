@@ -28,6 +28,10 @@ The relay reads its settings from the environment (`src/settings.ts`):
 
 See [operations](../../docs/operations.md#run-the-relay) for deployment.
 
+The [SQL terminal example](../../examples/sql-terminal/README.md#follow-the-first-query)
+starts a relay with `startRelay`, runs a query from a browser, and follows its connection
+through the listener to PostgreSQL.
+
 ## Layout
 
 The relay is one path, from the upgrade to the cleanup:

@@ -27,6 +27,10 @@ The platform's stacks run the root Dockerfile's `auth` image with
 issuer draws no page of its own: the sign-in pages are the site's own, and the issuer sends
 the browser to them. The Compose stack runs on SQLite, `bun run dev` on PostgreSQL.
 
+The [SQL terminal example](../../examples/sql-terminal/README.md#follow-the-sign-in) runs
+the issuer inside a server of its own and is a small working client of it: it follows the
+browser from the PKCE sign-in through the password page to the code exchange.
+
 ## What the platform asks of an issuer
 
 | The platform's                           | Asks for                                                                                                                   | Here                                                                            |
