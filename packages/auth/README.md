@@ -20,13 +20,13 @@ The issuer has a client as well: `@platform/auth/client`, the browser's half of 
 [`src/client.ts`](src/client.ts). A site signs in with it, and draws the issuer's pages
 with it, in a few lines:
 
-| Call | What it does |
-| ---- | ------------ |
-| `signIn(config)` | Leaves for the issuer: the authorization code with PKCE, as a public client. The verifier and the state stay in the tab. |
-| `signedIn(config, url)` | The issuer's answer: the code is exchanged for the tokens, or nothing when the address carries none. |
-| `renewed(config, refresh)` | A new token, from the refresh token: the reader is signed in again without being asked. |
-| `page(config, handle)` | The page the issuer says is to be shown, and what is on it. |
-| `answer(config, handle, fields)` | The answer to that page: where the browser goes next. |
+| Call                             | What it does                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `signIn(config)`                 | Leaves for the issuer: the authorization code with PKCE, as a public client. The verifier and the state stay in the tab. |
+| `signedIn(config, url)`          | The issuer's answer: the code is exchanged for the tokens, or nothing when the address carries none.                     |
+| `renewed(config, refresh)`       | A new token, from the refresh token: the reader is signed in again without being asked.                                  |
+| `page(config, handle)`           | The page the issuer says is to be shown, and what is on it.                                                              |
+| `answer(config, handle, fields)` | The answer to that page: where the browser goes next.                                                                    |
 
 The tokens it hands back are the platform's: the access token is the login, which the
 database checks for itself. What a site does with them — which sign-in it keeps, and for

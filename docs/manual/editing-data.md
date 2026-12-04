@@ -22,7 +22,7 @@ The examples use alice and the **Contracts** table.
 
    ![A Notes cell of the Contracts grid being edited, with the new text typed in.](images/editing-data/01-edit-cell.png)
 
-   *Editing the **Notes** cell of the first contract.*
+   _Editing the **Notes** cell of the first contract._
 
 3. Press **Enter** to keep the change, or **Escape** to leave the cell as it was.
 
@@ -32,8 +32,8 @@ rows, before you save.
 
 ![The changed cell highlighted in yellow, and the bar "One row is changed and not yet written" with its buttons.](images/editing-data/02-staged-change.png)
 
-*The changed cell is yellow, and the bar at the bottom offers **Forget the changes** and
-**Review statements**.*
+_The changed cell is yellow, and the bar at the bottom offers **Forget the changes** and
+**Review statements**._
 
 Cells that you can change in the grid hold text, numbers, dates, times, yes/no values or
 a value from a fixed list. To change a related row or a JSON document, open the row form
@@ -41,10 +41,10 @@ instead (see [Change a row in its form](#change-a-row-in-its-form)).
 
 ### Paste and fill
 
-- *Paste:* click a cell and press **Ctrl+V** (**Command+V**) to paste text from the
+- _Paste:_ click a cell and press **Ctrl+V** (**Command+V**) to paste text from the
   clipboard into it.
-- *Copy:* click a cell and press **Ctrl+C** (**Command+C**) to copy its value.
-- *Fill:* click a cell, then drag the small square at its bottom right corner down over
+- _Copy:_ click a cell and press **Ctrl+C** (**Command+C**) to copy its value.
+- _Fill:_ click a cell, then drag the small square at its bottom right corner down over
   other cells in the same column. They take the first cell's value.
 
 Pasted and filled values are changes like any other: they turn yellow and wait for you to
@@ -59,8 +59,8 @@ review them.
 
    ![The Write the changed rows dialog: an UPDATE statement for campaigns.contracts and its three values.](images/editing-data/03-review-statements.png)
 
-   *One changed row is one `UPDATE` statement. `$1` is the new text; `$2` is the row's ID
-   (covered here) and `$3` is the version of the row you started from.*
+   _One changed row is one `UPDATE` statement. `$1` is the new text; `$2` is the row's ID
+   (covered here) and `$3` is the version of the row you started from._
 
 3. Click **Run** to save, or **Cancel** to go back without saving.
 
@@ -69,8 +69,8 @@ appears at the bottom right, and the grid shows the new value.
 
 ![The Contracts grid after the change was saved, showing the new Notes text and no yellow bar.](images/editing-data/04-written.png)
 
-*After **Run**, the new note is saved and the bar is gone. The rows may come back in a
-different order.*
+_After **Run**, the new note is saved and the bar is gone. The rows may come back in a
+different order._
 
 Every change is guarded by the version of the row you saw. If someone else changed or
 removed the row since you read it, nothing is saved and the dialog says: "No row was
@@ -88,16 +88,16 @@ row beside it. The examples use alice and the **Objectives** table.
 
    ![The row form of the objective "Mor Furniture Portland trail", with its fields on the left and its details and versions on the right.](images/editing-data/07-row-form.png)
 
-   *The row form of an objective. The column on the right holds a card with the row's id
+   _The row form of an objective. The column on the right holds a card with the row's id
    and who made and changed it (covered in the picture), the rows that point at it
-   (**What stands on it**) and its **Versions** (see [Row history](row-history.md)).*
+   (**What stands on it**) and its **Versions** (see [Row history](row-history.md))._
 
 3. Click **Review the changes**. The button stays greyed out until you change something.
 4. Check the statement and click **Run**.
 
    ![The Save this row dialog with an UPDATE that sets the objective's name.](images/editing-data/08-row-form-review.png)
 
-   *Only the field you changed is in the statement.*
+   _Only the field you changed is in the statement._
 
 To go back to the grid without saving, click **Back to the rows**.
 
@@ -129,20 +129,20 @@ Some fields point at rows of other tables: an objective's **Contract** and
 
 ![The New row of Contracts form with the Tenants picker open, listing Northwind and Northwind West.](images/editing-data/09-new-row-picker.png)
 
-*Adding a contract: alice can give it to **Northwind**, the tenant she belongs to, or to
-its sub-tenant **Northwind West**.*
+_Adding a contract: alice can give it to **Northwind**, the tenant she belongs to, or to
+its sub-tenant **Northwind West**._
 
 When you click **Review the INSERT**, the statement adds the row and its links to other
 rows together, in one statement.
 
 ![The Make this row dialog with one statement that inserts the contract and its tenant link.](images/editing-data/10-new-row-review.png)
 
-*The contract and its tenant are added by one statement. Long statements continue to the
-right; scroll the statement sideways to read the rest.*
+_The contract and its tenant are added by one statement. Long statements continue to the
+right; scroll the statement sideways to read the rest._
 
 ![The Contracts grid with the new contract NW-2026-099 Winter at the top.](images/editing-data/11-new-row-written.png)
 
-*The new contract is at the top of the grid.*
+_The new contract is at the top of the grid._
 
 ## When the database refuses a change
 
@@ -156,18 +156,18 @@ contract added without one is refused:
 
 ![The Make this row dialog with a red message: "A contract needs at least one tenant: link one before saving. (23514)".](images/editing-data/12-refused.png)
 
-*The contract "Orphan" has no tenant, so the database refuses it when you click **Run**.*
+_The contract "Orphan" has no tenant, so the database refuses it when you click **Run**._
 
 To fix it, click **Cancel**, correct the form (here, pick a tenant), and review and run
 it again.
 
 Other refusals you may see:
 
-| Message | What it means |
-| --- | --- |
-| "permission denied for table …" (`42501`) | You aren't allowed to make this change. |
+| Message                                                  | What it means                                                                                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| "permission denied for table …" (`42501`)                | You aren't allowed to make this change.                                                                                             |
 | "new row violates row-level security policy …" (`42501`) | The row would belong to a tenant that isn't yours (one you don't belong to, and that isn't under one you belong to), or names none. |
-| "No row was changed: …" (`P0002`) | The row was changed or removed since you read it. Reload and try again. |
+| "No row was changed: …" (`P0002`)                        | The row was changed or removed since you read it. Reload and try again.                                                             |
 
 ## Edit a JSON field
 
@@ -177,7 +177,7 @@ Some columns hold a JSON document instead of a single value, for example an audi
 
 ![An audience's row form, with the Data filter field showing a JSON document.](images/editing-data/13-json-field.png)
 
-*The **Data filter** field of an audience holds a JSON document.*
+_The **Data filter** field of an audience holds a JSON document._
 
 1. Open the row.
 2. Click in the JSON field and edit the document.
@@ -196,7 +196,7 @@ To remove several rows from the grid:
 
    ![The Contracts grid with one row ticked and the bar "1 chosen" with Forget the choice and Remove them.](images/editing-data/05-chosen-rows.png)
 
-   *One contract is chosen. **Forget the choice** unticks it; **Remove them** removes it.*
+   _One contract is chosen. **Forget the choice** unticks it; **Remove them** removes it._
 
 2. Click **Remove them**.
 3. Check the statements. The **Run** button is red instead of its usual colour, because
@@ -204,7 +204,7 @@ To remove several rows from the grid:
 
    ![The Remove 1 rows dialog with a DELETE statement and a red Run button.](images/editing-data/06-remove-review.png)
 
-   *Removing a row is a `DELETE` statement, guarded by the version you saw.*
+   _Removing a row is a `DELETE` statement, guarded by the version you saw._
 
 4. Click **Run**, or **Cancel** to keep the rows.
 
@@ -218,13 +218,13 @@ by. The example uses alice and **Contract contacts**, grouped by **Duty**.
 
    ![The Contract contacts kanban by Duty, with the Move menu of a card open, offering designer and project manager.](images/editing-data/14-kanban-move.png)
 
-   *The **Move** menu lists the other stacks.*
+   _The **Move** menu lists the other stacks._
 
 3. Check the statement and click **Run**.
 
    ![The Move to designer dialog with an UPDATE that sets duty to designer.](images/editing-data/15-kanban-move-review.png)
 
-   *Moving the card to **designer** is an `UPDATE` of its **Duty**.*
+   _Moving the card to **designer** is an `UPDATE` of its **Duty**._
 
 The **Move** button only appears where you may change every column of the table. Where
 you may change only some of them, change the row in its form instead.

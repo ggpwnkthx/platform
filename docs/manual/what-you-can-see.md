@@ -10,12 +10,12 @@ full comparison of the four demo people, see
 Every page runs as you, with your own database account. The database decides three
 things:
 
-1. *Which tables you can open.* You need permission to read a table. Tables you can't
+1. _Which tables you can open._ You need permission to read a table. Tables you can't
    read aren't listed in the pane.
-2. *Which columns you see.* Permission can be given on some columns of a table and not
+2. _Which columns you see._ Permission can be given on some columns of a table and not
    others. A column you may not read is left out of the grid, the row form, the history
    and CSV exports. It isn't an error, and nothing is hidden by Platform itself.
-3. *Which rows you see.* *Row policies* decide which rows each person sees. In the
+3. _Which rows you see._ _Row policies_ decide which rows each person sees. In the
    Campaigns demo, you see the rows of the tenants you belong to, and of their child
    tenants: a Northwind planner also sees Northwind West, but not Contoso.
 
@@ -29,11 +29,11 @@ Alice plans for Northwind and Northwind West. Bob plans for Contoso. They open t
 
 ![The Advertisers table as alice: five advertisers of Northwind and Northwind West.](images/what-you-can-see/01-advertisers-alice.png)
 
-*Alice sees the five advertisers of Northwind and Northwind West.*
+_Alice sees the five advertisers of Northwind and Northwind West._
 
 ![The Advertisers table as bob: three advertisers of Contoso.](images/what-you-can-see/02-advertisers-bob.png)
 
-*Bob sees the three advertisers of Contoso, and none of alice's.*
+_Bob sees the three advertisers of Contoso, and none of alice's._
 
 Neither of them is missing anything by mistake: the line at the bottom says "5 of 5 rows
 read" for alice and "3 of 3 rows read" for bob, because the other rows don't exist for
@@ -46,14 +46,14 @@ terms.
 
 ![The Objectives table as alice, with the CPM column and six objectives.](images/what-you-can-see/03-objectives-alice.png)
 
-*Alice sees six objectives, with their **CPM**, and can add rows (**New row**,
-**Import CSV**).*
+_Alice sees six objectives, with their **CPM**, and can add rows (**New row**,
+**Import CSV**)._
 
 ![The Objectives table as carol: three objectives, no CPM column, Columns (9 of 15), and Export CSV but no New row or Import CSV.](images/what-you-can-see/04-objectives-carol.png)
 
-*Carol sees the three Northwind West objectives. There is no **CPM** column, the column
+_Carol sees the three Northwind West objectives. There is no **CPM** column, the column
 count says **Columns (9 of 15)** where alice's says **Columns (11 of 17)**, and there is
-no **New row** or **Import CSV** button: only **Export CSV**.*
+no **New row** or **Import CSV** button: only **Export CSV**._
 
 When carol opens an objective, its form has no **CPM** or **Budget** field, and every
 field is greyed out, because she may read but not change it. Its **Versions** list
@@ -63,8 +63,8 @@ sees there, but carol sees only the changes she may read. Nor does she get
 
 ![Carol's row form for "Spencer holiday appliance run": every field greyed out, no CPM or Budget, and version 2 listing only the Notes and Impressions owed changes.](images/what-you-can-see/05-row-form-carol.png)
 
-*Carol's form shows what she may read, greyed out, and leaves out the commercial terms.
-Version 2 shows only the **Notes** and **Impressions owed** changes, not the budget's.*
+_Carol's form shows what she may read, greyed out, and leaves out the commercial terms.
+Version 2 shows only the **Notes** and **Impressions owed** changes, not the budget's._
 
 Because carol may read only some of the objectives' columns, the pane doesn't list
 **Objectives** for her, even while she has it open, and **Find…** offers no rows of it.
@@ -74,8 +74,8 @@ by their address, for example from a link a colleague sends.
 
 ![Carol's pane for the Campaigns schema: Advertisers, Contract contacts, Contracts, Tenants and Link tables, but no Objectives.](images/what-you-can-see/06-pane-carol.png)
 
-*Carol's pane lists **Advertisers**, **Contract contacts**, **Contracts** and
-**Tenants**, but not **Objectives**.*
+_Carol's pane lists **Advertisers**, **Contract contacts**, **Contracts** and
+**Tenants**, but not **Objectives**._
 
 ## When a page is refused
 
@@ -84,7 +84,7 @@ page opens but says "permission denied" with the code `42501` instead of showing
 
 ![The Objective overview view as carol: "42501 permission denied for view objective_overview".](images/what-you-can-see/07-view-refused-carol.png)
 
-*The **Objective overview** view shows budgets, so carol may not read it.*
+_The **Objective overview** view shows budgets, so carol may not read it._
 
 Ask an administrator if you think you need access.
 
@@ -95,14 +95,14 @@ belong to your tenants, or to anything of theirs you may see.
 
 ![The Matchbacks table as carol: the column headings, no rows, and "0 of 0 rows read".](images/what-you-can-see/08-no-rows-carol.png)
 
-*Carol may read **Matchbacks**, but a matchback is seen through the objectives it
+_Carol may read **Matchbacks**, but a matchback is seen through the objectives it
 measures, and none of the demo's matchbacks measures a Northwind West objective. She sees
-the column headings and "0 of 0 rows read".*
+the column headings and "0 of 0 rows read"._
 
 ## What this means for a shared address
 
 When you share a page's address (see
 [Share a view by its address](browsing-data.md#share-a-view-by-its-address)), the person
 who opens it sees the same search, filter and layout, but only the rows and columns
-*they* may see. A filtered view that shows ten rows to you may show three to them, or
+_they_ may see. A filtered view that shows ten rows to you may show three to them, or
 none.

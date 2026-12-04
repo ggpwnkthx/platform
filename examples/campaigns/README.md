@@ -11,12 +11,12 @@ The operation is four schemas, and each has an owner group of its own, so that e
 may be administered on its own. The split is by ownership, not by vocabulary: the
 core holds what the whole operation shares, and the others hold what a team owns.
 
-| Schema | Owner | Holds |
-| --- | --- | --- |
-| `campaigns` | `campaigns_admins` | The tenants, the advertisers, the contracts and the objectives: the hub everything else hangs off. |
-| `campaigns_audiences` | `campaigns_audiences_admins` | The audiences, their types, their sources, and their tags. |
-| `campaigns_places` | `campaigns_places_admins` | The places, and the markets that hold them. |
-| `campaigns_measurement` | `campaigns_measurement_admins` | The address lists and the matchbacks: what a campaign sold. |
+| Schema                  | Owner                          | Holds                                                                                              |
+| ----------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `campaigns`             | `campaigns_admins`             | The tenants, the advertisers, the contracts and the objectives: the hub everything else hangs off. |
+| `campaigns_audiences`   | `campaigns_audiences_admins`   | The audiences, their types, their sources, and their tags.                                         |
+| `campaigns_places`      | `campaigns_places_admins`      | The places, and the markets that hold them.                                                        |
+| `campaigns_measurement` | `campaigns_measurement_admins` | The address lists and the matchbacks: what a campaign sold.                                        |
 
 The boundaries are real: a key may cross them, and a row policy in one schema may read
 the tables of another, but each schema's owner may change its own tables and not the
@@ -37,11 +37,11 @@ the demonstration rows, and then the example people of
 [`dev/people.sql`](dev/people.sql) and the contracts' contacts that name them. Vite
 prints the URL. Choose a demo identity after opening it.
 
-| Role | Demonstrates |
-| --- | --- |
+| Role                | Demonstrates                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------- |
 | `admin@example.com` | Administrative membership and model ownership through the four schemas' owner groups. |
-| `alice@example.com` | Planner access for Northwind and its child tenant, Northwind West. |
-| `bob@example.com` | Planner access for Contoso, separate from Northwind. |
+| `alice@example.com` | Planner access for Northwind and its child tenant, Northwind West.                    |
+| `bob@example.com`   | Planner access for Contoso, separate from Northwind.                                  |
 | `carol@example.com` | Viewer access for Northwind West, with commercial terms omitted by column privileges. |
 
 These people exist only in the page. `bun run dev` installs the same SQL on a real
@@ -73,4 +73,3 @@ mark link to, and, in the Compose stack, `admin`, the address the password form 
 The issuer reads its pages when it starts: restart `bun run dev`, or rebuild the Compose
 stack's `auth` image, to see a change. `bun test examples/campaigns` builds them and has the
 issuer serve them.
-

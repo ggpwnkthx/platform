@@ -40,13 +40,13 @@ and bound values that it executes under the caller's role.
 
 ## What Platform stores
 
-| Object | Purpose |
-| --- | --- |
-| `platform.installation` | The database version checked during interface sign-in. |
+| Object                                                            | Purpose                                                                         |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `platform.installation`                                           | The database version checked during interface sign-in.                          |
 | `platform.catalog_*`, `platform.access_*`, and `platform.session` | Catalog and privilege information used by the interface and available from SQL. |
-| `platform.item_metadata` | Presentation metadata for schemas, tables, and columns. |
-| `platform.layouts` | Table layouts owned by their authors and shared subject to PostgreSQL policies. |
-| `platform.versions` and `platform.row_versions` | Stored row history and the reader-facing view that applies current access. |
+| `platform.item_metadata`                                          | Presentation metadata for schemas, tables, and columns.                         |
+| `platform.layouts`                                                | Table layouts owned by their authors and shared subject to PostgreSQL policies. |
+| `platform.versions` and `platform.row_versions`                   | Stored row history and the reader-facing view that applies current access.      |
 
 `platform.create_table` creates a UUID key, actor and timestamp fields, a version
 counter, and row security. An owner can attach versioning to a compatible table with a
@@ -57,12 +57,12 @@ for visibility rules.
 
 ## Repository layout
 
-| Path | Responsibility |
-| --- | --- |
-| [Migration](../packages/core/migrations/0001_platform.sql) | Reserved roles, versioning, metadata, layouts, and catalog views. |
-| [Core](../packages/core) | SQL generation, catalog queries, row operations, and database adapters. |
-| [UI](../packages/ui) | Mantine theme and components, schema-driven forms, hash routes, and SQL review. |
-| [Relay](../packages/relay) | TLS WebSocket listener, PostgreSQL login, session limits, and metrics. |
-| [Auth](../packages/auth) | The OpenID Connect issuer PostgreSQL trusts: password accounts, upstream OIDC providers, the browser and device flows, and the state of the sign-in pages, which the interface draws. |
-| [Campaigns](../examples/campaigns) | A site configuration, application schema, and sample data. |
-| [Deployment assets](../deploy) | Infrastructure and SQL references with the compatibility limits described in [operations](operations.md#deployment-assets). |
+| Path                                                       | Responsibility                                                                                                                                                                        |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Migration](../packages/core/migrations/0001_platform.sql) | Reserved roles, versioning, metadata, layouts, and catalog views.                                                                                                                     |
+| [Core](../packages/core)                                   | SQL generation, catalog queries, row operations, and database adapters.                                                                                                               |
+| [UI](../packages/ui)                                       | Mantine theme and components, schema-driven forms, hash routes, and SQL review.                                                                                                       |
+| [Relay](../packages/relay)                                 | TLS WebSocket listener, PostgreSQL login, session limits, and metrics.                                                                                                                |
+| [Auth](../packages/auth)                                   | The OpenID Connect issuer PostgreSQL trusts: password accounts, upstream OIDC providers, the browser and device flows, and the state of the sign-in pages, which the interface draws. |
+| [Campaigns](../examples/campaigns)                         | A site configuration, application schema, and sample data.                                                                                                                            |
+| [Deployment assets](../deploy)                             | Infrastructure and SQL references with the compatibility limits described in [operations](operations.md#deployment-assets).                                                           |

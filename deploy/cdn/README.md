@@ -22,13 +22,13 @@ bun run build
 The output directory is `examples/campaigns/.dist`. The production build excludes
 the in-browser database and demo data.
 
-| Build variable | Runtime setting |
-| --- | --- |
-| `PLATFORM_ISSUER` | OAuth issuer URL. |
-| `PLATFORM_CLIENT_ID` | Public client ID. Defaults to `platform-console`. |
-| `PLATFORM_CLAIM` | Claim containing the database role name. Defaults to `email`. |
-| `PLATFORM_RELAY_URL` | WebSocket URL for the relay's `/pg` endpoint. |
-| `PLATFORM_DATABASE_NAME` | Database name. Defaults to `platform`. |
+| Build variable                  | Runtime setting                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| `PLATFORM_ISSUER`               | OAuth issuer URL.                                                                 |
+| `PLATFORM_CLIENT_ID`            | Public client ID. Defaults to `platform-console`.                                 |
+| `PLATFORM_CLAIM`                | Claim containing the database role name. Defaults to `email`.                     |
+| `PLATFORM_RELAY_URL`            | WebSocket URL for the relay's `/pg` endpoint.                                     |
+| `PLATFORM_DATABASE_NAME`        | Database name. Defaults to `platform`.                                            |
 | `PLATFORM_STATEMENT_TIMEOUT_MS` | Statement and idle-in-transaction timeouts, in milliseconds. Defaults to `15000`. |
 
 A site of its own may publish the same way: the

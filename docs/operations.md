@@ -92,19 +92,19 @@ repository root. The Bun process serves TLS itself. If a proxy is involved, conf
 it to carry WebSocket traffic to the relay's TLS listener. The address limit uses
 the IP the relay sees.
 
-| Variable | Purpose |
-| --- | --- |
-| `PGHOST`, `PGDATABASE` | Required upstream host and allowed database. |
-| `PGPORT` | Upstream port. Defaults to `5432`. |
-| `PGSSLROOTCERT` | Optional CA file for the upstream certificate. Otherwise the runtime trust store applies. |
-| `RELAY_ORIGINS` | Required comma-separated exact HTTPS origins, with no paths or trailing slashes. |
-| `RELAY_TLS_CERT`, `RELAY_TLS_KEY` | Required PEM file paths for the relay listener. |
-| `RELAY_BIND`, `RELAY_PORT` | Listener address and port. Default to `127.0.0.1` and `8081`. |
-| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | Session caps. Default to `32`, `8`, and `4`. |
-| `RELAY_SESSION_SECONDS` | Maximum session lifetime. Defaults to `900` seconds. A valid token expiry can shorten it. |
-| `RELAY_ALLOWED_ROLES` | Optional comma-separated list of permitted login roles. |
-| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT` | Private HTTP listener. Defaults to `127.0.0.1:9091`. Set the bind to `off` to disable it. |
-| `RELAY_LOG_LEVEL` | Set `off` to suppress logs. Defaults to `info`. |
+| Variable                                               | Purpose                                                                                   |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `PGHOST`, `PGDATABASE`                                 | Required upstream host and allowed database.                                              |
+| `PGPORT`                                               | Upstream port. Defaults to `5432`.                                                        |
+| `PGSSLROOTCERT`                                        | Optional CA file for the upstream certificate. Otherwise the runtime trust store applies. |
+| `RELAY_ORIGINS`                                        | Required comma-separated exact HTTPS origins, with no paths or trailing slashes.          |
+| `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required PEM file paths for the relay listener.                                           |
+| `RELAY_BIND`, `RELAY_PORT`                             | Listener address and port. Default to `127.0.0.1` and `8081`.                             |
+| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | Session caps. Default to `32`, `8`, and `4`.                                              |
+| `RELAY_SESSION_SECONDS`                                | Maximum session lifetime. Defaults to `900` seconds. A valid token expiry can shorten it. |
+| `RELAY_ALLOWED_ROLES`                                  | Optional comma-separated list of permitted login roles.                                   |
+| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT`             | Private HTTP listener. Defaults to `127.0.0.1:9091`. Set the bind to `off` to disable it. |
+| `RELAY_LOG_LEVEL`                                      | Set `off` to suppress logs. Defaults to `info`.                                           |
 
 The metrics listener's `/health` reports that the process is serving requests.
 Its `/metrics` endpoint is for Prometheus. Verify upstream connectivity and

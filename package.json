@@ -24,7 +24,7 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "lines": "bun scripts/lines.ts",
-    "check": "bun run build && bun run typecheck && bun run lint && bun run lines && bun test"
+    "check": "bun run build && bun run typecheck && bun run lint && bun run format:check && bun run lines && bun test"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

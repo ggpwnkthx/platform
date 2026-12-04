@@ -3,16 +3,17 @@
 Run the checks from the repository root with Bun 1.4.3 or newer and dependencies
 installed using `bun install --frozen-lockfile`.
 
-| Command | Coverage |
-| --- | --- |
-| `bun run build` | Campaigns production build and generated site configuration. |
-| `bun run typecheck` | TypeScript across packages, examples, and browser tests. |
-| `bunx biome lint packages examples e2e scripts` | Application code, tests, and the interface's custom lint rules. |
-| `bun run lines` | Source line counts by package, SQL, example, and tests. |
-| `bun test` | SQL generation, role and row policies, row history, the example's constraints, the example's own tests, and relay behavior. |
-| `bun run test:e2e` | Development site workflows and the published site's content security policy and bundle contents. |
+| Command                | Coverage                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `bun run build`        | Campaigns production build and generated site configuration.                                                                |
+| `bun run typecheck`    | TypeScript across packages, examples, and browser tests.                                                                    |
+| `bun run lint`         | Application code, tests, and the interface's custom lint rules.                                                             |
+| `bun run format:check` | Formatting of the code and the documentation, as `bun run format` writes it.                                                |
+| `bun run lines`        | Source line counts by package, SQL, example, and tests.                                                                     |
+| `bun test`             | SQL generation, role and row policies, row history, the example's constraints, the example's own tests, and relay behavior. |
+| `bun run test:e2e`     | Development site workflows and the published site's content security policy and bundle contents.                            |
 
-`bun run check` runs the build, typecheck, repository-wide lint, line counts,
+`bun run check` runs the build, typecheck, repository-wide lint, formatting check, line counts,
 and Bun tests. CI also builds and starts the Compose stack, signs in through the
 platform's issuer and the relay, and checks the database guard and a logical dump and restore.
 

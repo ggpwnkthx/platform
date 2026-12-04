@@ -12,8 +12,8 @@ When you open a table, its rows appear in a grid, much like a spreadsheet.
 
 ![The Audiences table in the grid as alice: six rows, with the toolbar above them.](images/browsing-data/01-grid-overview.png)
 
-*The **Audiences** table as alice sees it: six rows, the toolbar above them, and "6 of 6
-rows read" at the bottom.*
+_The **Audiences** table as alice sees it: six rows, the toolbar above them, and "6 of 6
+rows read" at the bottom._
 
 - Each row starts with a check box (to choose the row, see
   [Remove rows](editing-data.md#remove-rows)) and an open icon (to open the row's form).
@@ -38,11 +38,11 @@ The **Search…** box looks for your words in every column you may search.
 
 ![The Audiences grid after typing "Mor" in the search box: two rows match.](images/browsing-data/02-search.png)
 
-*Searching for "Mor" leaves the two Mor Furniture audiences.*
+_Searching for "Mor" leaves the two Mor Furniture audiences._
 
 ## Filter rows
 
-A filter keeps only the rows that meet your conditions. Conditions are kept in *groups*:
+A filter keeps only the rows that meet your conditions. Conditions are kept in _groups_:
 
 - Within a group, a row must meet **all** the conditions, or, if you switch on **Any one
   condition is enough**, at least one of them.
@@ -55,7 +55,7 @@ To add a filter:
 
    ![The filter panel with a new group: Name, is, and an empty value.](images/browsing-data/03-filter-new-group.png)
 
-   *A new group starts with one condition on the first column.*
+   _A new group starts with one condition on the first column._
 
 3. In the first box, choose the column, for example **Unit**.
 4. In the second box, choose how to compare. The choices depend on the column: for
@@ -67,7 +67,7 @@ To add a filter:
 
    ![The filter panel with one condition: Unit is weeks.](images/browsing-data/04-filter-menu.png)
 
-   *One condition: **Unit** **is** `weeks`.*
+   _One condition: **Unit** **is** `weeks`._
 
 6. To add another condition to the same group, click **Condition**. To add a second
    group, click **Group of conditions** again.
@@ -82,7 +82,7 @@ While a filter is on, the button shows how many conditions it has, for example
 
 ![The Audiences grid filtered to one row, Bell Road appliance shoppers, with the Filter (1) button shaded.](images/browsing-data/05-filtered.png)
 
-*With the filter on, one audience is left and the shaded button reads **Filter (1)**.*
+_With the filter on, one audience is left and the shaded button reads **Filter (1)**._
 
 To remove a condition, click the **×** at the end of its line. To remove a whole group,
 click the **×** at its top right. To remove the whole filter, click **Clear**.
@@ -95,7 +95,7 @@ click the **×** at its top right. To remove the whole filter, click **Clear**.
 
 ![The Audiences grid sorted by Name, with an arrow in the Name heading.](images/browsing-data/06-sorted.png)
 
-*Sorted by **Name**: the arrow in the heading shows the direction.*
+_Sorted by **Name**: the arrow in the heading shows the direction._
 
 When you haven't chosen a sort, the newest rows come first.
 
@@ -111,7 +111,7 @@ The list scrolls. The columns hidden at first, such as **Id**, **Created at** an
 
 ![The Columns menu: a ticked check box for each shown column, from Name to Last device count, and a pin check box beside each.](images/browsing-data/07-columns-menu.png)
 
-*The **Columns** menu, with a check box to show each column and another to **pin** it.*
+_The **Columns** menu, with a check box to show each column and another to **pin** it._
 
 You can also change the grid directly:
 
@@ -128,7 +128,7 @@ Grouping puts rows with the same value together, with a count for each group.
 
 ![The Audiences grouped by Unit: days (1) open, months (4) and weeks (1) closed.](images/browsing-data/08-grouped.png)
 
-*Grouped by **Unit**: **days** is open, **months** and **weeks** show their counts.*
+_Grouped by **Unit**: **days** is open, **months** and **weeks** show their counts._
 
 The counts come from the database, so they include every row you may see that matches
 your search and filter, not just the rows read so far.
@@ -144,7 +144,7 @@ card's name to open the row.
 
 ![The Audiences as cards in the gallery.](images/browsing-data/09-gallery.png)
 
-*The same six audiences as cards in the **Gallery**.*
+_The same six audiences as cards in the **Gallery**._
 
 ### Kanban
 
@@ -157,7 +157,7 @@ you group by.
 
 ![The Audiences in kanban stacks by Unit: days with one card, months with four, weeks with one.](images/browsing-data/10-kanban.png)
 
-*The kanban grouped by **Unit**: one stack each for **days**, **months** and **weeks**.*
+_The kanban grouped by **Unit**: one stack each for **days**, **months** and **weeks**._
 
 Where you may change every column of the table, each card has a **Move** button that
 moves it to another stack. alice may change only some of an audience's columns, so her
@@ -166,7 +166,7 @@ form instead. See [Move a card on the kanban](editing-data.md#move-a-card-on-the
 
 ## Save a layout
 
-A *layout* saves your columns, filter, sort, grouping and view under a name, so you can
+A _layout_ saves your columns, filter, sort, grouping and view under a name, so you can
 come back to it.
 
 1. Arrange the table the way you want it.
@@ -175,13 +175,13 @@ come back to it.
 
    ![The Save layout box with Layout name "Audiences by name" and the Next button.](images/browsing-data/11-save-layout.png)
 
-   *Name the layout, then click **Next**.*
+   _Name the layout, then click **Next**._
 
 4. Platform shows the statement that saves the layout. Click **Run**.
 
    ![The Save layout Audiences by name dialog, showing the INSERT statement and its values.](images/browsing-data/12-save-layout-review.png)
 
-   *Saving a layout is a change like any other: Platform shows the statement first.*
+   _Saving a layout is a change like any other: Platform shows the statement first._
 
 To use a saved layout:
 
@@ -191,8 +191,8 @@ To use a saved layout:
 
 ![The Layouts menu with one layout, "Audiences by name", marked yours, with a remove icon.](images/browsing-data/13-layouts-menu.png)
 
-*The **Layouts** menu. Your own layouts say "yours" and have a remove icon; a layout
-someone shared with you says "shared with" and the group's name.*
+_The **Layouts** menu. Your own layouts say "yours" and have a remove icon; a layout
+someone shared with you says "shared with" and the group's name._
 
 To remove one of your layouts, click the red bin icon beside it, then click **Run**.
 
@@ -204,5 +204,5 @@ in the page's address. To share exactly what you see:
 1. Copy the address from your browser's address bar.
 2. Send it to a colleague.
 
-When they open it, they see the same arrangement, but only the rows and columns *they*
+When they open it, they see the same arrangement, but only the rows and columns _they_
 may see. See [What you can see, and why](what-you-can-see.md).

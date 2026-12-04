@@ -12,14 +12,14 @@ and **Explain and measure**), and room for the results underneath.
 
 ![The SQL page as bob, with the editor holding "SELECT current_user, now();" and the Run, Explain and Explain and measure buttons.](images/sql/01-sql-page.png)
 
-*The SQL page opens with a short example statement in the editor.*
+_The SQL page opens with a short example statement in the editor._
 
 The editor colours SQL as you type and suggests the names of tables and columns you may
 reach. Press **Enter** or **Tab** to accept a suggestion, or **Escape** to close the list.
 
 ![The editor with "SELECT title FROM campaigns.adv" typed and the suggestion "advertisers" below it.](images/sql/02-completion.png)
 
-*Typing `campaigns.adv` suggests the **advertisers** table.*
+_Typing `campaigns.adv` suggests the **advertisers** table._
 
 ## Run a script
 
@@ -37,8 +37,8 @@ query again.
 
 ![Two results as bob: three advertiser titles, and a count of 1 tenant.](images/sql/03-results.png)
 
-*Bob's script has two statements, so there are two results. The row policies apply here
-too: bob sees only Contoso's three advertisers and one tenant.*
+_Bob's script has two statements, so there are two results. The row policies apply here
+too: bob sees only Contoso's three advertisers and one tenant._
 
 Notices and warnings from the database appear above a statement's rows.
 
@@ -52,8 +52,8 @@ Both take one statement.
 
 ![The plan of a SELECT on campaigns.advertisers: a Seq Scan whose filter checks tenant_id against a subplan, a Function Scan on reader_tenants.](images/sql/04-explain.png)
 
-*The plan shows the row policy at work: the filter checks each row's tenant against
-`reader_tenants`, the function that decides which tenants bob may see.*
+_The plan shows the row policy at work: the filter checks each row's tenant against
+`reader_tenants`, the function that decides which tenants bob may see._
 
 ## When a statement is refused
 
@@ -63,7 +63,7 @@ red, with the error code.
 
 ![The SQL page as carol, with "SELECT name, cpm FROM campaigns.objectives" refused: "permission denied for table objectives (42501)".](images/sql/05-refused.png)
 
-*Carol may not read the `cpm` column, so her query is refused with `42501`.*
+_Carol may not read the `cpm` column, so her query is refused with `42501`._
 
 ## Use psql instead
 
@@ -86,7 +86,7 @@ psql "host=db.example.com dbname=platform user=bob@example.com oauth_issuer=http
 
    ![The Connect a terminal page in the Campaigns look: "Enter the code your terminal printed, then sign in.", a Code field (hidden here) and a Continue button.](images/sign-in/06-device.png)
 
-   *The code is hidden in this picture. On your screen it is the one psql printed.*
+   _The code is hidden in this picture. On your screen it is the one psql printed._
 
 3. Type the code psql printed (or check it, if the field already holds it) and click
    **Continue**. Capitals and the dash don't matter.
@@ -95,7 +95,7 @@ psql "host=db.example.com dbname=platform user=bob@example.com oauth_issuer=http
 
    ![The page "psql is signed in": "Go back to your terminal: it connects as you. You can close this page."](images/sign-in/07-device-done.png)
 
-   *You can close this page.*
+   _You can close this page._
 
 The code lasts five minutes. If the page says **That code is wrong or has expired. Ask the
 terminal for a new one.**, check what you typed, or run psql again for a new code.

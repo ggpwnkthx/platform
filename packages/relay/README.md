@@ -37,11 +37,11 @@ connection through the listener to PostgreSQL.
 The relay has a client as well: `@platform/relay/client`, the browser's half of it, in
 [`src/client.ts`](src/client.ts). It is the driver, told to speak over the relay:
 
-| Call | What it does |
-| ---- | ------------ |
+| Call              | What it does                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `settings(login)` | The driver's own settings for a session through the relay: the WebSocket, the role, the database, and the token. |
-| `open(login)` | One PostgreSQL session through the relay, as the role the token names. The timeouts are said once it is open. |
-| `TokenClient` | The driver's own client, answering PostgreSQL's OAuth challenge with the token it is given. |
+| `open(login)`     | One PostgreSQL session through the relay, as the role the token names. The timeouts are said once it is open.    |
+| `TokenClient`     | The driver's own client, answering PostgreSQL's OAuth challenge with the token it is given.                      |
 
 A site opens a session with it and keeps it for as long as it has work:
 

@@ -30,8 +30,8 @@ search box, **Filter**, **Columns**, **Group by…** and **Export CSV** as a tab
 
 ![The Markets table open over the Places schema, on its Columns tab.](images/changing-tables/01-table-drawer.png)
 
-*The **Markets** table's columns: each one's name, display name (**Shown as**), type,
-whether it is required, its default, and what it points at.*
+_The **Markets** table's columns: each one's name, display name (**Shown as**), type,
+whether it is required, its default, and what it points at._
 
 The columns without pencil and bin icons, such as `id`, `created_at` and `version`, are
 kept by Platform itself.
@@ -58,22 +58,22 @@ kept by Platform itself.
 
    ![The Add column form with Name "region", Type "text" and Shown as "Region".](images/changing-tables/02-add-column.png)
 
-   *A new text column `region`, shown as "Region".*
+   _A new text column `region`, shown as "Region"._
 
 3. Click **Review statements**.
 4. Check the statements and click **Run**.
 
    ![The Add column dialog with ALTER TABLE … ADD COLUMN "region" text, and the display name saved as metadata.](images/changing-tables/03-add-column-review.png)
 
-   *The column is added with `ALTER TABLE`. Its display name is saved beside it, in the
-   same transaction.*
+   _The column is added with `ALTER TABLE`. Its display name is saved beside it, in the
+   same transaction._
 
 The new column appears in the list, and in the table's grid for everyone who may read
 it.
 
 ![The Markets Columns tab with the new region column at the end of the editable columns.](images/changing-tables/04-column-added.png)
 
-*`region` is now a column of **Markets**.*
+_`region` is now a column of **Markets**._
 
 To change a column, click its pencil icon. The form is the same, without the numbering,
 the generated value and the checks, which only a new column can be given here. To remove
@@ -87,8 +87,8 @@ privilege, some of its columns (for example **15 columns**), or nothing.
 
 ![The Objectives Privileges tab: campaigns_planners holds SELECT, INSERT, UPDATE and DELETE; campaigns_viewers holds SELECT on 15 columns.](images/changing-tables/05-privileges.png)
 
-*Viewers may read 15 of the objectives' columns; planners may read and change all of
-them.*
+_Viewers may read 15 of the objectives' columns; planners may read and change all of
+them._
 
 To change a role's privileges:
 
@@ -100,14 +100,14 @@ To change a role's privileges:
 
    ![The Change privilege campaigns_viewers form: SELECT set to columns, with the 15 columns listed.](images/changing-tables/06-change-privilege.png)
 
-   *`campaigns_viewers` holds **SELECT** on a list of columns, and nothing else.*
+   _`campaigns_viewers` holds **SELECT** on a list of columns, and nothing else._
 
 3. Click **Review statements**. Platform works out the `GRANT` and `REVOKE` statements
    that turn what the role holds now into what you chose.
 
    ![The Change privilege campaigns_viewers dialog with GRANT SELECT ("budget") ON TABLE "campaigns"."objectives" TO "campaigns_viewers".](images/changing-tables/07-privilege-review.png)
 
-   *Adding **budget** to the list is one `GRANT` of that column.*
+   _Adding **budget** to the list is one `GRANT` of that column._
 
 4. Click **Run**.
 
@@ -128,8 +128,8 @@ run like any other change.
 
 ![The Objectives Row security tab: Row security on, and one policy named inherited.](images/changing-tables/08-row-security.png)
 
-*Objectives have row security on, with one policy, `inherited`: an objective is seen by
-whoever may see its contract, or a tenant it is shared with.*
+_Objectives have row security on, with one policy, `inherited`: an objective is seen by
+whoever may see its contract, or a tenant it is shared with._
 
 The policy list shows each policy's **Command**, **Roles**, its **USING** and **WITH
 CHECK** expressions, and whether it **Holds you**.
@@ -148,14 +148,14 @@ To add a policy:
 
    ![The Add policy form: name viewers_current, command SELECT, permissive, and a USING expression.](images/changing-tables/09-add-policy.png)
 
-   *A policy that shows objectives that started within the last year or have yet to
-   start.*
+   _A policy that shows objectives that started within the last year or have yet to
+   start._
 
 3. Click **Review statements**, check the `CREATE POLICY` statement, and click **Run**.
 
    ![The Add policy dialog with CREATE POLICY "viewers_current" ON "campaigns"."objectives" AS PERMISSIVE FOR SELECT TO PUBLIC USING (…).](images/changing-tables/10-policy-review.png)
 
-   *With no roles chosen, the policy applies `TO PUBLIC`, that is, to everyone.*
+   _With no roles chosen, the policy applies `TO PUBLIC`, that is, to everyone._
 
 The database checks the expressions when you run the statement. A mistake in them is
 refused with the database's own message, and nothing changes.
@@ -172,13 +172,13 @@ group, such as `tenant_northwind_west`.
 
    ![The Add member form for tenant_northwind_west with Member bob@example.com.](images/changing-tables/11-add-member.png)
 
-   *Adding bob to the Northwind West tenant's group.*
+   _Adding bob to the Northwind West tenant's group._
 
 4. Click **Review statements**, then **Run**.
 
    ![The Add member dialog with GRANT "tenant_northwind_west" TO "bob@example.com".](images/changing-tables/12-add-member-review.png)
 
-   *Membership is a `GRANT` of the group to the person.*
+   _Membership is a `GRANT` of the group to the person._
 
 To take someone out of a group, click the bin icon beside them on the **Members** tab.
 
@@ -198,13 +198,13 @@ Only an operator of the platform sees **Add role**. If you are one, the Admin
 
    ![The Add role form with Name dana@example.com and Signs in (a person) ticked.](images/changing-tables/13-add-role.png)
 
-   *A person is named by the email address their sign-in carries.*
+   _A person is named by the email address their sign-in carries._
 
 3. Click **Review statements**, then **Run**.
 
    ![The Add role dialog: CREATE ROLE "dana@example.com" LOGIN, and GRANT "platform_users" TO "dana@example.com".](images/changing-tables/14-add-role-review.png)
 
-   *A new person also joins `platform_users`, which lets them use Platform at all.*
+   _A new person also joins `platform_users`, which lets them use Platform at all._
 
 A new person sees nothing yet. Add them to the groups that give them rights and tenants,
 as in [Add someone to a group](#add-someone-to-a-group).
@@ -212,9 +212,9 @@ as in [Add someone to a group](#add-someone-to-a-group).
 What else they need before they can sign in depends on how they sign in (see
 [Sign in](getting-started.md#sign-in)):
 
-- *Through your organization's own sign-in*, such as a company account: the role is all
+- _Through your organization's own sign-in_, such as a company account: the role is all
   they need. The organization vouches for their address.
-- *With an email address and a password*: they also need an account with the site's
+- _With an email address and a password_: they also need an account with the site's
   sign-in service, under the same address. The role is not that account, and Platform does
   not make one; whoever runs the sign-in service gives it to them, with its password. On a
   site that lets its administrators manage the sign-in service from Platform, the accounts

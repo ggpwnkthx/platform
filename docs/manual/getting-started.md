@@ -20,7 +20,7 @@ own sign-in (for example your company account), or both.
 
    ![The published site's Sign in card: the Campaigns mark, the heading Sign in and an orange Sign in with your organization button.](images/sign-in/01-site.png)
 
-   *The **Sign in** card of the published site.*
+   _The **Sign in** card of the published site._
 
 3. If there is more than one way to sign in, the sign-in page asks which one you use.
    Click it, for example **Continue with Email**. If there is only one way, this step is
@@ -28,9 +28,9 @@ own sign-in (for example your company account), or both.
 
    ![The sign-in page headed Sign in to Campaigns, with the site's tagline, the buttons Continue with Email and Continue with Example SSO, and the site's note and footer under the card.](images/sign-in/02-choose.png)
 
-   *Two ways to sign in to Campaigns: an email address with a password, or the
+   _Two ways to sign in to Campaigns: an email address with a password, or the
    organization's own sign-in, here called **Example SSO**. Which buttons you see depends
-   on how your organization set Platform up.*
+   on how your organization set Platform up._
 
 4. Sign in the way you chose:
    - With **Email**: type your **Email address** and **Password**, and click **Sign in**.
@@ -40,8 +40,8 @@ own sign-in (for example your company account), or both.
 
    ![The password form: Email address filled in with alice@example.com, an empty Password box with an eye button, the Sign in button and the link Use another way to sign in.](images/sign-in/03-password.png)
 
-   *The password form. **Use another way to sign in** takes you back to the choice of
-   ways.*
+   _The password form. **Use another way to sign in** takes you back to the choice of
+   ways._
 
 5. Platform opens straight away; you aren't asked to allow anything first. It opens on the
    page you were going to, or, if you opened Platform's own address, on the first table you
@@ -63,7 +63,7 @@ administrator.
 
 ![The password form again, with a red message under the Password box: That email address and password do not match an account.](images/sign-in/04-wrong-password.png)
 
-*A wrong password. The email address stays filled in.*
+_A wrong password. The email address stays filled in._
 
 **Too many failed attempts.** Every failed password sign-in is counted and recorded, with
 the network address it came from. After 20 failed attempts from one network address within
@@ -81,8 +81,8 @@ Click the site's name in the sentence under it (here **Campaigns**) and sign in 
 
 ![The sign-in page headed The sign-in did not go through, with the message This sign-in has expired. Start again., a link back to Campaigns and the code 400 Bad Request to quote.](images/sign-in/05-expired.png)
 
-*An expired sign-in. If it keeps happening, give whoever helps you the code at the end,
-here **400 Bad Request**.*
+_An expired sign-in. If it keeps happening, give whoever helps you the code at the end,
+here **400 Bad Request**._
 
 Any other problem on the sign-in page is shown the same way, under **The sign-in did not
 go through**, with its own message and code.
@@ -96,9 +96,9 @@ the demo people, each with the groups they are in. Click a person to become them
 
 ![The development version's Sign in card: the Campaigns mark, the note PostgreSQL runs inside this page, with the site installed. Choose who to be., and a button for each of the four demo people with the groups they are in.](images/getting-started/01-sign-in.png)
 
-*The development version's **Sign in** card lists the demo people instead of sending you
+_The development version's **Sign in** card lists the demo people instead of sending you
 to a sign-in page. The person you choose is kept in the tab, so loading the page again
-finds you as them.*
+finds you as them._
 
 ## Find your way around
 
@@ -106,8 +106,8 @@ After you sign in, Platform opens on a table.
 
 ![Alice's first page: the Advertisers table in the Campaigns schema, with the header (the Campaigns mark, Tables highlighted, Find… and alice@example.com), the pane and the rows.](images/getting-started/02-layout.png)
 
-*Alice's first page after signing in: the **Advertisers** table, with the header at the
-top, the pane on the left and the rows on the right.*
+_Alice's first page after signing in: the **Advertisers** table, with the header at the
+top, the pane on the left and the rows on the right._
 
 The page has three parts:
 
@@ -123,18 +123,18 @@ The page has three parts:
 
 ### The four sections
 
-| Section | What it holds |
-| --- | --- |
-| **Tables** | The tables you may read. This is where you spend most of your time. |
-| **Views** | Saved queries that read like tables, such as **Objective overview**. You can browse them, and sometimes change their rows, but you can't add rows to them. |
-| **SQL** | A page for typing and running SQL yourself. See [The SQL page](sql.md). |
-| **Admin** | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). |
+| Section    | What it holds                                                                                                                                                                           |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tables** | The tables you may read. This is where you spend most of your time.                                                                                                                     |
+| **Views**  | Saved queries that read like tables, such as **Objective overview**. You can browse them, and sometimes change their rows, but you can't add rows to them.                              |
+| **SQL**    | A page for typing and running SQL yourself. See [The SQL page](sql.md).                                                                                                                 |
+| **Admin**  | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). |
 
 The section you are in is highlighted in the header: **Tables** in the picture above.
 
 ### Choose a schema
 
-Tables are grouped into *schemas*, a bit like folders. In the Campaigns demo they are
+Tables are grouped into _schemas_, a bit like folders. In the Campaigns demo they are
 **Campaigns**, **Audiences**, **Measurement** and **Places**, plus **Platform**, which
 holds Platform's own tables.
 
@@ -143,7 +143,7 @@ holds Platform's own tables.
 
 ![The Schema picker open in the pane, listing Campaigns, Audiences, Measurement, Places and Platform.](images/getting-started/03-schema-picker.png)
 
-*The **Schema** picker lists only the schemas where you may read something.*
+_The **Schema** picker lists only the schemas where you may read something._
 
 ### Find the link tables
 
@@ -157,8 +157,8 @@ belongs to. Platform folds these away under **Link tables** at the bottom of the
 
 ![The pane with Link tables unfolded, showing Contract tenants and Objective tenants under it.](images/getting-started/04-link-tables.png)
 
-*With **Link tables** unfolded, the **Campaigns** schema shows **Contract tenants** and
-**Objective tenants**.*
+_With **Link tables** unfolded, the **Campaigns** schema shows **Contract tenants** and
+**Objective tenants**._
 
 ### Open a view
 
@@ -169,8 +169,8 @@ A view looks like a table, but it has no **New row** or **Import CSV** button.
 
 ![The Tenant paths view open in the Views section, with Views highlighted in the header and the rows sorted by Path.](images/getting-started/05-views.png)
 
-*The **Views** section with **Tenant paths** open, sorted by **Path**: each of alice's
-tenants with the tenants above it.*
+_The **Views** section with **Tenant paths** open, sorted by **Path**: each of alice's
+tenants with the tenants above it._
 
 ## Jump anywhere with Find…
 
@@ -197,12 +197,12 @@ one to the other; it says which one it will do, in words.
 
 ![The right of the header: the Find… button, a moon button, and alice@example.com.](images/getting-started/08-color-scheme.png)
 
-*The button beside your name says **Dark mode** while the page is light, and **Light mode**
-while it is dark.*
+_The button beside your name says **Dark mode** while the page is light, and **Light mode**
+while it is dark._
 
 ![The Advertisers table as alice, in the dark look.](images/getting-started/09-dark-mode.png)
 
-*The same page in the dark look: the grid is drawn in the scheme of the page around it.*
+_The same page in the dark look: the grid is drawn in the scheme of the page around it._
 
 Your choice is remembered: the next page you open in that browser is in the scheme you left
 it in. The **Sign in** card and the sign-in pages have the same button.
@@ -215,4 +215,4 @@ it in. The **Sign in** card and the sign-in pages have the same button.
 
 ![The menu under alice@example.com, showing PostgreSQL 19.0 and Sign out.](images/getting-started/07-account-menu.png)
 
-*The menu under your name shows the database version and **Sign out**.*
+_The menu under your name shows the database version and **Sign out**._

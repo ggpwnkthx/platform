@@ -8,20 +8,20 @@ opens with Ctrl+K or Command+K and finds accessible data, model pages, roles, an
 The router stores page addresses after `#`, so the static host can serve one document
 for all pages.
 
-| Address | Page |
-| --- | --- |
-| `#/data/campaigns/objectives` | Table data in a grid, gallery, or kanban. |
-| `#/data/campaigns/objectives/<id>` | Row form, related rows, and row history. |
-| `#/data/campaigns/objectives/new` | Form for a new row. |
-| `#/admin` | Administration overview: who you are, the server, and counts of what it holds. |
-| `#/admin/sessions` | Who is connected and what they run. |
-| `#/admin/roles?role=<role>` | The roles, and one of them over the list: what it holds on each table, its members, its default grants. |
-| `#/admin/schemas/campaigns` | Schema objects and grants. |
-| `#/admin/schemas/campaigns?table=objectives&part=policies` | A table over its schema: columns, constraints, indexes, privileges, row security, and triggers. |
-| `#/admin/schemas/campaigns/diagram` | Tables and foreign keys: each key from the column that holds it to the column it points at. |
-| `#/admin/storage` | Table sizes, dead rows, VACUUM, ANALYZE, and REINDEX. |
-| `#/admin/extensions` | Extensions offered and installed. |
-| `#/sql` | PostgreSQL script editor and results. |
+| Address                                                    | Page                                                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `#/data/campaigns/objectives`                              | Table data in a grid, gallery, or kanban.                                                               |
+| `#/data/campaigns/objectives/<id>`                         | Row form, related rows, and row history.                                                                |
+| `#/data/campaigns/objectives/new`                          | Form for a new row.                                                                                     |
+| `#/admin`                                                  | Administration overview: who you are, the server, and counts of what it holds.                          |
+| `#/admin/sessions`                                         | Who is connected and what they run.                                                                     |
+| `#/admin/roles?role=<role>`                                | The roles, and one of them over the list: what it holds on each table, its members, its default grants. |
+| `#/admin/schemas/campaigns`                                | Schema objects and grants.                                                                              |
+| `#/admin/schemas/campaigns?table=objectives&part=policies` | A table over its schema: columns, constraints, indexes, privileges, row security, and triggers.         |
+| `#/admin/schemas/campaigns/diagram`                        | Tables and foreign keys: each key from the column that holds it to the column it points at.             |
+| `#/admin/storage`                                          | Table sizes, dead rows, VACUUM, ANALYZE, and REINDEX.                                                   |
+| `#/admin/extensions`                                       | Extensions offered and installed.                                                                       |
+| `#/sql`                                                    | PostgreSQL script editor and results.                                                                   |
 
 The header's modules are Tables, Views, SQL, and Admin. Tables and Views
 share the `#/data/…` addresses; which module is current follows what the relation is.
@@ -96,7 +96,7 @@ the value and writes it, through the writing the renderer is given. A site that
 wants a field of its own shape names its renderer for the column, and the
 interface draws the field with it.
 
-A field of a *kind* — a row a key points at, the rows a row is linked to, a JSON
+A field of a _kind_ — a row a key points at, the rows a row is linked to, a JSON
 document — is drawn by a widget, and a site may replace any of them by name. The
 interface's own widgets are `relation`, `links` and `json`; a widget of the same
 name replaces the interface's, wherever it is used:

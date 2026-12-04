@@ -21,11 +21,11 @@ server is not (`pglite`): a module that gives PGlite the PostgreSQL extensions t
 SQL creates (`extensions`) and SQL applied after the site's (`sql`), such as example
 people. See [the Campaigns example](../../examples/campaigns).
 
-| Command, in the site's folder | Result |
-| --- | --- |
-| `vite` | Development site: PostgreSQL runs in the page (PGlite) with demo identities. |
-| `vite build` | Published site in `.dist`, with `config.json` and a `_headers` file for the CDN, and the issuer's sign-in pages in `.dist-auth`. |
-| `vite build --mode development` | The development site as static files. |
+| Command, in the site's folder   | Result                                                                                                                           |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `vite`                          | Development site: PostgreSQL runs in the page (PGlite) with demo identities.                                                     |
+| `vite build`                    | Published site in `.dist`, with `config.json` and a `_headers` file for the CDN, and the issuer's sign-in pages in `.dist-auth`. |
+| `vite build --mode development` | The development site as static files.                                                                                            |
 
 The published build reads `PLATFORM_ISSUER`, `PLATFORM_CLIENT_ID`, `PLATFORM_CLAIM`,
 `PLATFORM_RELAY_URL`, `PLATFORM_DATABASE_NAME` and `PLATFORM_STATEMENT_TIMEOUT_MS`
@@ -39,18 +39,18 @@ Vite configuration, and it reads the same `config.json`.
 
 ## Layout
 
-| Path | Responsibility |
-| --- | --- |
-| `src/app/` | Shell, sign-in screen, and routes. |
-| `src/sign-in/` | The issuer's sign-in pages, built from `sign-in.html` apart from the interface. |
-| `src/session/` | The sign-in the interface keeps, and the `InPage` contract the dev mode fills. The sign-in itself is the issuer's client (`@platform/auth/client`), and the session is the relay's (`@platform/relay/client`). |
-| `src/pages/` | Database, schema, table, roles, versions, diagram, and SQL pages. |
-| `src/data/` | Row grid, cards, row forms, staged edits, CSV import, and the renderers a site gives the interface. |
-| `src/kinds/` | Columns, policies, grants, roles and other objects described as data. |
-| `src/change/` | The dialog that shows a change's SQL and values, and runs it. |
-| `src/form/` | Schema-driven forms. Validation is left to PostgreSQL. |
-| `src/ui/` | The few components drawn by hand, and `ThemeProvider`; `src/theme.ts` and `src/theme.css` hold the look. |
-| `dev/` | The development site's in-page PostgreSQL and its choice of people. `vite.ts` brings it in for `--mode development` alone, and nothing in `src/` may import it (`biome.json`), so a published build never carries it. |
+| Path           | Responsibility                                                                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`     | Shell, sign-in screen, and routes.                                                                                                                                                                                    |
+| `src/sign-in/` | The issuer's sign-in pages, built from `sign-in.html` apart from the interface.                                                                                                                                       |
+| `src/session/` | The sign-in the interface keeps, and the `InPage` contract the dev mode fills. The sign-in itself is the issuer's client (`@platform/auth/client`), and the session is the relay's (`@platform/relay/client`).        |
+| `src/pages/`   | Database, schema, table, roles, versions, diagram, and SQL pages.                                                                                                                                                     |
+| `src/data/`    | Row grid, cards, row forms, staged edits, CSV import, and the renderers a site gives the interface.                                                                                                                   |
+| `src/kinds/`   | Columns, policies, grants, roles and other objects described as data.                                                                                                                                                 |
+| `src/change/`  | The dialog that shows a change's SQL and values, and runs it.                                                                                                                                                         |
+| `src/form/`    | Schema-driven forms. Validation is left to PostgreSQL.                                                                                                                                                                |
+| `src/ui/`      | The few components drawn by hand, and `ThemeProvider`; `src/theme.ts` and `src/theme.css` hold the look.                                                                                                              |
+| `dev/`         | The development site's in-page PostgreSQL and its choice of people. `vite.ts` brings it in for `--mode development` alone, and nothing in `src/` may import it (`biome.json`), so a published build never carries it. |
 
 Two lint rules in `rules/` keep pages consistent: outside `src/ui`, no intrinsic
 elements and no `className`, `style` or similar props.

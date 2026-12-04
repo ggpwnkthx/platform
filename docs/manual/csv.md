@@ -7,7 +7,7 @@ The examples use alice and the **Markets** table in the **Places** schema.
 
 ![The toolbar of the Markets table, with the Export CSV and Import CSV buttons.](images/csv/01-csv-buttons.png)
 
-*The **Export CSV** and **Import CSV** buttons are in the toolbar above the rows.*
+_The **Export CSV** and **Import CSV** buttons are in the toolbar above the rows._
 
 ## Export rows
 
@@ -48,8 +48,8 @@ To import:
 
    ![The Add 1 rows from markets-to-add.csv (left out: region) dialog, with one INSERT of the title Mor Furniture - Tucson.](images/csv/02-import-review.png)
 
-   *The file named a `region` column that the table doesn't have, so the title says
-   **(left out: region)**.*
+   _The file named a `region` column that the table doesn't have, so the title says
+   **(left out: region)**._
 
 3. Click **Run**.
 
@@ -59,16 +59,16 @@ belong to no tenant, and the row policy refuses it:
 
 ![The import dialog with a red message: new row violates row-level security policy for table "markets" (42501).](images/csv/03-import-refused.png)
 
-*Without an advertiser, the market belongs to none of alice's tenants, so the database
-refuses the import.*
+_Without an advertiser, the market belongs to none of alice's tenants, so the database
+refuses the import._
 
 Click **Cancel**, fix the file, and import it again. Here, the advertiser's ID is copied
 from the exported file:
 
 ![The Add 2 rows from markets-to-add.csv dialog, with an INSERT of title and advertiser_id for each row.](images/csv/04-import-with-advertiser.png)
 
-*With an `advertiser_id` column, each row names its advertiser (the IDs are covered).*
+_With an `advertiser_id` column, each row names its advertiser (the IDs are covered)._
 
 ![The Markets grid with the two imported markets, Mor Furniture - Mesa and Mor Furniture - Tucson, at the top.](images/csv/05-imported.png)
 
-*After **Run**, the two new markets are at the top of the grid.*
+_After **Run**, the two new markets are at the top of the grid._

@@ -19,9 +19,7 @@ test('row security and its policies are on the table’s page', async ({ page })
 
 test('a role’s page says what it holds, as PostgreSQL answers for it', async ({ page }) => {
   await signIn(page, 'admin@example.com', '/admin/roles?role=campaigns_viewers')
-  await expect(page.getByRole('grid', { name: 'What this role holds' })).toContainText(
-    'objectives'
-  )
+  await expect(page.getByRole('grid', { name: 'What this role holds' })).toContainText('objectives')
 })
 
 test('the SQL page runs a script as one transaction and shows each answer', async ({ page }) => {
