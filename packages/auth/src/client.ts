@@ -110,6 +110,9 @@ export async function signedIn(config: Config, callback: URL): Promise<Tokens | 
   if (!answer.has('state') || !(answer.has('code') || answer.has('error'))) return null
   const { verifier, state } = begun()
   sessionStorage.removeItem(held)
+  // The tab that began the sign-in finishes it. Without its verifier and state the answer is
+  // not this tab's — and a missing state would otherwise be read as no state to check.
+  if (!verifier || !state) return null
   const tokens = await oidc.authorizationCodeGrant(await endpoints(config), callback, {
     pkceCodeVerifier: verifier,
     expectedState: state,
