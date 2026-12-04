@@ -10,6 +10,7 @@
   },
   "exports": {
     ".": "./src/server/app.ts",
+    "./client": "./src/client.ts",
     "./config": "./src/config/parse.ts",
     "./storage": "./src/storage/store.ts",
     "./pages": "./src/pages/index.ts"
