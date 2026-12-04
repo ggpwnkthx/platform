@@ -1,5 +1,16 @@
 # Campaigns authorization review
 
+> **Status after this review.** The high-priority finding below — the missing check on the
+> matchback end of a `matchback_objectives` link — is closed: the link's write policy now
+> requires the matchback to be claimable (`campaigns_measurement.matchback_is_claimable`, with
+> `campaigns.reader_sees_objective` asked of the core), and `examples/campaigns/test/rules.test.ts`
+> holds the regression tests. The claim helpers are also no longer given to every platform user:
+> a claim is asked only by the policy of a link, so `contract_is_claimable` and
+> `matchback_is_claimable` are granted to the planners and the schema's owners. The remaining
+> findings — the field boundaries, the foreign-key disclosure, and the two `is_unheld` /
+> `is_unmeasured` predicates, which a reader who knows a key can still ask — stand as written.
+> The evidence below is of the reviewed commit and is not re-run by this note.
+
 Reviewed application and SQL at `635c14b39df7030341f9e38effab8b9bff664f6c`. On PostgreSQL 18.6, both clean runs passed **997 executed assertions each**. The unfiltered reads, bound-ID lookups and joins returned exactly the expected rows. There is one high-priority authorization gap in the installed measurement policy. Four requested cross-login same-backend cases remain unverified in each run. [First run](evidence/run-1.jsonl), [second run](evidence/run-2.jsonl)
 
 ## Findings

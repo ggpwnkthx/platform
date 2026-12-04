@@ -284,6 +284,112 @@ describe('the tenancy of the campaigns example', () => {
     await bob.query(`INSERT INTO campaigns_measurement.matchbacks (name) VALUES ('orphan')`)
     expect(await refusal(() => bob.query('COMMIT'))).toBe('23514')
   })
+
+  test('a planner may not annex a matchback of another tenant', async () => {
+    // A matchback is seen through the objectives that measure it, so a link is the way in:
+    // the writer's check on the link is what keeps a planner from measuring somebody else's
+    // matchback with an objective of their own.
+    const root = await w.root()
+    const { rows } = await root.query<{ id: string; objective_id: string }>(
+      `SELECT mo.matchback_id AS id,
+              (SELECT o.id FROM campaigns.objectives o
+                 JOIN campaigns.contract_tenants ct ON ct.contract_id = o.contract_id
+                 JOIN campaigns.tenants t ON t.id = ct.tenant_id
+                WHERE t.title = 'Contoso' ORDER BY o.name LIMIT 1) AS objective_id
+         FROM campaigns_measurement.matchback_objectives mo
+         JOIN campaigns.objectives o ON o.id = mo.objective_id
+         JOIN campaigns.contract_tenants ct ON ct.contract_id = o.contract_id
+         JOIN campaigns.tenants t ON t.id = ct.tenant_id
+        WHERE t.title = 'Northwind' ORDER BY o.name LIMIT 1`
+    )
+    const bob = await w.as('bob@example.com')
+    const refused = await refusal(() =>
+      bob.query(
+        `INSERT INTO campaigns_measurement.matchback_objectives (matchback_id, objective_id)
+         VALUES ('${rows[0]!.id}', '${rows[0]!.objective_id}')`
+      )
+    )
+    expect(refused).toBe('42501')
+    // Nothing became visible, so nothing can be read or written through it.
+    const seen = await bob.query(
+      `SELECT id FROM campaigns_measurement.matchbacks WHERE id = '${rows[0]!.id}'`
+    )
+    expect(seen.rows.length).toBe(0)
+    const changed = await bob.query(
+      `UPDATE campaigns_measurement.matchbacks SET name = 'hijacked' WHERE id = '${rows[0]!.id}'`
+    )
+    expect(changed.rowCount).toBe(0)
+  })
+
+  test('a planner measures a matchback they hold, and writes one with its first link', async () => {
+    const root = await w.root()
+    const { rows } = await root.query<{ id: string; objective_id: string }>(
+      `SELECT mo.matchback_id AS id,
+              (SELECT o.id FROM campaigns.objectives o
+                 JOIN campaigns.contract_tenants ct ON ct.contract_id = o.contract_id
+                 JOIN campaigns.tenants t ON t.id = ct.tenant_id
+                WHERE t.title = 'Contoso'
+                  AND NOT EXISTS (SELECT 1 FROM campaigns_measurement.matchback_objectives x
+                                   WHERE x.matchback_id = mo.matchback_id AND x.objective_id = o.id)
+                ORDER BY o.name LIMIT 1) AS objective_id
+         FROM campaigns_measurement.matchback_objectives mo
+         JOIN campaigns.objectives o ON o.id = mo.objective_id
+         JOIN campaigns.contract_tenants ct ON ct.contract_id = o.contract_id
+         JOIN campaigns.tenants t ON t.id = ct.tenant_id
+        WHERE t.title = 'Contoso' ORDER BY o.name LIMIT 1`
+    )
+    const bob = await w.as('bob@example.com')
+    // Every objective that measures it already is one he may see, so he may say what it
+    // measures with another of his.
+    await bob.query(
+      `INSERT INTO campaigns_measurement.matchback_objectives (matchback_id, objective_id)
+       VALUES ('${rows[0]!.id}', '${rows[0]!.objective_id}')`
+    )
+    const linked = await bob.query(
+      `SELECT matchback_id FROM campaigns_measurement.matchback_objectives
+        WHERE matchback_id = '${rows[0]!.id}' AND objective_id = '${rows[0]!.objective_id}'`
+    )
+    expect(linked.rows.length).toBe(1)
+    await bob.query(
+      `DELETE FROM campaigns_measurement.matchback_objectives
+        WHERE matchback_id = '${rows[0]!.id}' AND objective_id = '${rows[0]!.objective_id}'`
+    )
+    // The one statement the interface writes: the matchback and its first link together. The
+    // row is not there to be read yet, so the writer's check has to hold without reading it.
+    const made = await bob.query<{ id: string }>(
+      `WITH new_row AS (INSERT INTO campaigns_measurement.matchbacks (name)
+         VALUES ('Bob writes one') RETURNING id),
+            link_1 AS (INSERT INTO campaigns_measurement.matchback_objectives (matchback_id, objective_id)
+                       SELECT new_row.id, '${rows[0]!.objective_id}' FROM new_row)
+       SELECT id FROM new_row`
+    )
+    const bob2 = await w.as('bob@example.com')
+    expect(
+      (
+        await bob2.query(
+          `SELECT name FROM campaigns_measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`
+        )
+      ).rows
+    ).toEqual([{ name: 'Bob writes one' }])
+    await bob2.query(
+      `DELETE FROM campaigns_measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`
+    )
+  })
+
+  test('a viewer may not ask what a claim is worth', async () => {
+    // The answer tells whether something measures a matchback the reader may not see, so it
+    // is given to the planners, who could learn it by trying to write one anyway.
+    const carol = await w.as('carol@example.com')
+    expect(
+      await refusal(() =>
+        carol.query(`SELECT campaigns_measurement.matchback_is_claimable(gen_random_uuid())`)
+      )
+    ).toBe('42501')
+    const alice = await w.as('alice@example.com')
+    expect(
+      await refusal(() => alice.query(`SELECT campaigns.contract_is_claimable(gen_random_uuid())`))
+    ).toBeNull()
+  })
 })
 
 const versionsOf = async (db: Db, table: string, where: string) =>

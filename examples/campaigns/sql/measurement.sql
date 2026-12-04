@@ -42,8 +42,42 @@ ALTER TABLE campaigns_measurement.matchback_objectives
   ADD COLUMN matchback_id uuid NOT NULL REFERENCES campaigns_measurement.matchbacks ON DELETE CASCADE,
   ADD COLUMN objective_id uuid NOT NULL REFERENCES campaigns.objectives ON DELETE CASCADE,
   ADD CONSTRAINT matchback_objectives_pair UNIQUE (matchback_id, objective_id);
+-- Whether the reader may say what this matchback measures: every objective that measures it
+-- already is one they may see, or nothing measures it and it is not another person's. A
+-- matchback is seen through the objectives that measure it, so without this a planner could
+-- link somebody else's matchback to an objective of their own and be shown the matchback
+-- from then on. The links and the matchback are read with the owner's rights, so that the
+-- rules cannot chase their own tail: the matchbacks' policy reads the links, and a link that
+-- read the matchbacks would read itself. The objectives are asked of the core's own helper,
+-- which answers for the reader.
+--
+-- A matchback nothing measures is its maker's to measure, and a maker writes the matchback
+-- and its first link in one statement: the row is not there to be read yet, so "not another
+-- person's" is asked of what can be read. A matchback that was committed measures something
+-- (the trigger below sees to that), so this is never a way to somebody else's row.
+CREATE FUNCTION campaigns_measurement.matchback_is_claimable(p_matchback uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM campaigns_measurement.matchback_objectives mo
+                  WHERE mo.matchback_id = p_matchback)
+      THEN NOT EXISTS (SELECT 1 FROM campaigns_measurement.matchback_objectives mo
+                        WHERE mo.matchback_id = p_matchback
+                          AND NOT campaigns.reader_sees_objective(mo.objective_id))
+    ELSE NOT EXISTS (SELECT 1 FROM campaigns_measurement.matchbacks m
+                      WHERE m.id = p_matchback AND m.created_by <> session_user)
+  END
+$$;
+COMMENT ON FUNCTION campaigns_measurement.matchback_is_claimable(uuid) IS
+  'Whether the reader may say what this matchback measures.';
+
+-- A link names two things: the matchback and the objective it measures, and a write needs
+-- both: the objective must be one the writer may see, and the matchback must be theirs to
+-- measure. A read needs the objective alone, which is the matchback's own rule: a link whose
+-- objective the reader may see is a link to a matchback they may see.
 CREATE POLICY objective ON campaigns_measurement.matchback_objectives
-  USING (objective_id IN (SELECT id FROM campaigns.objectives));
+  USING (objective_id IN (SELECT id FROM campaigns.objectives))
+  WITH CHECK (objective_id IN (SELECT id FROM campaigns.objectives)
+              AND campaigns_measurement.matchback_is_claimable(matchback_id));
 
 -- A matchback measures what an objective sold, so it must have one. A matchback with no
 -- objective would belong to no tenant at all, and would sit for ever in the hands of
@@ -67,7 +101,10 @@ CREATE CONSTRAINT TRIGGER keeps_an_objective AFTER DELETE OR UPDATE ON campaigns
 
 -- Whether any objective measures this matchback. Asked with the owner's rights, so that a
 -- link to an objective the reader cannot see still counts: the question is about the
--- matchback, not about what the reader may see of it.
+-- matchback, not about what the reader may see of it. It is asked of a uuid, so a reader who
+-- knows the key of a matchback they may not see learns that something measures it; the
+-- policy below asks it only of the reader's own rows, and the writer's check asks it of a
+-- matchback they are about to measure.
 CREATE FUNCTION campaigns_measurement.matchback_is_unmeasured(p_matchback uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   SELECT NOT EXISTS (SELECT 1 FROM campaigns_measurement.matchback_objectives mo
@@ -75,8 +112,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 COMMENT ON FUNCTION campaigns_measurement.matchback_is_unmeasured(uuid) IS
   'Whether no objective measures this matchback yet: it may still be linked to one.';
-REVOKE ALL ON FUNCTION campaigns_measurement.matchback_is_unmeasured(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION campaigns_measurement.matchback_is_unmeasured(uuid),
+  campaigns_measurement.matchback_is_claimable(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION campaigns_measurement.matchback_is_unmeasured(uuid) TO platform_users;
+-- What a claim is worth is asked by the policy of a link, which only a planner writes: it is
+-- given to the planners and to this schema's owners alone, so that a reader who may not
+-- write one cannot ask it of a matchback they cannot see.
+GRANT EXECUTE ON FUNCTION campaigns_measurement.matchback_is_claimable(uuid)
+  TO campaigns_planners, campaigns_measurement_admins;
 
 -- A matchback is seen through the objectives it measures. One just written measures
 -- nothing: it is seen by the person who wrote it, but only while no objective measures it

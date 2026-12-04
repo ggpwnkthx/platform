@@ -189,7 +189,9 @@ COMMENT ON FUNCTION campaigns.contract_is_claimable(uuid) IS
 
 -- Whether any tenant at all holds this contract. Asked with the owner's rights, so that a
 -- link to a tenant the reader cannot see still counts: the question is about the contract,
--- not about what the reader may see of it.
+-- not about what the reader may see of it. It is asked of a uuid, so a reader who knows the
+-- key of a contract they may not see learns that a tenant holds it; the policy below asks it
+-- only of the reader's own rows.
 CREATE FUNCTION campaigns.contract_is_unheld(p_contract uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   SELECT NOT EXISTS (SELECT 1 FROM campaigns.contract_tenants ct
@@ -199,8 +201,12 @@ COMMENT ON FUNCTION campaigns.contract_is_unheld(uuid) IS
   'Whether no tenant at all holds this contract: it may still be claimed.';
 REVOKE ALL ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_claimable(uuid),
   campaigns.contract_is_unheld(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_claimable(uuid),
-  campaigns.contract_is_unheld(uuid) TO platform_users;
+GRANT EXECUTE ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contract_is_unheld(uuid)
+  TO platform_users;
+-- What a claim is worth is asked by the policy of a link, which only a planner writes: it is
+-- given to the planners and to this schema's owners alone, so that a reader who may not
+-- write one cannot ask it of a contract they cannot see.
+GRANT EXECUTE ON FUNCTION campaigns.contract_is_claimable(uuid) TO campaigns_planners, campaigns_admins;
 
 -- A link says a tenant holds a contract. Writing one says a tenant holds a contract, so it
 -- is the one thing a planner may not say about somebody else's rows: a planner may give a
@@ -289,6 +295,34 @@ CREATE POLICY inherited ON campaigns.objectives
   USING (contract_id IN (SELECT id FROM campaigns.contracts)
          OR id IN (SELECT objective_id FROM campaigns.objective_tenants))
   WITH CHECK (contract_id IN (SELECT id FROM campaigns.contracts));
+
+-- Whether the reader may see this objective: the policy above, asked of a uuid. The other
+-- schemas' rules ask it instead of reading this schema's rows, so that what makes an
+-- objective visible is written once, here. A reader who may not see an objective learns
+-- nothing of it by asking: the answer is the one their own SELECT gives. The contract's own
+-- rule is repeated here rather than asked of the policy, because a function cannot see the
+-- row its own statement is inserting, and the policy is what a row made with its links in one
+-- statement is checked against.
+CREATE FUNCTION campaigns.reader_sees_objective(p_objective uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM campaigns.objectives o
+     WHERE o.id = p_objective
+       AND (campaigns.reader_holds_contract(o.contract_id)
+            OR (EXISTS (SELECT 1 FROM campaigns.contracts c
+                         WHERE c.id = o.contract_id AND c.created_by = session_user)
+                AND campaigns.contract_is_unheld(o.contract_id))
+            OR EXISTS (SELECT 1 FROM campaigns.objective_tenants ot
+                        WHERE ot.objective_id = o.id
+                          AND ot.tenant_id IN (SELECT id FROM campaigns.reader_tenants()))))
+$$;
+COMMENT ON FUNCTION campaigns.reader_sees_objective(uuid) IS
+  'Whether the reader may see this objective.';
+REVOKE ALL ON FUNCTION campaigns.reader_sees_objective(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION campaigns.reader_sees_objective(uuid) TO platform_users;
+-- The other schemas' owners call it from their own rules, with their own rights.
+GRANT EXECUTE ON FUNCTION campaigns.reader_sees_objective(uuid)
+  TO campaigns_audiences_admins, campaigns_places_admins, campaigns_measurement_admins;
 
 -- A budget and the impressions owed are one commitment, seen from either end:
 --   budget = impressions_owed / 1000 * cpm, and impressions_owed = budget * 1000 / cpm.
