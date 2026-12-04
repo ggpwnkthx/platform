@@ -11,6 +11,10 @@
 --                          its configuration names, which are not here and cannot be changed
 --   identity.accounts      the issuer's own accounts with a password, when they are on
 --
+-- And one thing is done rather than managed: identity.end_sessions(email) ends every sign-in
+-- of a person, which no view can do, because the tokens themselves are kept by their hash
+-- alone.
+--
 -- Each view names its rows by its own key, the column a person writes, and repeats it as `id`,
 -- the column the site's pages address a row by. The issuer reads all three on every sign-in,
 -- so a change is seen at once. The tables are the ones packages/auth/src/storage/tables.ts makes.
@@ -199,6 +203,37 @@ CREATE TRIGGER write INSTEAD OF INSERT OR UPDATE OR DELETE ON identity.accounts
 
 REVOKE ALL ON FUNCTION identity.write_provider(), identity.write_application(),
   identity.write_account() FROM PUBLIC;
+
+-- ---------------------------------------------------------------------------------------
+-- Sessions: ending the sign-ins of a person.
+--
+-- A person's token is renewed from the refresh token the issuer keeps, without asking their
+-- provider again, for as long as that token lives (AUTH_REFRESH_LIFETIME, a week by default).
+-- Taking a person out of their provider therefore does not end their sign-in here: it ends
+-- when the refresh token does, or here. A person whose sign-ins are ended is asked to sign in
+-- again at their next renewal, and their provider is asked then.
+--
+-- The refresh tokens are kept by their hash alone, so there is nothing to show and nothing to
+-- edit: this deletes them, and says how many there were. An address is matched whatever case
+-- it is written in, because a provider may hand the issuer one case and an administrator
+-- type another. The token a browser holds now is good until it expires (AUTH_TOKEN_LIFETIME,
+-- an hour by default); to end that as well, set the person's PostgreSQL role to NOLOGIN, which
+-- refuses every new login at once.
+CREATE FUNCTION identity.end_sessions(p_email text) RETURNS bigint
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE ended bigint;
+BEGIN
+  IF coalesce(p_email, '') = '' THEN
+    RAISE EXCEPTION 'Name the person whose sign-ins are to end.' USING ERRCODE = '22023';
+  END IF;
+  DELETE FROM auth.refresh_tokens WHERE lower(email) = lower(p_email);
+  GET DIAGNOSTICS ended = ROW_COUNT;
+  RETURN ended;
+END $$;
+COMMENT ON FUNCTION identity.end_sessions(text) IS
+  'End every sign-in of this person: the tokens that would renew their access are deleted. Returns how many were ended.';
+REVOKE ALL ON FUNCTION identity.end_sessions(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION identity.end_sessions(text) TO auth_admins;
 GRANT USAGE ON SCHEMA identity TO auth_admins;
 GRANT SELECT, INSERT, UPDATE, DELETE ON identity.providers, identity.applications,
   identity.accounts TO auth_admins;

@@ -189,16 +189,35 @@ explicit history migration before a logical restore can preserve that history.
 
 ## Revoking sign-in
 
-Use an administrative connection to set the target role to `NOLOGIN` and terminate
-its current sessions. `NOLOGIN` prevents new database logins. Termination interrupts
-in-flight work and rolls back unfinished transactions.
+A person's access ends in two places, and both have to be closed.
 
-```sql
-ALTER ROLE "alice@example.com" NOLOGIN;
-SELECT pg_terminate_backend(pid)
-FROM pg_stat_activity
-WHERE usename = 'alice@example.com';
-```
+1. **The database.** Use an administrative connection to set the target role to `NOLOGIN` and
+   terminate its current sessions. `NOLOGIN` prevents new database logins. Termination
+   interrupts in-flight work and rolls back unfinished transactions.
 
-If access is intentionally restored, verify its memberships and set the role back
-to `LOGIN`. Terminated sessions need to reconnect.
+   ```sql
+   ALTER ROLE "alice@example.com" NOLOGIN;
+   SELECT pg_terminate_backend(pid)
+   FROM pg_stat_activity
+   WHERE usename = 'alice@example.com';
+   ```
+
+   If access is intentionally restored, verify its memberships and set the role back
+   to `LOGIN`. Terminated sessions need to reconnect.
+
+2. **The issuer.** `NOLOGIN` refuses every new login, but it does not end the sign-in the
+   person holds: the issuer renews their token from the refresh token it keeps, without asking
+   their provider again, for as long as that token lives (`AUTH_REFRESH_LIFETIME`, a week by
+   default). Taking a person out of their provider therefore does not end their access here
+   either — it ends when the refresh token does, or when an administrator ends it. Where the
+   issuer's storage is PostgreSQL, [`deploy/auth/manage.sql`](../deploy/auth/manage.sql)
+   gives the members of `auth_admins` the means:
+
+   ```sql
+   SELECT identity.end_sessions('alice@example.com');
+   ```
+
+   It deletes every refresh token of that person and answers how many there were. The token a
+   browser holds now is good until it expires (`AUTH_TOKEN_LIFETIME`, an hour by default), so
+   do both steps: the role stops it at once, and the tokens stop it from coming back. Shorten
+   `AUTH_REFRESH_LIFETIME` to bound how long an unclosed sign-in can last.

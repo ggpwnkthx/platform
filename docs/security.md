@@ -15,6 +15,13 @@ The browser and relay are both inside the credential path.
   gives a refresh token with it, which renews it, and the sign-in goes on. The refresh
   token is good once: a used one that is presented again ends every token of that person,
   and the reader signs in again.
+- A renewal does not ask the person's identity provider again. Removing a person from their
+  provider therefore does not end their sign-in: it ends when the refresh token does, when
+  an administrator ends it, or when the database refuses their role. See
+  [revoking sign-in](operations.md#revoking-sign-in) for closing it deliberately.
+- The issuer is one process: what is in flight (sign-ins, codes, device codes) and the
+  counts of failed sign-ins are held in its memory, so it is not scaled out behind a load
+  balancer.
 - The relay accepts binary WebSockets on `/pg` over TLS from exact configured HTTPS
   origins. It validates startup fields, restricts sessions to the configured database,
   can restrict requested roles, and enforces address, role, total-session, and lifetime

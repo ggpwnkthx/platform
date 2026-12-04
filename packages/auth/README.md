@@ -82,8 +82,15 @@ PostgreSQL's business.
 A configuration that asks for one of these is refused at start, as is a connector setting
 the issuer does not honour; an unknown top-level key is reported and ignored.
 
-What is in flight (sign-ins, codes, device codes) is held in memory, so one process serves an
-issuer. A restart loses only the sign-ins under way; tokens survive it.
+### One process
+
+What is in flight (sign-ins, codes, device codes) is held in memory, so **one process serves
+an issuer**: a restart loses only the sign-ins under way, and tokens survive it, but two
+processes behind one address would each hold half of the sign-ins and neither could finish
+the other's. The counts of [failed sign-ins](#failed-sign-ins) are held in memory too, so two
+processes would also halve what an attacker may guess. Run one issuer, and restart it with
+the deployment rather than scaling it out. Where the issuer is a container behind an edge,
+the edge must not load-balance across replicas of it.
 
 ### The refresh token
 
@@ -95,6 +102,13 @@ It is good once: every use gives another one, and the old one is remembered as u
 token that is presented again was copied, so every token of that person for that client ends
 and the person signs in again. The issuer keeps the hash of the token and nothing else, so a
 copy of its table is no use to anyone, and the token is bound to the client it was given to.
+
+It is also not asked about again: a renewal does not consult the person's connector, so
+**taking a person out of their provider does not end their sign-in here** — it ends when the
+refresh token does (`expiry.refreshTokens`, a week by default), or when an administrator ends
+it with `identity.end_sessions(email)` (see [Storage](#storage)), or when the database refuses
+the role. Bound the first with a shorter lifetime, and close the others deliberately: see
+[revoking sign-in](../../docs/operations.md#revoking-sign-in).
 
 ## Configuration
 
@@ -142,6 +156,26 @@ refresh_tokens (id text PRIMARY KEY, client_id text, family text, connector_id t
 
 An email is looked up in lower case, and `email_verified` left NULL counts as verified.
 pgcrypto's `crypt(password, gen_salt('bf'))` writes a hash the issuer accepts.
+
+With PostgreSQL storage, the same file gives the members of `auth_admins` one thing to do
+rather than manage: `identity.end_sessions(email)` deletes every refresh token of a person
+and answers how many there were, which is how a sign-in is ended before its refresh token
+would have expired. The tokens are kept by their hash alone, so there is nothing to show and
+nothing to edit.
+
+### What the storage holds in the clear
+
+Three of these tables hold secrets in the clear, and what reads them should be considered:
+
+- `signing_keys.jwk` is the **private** key that signs every token. Whoever can read the row
+  can mint a token for any role the validator will accept. `manage.sql` grants it to nobody;
+  keep it in a database that token logins cannot reach, as the file says, and treat a dump of
+  it as a compromise of every role.
+- `clients.secret` is a client's secret, and `connectors.config` holds the `clientSecret` of
+  each upstream provider. Both are shown to the members of `auth_admins` through the
+  `identity` views, and both are in a logical backup. Prefer providers that need no secret
+  where one will do, and rotate a secret that has been in a backup or a support bundle.
+- `passwords.hash` is a bcrypt hash, which is what a password should be kept as.
 
 ## Tokens
 
