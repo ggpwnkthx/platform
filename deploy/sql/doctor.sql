@@ -66,6 +66,9 @@ BEGIN
   IF names IS NOT NULL THEN
     RETURN QUERY SELECT 'note', 'No enabled UPDATE/DELETE history trigger: ' || names || '. Tables made by platform.create_table carry one.';
   END IF;
+  IF to_regclass('platform.versions_row') IS NULL THEN
+    RETURN QUERY SELECT 'problem', 'platform.versions has no index on (relation, id): reading the history of one row scans the table. CREATE INDEX versions_row ON platform.versions (relation, id);';
+  END IF;
   -- The layouts of a table that is gone: nobody may see them, and a dump would write their
   -- table as a bare number, which a restore reads back as some other table.
   BEGIN

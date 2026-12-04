@@ -77,6 +77,9 @@ CREATE TABLE platform.versions (
   PRIMARY KEY (table_key, id, period WITHOUT OVERLAPS)
 );
 CREATE INDEX versions_ended ON platform.versions (relation, upper(period));
+-- The versions of one row, as platform.row_versions is asked for them: by the table and the
+-- row's key, which the key above does not lead with.
+CREATE INDEX versions_row ON platform.versions (relation, id);
 -- Nobody reads this table but through platform.row_versions, below.
 ALTER TABLE platform.versions ENABLE ROW LEVEL SECURITY;
 
