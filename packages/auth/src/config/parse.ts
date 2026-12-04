@@ -81,8 +81,12 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
       },
     },
     expiry: {
-      idTokens: duration(expiry.idTokens ?? '24h', 'expiry.idTokens'),
-      authRequests: duration(expiry.authRequests ?? '24h', 'expiry.authRequests'),
+      // A token is a login: the shorter it lives, the less of a stolen one there is to use.
+      // It is renewed with a refresh token while the reader works, so it need not be long.
+      idTokens: duration(expiry.idTokens ?? '1h', 'expiry.idTokens'),
+      // A sign-in in flight: long enough for a person to finish one at their provider, and
+      // no longer — anyone may start one, and each one is remembered until it ends.
+      authRequests: duration(expiry.authRequests ?? '10m', 'expiry.authRequests'),
       deviceRequests: duration(expiry.deviceRequests ?? '5m', 'expiry.deviceRequests'),
       refreshTokens: duration(expiry.refreshTokens ?? '168h', 'expiry.refreshTokens'),
     },

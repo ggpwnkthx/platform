@@ -32,7 +32,7 @@ describe('the refresh token', () => {
       aud: 'platform-console',
       email: 'admin@example.test',
     })
-    expect(claims(token).exp - claims(token).iat).toBe(24 * 3600)
+    expect(claims(token).exp - claims(token).iat).toBe(3600)
     // A new one, so that the old one is good once.
     expect(renewed.refresh_token).toBeTruthy()
     expect(renewed.refresh_token).not.toBe(tokens.refresh_token)

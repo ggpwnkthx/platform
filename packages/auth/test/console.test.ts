@@ -40,7 +40,7 @@ describe('the interface signs in', () => {
     })
     expect(claims(tokens.id_token!).email).toBe('admin@example.test')
     expect(tokens.token_type).toBe('bearer')
-    expect(claims(token).exp - claims(token).iat).toBe(24 * 3600)
+    expect(claims(token).exp - claims(token).iat).toBe(3600)
   })
 
   test('the tokens verify against the published keys, as PostgreSQL validates them', async () => {
