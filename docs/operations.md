@@ -33,7 +33,8 @@ examples assume the dedicated empty database is named `platform`.
    ```
 
    A failure rolls back the transaction. The installer initializes a dedicated empty
-   database. A successful installation has no down migration.
+   database: it refuses a database that already has a `platform` schema. A successful
+   installation has no down migration.
 
 3. Verify the marker, then [apply the site's SQL](sql.md) if needed.
 
@@ -54,6 +55,28 @@ examples assume the dedicated empty database is named `platform`.
    Substitute your operator's identity. To undo a successful bootstrap, revoke
    the privileges added by the script and remove `CREATEROLE` if the role did not
    already hold it.
+
+## Upgrade the database
+
+An installation is one version: `platform.installation` holds it, and the interface refuses
+a database of another version, so an upgrade is the migration of a new version followed by
+the publication of the interface built for it.
+
+1. Take a logical backup, as [below](#database-checks-and-recovery). A migration has no
+   down path, as the installation has none.
+2. Apply the migration of the new version in one transaction, as the cluster administrator.
+   It is a numbered file beside the first, `packages/core/migrations/0002_….sql` and after,
+   and it raises the version the marker holds:
+
+   ```bash
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0002_example.sql
+   ```
+
+3. Publish the interface of that version. Until it is published, readers see the refusal
+   that says the database is newer than the interface, and nothing is written.
+
+Version 0.5.1 is the first version with a migration, so there is nothing to upgrade from
+yet: `0001_platform.sql` installs, and it is not applied twice.
 
 ## Configure PostgreSQL and the issuer
 

@@ -14,8 +14,8 @@ BEGIN
   IF current_setting('server_version_num')::int < 180000 THEN
     RAISE EXCEPTION 'PostgreSQL 18 or newer is required';
   END IF;
-  IF to_regnamespace('sys') IS NOT NULL THEN
-    RAISE EXCEPTION 'Existing sys schema found. Install in a dedicated empty database.';
+  IF to_regnamespace('platform') IS NOT NULL THEN
+    RAISE EXCEPTION 'Existing platform schema found. Install in a dedicated empty database.';
   END IF;
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='platform_core') THEN
     CREATE ROLE platform_core NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
