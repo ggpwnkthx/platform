@@ -26,6 +26,8 @@ export function relayFor(overrides: Partial<Settings> = {}): Relay & Disposable 
     max: 10,
     perRole: 4,
     perIP: 4,
+    maxLoggingIn: 8,
+    upgradesPerIP: 32,
     ttl: 15,
     logLevel: 'off',
     metricsBind: '127.0.0.1',

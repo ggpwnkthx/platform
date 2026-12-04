@@ -47,6 +47,10 @@ spec:
             - { name: RELAY_MAX_SESSIONS, value: "32" }
             - { name: RELAY_PER_IP, value: "32" }
             - { name: RELAY_PER_ROLE, value: "4" }
+            # The sessions that have not signed in yet have a budget of their own, and each
+            # address has its own rate: behind a gateway every browser is the gateway's address.
+            - { name: RELAY_MAX_LOGGING_IN, value: "8" }
+            - { name: RELAY_UPGRADES_PER_IP, value: "32" }
             - { name: RELAY_SESSION_SECONDS, value: "900" }
           volumeMounts:
             # The relay's certificate, and the authority for PostgreSQL's.

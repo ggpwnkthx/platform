@@ -23,6 +23,12 @@ export class RelayMetrics {
     this.#family('relay_upstream_failures_total', 'Upstream failures, by reason.', 'reason')
   )
   readonly active = new Gauge(this.#family('relay_active_sessions', 'Sessions open now.'))
+  readonly loggingIn = new Gauge(
+    this.#family(
+      'relay_logging_in_sessions',
+      'Sessions logging in now: not accepted by the database yet.'
+    )
+  )
   readonly bytes = new Counter(
     this.#family('relay_bytes_total', 'Bytes proxied, by direction.', 'direction')
   )

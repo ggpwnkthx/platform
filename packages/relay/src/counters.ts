@@ -36,6 +36,8 @@ export interface Held {
   log: Log
   /** The open sessions, by the address each came from. */
   addresses: Slots
+  /** The sessions that have not signed in yet, by the address each came from. */
+  loggingIn: Slots
   /** The sessions that have logged in, by role. */
   roles: Slots
   /** The backend keys of the live sessions: a cancellation is carried only for one of these. */

@@ -14,17 +14,19 @@ bun run relay
 
 The relay reads its settings from the environment (`src/settings.ts`):
 
-| Variable                                               | Default                                                                    |
-| ------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `RELAY_ORIGINS`                                        | Required. Comma-separated exact HTTPS origins.                             |
-| `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required. PEM files for the relay's own listener.                          |
-| `PGHOST`, `PGDATABASE`                                 | Required. `PGPORT` defaults to `5432`; `PGSSLROOTCERT` names a private CA. |
-| `RELAY_BIND`, `RELAY_PORT`                             | `127.0.0.1`, `8081`                                                        |
-| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | `32`, `8`, `4`                                                             |
-| `RELAY_SESSION_SECONDS`                                | `900`. A token that expires sooner ends the session sooner.                |
-| `RELAY_ALLOWED_ROLES`                                  | Empty: any role PostgreSQL authorizes.                                     |
-| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT`             | `127.0.0.1`, `9091`. Set the bind to `off` to disable metrics.             |
-| `RELAY_LOG_LEVEL`                                      | `info`. Set `off` to suppress logs.                                        |
+| Variable                                               | Default                                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `RELAY_ORIGINS`                                        | Required. Comma-separated exact HTTPS origins.                                          |
+| `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required. PEM files for the relay's own listener.                                       |
+| `PGHOST`, `PGDATABASE`                                 | Required. `PGPORT` defaults to `5432`; `PGSSLROOTCERT` names a private CA.              |
+| `RELAY_BIND`, `RELAY_PORT`                             | `127.0.0.1`, `8081`                                                                     |
+| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | `32`, `8`, `4`                                                                          |
+| `RELAY_MAX_LOGGING_IN`                                 | `8`. Sessions that may be logging in at once, before the database has accepted a token. |
+| `RELAY_UPGRADES_PER_IP`                                | `32`. Upgrade attempts one address may make in a second.                                |
+| `RELAY_SESSION_SECONDS`                                | `900`. A token that expires sooner ends the session sooner.                             |
+| `RELAY_ALLOWED_ROLES`                                  | Empty: any role PostgreSQL authorizes.                                                  |
+| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT`             | `127.0.0.1`, `9091`. Set the bind to `off` to disable metrics.                          |
+| `RELAY_LOG_LEVEL`                                      | `info`. Set `off` to suppress logs.                                                     |
 
 See [operations](../../docs/operations.md#run-the-relay) for deployment.
 
@@ -66,7 +68,7 @@ carried both ways with their backpressure, and what is given back when it ends.
 `src/client.ts` is the other half of the relay: the browser's client of it.
 
 `src/counters.ts` counts the slots the relay's addresses and roles hold, and names what one
-relay holds. `src/metrics.ts` keeps the seven families in Prometheus's own registry, one
+relay holds. `src/metrics.ts` keeps the eight families in Prometheus's own registry, one
 registry per relay. `src/limits.ts` holds the limits, `src/upstream.ts` the verified TLS to
 PostgreSQL and the protocol's ALPN, `src/outcome.ts` the close codes, `src/log.ts` the log,
 and `src/settings.ts` the settings.
@@ -74,7 +76,7 @@ and `src/settings.ts` the settings.
 ## Dependencies
 
 `@prometheus-io/client` keeps the metrics: the registry, the families, and the exposition
-format are its own, so the relay keeps only the seven families it names.
+format are its own, so the relay keeps only the eight families it names.
 `@neondatabase/serverless` is the driver the browser speaks with, over the relay's
 WebSocket: the integration test speaks with it too.
 

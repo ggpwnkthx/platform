@@ -20,3 +20,10 @@ export const MAX_FRAME = 65536
 
 /** How long a session may take to log in, in seconds. */
 export const AUTH_SECONDS = 10
+
+/**
+ * How many addresses' upgrade attempts are remembered at once, for the rate: an address that
+ * is not remembered is one that has not asked in the second that is kept, and the oldest is
+ * forgotten first, so that addresses made up for the asking cannot fill the relay's memory.
+ */
+export const MAX_TRACKED_ADDRESSES = 4096

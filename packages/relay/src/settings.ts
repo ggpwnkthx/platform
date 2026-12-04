@@ -34,6 +34,15 @@ export interface Settings {
   perIP: number
   /** How many sessions one role may hold at once. */
   perRole: number
+  /**
+   * How many sessions may be logging in at once: those the database has not accepted yet.
+   * A session that opens and never answers the challenge holds a slot of the relay for as
+   * long as it may log in, so the sessions that are not signed in have a budget of their own,
+   * and the signed-in ones are not kept out by them.
+   */
+  maxLoggingIn: number
+  /** How many times one address may ask for a session in a second. */
+  upgradesPerIP: number
   /** How long a session may last, in seconds. */
   ttl: number
   /** Roles the relay will ask for. Empty means any role PostgreSQL will authorize. */
@@ -87,6 +96,8 @@ export function settings(env: NodeJS.ProcessEnv = process.env): Settings {
     max: number('RELAY_MAX_SESSIONS', 32, 4096),
     perIP: number('RELAY_PER_IP', 8, 4096),
     perRole: number('RELAY_PER_ROLE', 4, 4096),
+    maxLoggingIn: number('RELAY_MAX_LOGGING_IN', 8, 4096),
+    upgradesPerIP: number('RELAY_UPGRADES_PER_IP', 32, 4096),
     ttl: number('RELAY_SESSION_SECONDS', 900, 86400),
     allowedRoles,
     metricsBind: env.RELAY_METRICS_BIND ?? '127.0.0.1',

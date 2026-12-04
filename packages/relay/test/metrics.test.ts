@@ -27,7 +27,11 @@ test('every family keeps its name and its type', async () => {
     'relay_bytes_total',
   ])
     expect(text).toContain(`# TYPE ${family} counter`)
-  for (const family of ['relay_active_sessions', 'relay_pending_bytes'])
+  for (const family of [
+    'relay_active_sessions',
+    'relay_logging_in_sessions',
+    'relay_pending_bytes',
+  ])
     expect(text).toContain(`# TYPE ${family} gauge`)
 })
 

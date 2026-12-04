@@ -5,21 +5,22 @@ import type { Held } from './counters.ts'
 import { AUTH_SECONDS, HIGH_WATER, MAX_PENDING } from './limits.ts'
 import { OUTCOME, type Outcome } from './outcome.ts'
 import { authenticate, ClientError, startup, UpstreamError } from './protocol.ts'
+import type { LoginSlot } from './login.ts'
 import { secure, upstream } from './upstream.ts'
 
 /** What Bun keeps for an upgraded socket. */
 export interface SessionData {
   ip: string
+  login: LoginSlot
   session?: Session
 }
 
 /**
- * One session: a browser's connection, and the PostgreSQL session it carries.
- *
- * The relay reads the startup packet, so that it knows the role and the database, and it
- * answers the OAuth challenge, so that it knows the token is one PostgreSQL will accept and
- * how long it lives. Everything the browser sends after that is carried, not read. What the
- * session holds, its slots, its backend key and its upstream, it gives back when it ends.
+ * One session: a browser's connection, and the PostgreSQL session it carries. The relay reads
+ * the startup packet, so that it knows the role and the database, and answers the OAuth
+ * challenge, so that it knows the token is one PostgreSQL will accept and how long it lives.
+ * Everything the browser sends after that is carried, not read. What the session holds — its
+ * slots, its backend key and its upstream — it gives back when it ends.
  */
 export class Session {
   readonly #startedAt = Date.now()
@@ -90,9 +91,9 @@ export class Session {
   }
 
   /**
-   * Whether this role may have the session, and for how long. A token that has already
-   * expired ends the session before it starts, and a token that expires sooner ends the
-   * session when it does. The role's slot is taken here, and given back when the session ends.
+   * Whether this role may have the session, and for how long: a token that has already expired
+   * ends the session before it starts, and one that expires sooner ends the session when it
+   * does. The role's slot is taken here, and the login slot is given back.
    */
   #admit(user: string, expiry: number): void {
     const { settings, roles } = this.relay
@@ -101,6 +102,7 @@ export class Session {
     if (roles.count(user) >= settings.perRole) throw new ClientError('role_refused')
     roles.take(user)
     this.#role = user
+    this.ws.data.login.done()
   }
 
   /** The login failed. A session that is already over failed for the reason it ended with. */
@@ -134,9 +136,8 @@ export class Session {
   }
 
   /**
-   * Once the login is done, what has arrived from either end goes to the other. PostgreSQL is
-   * written to once at a time, with everything that waits: the browser cannot be made to wait,
-   * so what it sends meanwhile is kept, up to the limit.
+   * Once the login is done, what has arrived from either end goes to the other, and PostgreSQL
+   * is written to once at a time: what the browser sends meanwhile is kept, up to the limit.
    */
   #carry(): void {
     if (!this.#key) return
@@ -180,6 +181,7 @@ export class Session {
     this.#socket?.destroy()
     if (this.#key) keys.delete(this.#key)
     if (this.#role) roles.release(this.#role)
+    if (!this.#role) this.ws.data.login.done() // not admitted: it still holds its login slot
     addresses.release(this.ws.data.ip)
     metrics.active.set(addresses.total)
     metrics.sessions.inc({ outcome })

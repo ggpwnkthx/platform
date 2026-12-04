@@ -31,6 +31,7 @@ export function startRelay(cfg: Settings): Relay {
     metrics: new RelayMetrics(),
     log: logger(cfg.logLevel),
     addresses: new Slots(),
+    loggingIn: new Slots(),
     roles: new Slots(),
     keys: new Set(),
   }
@@ -62,6 +63,8 @@ export function startRelay(cfg: Settings): Relay {
     max_sessions: cfg.max,
     per_ip: cfg.perIP,
     per_role: cfg.perRole,
+    max_logging_in: cfg.maxLoggingIn,
+    upgrades_per_ip: cfg.upgradesPerIP,
     session_seconds: cfg.ttl,
   })
   return {
