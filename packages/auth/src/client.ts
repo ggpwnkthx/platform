@@ -10,6 +10,7 @@
  * The client is public: it has no secret, and the issuer asks it for PKCE alone.
  */
 import * as oidc from 'openid-client'
+import type { Configuration } from 'openid-client'
 import type { PageState } from './pages/index.ts'
 
 /** What the client must know: where the issuer is, and who the site is. */
@@ -51,12 +52,22 @@ const begun = (): { verifier?: string; state?: string } => {
   }
 }
 
-/** The issuer's endpoints, from its discovery document. The client is public: no secret. */
-const endpoints = (config: Config) =>
-  oidc.discovery(new URL(config.issuer), config.clientId, undefined, oidc.None(), {
+/** The issuer's endpoints, read once for each issuer and client: a renewal asks again otherwise. */
+const known = new Map<string, Promise<Configuration>>()
+const endpoints = (config: Config) => {
+  const key = `${config.issuer}\n${config.clientId}`
+  let found = known.get(key)
+  if (!found) {
     // A local issuer is plain HTTP; a deployment's is not.
-    execute: config.issuer.startsWith('http://') ? [oidc.allowInsecureRequests] : [],
-  })
+    found = oidc.discovery(new URL(config.issuer), config.clientId, undefined, oidc.None(), {
+      execute: config.issuer.startsWith('http://') ? [oidc.allowInsecureRequests] : [],
+    })
+    known.set(key, found)
+    // One that could not be read is not remembered: the next sign-in reads it again.
+    found.catch(() => known.delete(key))
+  }
+  return found
+}
 
 /** The signed token among the tokens: a JWT, which the database reads. */
 const signed = (
