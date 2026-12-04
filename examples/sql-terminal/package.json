@@ -1,0 +1,14 @@
+{
+  "name": "@platform/example-sql-terminal",
+  "version": "0.5.1",
+  "private": true,
+  "type": "module",
+  "description": "A page that signs in with Platform's issuer and runs SQL through its relay.",
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.1",
+    "@platform/auth": "workspace:*",
+    "@platform/core": "workspace:*",
+    "@platform/relay": "workspace:*",
+    "openid-client": "6.9.1"
+  }
+}
