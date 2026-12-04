@@ -20,7 +20,15 @@ export const tls = (() => {
     certificate()
     return true
   } catch {
-    console.warn('openssl is not on PATH: the relay tests that serve TLS are skipped.')
+    // A runner that cannot make the certificate must not pass by skipping: CI asks for the
+    // tests, and says so, so that a missing openssl is a failure there and a notice here.
+    if (process.env.RELAY_TESTS_REQUIRE_TLS)
+      throw new Error(
+        'openssl is not on PATH and RELAY_TESTS_REQUIRE_TLS is set: the relay tests that serve TLS are required.'
+      )
+    console.warn(
+      'openssl is not on PATH: the relay tests that serve TLS are skipped. Set RELAY_TESTS_REQUIRE_TLS=1 to fail instead.'
+    )
     return false
   }
 })()

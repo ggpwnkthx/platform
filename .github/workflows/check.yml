@@ -11,7 +11,10 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      # The relay's TLS tests are skipped without openssl; here they are required.
       - run: bun run check
+        env:
+          RELAY_TESTS_REQUIRE_TLS: "1"
   browser:
     runs-on: ubuntu-latest
     steps:
