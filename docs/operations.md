@@ -60,6 +60,12 @@ examples assume the dedicated empty database is named `platform`.
 - Configure PostgreSQL for direct TLS with a certificate valid for the host the relay
   connects to. Use a server-side OAuth validator and restrict the applicable
   `pg_hba.conf` rules by database, network, and role. Use `hostssl` for token logins.
+- Bound what a session may run. The shipped image sets `statement_timeout` and
+  `idle_in_transaction_session_timeout` for the whole server from
+  `PLATFORM_STATEMENT_TIMEOUT` (15s by default); on another server set them as the
+  deployment's own defaults. They are defaults, not walls: a role that runs its own SQL
+  may raise its own, as on any PostgreSQL server. What bounds a session whatever it runs is
+  the relay's lifetime and session limits, so set those for the load the server should carry.
 - Use the same issuer URL and identity claim in the browser and PostgreSQL validator
   configuration. Both the browser and the validator need to reach the issuer.
   Register a public browser client, normally `platform-console`, with the exact

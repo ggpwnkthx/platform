@@ -24,6 +24,12 @@
 #                          and otherwise all. The relay carries whichever name a client asks
 #                          for, so a database that is not named here is not reached through it.
 #                          The administrator, from PLATFORM_ADMIN_FROM, reaches them all.
+#   PLATFORM_STATEMENT_TIMEOUT
+#                          Optional. How long a statement of any session may run, and how long
+#                          a transaction may sit idle, as a duration such as 15s. Default: 15s.
+#                          It is a default, not a wall: a role that runs its own SQL may raise
+#                          its own, as it may on any PostgreSQL server. What bounds a session
+#                          whatever it runs is the relay's lifetime and session limits.
 #
 # No login has a password. POSTGRES_PASSWORD is refused, not ignored.
 set -eu
@@ -33,6 +39,7 @@ claim=${PLATFORM_OIDC_CLAIM:-email}
 host=${PLATFORM_HBA_HOST:-hostssl}
 superuser=${POSTGRES_USER:-postgres}
 admin=${PLATFORM_ADMIN:-}
+timeout=${PLATFORM_STATEMENT_TIMEOUT:-15s}
 
 if [ -n "${POSTGRES_PASSWORD:-}${POSTGRES_PASSWORD_FILE:-}" ]; then
   echo "POSTGRES_PASSWORD is not used here: no login has a password. Name the administrator in PLATFORM_ADMIN; they sign in with a token." >&2
@@ -43,6 +50,7 @@ for value in "$issuer" "$claim" "$superuser" "$admin" "${PLATFORM_OIDC_JWKS_URL:
   case $value in *[[:space:]\"\'\\,]*) echo "Unsupported character in: $value" >&2; exit 1 ;; esac
 done
 case $host in host|hostssl) ;; *) echo "PLATFORM_HBA_HOST must be host or hostssl" >&2; exit 1 ;; esac
+case $timeout in *[!0-9a-z.]*|'') echo "PLATFORM_STATEMENT_TIMEOUT must be a duration, such as 15s" >&2; exit 1 ;; esac
 if [ -n "${PLATFORM_OIDC_CA:-}" ]; then
   install -m 0644 "$PLATFORM_OIDC_CA" /usr/local/share/ca-certificates/platform-issuer.crt
   update-ca-certificates
@@ -118,8 +126,13 @@ if [ "${1:-}" = postgres ]; then
   # What the revisions do not record is written to the server's log: who connected and as whom,
   # and every statement that changes a role, a grant, a policy or a table. These come before the
   # caller's own settings, so a deployment that logs otherwise says so and is obeyed.
+  #
+  # The timeouts come before them too, and are the server's own: the interface sets what it
+  # was built with, and a reader who runs their own SQL may set anything. A session that is
+  # left to run is bounded by the relay's lifetime whatever the session says.
   shift
-  set -- postgres -c log_connections=on -c log_statement=ddl -c authentication_timeout=30s "$@"
+  set -- postgres -c log_connections=on -c log_statement=ddl -c authentication_timeout=30s \
+    -c "statement_timeout=$timeout" -c "idle_in_transaction_session_timeout=$timeout" "$@"
   set -- "$@" \
     -c hba_file=/etc/platform/pg_hba.conf \
     -c oauth_validator_libraries=pg_oidc_validator \
