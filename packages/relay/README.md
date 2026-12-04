@@ -32,6 +32,26 @@ The [SQL terminal example](../../examples/sql-terminal/README.md#follow-the-firs
 starts a relay with `startRelay`, runs a query from a browser, and follows its connection
 through the listener to PostgreSQL.
 
+## The client
+
+The relay has a client as well: `@platform/relay/client`, the browser's half of it, in
+[`src/client.ts`](src/client.ts). It is the driver, told to speak over the relay:
+
+| Call | What it does |
+| ---- | ------------ |
+| `settings(login)` | The driver's own settings for a session through the relay: the WebSocket, the role, the database, and the token. |
+| `open(login)` | One PostgreSQL session through the relay, as the role the token names. The timeouts are said once it is open. |
+| `TokenClient` | The driver's own client, answering PostgreSQL's OAuth challenge with the token it is given. |
+
+A site opens a session with it and keeps it for as long as it has work:
+
+```ts
+const client = await open({ relay, database, role, token })
+const rows = await client.query('SELECT current_user')
+```
+
+The [interface](../ui/README.md) pools these sessions.
+
 ## Layout
 
 The relay is one path, from the upgrade to the cleanup:
@@ -42,6 +62,7 @@ belongs to. `src/gate.ts` admits an upgrade: the origin, the limits, the rate.
 carried both ways with their backpressure, and what is given back when it ends.
 `src/protocol.ts` is the wire itself: the startup packet and the OAuth exchange.
 `src/channel.ts` keeps the bytes that have arrived from one end, in order.
+`src/client.ts` is the other half of the relay: the browser's client of it.
 
 `src/counters.ts` counts the slots the relay's addresses and roles hold, and names what one
 relay holds. `src/metrics.ts` keeps the seven families in Prometheus's own registry, one
@@ -52,8 +73,9 @@ and `src/settings.ts` the settings.
 ## Dependencies
 
 `@prometheus-io/client` keeps the metrics: the registry, the families, and the exposition
-format are its own, so the relay keeps only the seven families it names. `@neondatabase/serverless`
-is the client the integration test speaks with.
+format are its own, so the relay keeps only the seven families it names.
+`@neondatabase/serverless` is the driver the browser speaks with, over the relay's
+WebSocket: the integration test speaks with it too.
 
 The relay keeps its own wire parser (`src/protocol.ts`). PostgreSQL's frames are carried
 byte for byte, and the OAuth exchange is a handful of exact frames in a fixed order: a

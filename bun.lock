@@ -66,11 +66,9 @@
       "name": "@platform/relay",
       "version": "0.5.1",
       "dependencies": {
+        "@neondatabase/serverless": "1.2.1",
         "@platform/core": "workspace:*",
         "@prometheus-io/client": "0.16.1",
-      },
-      "devDependencies": {
-        "@neondatabase/serverless": "1.2.1",
       },
     },
     "packages/ui": {

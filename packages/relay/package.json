@@ -6,13 +6,12 @@
   "description": "The WebSocket in front of PostgreSQL's port: the protocol's own OAuth, and nothing else.",
   "license": "MIT",
   "exports": {
-    ".": "./src/server.ts"
+    ".": "./src/server.ts",
+    "./client": "./src/client.ts"
   },
   "dependencies": {
+    "@neondatabase/serverless": "1.2.1",
     "@platform/core": "workspace:*",
     "@prometheus-io/client": "0.16.1"
-  },
-  "devDependencies": {
-    "@neondatabase/serverless": "1.2.1"
   }
 }
