@@ -30,6 +30,17 @@
         "@platform/core": "workspace:*",
       },
     },
+    "examples/sql-terminal": {
+      "name": "@platform/example-sql-terminal",
+      "version": "0.5.1",
+      "dependencies": {
+        "@neondatabase/serverless": "1.2.1",
+        "@platform/auth": "workspace:*",
+        "@platform/core": "workspace:*",
+        "@platform/relay": "workspace:*",
+        "openid-client": "6.9.1",
+      },
+    },
     "packages/auth": {
       "name": "@platform/auth",
       "version": "0.5.1",
@@ -216,6 +227,8 @@
     "@platform/core": ["@platform/core@workspace:packages/core"],
 
     "@platform/example-campaigns": ["@platform/example-campaigns@workspace:examples/campaigns"],
+
+    "@platform/example-sql-terminal": ["@platform/example-sql-terminal@workspace:examples/sql-terminal"],
 
     "@platform/relay": ["@platform/relay@workspace:packages/relay"],
 
