@@ -2,7 +2,7 @@ import type { ServerWebSocket } from 'bun'
 import type { TLSSocket } from 'node:tls'
 import { Peer } from './channel.ts'
 import type { Held } from './counters.ts'
-import { AUTH_SECONDS, HIGH_WATER, MAX_PENDING } from './limits.ts'
+import { HIGH_WATER, MAX_PENDING } from './limits.ts'
 import { OUTCOME, type Outcome } from './outcome.ts'
 import { authenticate, ClientError, startup, UpstreamError } from './protocol.ts'
 import type { LoginSlot } from './login.ts'
@@ -41,7 +41,7 @@ export class Session {
     private readonly ws: ServerWebSocket<SessionData>
   ) {
     this.#endsAt = this.#startedAt + relay.settings.ttl * 1000
-    this.#timer = setTimeout(() => this.close('auth_timeout'), AUTH_SECONDS * 1000)
+    this.#timer = setTimeout(() => this.close('auth_timeout'), relay.settings.loginSeconds * 1000)
     relay.addresses.take(ws.data.ip)
     relay.metrics.active.set(relay.addresses.total)
     this.#login().catch((error) => this.#refuse(error))

@@ -18,7 +18,7 @@ export const MAX_MESSAGE = 65536
 /** The largest a protocol frame may be, whatever it carries: the protocol's own limit. */
 export const MAX_FRAME = 65536
 
-/** How long a session may take to log in, in seconds. */
+/** How long a session may take to log in, in seconds, when the settings do not say. */
 export const AUTH_SECONDS = 10
 
 /**

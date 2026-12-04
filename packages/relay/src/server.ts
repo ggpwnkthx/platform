@@ -64,6 +64,7 @@ export function startRelay(cfg: Settings): Relay {
     per_ip: cfg.perIP,
     per_role: cfg.perRole,
     max_logging_in: cfg.maxLoggingIn,
+    login_seconds: cfg.loginSeconds,
     upgrades_per_ip: cfg.upgradesPerIP,
     session_seconds: cfg.ttl,
   })

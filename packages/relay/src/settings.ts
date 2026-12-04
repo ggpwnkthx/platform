@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { AUTH_SECONDS } from './limits.ts'
 import { logLevel, type LogLevel } from './log.ts'
 
 /**
@@ -41,6 +42,12 @@ export interface Settings {
    * and the signed-in ones are not kept out by them.
    */
   maxLoggingIn: number
+  /**
+   * How long a session may take to log in, in seconds. A shorter window holds a login slot
+   * for less time, so a client that opens sessions and never signs them in costs the others
+   * less; a longer one is more patient with a slow database.
+   */
+  loginSeconds: number
   /** How many times one address may ask for a session in a second. */
   upgradesPerIP: number
   /** How long a session may last, in seconds. */
@@ -97,6 +104,7 @@ export function settings(env: NodeJS.ProcessEnv = process.env): Settings {
     perIP: number('RELAY_PER_IP', 8, 4096),
     perRole: number('RELAY_PER_ROLE', 4, 4096),
     maxLoggingIn: number('RELAY_MAX_LOGGING_IN', 8, 4096),
+    loginSeconds: number('RELAY_LOGIN_SECONDS', AUTH_SECONDS, 60),
     upgradesPerIP: number('RELAY_UPGRADES_PER_IP', 32, 4096),
     ttl: number('RELAY_SESSION_SECONDS', 900, 86400),
     allowedRoles,

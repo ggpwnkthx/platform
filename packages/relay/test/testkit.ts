@@ -1,5 +1,6 @@
 import { test as declared } from 'bun:test'
 import { startRelay, type Relay, type Settings } from '../src/server.ts'
+import { AUTH_SECONDS } from '../src/limits.ts'
 import { certificate } from './upstream.ts'
 import { answer, challenge, start } from './wire.ts'
 
@@ -46,6 +47,7 @@ export function relayFor(overrides: Partial<Settings> = {}): Relay & Disposable 
     perRole: 4,
     perIP: 4,
     maxLoggingIn: 8,
+    loginSeconds: AUTH_SECONDS,
     upgradesPerIP: 32,
     ttl: 15,
     logLevel: 'off',

@@ -22,6 +22,7 @@ The relay reads its settings from the environment (`src/settings.ts`):
 | `RELAY_BIND`, `RELAY_PORT`                             | `127.0.0.1`, `8081`                                                                     |
 | `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | `32`, `8`, `4`                                                                          |
 | `RELAY_MAX_LOGGING_IN`                                 | `8`. Sessions that may be logging in at once, before the database has accepted a token. |
+| `RELAY_LOGIN_SECONDS`                                  | `10`. How long a session may take to log in, before it is closed as `auth_timeout`.     |
 | `RELAY_UPGRADES_PER_IP`                                | `32`. Upgrade attempts one address may make in a second.                                |
 | `RELAY_SESSION_SECONDS`                                | `900`. A token that expires sooner ends the session sooner.                             |
 | `RELAY_ALLOWED_ROLES`                                  | Empty: any role PostgreSQL authorizes.                                                  |
@@ -29,6 +30,28 @@ The relay reads its settings from the environment (`src/settings.ts`):
 | `RELAY_LOG_LEVEL`                                      | `info`. Set `off` to suppress logs.                                                     |
 
 See [operations](../../docs/operations.md#run-the-relay) for deployment.
+
+## What the limits bound, and what they do not
+
+- **A message from the browser is at most 64 KiB.** `MAX_MESSAGE` in `src/limits.ts` is the
+  WebSocket's payload limit, and it holds for the whole session: a single PostgreSQL message
+  above it closes the socket. Reads are not bound this way — PostgreSQL's answers are carried
+  with backpressure, up to `MAX_PENDING` — so a query may return a row larger than 64 KiB
+  while an `INSERT` of one that large is refused. Load such rows with `psql`, or raise the
+  limit and consider what a session may then hold.
+- **The address limits are the address the relay sees.** Behind a proxy that terminates TLS
+  or passes it through, every browser is the proxy's address, so `RELAY_PER_IP` and
+  `RELAY_UPGRADES_PER_IP` become limits for the whole relay, and one client can spend what
+  the others might have had. Rate-limit per client at the edge when the edge can see the
+  client, and set the relay's own limits for the total.
+- **The login budget is small on purpose, and anyone may spend it.** A session that opens and
+  never signs in holds a login slot for `RELAY_LOGIN_SECONDS`, and `RELAY_MAX_LOGGING_IN`
+  slots are all there are: with the defaults, one address making a few upgrades a second
+  keeps them all, and nobody else can open a session until one is given back. Shorten the
+  window, raise the budget to what sign-ins actually need, or both.
+- **The limits are one relay's.** Two relays behind a load balancer each hold their own
+  slots, and a cancellation is carried only for a session of the relay that receives it.
+  Bound the sessions of a role on the database itself when there is more than one relay.
 
 The [SQL terminal example](../../examples/sql-terminal/README.md#follow-the-first-query)
 runs the relay as a service of its own, runs a query from a static site, and follows its
