@@ -1,4 +1,5 @@
-import { test, expect } from 'bun:test'
+import { expect } from 'bun:test'
+import { test } from './testkit.ts'
 import type { Relay } from '../src/server.ts'
 import * as kit from './testkit.ts'
 

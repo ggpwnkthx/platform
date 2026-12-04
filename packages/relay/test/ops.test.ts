@@ -1,4 +1,5 @@
-import { test, expect } from 'bun:test'
+import { expect } from 'bun:test'
+import { test } from './testkit.ts'
 import * as kit from './testkit.ts'
 
 test('a text frame is a protocol fault, and the browser is told so', {

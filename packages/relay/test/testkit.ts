@@ -1,3 +1,4 @@
+import { test as declared } from 'bun:test'
 import { startRelay, type Relay, type Settings } from '../src/server.ts'
 import { certificate } from './upstream.ts'
 import { answer, challenge, start } from './wire.ts'
@@ -7,6 +8,24 @@ export * from './wire.ts'
 
 /** The origin the relay is told to expect. */
 export const origin = 'https://app.example'
+
+/**
+ * Whether the certificate the relay and the stand-in serve can be made: `openssl` from PATH
+ * makes it, so where there is none the tests that serve TLS are skipped, and said so once,
+ * rather than each of them failing with a spawn error of its own.
+ */
+export const tls = (() => {
+  try {
+    certificate()
+    return true
+  } catch {
+    console.warn('openssl is not on PATH: the relay tests that serve TLS are skipped.')
+    return false
+  }
+})()
+
+/** The tests that serve TLS, which are skipped where their certificate cannot be made. */
+export const test = declared.skipIf(!tls)
 
 /**
  * The relay as the tests run it: on ports of its own, trusting the stand-in, and saying

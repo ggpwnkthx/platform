@@ -1,4 +1,5 @@
-import { test, expect } from 'bun:test'
+import { expect } from 'bun:test'
+import { test } from './testkit.ts'
 import { Client, neonConfig, type ClientConfig } from '@neondatabase/serverless'
 import { withToken } from '@platform/core/token-client'
 import * as kit from './testkit.ts'
