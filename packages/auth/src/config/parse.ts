@@ -8,7 +8,17 @@
 import { resolve } from 'node:path'
 import { settings } from './connector.ts'
 import type { Client, Config, ConnectorConfig, StaticPassword, StorageConfig } from './types.ts'
-import { duration, expandEnv, list, object, oneOf, optional, string, strings } from './values.ts'
+import {
+  duration,
+  expandEnv,
+  list,
+  object,
+  oneOf,
+  optional,
+  origins,
+  string,
+  strings,
+} from './values.ts'
 
 /** The top-level keys the issuer knows. */
 const known =
@@ -70,7 +80,7 @@ export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m))
     basePath: url.pathname.replace(/\/+$/, ''),
     storage: storage(object(expandEnv(root.storage ?? { type: 'memory' }), 'storage')),
     http: { hostname: http.slice(0, colon).replace(/^\[|\]$/g, '') || '0.0.0.0', port },
-    allowedOrigins: strings(web.allowedOrigins ?? [], 'web.allowedOrigins'),
+    allowedOrigins: origins(web.allowedOrigins ?? [], 'web.allowedOrigins'),
     trustedProxies: strings(web.trustedProxies ?? [], 'web.trustedProxies'),
     frontend: {
       site,

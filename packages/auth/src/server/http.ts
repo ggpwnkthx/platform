@@ -11,7 +11,7 @@ export interface Peer {
 /** The headers that let the asking origin read an answer, when the configuration allows it. */
 export const cors = (config: Config, request: Request): Record<string, string> => {
   const origin = request.headers.get('origin')
-  return origin && (config.allowedOrigins.includes(origin) || config.allowedOrigins.includes('*'))
+  return origin && config.allowedOrigins.includes(origin)
     ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
     : {}
 }

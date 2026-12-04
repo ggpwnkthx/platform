@@ -51,6 +51,17 @@ export function strings(value: unknown, name: string): string[] {
   if (items.some((item) => typeof item !== 'string')) throw new Error(`${name} must list strings.`)
   return items as string[]
 }
+/**
+ * Exact http(s) origins, and never every origin: a browser may read the issuer's answers
+ * from these alone, so `*`, a path and a wildcard are each refused rather than widened.
+ */
+export function origins(value: unknown, name: string): string[] {
+  return strings(value, name).map((origin) => {
+    if (!/^https?:\/\//.test(origin) || new URL(origin).origin !== origin)
+      throw new Error(`${name}: ${origin} is not an exact http(s) origin.`)
+    return origin
+  })
+}
 export function string(value: unknown, name: string): string {
   if (typeof value !== 'string' || !value) throw new Error(`${name} is required.`)
   return value

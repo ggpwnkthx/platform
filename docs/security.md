@@ -28,7 +28,8 @@ The browser and relay are both inside the credential path.
   limits.
 - The answer to one of the issuer's sign-in pages is taken only from the origin those pages
   are drawn at (`frontend.site`). A form posts from any site without a preflight, so the
-  origin is what says the answer is the page's own.
+  origin is what says the answer is the page's own. The issuer's browser allowlist names
+  exact origins, and `*` is refused when the configuration is read.
 - The relay negotiates direct TLS to PostgreSQL with the PostgreSQL ALPN and verifies
   the upstream certificate. It handles the OAuth exchange and forwards the bearer to
   PostgreSQL. PostgreSQL's configured validator checks it against the requested role.

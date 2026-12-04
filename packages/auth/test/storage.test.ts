@@ -260,6 +260,10 @@ describe('the configuration', () => {
       [{ staticClients: [{ id: 'c' }] }, 'client c: give it a secret'],
       [{ staticPasswords: [{ email: 'a@b', hash: 'plain' }] }, 'not a bcrypt hash'],
       [{ web: { https: '0.0.0.0:443' } }, 'web.https'],
+      // Every origin would let any site read a token's answer: it is refused, not widened.
+      [{ web: { allowedOrigins: ['*'] } }, 'is not an exact http(s) origin'],
+      [{ web: { allowedOrigins: ['https://app.example.test/sign-in'] } }, 'is not an exact'],
+      [{ web: { allowedOrigins: ['null'] } }, 'is not an exact'],
       [{ issuer: 'ftp://x' }, 'issuer'],
       [{ frontend: {} }, 'frontend.site is required'],
       [{ frontend: { site: 'ftp://x' } }, 'frontend.site'],
