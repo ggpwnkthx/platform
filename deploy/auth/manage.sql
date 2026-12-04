@@ -44,7 +44,7 @@ COMMENT ON VIEW identity.providers IS 'The sign-in systems the issuer sends peop
 COMMENT ON COLUMN identity.providers.connector_id IS 'The name in addresses, such as corporate. It cannot be local, which is the issuer''s own accounts.';
 COMMENT ON COLUMN identity.providers.type IS 'The kind of provider: oidc, an OpenID Connect provider, such as Entra ID, Google, Okta or Keycloak.';
 COMMENT ON COLUMN identity.providers.name IS 'The name on the sign-in button.';
-COMMENT ON COLUMN identity.providers.config IS 'The provider''s settings: {"issuer": "https://login.example.com", "clientID": "…", "clientSecret": "…"}, and optionally "redirectURI" (default: <the issuer>/callback), "scopes", "insecureSkipEmailVerified", "userNameKey" and "claimMapping".';
+COMMENT ON COLUMN identity.providers.config IS 'The provider''s settings: {"issuer": "https://login.example.com", "clientID": "…", "clientSecret": "…"}, and optionally "redirectURI" (default: <the issuer>/callback), "scopes", "insecureSkipEmailVerified", "insecureAllowHttp" (required for a provider that is not on TLS), "userNameKey" and "claimMapping".';
 
 CREATE FUNCTION identity.write_provider() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -75,11 +75,11 @@ BEGIN
   SELECT string_agg(key, ', ') INTO unknown
     FROM jsonb_object_keys(NEW.config) AS key
    WHERE key NOT IN ('issuer', 'clientID', 'clientSecret', 'redirectURI', 'scopes',
-                     'insecureSkipEmailVerified', 'userNameKey', 'claimMapping');
+                     'insecureSkipEmailVerified', 'insecureAllowHttp', 'userNameKey', 'claimMapping');
   IF unknown IS NOT NULL THEN
     RAISE EXCEPTION 'Not a setting the issuer honours: %.', unknown
       USING ERRCODE = '23514',
-            HINT = 'The settings are issuer, clientID, clientSecret, redirectURI, scopes, insecureSkipEmailVerified, userNameKey and claimMapping.';
+            HINT = 'The settings are issuer, clientID, clientSecret, redirectURI, scopes, insecureSkipEmailVerified, insecureAllowHttp, userNameKey and claimMapping.';
   END IF;
   IF jsonb_typeof(NEW.config -> 'claimMapping') = 'object' THEN
     SELECT string_agg(key, ', ') INTO unknown

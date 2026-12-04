@@ -5,6 +5,7 @@
  *   redirectURI                        default: <the issuer>/callback
  *   scopes                             default: [openid, profile, email]
  *   insecureSkipEmailVerified          default: false, so an unverified email is refused
+ *   insecureAllowHttp                  default: false, so a provider that is not on TLS is refused
  *   userNameKey                        the claim of the name, default: name
  *   claimMapping.email                 default: email
  *   claimMapping.preferred_username    default: preferred_username
@@ -14,7 +15,7 @@
 import type { ConnectorConfig } from './types.ts'
 
 const KNOWN =
-  'issuer clientID clientSecret redirectURI scopes insecureSkipEmailVerified userNameKey claimMapping'
+  'issuer clientID clientSecret redirectURI scopes insecureSkipEmailVerified insecureAllowHttp userNameKey claimMapping'
 const MAPPED = ['email', 'preferred_username']
 
 /** A connector's settings, as they are read. */
@@ -25,6 +26,8 @@ export interface Settings {
   redirectURI: string
   scopes: string[]
   insecureSkipEmailVerified: boolean
+  /** The provider is reached over plain HTTP: said so, never inferred from its address. */
+  insecureAllowHttp: boolean
   userNameKey: string
   emailKey: string
   preferredUsernameKey: string
@@ -54,13 +57,32 @@ export function settings(connector: ConnectorConfig, issuer: string): Settings {
   const skip = c.insecureSkipEmailVerified ?? false
   if (typeof skip !== 'boolean')
     throw problem('config.insecureSkipEmailVerified must be true or false.')
+  const insecure = c.insecureAllowHttp ?? false
+  if (typeof insecure !== 'boolean')
+    throw problem('config.insecureAllowHttp must be true or false.')
+  const upstream = text('issuer')
+  // The keys that sign a provider's ID token are read from the provider, so a provider that is
+  // not on TLS is one whose answer anyone on the network may write: an ID token for any address
+  // could be forged, and the address is the PostgreSQL role. It is not inferred from the
+  // address — it is said, for a provider on a network the deployment trusts.
+  let plain = false
+  try {
+    plain = new URL(upstream).protocol === 'http:'
+  } catch {
+    throw problem(`config.issuer ${upstream} is not a URL.`)
+  }
+  if (plain && !insecure)
+    throw problem(
+      `config.issuer is plain HTTP: the provider's keys would be read over a network that could change them, so its ID tokens could be forged. Use https, or say insecureAllowHttp: true for a provider on a network you trust.`
+    )
   return {
-    issuer: text('issuer'),
+    issuer: upstream,
     clientID: text('clientID'),
     clientSecret: text('clientSecret', false),
     redirectURI: text('redirectURI', false) || `${issuer}/callback`,
     scopes: scopes as string[],
     insecureSkipEmailVerified: skip,
+    insecureAllowHttp: insecure,
     userNameKey: text('userNameKey', false) || 'name',
     emailKey: (mapping.email as string) || 'email',
     preferredUsernameKey: (mapping.preferred_username as string) || 'preferred_username',

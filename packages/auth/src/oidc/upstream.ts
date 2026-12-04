@@ -48,7 +48,14 @@ const kept = 32
 
 /** What decides the client: a change of any of these makes another one. */
 const fingerprint = (s: Settings) =>
-  JSON.stringify([s.issuer, s.clientID, s.clientSecret, s.redirectURI, s.scopes])
+  JSON.stringify([
+    s.issuer,
+    s.clientID,
+    s.clientSecret,
+    s.redirectURI,
+    s.scopes,
+    s.insecureAllowHttp,
+  ])
 
 /** How the client proves itself, as the provider says it accepts. */
 const authenticate = (methods: string[], secret: string): ClientAuth => {
@@ -64,9 +71,11 @@ async function clientOf(s: Settings): Promise<Configuration> {
   const known = clients.get(id)
   if (known && Date.now() - known.at < 3600_000) return known.config
   const server = new URL(s.issuer)
-  // A provider that is not on TLS is reached as it is: the platform's own issuer may be
-  // plain HTTP behind a proxy that terminates TLS in front of it.
-  const insecure = server.protocol === 'http:'
+  // A provider that is not on TLS is reached as it is only when the connector says so
+  // (`insecureAllowHttp`): the keys that sign its ID tokens would otherwise be read over a
+  // network that could change them. The platform's own issuer behind a proxy that terminates
+  // TLS is such a provider, and says so.
+  const insecure = s.insecureAllowHttp
   const metadata = {
     client_secret: s.clientSecret || undefined,
     // The library's type names one algorithm; it takes a list, as the issuer's own code did.

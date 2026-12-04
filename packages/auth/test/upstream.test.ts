@@ -10,6 +10,7 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test'
 import { SignJWT, exportJWK, generateKeyPair } from 'jose'
+import { parseConfig } from '../src/config/parse.ts'
 import { answer, claims, HASH, PASSWORD, post, shown, start, visit } from './helpers.ts'
 
 const VERIFIER = 'a-verifier-of-forty-three-characters-or-more-0123'
@@ -122,7 +123,7 @@ const withProvider = (upstream: { issuer: string }, config: Record<string, unkno
         type: 'oidc',
         id: 'corp',
         name: 'Corp',
-        config: { issuer: upstream.issuer, clientID: 'client', ...config },
+        config: { issuer: upstream.issuer, clientID: 'client', insecureAllowHttp: true, ...config },
       },
     ],
   })
@@ -145,6 +146,7 @@ const idp = await start({
         issuer: company.issuer,
         clientID: 'platform',
         clientSecret: '$AUTH_TEST_UPSTREAM_SECRET',
+        insecureAllowHttp: true,
       },
     },
   ],
@@ -154,7 +156,7 @@ await company.storage.sql`INSERT INTO clients (id, secret, name, redirect_uris)
 /** A provider written into storage, as an administrator may write one. */
 const stored = (id: string, config: Record<string, unknown>) =>
   idp.storage.sql`INSERT INTO connectors (id, type, name, config)
-    VALUES (${id}, 'oidc', ${id}, ${JSON.stringify({ issuer: company.issuer, clientID: 'platform', ...config })})
+    VALUES (${id}, 'oidc', ${id}, ${JSON.stringify({ issuer: company.issuer, clientID: 'platform', insecureAllowHttp: true, ...config })})
     ON CONFLICT (id) DO UPDATE SET config = excluded.config`
 
 // The stand-in provider, and the issuer that signs in with it.
@@ -337,5 +339,29 @@ describe('the platform proves itself to a provider', () => {
       other.stop()
       other0.stop()
     }
+  })
+
+  test('a provider that is not on TLS is refused, unless the connector says so', () => {
+    const withConnector = (config: Record<string, unknown>) =>
+      parseConfig(
+        {
+          issuer: 'https://idp.example.test',
+          frontend: { site: 'https://app.example.test' },
+          connectors: [{ type: 'oidc', id: 'corp', name: 'Corp', config }],
+        },
+        () => undefined
+      )
+    const plain = { issuer: 'http://login.example.test', clientID: 'client' }
+    // The keys that sign its ID tokens would be read over a network that could change them.
+    expect(() => withConnector(plain)).toThrow(/insecureAllowHttp/)
+    expect(() => withConnector({ ...plain, insecureAllowHttp: true })).not.toThrow()
+    // A provider on TLS needs nothing said.
+    expect(() =>
+      withConnector({ issuer: 'https://login.example.test', clientID: 'client' })
+    ).not.toThrow()
+    // And a setting that is not honoured is not set.
+    expect(() => withConnector({ ...plain, insecureAllowHttp: 'yes' })).toThrow(
+      /insecureAllowHttp must be true or false/
+    )
   })
 })
