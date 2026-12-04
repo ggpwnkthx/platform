@@ -1,4 +1,8 @@
-/** What the pages need to find the issuer and the database: `config.json`, served beside them. */
+/**
+ * The deployment's answer to a site's pages: where the issuer is, where the relay is, and
+ * which database a session may open. It is written beside the pages as `config.json`, and
+ * it is read as the page loads, so that the same files are served for every deployment.
+ */
 export interface RuntimeConfig {
   issuer: string
   clientId: string

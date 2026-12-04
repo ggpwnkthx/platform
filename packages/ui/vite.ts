@@ -2,7 +2,7 @@ import { readFileSync, renameSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { build, type Plugin, type ServerOptions, type UserConfig } from 'vite'
-import { headersFile, runtimeConfigFrom } from './src/config.ts'
+import { headersFile, runtimeConfigFrom } from '@platform/core/config'
 import { type ReadTheme, readSiteTheme, themeModuleOf } from './site-theme.ts'
 import { platformName, themeCss } from './src/theme.ts'
 

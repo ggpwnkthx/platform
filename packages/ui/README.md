@@ -29,7 +29,11 @@ people. See [the Campaigns example](../../examples/campaigns).
 
 The published build reads `PLATFORM_ISSUER`, `PLATFORM_CLIENT_ID`, `PLATFORM_CLAIM`,
 `PLATFORM_RELAY_URL`, `PLATFORM_DATABASE_NAME` and `PLATFORM_STATEMENT_TIMEOUT_MS`
-into `config.json` (`src/config.ts`).
+into `config.json` (`@platform/core/config`).
+
+A site of its own may use the same answer: `@platform/core/config` holds it, with
+`runtimeConfigFrom` (the environment read into the answer), `loadConfig` (the page reading
+it) and `headersFile` (the headers a CDN is to serve the site with).
 
 ## Layout
 

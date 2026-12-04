@@ -14,7 +14,7 @@ import {
 } from '@platform/core'
 import { type ComponentType, useSyncExternalStore } from 'react'
 import { startInPage } from 'virtual:platform-site'
-import { loadConfig, type RuntimeConfig } from '../config.ts'
+import { loadConfig, type RuntimeConfig } from '@platform/core/config'
 import { openSession, type Session } from './connect.ts'
 import { browser, forget, keep, remembered } from './kept.ts'
 import { renewed, signedIn, signIn } from './signin.ts'

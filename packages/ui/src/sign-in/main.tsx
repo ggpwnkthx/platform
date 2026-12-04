@@ -10,7 +10,7 @@ import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import words from 'virtual:platform-sign-in'
 import siteTheme from 'virtual:platform-theme'
-import { loadConfig, type RuntimeConfig } from '../config.ts'
+import { loadConfig, type RuntimeConfig } from '@platform/core/config'
 import { ThemeProvider } from '../ui/ThemeProvider.tsx'
 import { SignInPages } from './Pages.tsx'
 

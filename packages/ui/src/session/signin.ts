@@ -1,6 +1,6 @@
 import { roleOf } from '@platform/core'
 import * as client from '@platform/auth/client'
-import type { RuntimeConfig } from '../config.ts'
+import type { RuntimeConfig } from '@platform/core/config'
 
 /**
  * The sign-in: authorization code with PKCE against the one configured issuer, as a public
