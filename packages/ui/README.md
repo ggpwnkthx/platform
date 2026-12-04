@@ -37,7 +37,7 @@ into `config.json` (`src/config.ts`).
 | --- | --- |
 | `src/app/` | Shell, sign-in screen, and routes. |
 | `src/sign-in/` | The issuer's sign-in pages, built from `sign-in.html` apart from the interface. |
-| `src/session/` | OAuth sign-in, the relay connection, and the `InPage` contract the dev mode fills. |
+| `src/session/` | The sign-in the interface keeps, and the `InPage` contract the dev mode fills. The sign-in itself is the issuer's client (`@platform/auth/client`), and the session is the relay's (`@platform/relay/client`). |
 | `src/pages/` | Database, schema, table, roles, versions, diagram, and SQL pages. |
 | `src/data/` | Row grid, cards, row forms, staged edits, CSV import, and the renderers a site gives the interface. |
 | `src/kinds/` | Columns, policies, grants, roles and other objects described as data. |
@@ -127,7 +127,9 @@ page but what it draws with.
 
 The issuer says which page is to be shown and what is on it, and the page asks it for the
 state: the handle of the interaction is in the address's fragment, and the state is asked
-of the issuer (`GET /interaction/{handle}`) and answered to it (`POST /interaction/{handle}`).
+of the issuer and answered to it — by the issuer's own client
+([`@platform/auth/client`](../auth/README.md#the-client)), which the interface uses as every
+other site does.
 The fields' names, and the ids `login`, `password`, `user_code` and `submit-login`, are a
 contract the end-to-end suite signs in by.
 

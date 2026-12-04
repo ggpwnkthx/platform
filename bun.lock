@@ -88,7 +88,9 @@
         "@mantine/notifications": "9.8.3",
         "@mantine/spotlight": "9.8.3",
         "@neondatabase/serverless": "1.2.1",
+        "@platform/auth": "workspace:*",
         "@platform/core": "workspace:*",
+        "@platform/relay": "workspace:*",
         "@rjsf/core": "6.11.1",
         "@rjsf/mantine": "6.11.1",
         "@rjsf/utils": "6.11.1",
@@ -110,7 +112,6 @@
       },
       "devDependencies": {
         "@electric-sql/pglite": "0.6.1",
-        "@platform/auth": "workspace:*",
         "@types/papaparse": "5.5.2",
       },
     },

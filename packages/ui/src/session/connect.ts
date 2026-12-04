@@ -1,14 +1,10 @@
-import { Client, neonConfig, Pool, types } from '@neondatabase/serverless'
+import { Pool } from '@neondatabase/serverless'
 import { broken, type Db, transaction } from '@platform/core'
-import { fromPg, typeParsers, withToken } from '@platform/core/token-client'
+import { fromPg } from '@platform/core/token-client'
+import { open, settings, timeouts, TokenClient, type Login } from '@platform/relay/client'
 
-export interface Login {
-  relay: string
-  database: string
-  role: string
-  token: string
-  statementTimeoutMs?: number
-}
+export type { Login }
+
 /** The reader's sign-in, as the pages use it. */
 export interface Session extends Db {
   /** Work that must not interleave with anything else: a transaction. */
@@ -25,51 +21,10 @@ export interface Own {
   atomic?: boolean
   undo?: boolean
 }
-const TokenClient = withToken(Client)
-
-/**
- * PostgreSQL logins for the reader, from the page: node-postgres's protocol (Neon's
- * serverless build of it) over a WebSocket to the relay, signed in with the reader's own
- * token. TLS is the WebSocket's (`wss:`), so none is negotiated inside it.
- */
-function settings(login: Login) {
-  const url = new URL(login.relay)
-  neonConfig.wsProxy = () => `${url.host}${url.pathname}${url.search}`
-  neonConfig.useSecureWebSocket = url.protocol === 'wss:'
-  neonConfig.forceDisablePgSSL = true
-  // Nothing is sent ahead of PostgreSQL's own question: there is no password to pipeline.
-  neonConfig.pipelineConnect = false
-  return {
-    host: url.hostname,
-    user: login.role,
-    database: login.database,
-    token: login.token,
-    ssl: false,
-    application_name: 'platform-ui',
-    connectionTimeoutMillis: 10000,
-    types: typeParsers(types),
-  }
-}
-
-/**
- * The timeouts of a session, said once the session is open.
- *
- * They cannot be asked for in the startup packet: the relay reads that packet, and admits
- * the few fields PostgreSQL's own protocol names. So they are said afterwards, as what they
- * are: statements of the session's own.
- */
-const timeouts = async (client: { query(text: string): Promise<unknown> }, ms: number) => {
-  await client.query(`SET statement_timeout = '${ms}ms'`)
-  await client.query(`SET idle_in_transaction_session_timeout = '${ms}ms'`)
-}
 
 /** One login, for as long as the caller keeps it. */
 async function connect(login: Login): Promise<Db & { close(): void }> {
-  const client = new TokenClient(settings(login))
-  // A login the server closes later must not be an unhandled error: the next query says so.
-  client.on('error', () => undefined)
-  await client.connect()
-  await timeouts(client, login.statementTimeoutMs ?? 15000)
+  const client = await open({ ...login, applicationName: 'platform-ui' })
   return { ...fromPg(client), close: () => void client.end().catch(() => undefined) }
 }
 
@@ -78,7 +33,11 @@ async function connect(login: Login): Promise<Db & { close(): void }> {
  * happen at once, thrown away when the server closes them or a session is left in limbo.
  */
 export function openSession(login: Login): Session {
-  const pool = new Pool({ ...settings(login), max: 2, idleTimeoutMillis: 60000 })
+  const pool = new Pool({
+    ...settings({ ...login, applicationName: 'platform-ui' }),
+    max: 2,
+    idleTimeoutMillis: 60000,
+  })
   pool.Client = TokenClient
   pool.on('error', () => undefined)
   // Every login the pool opens says the timeouts, once it is open.
