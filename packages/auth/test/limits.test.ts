@@ -1,9 +1,10 @@
 /**
- * The front door: failed sign-ins are counted by address and by account, past a limit they
- * are refused before the password is checked, and every one is logged.
+ * The front door: failed sign-ins are counted by address and by the account they were tried
+ * against from that address, past a limit they are refused before the password is checked,
+ * and every one is logged.
  */
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test'
-import { ACCOUNT_LIMIT, ADDRESS_LIMIT } from '../src/server/state.ts'
+import { ADDRESS_LIMIT, LOGIN_LIMIT } from '../src/server/state.ts'
 import { answer, HASH, PASSWORD, shown, start, visit } from './helpers.ts'
 
 const accounts = [
@@ -52,18 +53,20 @@ describe('failed password sign-ins', () => {
     expect(other.result.ok).toBe(true)
   })
 
-  test('one account is stopped past its limit, from any address', async () => {
+  test('one account is stopped past its limit from one address, and not from another', async () => {
     const to = await form()
-    // Spread so that no address reaches its own limit.
-    for (let i = 0; i < ACCOUNT_LIMIT; i++) {
-      const from = `203.0.113.${Math.floor(i / (ADDRESS_LIMIT - 1)) + 1}`
-      expect((await attempt(to.action, from, 'Bob@Example.test', 'nope')).response.status).toBe(200)
-    }
-    const stopped = await attempt(to.action, '203.0.113.200', 'bob@example.test', PASSWORD)
+    for (let i = 0; i < LOGIN_LIMIT; i++)
+      expect(
+        (await attempt(to.action, '203.0.113.1', 'Bob@Example.test', 'nope')).response.status
+      ).toBe(200)
+    const stopped = await attempt(to.action, '203.0.113.1', 'bob@example.test', PASSWORD)
     expect(stopped.response.status).toBe(429)
-    // The account next to it is not.
-    const other = await attempt(to.action, '203.0.113.200', 'admin@example.test', PASSWORD)
+    // The account next to it is not, from the address that was stopped.
+    const other = await attempt(to.action, '203.0.113.1', 'admin@example.test', PASSWORD)
     expect(other.result.ok).toBe(true)
+    // Nor is the person who owns it, from where they are: another's guesses are not theirs.
+    const own = await attempt(to.action, '203.0.113.2', 'bob@example.test', PASSWORD)
+    expect(own.result.ok).toBe(true)
   })
 
   test('an address a client writes itself is not believed', async () => {

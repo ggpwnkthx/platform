@@ -223,12 +223,19 @@ since people type passwords there. A sign-in that succeeds is logged as `signed 
 connector, client and address.
 
 Failures are counted over 15 minutes. Past 20 from one address (password sign-ins and device
-codes together), or 50 at one account from anywhere, the next attempt is answered with 429
+codes together), or 10 at one account from one address, the next attempt is answered with 429
 and `Retry-After`, before the password is checked, until the oldest counted failure is 15
-minutes old. A success does not clear the count. The limit on an account is the one an
-attacker can spend: 50 wrong guesses from three addresses keep that account out for up to 15
-minutes, the break-glass one included. The counts are held in memory, so a restart clears
-them.
+minutes old. A success does not clear the count. An account is counted with the address that
+guessed at it, so no number of wrong guesses keeps a person out of their own account from
+where they are — the break-glass one included; guessing from many addresses is bounded by
+each address's own limit and by the cost of bcrypt. The counts are held in memory, so a
+restart clears them.
+
+What is in flight is bounded as well: the sign-ins, codes, device codes and pages the issuer
+holds are capped, and at the cap a new one is refused rather than a live one forgotten, so a
+flood of sign-ins nobody finishes cannot end the ones under way. Each address may ask the
+endpoints that make something (`/auth`, `/token`, `/device`, `/device/code`, `/callback`) 600
+times a minute; past that it is answered with 429.
 
 The address is the peer's, unless the peer is one of `web.trustedProxies`: then it is the
 right-most address in `X-Forwarded-For` that is not a trusted proxy, so an address a client

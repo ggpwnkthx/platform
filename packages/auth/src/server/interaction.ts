@@ -49,7 +49,8 @@ const address = (ctx: Context, id: string) =>
 /** A new interaction, and the address the browser is sent to. */
 export const begin = (ctx: Context, interaction: Omit<Interaction, 'id'>) => {
   const id = random()
-  ctx.interactions.set(id, { ...interaction, id })
+  if (!ctx.interactions.set(id, { ...interaction, id }))
+    throw new Error('The issuer is busy. Try again in a moment.')
   return address(ctx, id)
 }
 

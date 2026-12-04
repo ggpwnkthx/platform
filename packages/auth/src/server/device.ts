@@ -46,7 +46,8 @@ export const deviceCode = async (ctx: Context, client: Client, params: URLSearch
     scopes: granted(requested.length ? requested : ['openid', 'email']),
     expires: Date.now() + ctx.expiry.deviceRequests * 1000,
   }
-  ctx.devices.set(device.deviceCode, device)
+  if (!ctx.devices.set(device.deviceCode, device))
+    return oauthError('temporarily_unavailable', 'The issuer is busy. Try again in a moment.', 503)
   ctx.userCodes.set(userCode, device.deviceCode)
   return json({
     device_code: device.deviceCode,
@@ -99,7 +100,8 @@ export const deviceAnswer = async (
     device: device.deviceCode,
     expires: device.expires,
   }
-  ctx.authRequests.set(req.id, req)
+  if (!ctx.authRequests.set(req.id, req))
+    return failed(ctx, request, interaction, 503, 'The issuer is busy. Try again in a moment.')
   try {
     return answer(ctx, request, interaction, true, await choose(ctx, req))
   } catch (error) {

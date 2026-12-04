@@ -27,10 +27,13 @@ export const passwordAnswer = async (
   const body = await fields(request)
   const login = (body.login ?? '').trim()
   const accountKey = login.toLowerCase()
+  // One account, from one address: what an attacker guesses at is counted against the
+  // address they guess from, so the person who owns the account is never kept out of it.
+  const loginKey = `${accountKey}\0${address}`
   const refused = (reason: string) =>
     log('sign-in refused', { account: loggable(login), address, reason })
   // Checked before the password is, so a limited guess costs nothing and learns nothing.
-  const wait = Math.max(ctx.byAddress.wait(address), ctx.byAccount.wait(accountKey))
+  const wait = Math.max(ctx.byAddress.wait(address), ctx.byLogin.wait(loginKey))
   if (wait) {
     refused('too many failures')
     return limited(ctx, request, interaction, wait)
@@ -43,7 +46,7 @@ export const passwordAnswer = async (
   interaction.invalid = !account || !valid
   if (!account || !valid) {
     ctx.byAddress.add(address)
-    if (login) ctx.byAccount.add(accountKey)
+    if (login) ctx.byLogin.add(loginKey)
     refused(account ? 'wrong password' : 'no such account')
     interaction.typed = login
     return answer(ctx, request, interaction, false)

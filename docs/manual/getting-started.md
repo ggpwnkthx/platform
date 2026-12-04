@@ -67,12 +67,12 @@ _A wrong password. The email address stays filled in._
 
 **Too many failed attempts.** Every failed password sign-in is counted and recorded, with
 the network address it came from. After 20 failed attempts from one network address within
-15 minutes, or 50 at one account from anywhere, the sign-in page stops checking passwords
+15 minutes, or 10 at one account from that address, the sign-in page stops checking passwords
 and says **Too many failed attempts.**, with how many minutes to wait. Wait that long, then
 try again. Signing in successfully doesn't clear the failed attempts already counted.
-People who share a network address, such as an office, share its count, and
-someone else guessing at your account can keep you out too. If you are kept out and don't
-know why, tell your administrator.
+People who share a network address, such as an office, share its count. Guesses at your
+account from somewhere else are counted against that address, not against you, so they do not
+keep you out. If you are kept out and don't know why, tell your administrator.
 
 **The sign-in has expired.** A sign-in page left too long before you finish, or opened
 again from an old link (a bookmark, or your browser's history), can't be finished. The page

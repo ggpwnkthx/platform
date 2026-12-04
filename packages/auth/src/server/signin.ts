@@ -63,7 +63,8 @@ export const authorize = async (ctx: Context, url: URL) => {
       challenge,
       expires: Date.now() + ctx.expiry.authRequests * 1000,
     }
-    ctx.authRequests.set(req.id, req)
+    if (!ctx.authRequests.set(req.id, req))
+      return failure(ctx, 503, 'The issuer is busy. Try again in a moment.')
   }
   // Back from a page to the other ways of signing in: the sign-in is the one remembered.
   if (!req) return failure(ctx, 400, 'This sign-in has expired. Start again.')
@@ -100,6 +101,7 @@ export const finish = async (
     return begin(ctx, { page: 'device-done', device, expires: device.expires })
   }
   const code = random()
-  ctx.codes.set(code, { ...req, identity, expires: Date.now() + 600_000 })
+  if (!ctx.codes.set(code, { ...req, identity, expires: Date.now() + 600_000 }))
+    throw new Error('The issuer is busy. Try again in a moment.')
   return back(req.redirectURI, req.state, { code })
 }

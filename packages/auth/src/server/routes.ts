@@ -30,6 +30,19 @@ const corsPaths = new Set(['/.well-known/openid-configuration', '/keys', '/token
 /** The interactions are asked about from the client's own origin, which is the site's. */
 const isCORS = (path: string) => corsPaths.has(path) || path.startsWith('/interaction/')
 
+/**
+ * The endpoints that make something: a sign-in, a code, a token, a device's code. Anyone may
+ * ask them for anything, so each address has a rate of its own, and one address cannot fill
+ * what the issuer holds in flight.
+ */
+const makes = (path: string) =>
+  path === '/auth' ||
+  path === '/token' ||
+  path === '/device' ||
+  path === '/device/code' ||
+  path === '/callback' ||
+  path.startsWith('/auth/')
+
 /** What the issuer publishes about itself: where every endpoint is and what it understands. */
 const discovery = (issuer: string) => ({
   issuer,
@@ -72,6 +85,19 @@ export async function route(ctx: Context, request: Request, peer?: Peer): Promis
   const path = url.pathname.slice(base.length) || '/'
   const address = addressOf(ctx.config, request, peer)
   const { method } = request
+  if (makes(path)) {
+    ctx.byRequest.add(address)
+    const wait = ctx.byRequest.wait(address)
+    if (wait)
+      return json(
+        {
+          error: 'temporarily_unavailable',
+          error_description: 'Too many requests from this address.',
+        },
+        429,
+        { 'Retry-After': String(wait) }
+      )
+  }
   if (method === 'OPTIONS' && isCORS(path)) {
     const headers = cors(ctx.config, request)
     if (headers['Access-Control-Allow-Origin']) {

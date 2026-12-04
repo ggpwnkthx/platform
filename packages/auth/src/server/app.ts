@@ -9,7 +9,15 @@ import type { Storage } from '../storage/store.ts'
 import { cors, type Peer } from './http.ts'
 import type { Interaction } from './interaction.ts'
 import { route } from './routes.ts'
-import { ACCOUNT_LIMIT, ADDRESS_LIMIT, Expiring, FAILURE_WINDOW, Failures } from './state.ts'
+import {
+  ADDRESS_LIMIT,
+  Expiring,
+  FAILURE_WINDOW,
+  LOGIN_LIMIT,
+  REQUEST_LIMIT,
+  REQUEST_WINDOW,
+  Tally,
+} from './state.ts'
 import type { AuthRequest, Code, DeviceRequest } from './state.ts'
 
 /** Everything the issuer's handlers share. */
@@ -29,9 +37,12 @@ const context = async (config: Config, storage: Storage) => ({
   /** The device requests in flight, and the device code each code a person types names. */
   devices: new Expiring<DeviceRequest>(),
   userCodes: new Map<string, string>(),
-  /** Failed attempts, by address and by account. */
-  byAddress: new Failures(ADDRESS_LIMIT, FAILURE_WINDOW),
-  byAccount: new Failures(ACCOUNT_LIMIT, FAILURE_WINDOW),
+  /** Failed sign-ins, by address. */
+  byAddress: new Tally(ADDRESS_LIMIT, FAILURE_WINDOW),
+  /** Failed password sign-ins, by account and the address they came from. */
+  byLogin: new Tally(LOGIN_LIMIT, FAILURE_WINDOW),
+  /** The requests that make something, by address. */
+  byRequest: new Tally(REQUEST_LIMIT, REQUEST_WINDOW),
   /**
    * A hash of a password no account has: an unknown account is checked against it, so a
    * wrong address takes as long as a wrong password.
@@ -44,7 +55,7 @@ export async function createApp(config: Config, storage: Storage) {
   const ctx = await context(config, storage)
   const swept = [ctx.interactions, ctx.authRequests, ctx.codes, ctx.devices]
   const sweeper = setInterval(() => {
-    for (const memory of [...swept, ctx.byAddress, ctx.byAccount]) memory.sweep()
+    for (const memory of [...swept, ctx.byAddress, ctx.byLogin, ctx.byRequest]) memory.sweep()
     for (const [userCode, deviceCode] of ctx.userCodes)
       if (!ctx.devices.peek(deviceCode)) ctx.userCodes.delete(userCode)
     // The refresh tokens that have ended, and the used ones a little later.

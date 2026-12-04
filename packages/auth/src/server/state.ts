@@ -34,7 +34,10 @@ export interface DeviceRequest {
 
 /**
  * Entries that are forgotten when they expire, and swept from memory a little later. Anyone
- * may start a sign-in, so there is a ceiling: past it, the oldest entry makes way.
+ * may start a sign-in, so there is a ceiling: at it, what has ended makes way, and a live
+ * entry is never forgotten to make room for another's — `set` answers false instead, and the
+ * caller says the issuer is busy. Otherwise a flood of sign-ins nobody finishes would end the
+ * ones under way, and the codes of the people who had just signed in.
  */
 export class Expiring<V extends { expires: number }> {
   private readonly entries = new Map<string, V>()
@@ -47,25 +50,35 @@ export class Expiring<V extends { expires: number }> {
   peek(key: string | null): V | undefined {
     return key ? this.entries.get(key) : undefined
   }
-  set(key: string, value: V) {
+  /** Remembers an entry, when there is room for it. */
+  set(key: string, value: V): boolean {
+    if (this.entries.size >= this.limit && !this.sweep()) return false
     this.entries.set(key, value)
-    if (this.entries.size > this.limit) this.entries.delete(this.entries.keys().next().value!)
+    return true
   }
   delete(key: string) {
     this.entries.delete(key)
   }
-  sweep() {
+  /** Forgets what ended more than ten minutes ago, and says whether anything was forgotten. */
+  sweep(): boolean {
     const before = Date.now() - 600_000
-    for (const [key, value] of this.entries) if (value.expires < before) this.entries.delete(key)
+    let swept = false
+    for (const [key, value] of this.entries)
+      if (value.expires < before) {
+        this.entries.delete(key)
+        swept = true
+      }
+    return swept
   }
 }
 
 /**
- * Failed attempts by a key (an address, an account), counted over a window. Past the limit,
- * the key waits until its oldest counted failure leaves the window. A success clears nothing,
- * so an attacker's own account cannot buy more guesses at someone else's.
+ * What one key did in a window of time, counted: past the limit, the key waits until its
+ * oldest counted event leaves the window. Failed sign-ins are counted so, and so are the
+ * requests that make something. A success clears nothing, so an attacker's own account cannot
+ * buy more guesses at someone else's.
  */
-export class Failures {
+export class Tally {
   private readonly entries = new Map<string, number[]>()
   constructor(
     readonly limit: number,
@@ -97,6 +110,13 @@ export class Failures {
 
 /** Failed password sign-ins and device codes from one address, in 15 minutes. */
 export const ADDRESS_LIMIT = 20
-/** Failed password sign-ins at one account, from anywhere, in 15 minutes. */
-export const ACCOUNT_LIMIT = 50
+/**
+ * Failed password sign-ins of one account from one address, in 15 minutes. It is counted
+ * with the address, and never for the account alone: an account others guess at is not kept
+ * out for the person who owns it, from where they are.
+ */
+export const LOGIN_LIMIT = 10
 export const FAILURE_WINDOW = 15 * 60_000
+/** What one address may ask of the endpoints that make something, in a minute. */
+export const REQUEST_LIMIT = 600
+export const REQUEST_WINDOW = 60_000
