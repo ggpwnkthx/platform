@@ -15,7 +15,9 @@ installed using `bun install --frozen-lockfile`.
 
 `bun run check` runs the build, typecheck, repository-wide lint, formatting check, line counts,
 and Bun tests. CI also builds and starts the Compose stack, signs in through the
-platform's issuer and the relay, and checks the database guard and a logical dump and restore.
+platform's issuer and the relay, and checks the database guard and a logical dump and restore;
+it runs the issuer's tokens against PostgreSQL 18 with `pg_oidc_validator` in Docker, and
+checks the locked dependencies for known vulnerabilities.
 
 ## Test prerequisites
 

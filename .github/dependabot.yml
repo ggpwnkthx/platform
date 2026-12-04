@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # The dependencies are pinned exactly (bunfig.toml), so an update is a deliberate change:
+  # a weekly pull request says what is new, and `bun audit` in the Check workflow says what
+  # is known to be wrong with what is locked.
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

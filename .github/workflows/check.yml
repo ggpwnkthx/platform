@@ -15,6 +15,21 @@ jobs:
       - run: bun run check
         env:
           RELAY_TESTS_REQUIRE_TLS: "1"
+      - name: Check the locked dependencies for known vulnerabilities
+        run: bun audit --audit-level=high
+  validator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      # The token as PostgreSQL 18 and its validator see it: the one check that needs a
+      # server of its own, so it is not part of `bun run check`.
+      - run: bun test packages/auth/test/validator.test.ts
+        env:
+          AUTH_TEST_VALIDATOR: "1"
   browser:
     runs-on: ubuntu-latest
     steps:
