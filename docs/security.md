@@ -36,6 +36,11 @@ The browser and relay are both inside the credential path.
 - Give the issuer and its connectors authority only over identities you trust. Keep
   privileged roles out of browser access. Use a private administrative connection and,
   where appropriate, an explicit relay role allowlist.
+- The sign-in pages are drawn at the site's own origin, so a password is typed into the
+  site's page and sent to the issuer from there: the site's origin, and everything it
+  serves, is inside the credential path. A deployment that would not trust its static
+  hosting with a password should leave the issuer's own accounts off (`enablePasswordDB`)
+  and sign in through an upstream provider, which asks in its own page.
 
 ## Browser policy
 
