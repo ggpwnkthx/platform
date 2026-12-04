@@ -259,6 +259,12 @@ application, with a code, when the password was right, or to another page of its
 the code of a device was right. A form that posts, without the script, is answered with a
 redirect instead, so the same endpoints serve both.
 
+**Whose answer it is.** A form posts from any site without a preflight, and CORS does not
+stop it being sent, so an answer is taken only from the origin the pages are drawn at
+(`frontend.site`): a post from another origin, or with none, is refused with 403 and the
+page is left as it was. The handle in the fragment is what a page is addressed by; the
+origin is what says the answer is that page's own.
+
 **The pages of the platform** are the site's own: [`@platform/ui`](../ui/README.md#the-sign-in-pages)
 builds them with the site, in the interface's components and the site's theme, into
 `<site>/.dist/sign-in`, which the site serves at `/sign-in/`. The issuer names that address

@@ -111,13 +111,30 @@ describe('the answer to a page', () => {
     const posted = await fetch((state as { action: string }).action, {
       method: 'POST',
       redirect: 'manual',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: SITE },
       body: new URLSearchParams({ login: 'admin@example.test', password: 'nope' }),
     })
     expect(posted.status).toBe(303)
     // Back to the page it came from, which says the password did not match.
     expect(posted.headers.get('location')).toBe(`${SITE}/sign-in/#i=${handle}`)
     expect(await stateOf(idp.issuer, handle)).toMatchObject({ invalid: true })
+  })
+
+  test('an answer from another site is not the page’s own, and is refused', async () => {
+    const { handle, state } = await shown(idp.issuer, authorize(idp.issuer))
+    const action = (state as { action: string }).action
+    // A form posts from anywhere without a preflight: the origin is all that says whose it is.
+    for (const origin of ['https://evil.example', 'null', '']) {
+      const posted = await fetch(action, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin },
+        body: new URLSearchParams({ login: 'admin@example.test', password: PASSWORD }),
+      })
+      expect(posted.status).toBe(403)
+    }
+    // The page is untouched: the password was not tried, and no code was made.
+    expect(await stateOf(idp.issuer, handle)).toMatchObject({ page: 'password', invalid: false })
   })
 })
 

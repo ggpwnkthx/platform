@@ -20,7 +20,7 @@ import type { Context } from './app.ts'
 import { callback, connector, passwordAnswer } from './connector.ts'
 import { deviceAnswer, deviceCode, devicePage } from './device.ts'
 import { token } from './grants.ts'
-import { addressOf, cors, json, oauthError, type Peer } from './http.ts'
+import { addressOf, cors, json, oauthError, type Peer, siteOrigin } from './http.ts'
 import { page } from './interaction.ts'
 import { authorize } from './signin.ts'
 import { authenticate, DEVICE_GRANT, SCOPES } from './tokens.ts'
@@ -54,6 +54,11 @@ const interact = async (ctx: Context, request: Request, id: string, address: str
   const interaction = ctx.interactions.get(id)
   if (!interaction) return json({ ok: false, error: 'This sign-in has expired. Start again.' }, 404)
   if (request.method !== 'POST') return json(await page(ctx, interaction))
+  // A form posts from any site without a preflight, and CORS does not stop it being sent:
+  // the answer is taken only from the page the issuer sent the browser to. A browser sends
+  // the origin of every post, so one that is not the site's is another site's.
+  if (request.headers.get('origin') !== siteOrigin(ctx.config))
+    return json({ ok: false, error: 'This answer did not come from the sign-in page.' }, 403)
   if (interaction.page === 'password') return passwordAnswer(ctx, request, interaction, address)
   if (interaction.page === 'device') return deviceAnswer(ctx, request, interaction, address)
   return json({ ok: false, error: 'This page is not answered.' }, 400)

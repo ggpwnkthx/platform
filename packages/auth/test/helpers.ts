@@ -97,7 +97,7 @@ export async function shown(issuer: string, url: string) {
   return { handle: '', state: null, location: step.location }
 }
 
-/** The answer the client sends the issuer, and what it is told. */
+/** The answer the client sends the issuer, and what it is told. The page is the site's, so it says so. */
 export async function answer(
   action: string,
   fields: Record<string, string>,
@@ -105,7 +105,12 @@ export async function answer(
 ) {
   const response = await fetch(action, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...headers },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Origin: SITE,
+      ...headers,
+    },
     body: JSON.stringify(fields),
   })
   return {

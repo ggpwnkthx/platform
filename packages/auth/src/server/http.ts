@@ -16,6 +16,13 @@ export const cors = (config: Config, request: Request): Record<string, string> =
     : {}
 }
 
+/**
+ * The origin the client's own pages are drawn at, and the only one that may answer one.
+ * The answer to a page is a form post, which a browser sends from any site without asking
+ * first, so the origin is the one thing that says the answer is the page's own.
+ */
+export const siteOrigin = (config: Config) => new URL(config.frontend.site).origin
+
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, {
     status,
