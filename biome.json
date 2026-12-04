@@ -62,6 +62,24 @@
       }
     },
     {
+      "includes": [
+        "examples/sql-terminal/site/main.tsx",
+        "examples/sql-terminal/site/sign-in/main.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ui/src/main.tsx", "packages/ui/src/sign-in/main.tsx"],
       "linter": {
         "rules": {

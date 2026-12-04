@@ -31,7 +31,8 @@ with it, in a few lines:
 The tokens it hands back are the platform's: the access token is the login, which the
 database checks for itself. What a site does with them — which sign-in it keeps, and for
 how long — is the site's own business; the [interface](../ui/README.md) keeps one in the
-browser's session storage.
+browser's session storage, and so does the
+[SQL terminal example](../../examples/sql-terminal/README.md#follow-the-sign-in).
 
 ## Run
 
@@ -47,8 +48,9 @@ issuer draws no page of its own: the sign-in pages are the site's own, and the i
 the browser to them. The Compose stack runs on SQLite, `bun run dev` on PostgreSQL.
 
 The [SQL terminal example](../../examples/sql-terminal/README.md#follow-the-sign-in) runs
-the issuer inside a server of its own and is a small working client of it: it follows the
-browser from the PKCE sign-in through the password page to the code exchange.
+the issuer as a service of its own, with its own configuration, and is a small working
+client of it: it follows the browser from the PKCE sign-in through the password page to
+the code exchange.
 
 ## What the platform asks of an issuer
 

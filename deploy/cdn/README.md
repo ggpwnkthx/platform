@@ -31,6 +31,11 @@ the in-browser database and demo data.
 | `PLATFORM_DATABASE_NAME` | Database name. Defaults to `platform`. |
 | `PLATFORM_STATEMENT_TIMEOUT_MS` | Statement and idle-in-transaction timeouts, in milliseconds. Defaults to `15000`. |
 
+A site of its own may publish the same way: the
+[SQL terminal example](../../examples/sql-terminal) is built by its own Vite configuration
+(`bun run build:terminal`) and writes the same `config.json` and `_headers` into its own
+`.dist`, from the same environment variables.
+
 ## Upload and verify
 
 1. Publish the directory to the static host.

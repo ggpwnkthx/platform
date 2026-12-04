@@ -33,7 +33,9 @@ into `config.json` (`@platform/core/config`).
 
 A site of its own may use the same answer: `@platform/core/config` holds it, with
 `runtimeConfigFrom` (the environment read into the answer), `loadConfig` (the page reading
-it) and `headersFile` (the headers a CDN is to serve the site with).
+it) and `headersFile` (the headers a CDN is to serve the site with). The
+[SQL terminal example](../../examples/sql-terminal) is such a site: it is built by its own
+Vite configuration, and it reads the same `config.json`.
 
 ## Layout
 

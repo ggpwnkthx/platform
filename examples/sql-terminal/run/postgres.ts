@@ -10,7 +10,7 @@ import { $ } from 'bun'
 import { database, issuer, postgresPort, role } from './config.ts'
 
 const engine = process.env.PLATFORM_CONTAINER ?? (Bun.which('podman') ? 'podman' : 'docker')
-const deploy = join(import.meta.dirname, '../../deploy')
+const deploy = join(import.meta.dirname, '../../../deploy')
 /** PostgreSQL 18 with pg_oidc_validator, which checks the issuer's tokens (deploy/postgres). */
 const image = 'platform-postgres:local'
 const container = `platform-sql-terminal-${postgresPort}`
@@ -31,7 +31,7 @@ export async function startPostgres() {
   if ((await $`${engine} image inspect ${image}`.quiet().nothrow()).exitCode)
     await $`${engine} build --tag ${image} ${deploy}/postgres`
 
-  // A private CA, and one certificate for localhost that the page, the relay and PostgreSQL
+  // A private CA, and one certificate for localhost that the relay, the site and PostgreSQL
   // all serve. The image's OpenSSL makes them, so the host needs none.
   cpSync(join(deploy, 'compose/certs.sh'), join(work, 'certs.sh'))
   await $`${engine} run --rm --entrypoint sh --volume ${work}:/work:Z \
@@ -43,7 +43,7 @@ export async function startPostgres() {
   await $`${engine} run --detach --name ${container} --network host \
     --volume ${work}/certs:/certs:ro,Z \
     --env PGPORT=${postgresPort} --env POSTGRES_DB=${database} \
-    --env PLATFORM_OIDC_ISSUER=${issuer} --env PLATFORM_OIDC_CA=/certs/ca.crt \
+    --env PLATFORM_OIDC_ISSUER=${issuer} \
     --env PLATFORM_TLS_CERT=/certs/server.crt --env PLATFORM_TLS_KEY=/certs/server.key \
     ${image} postgres -c listen_addresses=127.0.0.1`.quiet()
   // The image makes the cluster on its socket first. Wait for the listener the relay reaches.

@@ -48,9 +48,9 @@ when the installation SQL changes.
 site needs a PostgreSQL database, an OAuth issuer, and the TLS relay.
 
 `bun run dev:terminal` starts the [SQL terminal example](examples/sql-terminal/README.md):
-a page that signs in with the platform's issuer and runs SQL in a PostgreSQL session
-through the relay, on a disposable PostgreSQL container. Its README walks through using
-`@platform/auth` and `@platform/relay`.
+a static site that signs in with the platform's issuer and runs SQL in a PostgreSQL
+session through the relay, on a disposable PostgreSQL container. Its README walks through
+using `@platform/auth` and `@platform/relay`.
 
 ## Documentation
 
