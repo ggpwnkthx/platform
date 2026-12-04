@@ -65,3 +65,83 @@ describe('a column the platform reads', () => {
     expect(db.said[0]).toContain('cast("a.b" as "jsonb") as "a.b"')
   })
 })
+
+describe('a table the platform reads', () => {
+  test('is one name, though it has a dot in it', async () => {
+    const db = recorder()
+    await selectRows(db, { schema: 'news.room', table: 'a.b', columns: ['title'], limit: 10 })
+    expect(db.said[0]).toContain('from "news.room"."a.b"')
+    // Never the table `b` of the schema `a`.
+    expect(db.said[0]).not.toContain('"a"."b"')
+  })
+
+  test('is one name where a relation reaches it, and where its rows are counted', async () => {
+    const db = recorder()
+    const reaches = {
+      tags: {
+        kind: 'rows',
+        schema: 'news.room',
+        table: 'link.x',
+        fk: 'ar.ticle',
+        target: 'ta.g',
+        target_schema: 'news.room',
+        target_table: 'tags',
+        label: 'na.me',
+      },
+    } as const
+    await selectRows(db, {
+      schema: 'news.room',
+      table: 'a.b',
+      columns: ['title'],
+      reaches,
+      filter: {
+        groups: [{ any: false, conditions: [{ column: 'tags', op: 'has_any', value: 'x' }] }],
+      },
+      search: 'x',
+      searchable: ['title'],
+      limit: 10,
+    })
+    for (const said of db.said) {
+      // The table of links, and the table it points at, are each read as the one name.
+      expect(said).toContain('"news.room"."link.x" as "rel"')
+      expect(said).toContain('"news.room"."tags" as "t"')
+      // And so is every column of them, and of the table being read.
+      expect(said).toContain('"rel"."ar.ticle"')
+      expect(said).toContain('"rel"."ta.g"')
+      expect(said).toContain('"t"."na.me"')
+      expect(said).toContain('"news.room"."a.b"."id"')
+      expect(said).not.toContain('"link"."x"')
+      expect(said).not.toContain('"a"."b"')
+    }
+  })
+
+  test('is one name where a column of it points at one row', async () => {
+    const db = recorder()
+    await selectRows(db, {
+      schema: 'newsroom',
+      table: 'articles',
+      columns: ['title'],
+      reaches: {
+        section: {
+          kind: 'column',
+          schema: 'newsroom',
+          table: 'sections',
+          column: 'sec.tion',
+          target_column: 'id',
+          label: 'na.me',
+        },
+      },
+      filter: {
+        groups: [{ any: false, conditions: [{ column: 'section', op: 'has_none', value: 'x' }] }],
+      },
+      search: 'x',
+      searchable: ['title'],
+      limit: 10,
+    })
+    for (const said of db.said) {
+      expect(said).toContain('"newsroom"."articles"."sec.tion"')
+      expect(said).toContain('"rel"."na.me"')
+      expect(said).not.toContain('"sec"."tion"')
+    }
+  })
+})

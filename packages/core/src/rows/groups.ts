@@ -1,7 +1,7 @@
 import { sql, type SqlBool } from 'kysely'
 import type { Db } from '../db.ts'
 import { type Asked, predicate } from './conditions.ts'
-import { k } from './k.ts'
+import { k, tableOf } from './k.ts'
 import { groupText, run } from './query.ts'
 
 /**
@@ -16,8 +16,7 @@ export async function readGroups(db: Db, q: Omit<Asked, 'group'> & { column: str
   const found = await run<{ key: string; count: number }>(
     db,
     k
-      .withSchema(q.schema)
-      .selectFrom(q.table)
+      .selectFrom(tableOf(q.schema, q.table))
       .select([key.as('key'), sql<number>`count(*)::int`.as('count')])
       .where(predicate(q))
       .where(sql<SqlBool>`${key} is not null`)

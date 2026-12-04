@@ -4,7 +4,7 @@ import type { Catalog } from '../catalog/types.ts'
 import type { Db } from '../db.ts'
 import type { Statement } from '../rows.ts'
 import { id, ident } from '../sql/kit.ts'
-import { k } from './k.ts'
+import { k, tableOf } from './k.ts'
 import { namesOf } from './names.ts'
 import { asText, type RelationPath, run } from './query.ts'
 
@@ -26,13 +26,13 @@ export async function linkedRows(db: Db, catalog: Catalog, path: RelationPath, b
   const links = await run<Record<string, unknown>>(
     db,
     k
-      .withSchema(path.schema)
-      .selectFrom(path.table)
+      .selectFrom(tableOf(path.schema, path.table))
       .select([
         asText(path.target).as('id'),
-        ...payload.map((column) => sql.ref(column).as(column)),
+        // Each column of the link is one name, whatever it is called.
+        ...payload.map((column) => sql.id(column).as(column)),
       ])
-      .where(path.fk, '=', baseId)
+      .where(sql.id(path.fk), '=', baseId)
   )
   const names = await namesOf(
     db,

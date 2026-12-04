@@ -1,7 +1,7 @@
 import { sql } from 'kysely'
 import type { Db } from './db.ts'
 import { type Asked, predicate } from './rows/conditions.ts'
-import { k } from './rows/k.ts'
+import { k, tableOf } from './rows/k.ts'
 import { run } from './rows/query.ts'
 import { ident } from './sql/kit.ts'
 
@@ -35,7 +35,7 @@ const selection = (columns: string[], read: Reads = {}): any[] =>
 
 /** A page of rows and the count of rows the same predicate allows under row security. */
 export async function selectRows(db: Db, q: RowQuery) {
-  const from = k.withSchema(q.schema).selectFrom(q.table).where(predicate(q))
+  const from = k.selectFrom(tableOf(q.schema, q.table)).where(predicate(q))
   let page = from.select(selection(q.columns, q.read))
   for (const name of q.sort ?? [])
     page = page.orderBy(sql.id(name.replace(/^-/, '')), (o) =>
@@ -61,7 +61,7 @@ export async function rowsById(
   if (!ids.length) return []
   const found = await run(
     db,
-    k.withSchema(schema).selectFrom(table).select(selection(columns, read)).where('id', 'in', ids)
+    k.selectFrom(tableOf(schema, table)).select(selection(columns, read)).where('id', 'in', ids)
   )
   return found.rows
 }

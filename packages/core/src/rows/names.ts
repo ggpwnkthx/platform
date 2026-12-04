@@ -1,7 +1,7 @@
 import { labelColumn } from '../catalog/labels.ts'
 import type { Catalog } from '../catalog/types.ts'
 import type { Db } from '../db.ts'
-import { k } from './k.ts'
+import { k, tableOf } from './k.ts'
 import { asText, pattern, run } from './query.ts'
 
 /** A row as another row names it: its key, and the name it is known by. */
@@ -15,8 +15,7 @@ export type Named = { id: string; label: string }
 export function namedRows(catalog: Catalog, schema: string, table: string, column = 'id') {
   const label = asText(labelColumn(catalog, schema, table) ?? column)
   const rows = k
-    .withSchema(schema)
-    .selectFrom(table)
+    .selectFrom(tableOf(schema, table))
     .select([asText(column).as('id'), label.as('label')])
   return { label, rows }
 }

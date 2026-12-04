@@ -26,12 +26,26 @@ export interface Asked {
 }
 
 /**
+ * The table being read, by its two names. Every name here is one name, whatever it is
+ * called: a table or a column with a dot in it is not read as two, as the builder reads a
+ * string it is given. The platform does not make such a name, and it reads one that is
+ * there as it is.
+ */
+interface Base {
+  schema: string
+  table: string
+}
+/** A column of the table being read, qualified by the table's own two names. */
+const ofBase = (base: Base, column: string) => sql.id(base.schema, base.table, column)
+/** A column of a derived table, which is named by the alias alone. */
+const ofAlias = (alias: string, column: string) => sql.id(alias, column)
+
+/**
  * The rows a relation reaches, and how the row reaches them. The tables are derived
  * and named, so that neither of them can be mistaken for the table being read — a row
  * that points at a row of its own table is the case that needs it.
  */
-const linkTable = (eb: Eb, reach: RelationReach) =>
-  eb.selectFrom(`${reach.schema}.${reach.table}`).selectAll().as('rel')
+const linkTable = (reach: RelationReach) => sql.id(reach.schema, reach.table).as('rel')
 const one = sql.lit(1).as('one')
 
 /**
@@ -40,7 +54,7 @@ const one = sql.lit(1).as('one')
  */
 function relationCondition(
   eb: Eb,
-  base: string,
+  base: Base,
   reach: RelationReach,
   op: RelationOperator,
   values: string[]
@@ -51,7 +65,7 @@ function relationCondition(
   if (!wanted.length) return eb.lit(op !== 'has_any')
   // A column that points at one row: the condition is on the column itself.
   if (reach.kind === 'column') {
-    const column = `${base}.${reach.column}`
+    const column = ofBase(base, reach.column)
     if (op === 'has_any') return eb(column, 'in', wanted)
     // A row with no link is linked to none of them: a column with nothing in it says so.
     if (op === 'has_none') return eb.or([eb(column, 'is', null), eb(column, 'not in', wanted)])
@@ -60,13 +74,14 @@ function relationCondition(
     return wanted.length === 1 ? eb(column, '=', wanted[0]) : eb.lit(false)
   }
   const held = eb
-    .selectFrom(linkTable(eb, reach))
-    .where(eb.ref(`rel.${reach.fk}`), '=', eb.ref(`${base}.id`))
-    .where(eb.ref(`rel.${reach.target}`), 'in', wanted)
+    .selectFrom(linkTable(reach))
+    .selectAll()
+    .where(ofAlias('rel', reach.fk), '=', ofBase(base, 'id'))
+    .where(ofAlias('rel', reach.target), 'in', wanted)
   // Every one of them: as many of the links as were asked for.
   if (op === 'has_all')
     return eb(
-      held.select(eb.fn.count(`rel.${reach.target}`).distinct().as('held')),
+      held.select(eb.fn.count(ofAlias('rel', reach.target)).distinct().as('held')),
       '=',
       wanted.length
     )
@@ -78,24 +93,24 @@ function relationCondition(
  * The names of the rows a relation reaches, searched along with the columns of the table
  * being read: a story is found by the name of its section, or of one of its tags.
  */
-function labelCondition(eb: Eb, base: string, reach: RelationReach, found: string) {
+function labelCondition(eb: Eb, base: Base, reach: RelationReach, found: string) {
   if (!reach.label) return []
   const key = reach.target_column ?? 'id'
-  const rel = eb.selectFrom(linkTable(eb, reach)).select(one)
+  const rel = eb.selectFrom(linkTable(reach)).select(one)
   // The name of the other row, as the text of that table's column: each of the two is one name.
-  const named = (table: string, column: string) => (eb2: Eb) =>
-    eb2(asTextOf(table, column), 'ilike', found)
+  const named = (alias: string, column: string) => (eb2: Eb) =>
+    eb2(asTextOf(alias, column), 'ilike', found)
   if (reach.kind === 'column')
     return eb.exists(
       rel
-        .where(eb.ref(`rel.${key}`), '=', eb.ref(`${base}.${reach.column}`))
+        .where(ofAlias('rel', key), '=', ofBase(base, reach.column))
         .where(named('rel', reach.label))
     )
-  const other = eb.selectFrom(`${reach.target_schema}.${reach.target_table}`).selectAll().as('t')
+  const other = sql.id(reach.target_schema, reach.target_table).as('t')
   return eb.exists(
     rel
-      .innerJoin(other, `t.${key}`, `rel.${reach.target}`)
-      .where(eb.ref(`rel.${reach.fk}`), '=', eb.ref(`${base}.id`))
+      .innerJoin(other, (join) => join.on(ofAlias('t', key), '=', ofAlias('rel', reach.target)))
+      .where(ofAlias('rel', reach.fk), '=', ofBase(base, 'id'))
       .where(named('t', reach.label))
   )
 }
@@ -106,7 +121,7 @@ function labelCondition(eb: Eb, base: string, reach: RelationReach, found: strin
  * and needs the reach that finds them.
  */
 export const predicate = (asked: Asked) => (eb: Eb) => {
-  const base = `${asked.schema}.${asked.table}`
+  const base: Base = { schema: asked.schema, table: asked.table }
   const reaches = asked.reaches ?? {}
   const found = pattern(asked.search?.trim())
   return eb.and([

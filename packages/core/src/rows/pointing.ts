@@ -1,7 +1,7 @@
 import { inboundRelations } from '../catalog/relations.ts'
 import type { Catalog } from '../catalog/types.ts'
 import type { Db } from '../db.ts'
-import { k } from './k.ts'
+import { k, tableOf } from './k.ts'
 import { type Named, namedRows } from './names.ts'
 import { asText, run } from './query.ts'
 
@@ -30,8 +30,7 @@ export async function pointingRows(
             await run<{ value: string }>(
               db,
               k
-                .withSchema(schema)
-                .selectFrom(table)
+                .selectFrom(tableOf(schema, table))
                 .select(asText(relation.target_column).as('value'))
                 .where('id', '=', id)
             ).catch(() => null)
