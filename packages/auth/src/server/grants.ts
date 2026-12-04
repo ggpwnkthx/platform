@@ -21,7 +21,10 @@ const authorizationCode = async (ctx: Context, client: Client, params: URLSearch
   if (params.get('redirect_uri') !== code.redirectURI)
     return invalid('The redirect_uri is not the one the code was issued for.')
   const verifier = params.get('code_verifier') ?? ''
-  if ((code.challenge || verifier) && !(verifier && same(await hash(verifier), code.challenge)))
+  // A code issued with a challenge is exchanged with that challenge's verifier, and only
+  // with it. A code issued without one needs none: a verifier sent with it is ignored, as
+  // RFC 7636 says, rather than refused, so a client that always sends one still works.
+  if (code.challenge && !(verifier && same(await hash(verifier), code.challenge)))
     return invalid('The code_verifier does not match the code challenge.')
   const refresh = await mintRefresh(ctx, client, code.scopes, code.identity)
   return issue(ctx, client, code.scopes, code.identity, code.nonce, refresh)

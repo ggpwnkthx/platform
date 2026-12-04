@@ -192,6 +192,31 @@ describe('the authorization request is checked', () => {
     // The failed attempt spent it.
     expect(JSON.parse((await exchange({})).html).error).toBe('invalid_grant')
   })
+
+  test('a code issued without a challenge ignores a verifier sent with it', async () => {
+    // A client with a secret needs no PKCE. RFC 7636 says a verifier sent for such a code is
+    // ignored; refusing it would fail a client that always sends one.
+    await idp.storage.sql`INSERT INTO clients (id, secret, name, public, redirect_uris)
+                          VALUES ('reports-nopkce', 's3cret', 'Reports', 0, '["https://reports.example/cb"]')`
+    const address = oidc.buildAuthorizationUrl(await discover('reports-nopkce'), {
+      redirect_uri: 'https://reports.example/cb',
+      scope: 'openid email',
+    })
+    const code = new URL(
+      (await passwordSignIn(idp.issuer, address.href)).location
+    ).searchParams.get('code')!
+    const answer = await post(`${idp.issuer}/token`, {
+      grant_type: 'authorization_code',
+      client_id: 'reports-nopkce',
+      client_secret: 's3cret',
+      code,
+      redirect_uri: 'https://reports.example/cb',
+      code_verifier: oidc.randomPKCECodeVerifier(),
+    })
+    const tokens = JSON.parse(answer.html) as { access_token?: string; error?: string }
+    expect(tokens.error).toBeUndefined()
+    expect(claims(tokens.access_token!)).toMatchObject({ email: 'admin@example.test' })
+  })
 })
 
 test('a hash that is not bcrypt fails the sign-in, and nothing else', async () => {
