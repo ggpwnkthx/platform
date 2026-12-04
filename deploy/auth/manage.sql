@@ -15,6 +15,12 @@
 -- of a person, which no view can do, because the tokens themselves are kept by their hash
 -- alone.
 --
+-- A member of auth_admins may make an account for any address, and may add a provider that
+-- vouches for any address: the issuer signs a token for whoever they say, and its email claim
+-- names the PostgreSQL role they sign in as. auth_admins is therefore every privilege this
+-- database grants, whatever the member's own role is. Give it only to those who may already
+-- read everything, and treat the tables behind these views as the keys to the database.
+--
 -- Each view names its rows by its own key, the column a person writes, and repeats it as `id`,
 -- the column the site's pages address a row by. The issuer reads all three on every sign-in,
 -- so a change is seen at once. The tables are the ones packages/auth/src/storage/tables.ts makes.
@@ -160,7 +166,7 @@ CREATE TRIGGER write INSTEAD OF INSERT OR UPDATE OR DELETE ON identity.applicati
 CREATE VIEW identity.accounts AS
   SELECT email AS id, email, name, username, email_verified, NULL::text AS new_password
     FROM auth.passwords;
-COMMENT ON VIEW identity.accounts IS 'The issuer''s own accounts, each signing in with a password. An account signs in as the role its email names.';
+COMMENT ON VIEW identity.accounts IS 'The issuer''s own accounts, each signing in with a password. An account signs in as the role its email names, so whoever may write here may sign in as anyone.';
 COMMENT ON COLUMN identity.accounts.email IS 'The email: the role this account signs in as.';
 COMMENT ON COLUMN identity.accounts.email_verified IS 'Whether the address is vouched for. Left empty, it is.';
 COMMENT ON COLUMN identity.accounts.new_password IS 'Write a password to set it. It is never shown.';

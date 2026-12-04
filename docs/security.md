@@ -75,6 +75,12 @@ optional DDL guard to protect row-security settings and versioning triggers on
 versioned tables. The guard allows trusted administrators to manage the database.
 See [database checks and recovery](operations.md#database-checks-and-recovery).
 
+Where the issuer's storage is this database and [`deploy/auth/manage.sql`](../deploy/auth/manage.sql)
+is applied, a member of `auth_admins` can make an account for any address and sign in as
+the role that address names, and can add a provider that vouches for any address.
+`auth_admins` is therefore every privilege the database grants, whatever the member's own
+role is: give it only to those who may already read everything.
+
 ## Browser development mode
 
 Development mode runs PostgreSQL and the example data inside the browser. Its role

@@ -139,7 +139,11 @@ three are read on every sign-in, so a row an administrator writes is used at onc
 PostgreSQL the lists are `text[]` and `config` is `jsonb`; in SQLite both are JSON text.
 With PostgreSQL storage,
 [`deploy/auth/manage.sql`](../../deploy/auth/manage.sql) puts views over the last three in an
-`identity` schema, which the interface shows under Tables → Sign-in.
+`identity` schema, which the interface shows under Tables → Sign-in. What may write there is
+`auth_admins`, and what it may write is who may sign in as whom: an account for any address,
+or a provider that vouches for any address, is a token for the PostgreSQL role that address
+names. `auth_admins` is every privilege the database grants, whatever the member's own role
+is.
 
 ```sql
 signing_keys (id text PRIMARY KEY, jwk text, created bigint)          -- private: never grant it
