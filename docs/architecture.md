@@ -7,10 +7,17 @@ using it.
 
 ## Request path
 
-```text
-Browser ── authorization code with PKCE ──> OAuth issuer (packages/auth)
-Browser ── PostgreSQL over WSS /pg ──> Bun relay ── PostgreSQL over TLS ──> PostgreSQL
-psql ── native PostgreSQL connection ───────────────────────────────────> PostgreSQL
+```mermaid
+flowchart LR
+  Browser[Browser]
+  psql[psql]
+  Issuer["OAuth issuer<br/>(packages/auth)"]
+  Relay["Bun relay"]
+  PostgreSQL[(PostgreSQL)]
+  Browser -->|authorization code with PKCE| Issuer
+  Browser -->|PostgreSQL over WSS /pg| Relay
+  Relay -->|PostgreSQL over TLS| PostgreSQL
+  psql -->|native PostgreSQL connection| PostgreSQL
 ```
 
 The browser obtains a token from the configured issuer and derives the login role from

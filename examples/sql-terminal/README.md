@@ -8,9 +8,16 @@ as that takes:
 [`@platform/relay`](../../packages/relay/README.md) carries their PostgreSQL session from
 the browser. PostgreSQL checks the token itself and logs the person in as their own role.
 
-```text
-browser ── OIDC ─────────▶ @platform/auth ◀── its signing keys ──┐
-browser ── WSS /pg ──────▶ @platform/relay ── verified TLS ──▶ PostgreSQL 18
+```mermaid
+flowchart LR
+  browser[browser]
+  auth["@platform/auth"]
+  relay["@platform/relay"]
+  postgres[(PostgreSQL 18)]
+  browser -->|OIDC| auth
+  auth -->|its signing keys| postgres
+  browser -->|WSS /pg| relay
+  relay -->|verified TLS| postgres
 ```
 
 The site is the part in the middle: it holds no session of its own, it decides nothing, and
