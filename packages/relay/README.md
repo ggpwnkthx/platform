@@ -119,7 +119,8 @@ bun test packages/relay
 
 The local TLS tests generate one certificate with `openssl` from `PATH`, and run against a
 stand-in for PostgreSQL (`test/upstream.ts`). Where `openssl` is not there they are skipped
-and say so once: fifteen of the twenty-one tests, including the OAuth exchange, the limits
+and say so once: fifteen of the twenty-nine tests, including the OAuth exchange, the limits
 and the protocol faults, need it. Set `RELAY_TESTS_REQUIRE_TLS=1` to fail instead of skip —
-CI does, so that a runner without `openssl` cannot pass by skipping. `test/live.test.ts`
-runs only when `TEST_RELAY_URL` names a running relay.
+CI does, so that a runner without `openssl` cannot pass by skipping. `test/protocol.test.ts`
+needs nothing: it reads the login from bytes that are not a login, and says what the relay
+makes of each. `test/live.test.ts` runs only when `TEST_RELAY_URL` names a running relay.

@@ -46,7 +46,13 @@ export async function startup(
     return { packet }
   }
   requireClient(code === 196608 || code === 196610)
-  const fields = new TextDecoder('utf-8', { fatal: true }).decode(body.subarray(4)).split('\0')
+  let fields: string[]
+  try {
+    fields = new TextDecoder('utf-8', { fatal: true }).decode(body.subarray(4)).split('\0')
+  } catch {
+    // Bytes that are not text are the client's own: nothing else is read of them.
+    throw new ClientError()
+  }
   requireClient(fields.pop() === '' && fields.pop() === '' && fields.length % 2 === 0)
   const params = new Map<string, string>()
   for (let i = 0; i < fields.length; i += 2) {
