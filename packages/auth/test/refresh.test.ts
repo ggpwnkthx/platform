@@ -54,6 +54,24 @@ describe('the refresh token', () => {
     expect(elsewhere.access_token).toBeTruthy()
   })
 
+  test('is good once, though it is used twice at the same time', async () => {
+    const { tokens } = await signIn(idp.issuer)
+    // Two uses of one token, at once: the first is answered, and the second finds the token
+    // used, though it may have read it as unused.
+    const both = await Promise.all([
+      grant(idp.issuer, tokens.refresh_token!),
+      grant(idp.issuer, tokens.refresh_token!),
+    ])
+    const answered = both.map((one) => JSON.parse(one.html))
+    expect(answered.filter((one) => one.access_token)).toHaveLength(1)
+    expect(answered.filter((one) => one.error === 'invalid_grant')).toHaveLength(1)
+    // The chain ends with the copy, the new token of the answered use included.
+    const successor = answered.find((one) => one.refresh_token)
+    expect(JSON.parse((await grant(idp.issuer, successor.refresh_token)).html).error).toBe(
+      'invalid_grant'
+    )
+  })
+
   test('is of the client it was given to', async () => {
     const { tokens } = await signIn(idp.issuer)
     const other = JSON.parse((await grant(idp.issuer, tokens.refresh_token!, 'platform-psql')).html)

@@ -32,16 +32,25 @@ const refreshToken = async (ctx: Context, client: Client, params: URLSearchParam
   const presented = params.get('refresh_token') ?? ''
   const found = presented ? await ctx.storage.refresh.get(await hash(presented)) : undefined
   if (!found || found.clientId !== client.id) return invalid('The refresh token is not valid.')
-  if (found.used) {
-    // The token was used already, so a copy of it is in use: the chain it belongs to
-    // ends, and the person signs in again.
+  // A token that is used already, or that another use got to first, has a copy of it in use:
+  // the chain it belongs to ends, and the person signs in again.
+  const reused = async () => {
     await ctx.storage.refresh.revoke(found.family)
     log('refresh token reused', { email: found.identity.email, client: found.clientId })
+  }
+  if (found.used) {
+    await reused()
     return invalid('The refresh token has already been used.')
   }
   if (found.expires <= Date.now()) return invalid('The refresh token has expired.')
-  // A token is good once: it is used, and another one takes its place.
-  await ctx.storage.refresh.use(found.id)
+  // A token is good once, and one statement says whether this use is the one: two uses of
+  // one token, at the same time, are not both answered with a new one. The one that is not
+  // ends the chain, as a copy would.
+  if (!(await ctx.storage.refresh.use(found.id))) {
+    await reused()
+    return invalid('The refresh token has already been used.')
+  }
+  // It is used, and another one takes its place.
   const refresh = await mintRefresh(ctx, client, found.scopes, found.identity, found.family)
   return issue(ctx, client, found.scopes, found.identity, '', refresh)
 }

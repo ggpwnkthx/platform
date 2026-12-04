@@ -70,9 +70,15 @@ export class RefreshTokens {
               ${token.created}, ${token.expires}, ${token.used})`
   }
 
-  /** The token has been used: it is good once, and this says it was. */
-  async use(id: string) {
-    await this.sql`UPDATE refresh_tokens SET used = ${Date.now()} WHERE id = ${id}`
+  /**
+   * The token has been used: it is good once, and this says it was. One statement decides it,
+   * so that two uses of one token cannot both be answered with a new one: the first use is
+   * the one, and the second is told it was not. It says which of them this was.
+   */
+  async use(id: string): Promise<boolean> {
+    const used = await this.sql`UPDATE refresh_tokens SET used = ${Date.now()}
+      WHERE id = ${id} AND used = 0 RETURNING id`
+    return used.length > 0
   }
 
   /** Every token of the chain ends: a token was copied. */
