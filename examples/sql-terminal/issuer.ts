@@ -1,4 +1,4 @@
-import { clientId, issuer, issuerPort, origin, password, role } from './config.ts'
+import { clientId, issuer, issuerPort, origin, password, role } from './run.ts'
 
 /**
  * The issuer's configuration, read by the issuer itself:

@@ -25,12 +25,13 @@ with a client each, and the site uses them.
 - [`@platform/core/config`](../../packages/core/README.md) — the deployment's answer to the
   pages: where the issuer and the relay are, and which database a session may open.
 
-The example is in two folders, and the difference is what is published:
+The example is in a folder and a half, and the difference is what is published:
 
 - [`site/`](site) — the site: the two documents, their scripts, and the policy of the
   sign-in it keeps. This is what a deployment publishes, as the files `vite build` writes.
-- [`run/`](run) — what this machine runs beside it: the launcher, the issuer's
-  configuration, and PostgreSQL in a container. A deployment has all of that already.
+- [`run.ts`](run.ts), [`issuer.ts`](issuer.ts) and [`sql/`](sql) — what this machine
+  runs beside it: the addresses and the database of the run, the issuer's configuration,
+  and the one person. A deployment has all of that already.
 
 | File                                                   | What it holds                                                            |
 | ------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -43,10 +44,13 @@ The example is in two folders, and the difference is what is published:
 | [`site/sign-in/main.tsx`](site/sign-in/main.tsx)       | Mounts the issuer's page.                                                |
 | [`site/sign-in/sign-in.tsx`](site/sign-in/sign-in.tsx) | What the issuer says is on its page, and the answer sent back.           |
 | [`vite.config.ts`](vite.config.ts)                     | The build: two documents, and the deployment's answer beside them.       |
-| [`run/launcher.ts`](run/launcher.ts)                   | The run: PostgreSQL, the issuer, the relay, and the files served.        |
-| [`run/issuer.ts`](run/issuer.ts)                       | The issuer's configuration: it is a service of its own.                  |
-| [`run/postgres.ts`](run/postgres.ts)                   | Scaffolding, and no part of either package: PostgreSQL in a container.   |
-| [`run/config.ts`](run/config.ts)                       | The ports, names and addresses the run reads.                            |
+| [`run.ts`](run.ts)                                     | The run: the addresses, the database, and the services it is run with.   |
+| [`issuer.ts`](issuer.ts)                               | The issuer's configuration: it is a service of its own.                  |
+| [`sql/role.sql`](sql/role.sql)                         | The one person, and the PostgreSQL role of their name.                   |
+
+The run is read by [`scripts/dev.ts`](../../scripts/dev.ts), the engine every example
+shares: it names the example on the command line (`bun run dev sql-terminal`) and starts
+what the example's own file says.
 
 ## Run it
 
@@ -90,19 +94,19 @@ Ctrl+C stops everything and removes the database.
    ]
    ```
 
-The launcher's output has a line for each half: the issuer logs `"msg":"signed in"`, and
+The run's output has a line for each half: the issuer logs `"msg":"signed in"`, and
 the relay logs `"event":"session.closed"` when a session ends, for instance when the site
-is closed. The certificate is signed by a CA made for this run. Ctrl+C removes it, and the
-container with its database.
+is closed. The certificate is the one the repository's dev stack makes, in `.dev/certs`.
+Ctrl+C removes the container with its database.
 
 ## Follow the sign-in
 
-`@platform/auth` is used in two places: [`run/issuer.ts`](run/issuer.ts) is its
+`@platform/auth` is used in two places: [`issuer.ts`](issuer.ts) is its
 configuration, and [`@platform/auth/client`](../../packages/auth/src/client.ts) is its
 client — the site's own use of it is in [`site/sign-in.ts`](site/sign-in.ts).
 
 1. **Run the issuer.** It is a service of its own, with its own configuration:
-   `bun packages/auth/src/main.ts serve examples/sql-terminal/run/issuer.ts`. It listens
+   `bun packages/auth/src/main.ts serve examples/sql-terminal/issuer.ts`. It listens
    on the address its configuration names, and it draws no page: it sends the browser to
    the page of the client, which here is the site's own `sign-in/index.html`.
 2. **Leave for the issuer.** `signIn()` in the issuer's client reads the issuer's discovery
@@ -132,18 +136,19 @@ client — the site's own use of it is in [`site/sign-in.ts`](site/sign-in.ts).
 
 ## Follow the first query
 
-`@platform/relay` is used in two places as well: the launcher runs the relay in front of a
+`@platform/relay` is used in two places as well: the run starts the relay in front of a
 PostgreSQL that trusts the issuer, and the site's own use of it is in
 [`site/terminal.tsx`](site/terminal.tsx) — through the relay's client.
 
-1. **Tell PostgreSQL whom to trust.** [`run/postgres.ts`](run/postgres.ts) runs the image of
+1. **Tell PostgreSQL whom to trust.** The run starts the image of
    [`deploy/postgres`](../../deploy/postgres), PostgreSQL 18 with `pg_oidc_validator`.
    `PLATFORM_OIDC_ISSUER` names the one issuer whose tokens are logins, exactly as the
    tokens name it. The image's [entrypoint](../../deploy/postgres/entrypoint.sh) writes
    it into an `oauth` rule of `pg_hba.conf`, and has the validator match the token's
    `email` to the role. PostgreSQL fetches the issuer's keys itself, so the container
-   shares the host's network to reach `localhost`. Then the person:
-   `CREATE ROLE "terminal@example.test" LOGIN`. No role has a password.
+   shares the host's network to reach `localhost`. Then the person, in
+   [`sql/role.sql`](sql/role.sql): `CREATE ROLE "terminal@example.test" LOGIN`. No role
+   has a password.
 2. **Run the relay.** It is a service of its own, with its own settings:
    `bun packages/relay/src/server.ts`, which reads them from its environment.
    `RELAY_ORIGINS` is the site's exact origin, `RELAY_TLS_CERT` and `RELAY_TLS_KEY` are
@@ -192,18 +197,18 @@ site's own address, and `frontend.path` is `/sign-in/`, where the sign-in page i
   browser has not accepted the relay's certificate, or the site's origin is not the one in
   `RELAY_ORIGINS`. The site must be opened as `localhost`, not `127.0.0.1`.
 - **`ERROR: Connection terminated unexpectedly` after a Run.** The relay refused or lost
-  the login. Its `session.closed` line in the launcher's output names the `outcome`:
+  the login. Its `session.closed` line in the run's output names the `outcome`:
   `role_refused` for a fifth session of one role (`RELAY_PER_ROLE` is 4), and
   `upstream_failure` when it could not reach PostgreSQL.
 - **`PostgreSQL did not start.`** Most often another server holds port 55432. The four
-  ports are in [`run/config.ts`](run/config.ts).
+  ports are in [`run.ts`](run.ts).
 
 ## Make it yours
 
-- **Names and addresses.** The issuer's URL is one string in three places: the issuer's
-  configuration, the site's `config.json`, and PostgreSQL's `PLATFORM_OIDC_ISSUER`. The
-  browser and PostgreSQL must both reach it. The site's origin is in `frontend.site`, in
-  `redirectURIs`, in `RELAY_ORIGINS`, and in `web.allowedOrigins`.
+- **Names and addresses.** The issuer's URL is one string in [`run.ts`](run.ts), and it is
+  in three places: the issuer's configuration, the site's `config.json`, and PostgreSQL's
+  `PLATFORM_OIDC_ISSUER`. The browser and PostgreSQL must both reach it. The site's origin
+  is in `frontend.site`, in `redirectURIs`, in `RELAY_ORIGINS`, and in `web.allowedOrigins`.
 - **The issuer.** By itself it runs as `bun packages/auth/src/main.ts serve <config>`,
   over plain HTTP behind your TLS. Give it `sqlite3` or `postgres` storage, so that its
   signing key outlives a restart. Accounts can be rows of its `passwords` table, or come

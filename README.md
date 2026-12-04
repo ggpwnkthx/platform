@@ -40,6 +40,11 @@ the container's socket is the operator's way in,
 stops everything; the containers are removed with their data, and the next start installs
 afresh.
 
+`bun run dev` runs the campaigns example; `bun run dev <example>` runs any other one, and
+`bun run dev sql-terminal` is the SQL terminal's. What a run is — the addresses, the
+database, the services — is in the example's own file, `examples/<name>/run.ts`, and
+`scripts/dev.ts` is the engine they share.
+
 `bun run dev:ui` serves the interface alone, with no containers: PostgreSQL runs in the
 browser using PGlite. Open the URL printed by Vite and choose one of the Campaigns demo
 roles. It stores data in IndexedDB when available and initializes a fresh local database
@@ -49,7 +54,7 @@ when the installation SQL changes.
 site needs a PostgreSQL database, an OAuth issuer, and the TLS relay.
 
 `bun run dev:terminal` starts the [SQL terminal example](examples/sql-terminal/README.md):
-a static site that signs in with the platform's issuer and runs SQL in a PostgreSQL
+a static site that signs in with an issuer of its own and runs SQL in a PostgreSQL
 session through the relay, on a disposable PostgreSQL container. Its README walks through
 using `@platform/auth` and `@platform/relay`.
 

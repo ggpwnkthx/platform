@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "dev:ui": "bun --bun run --cwd examples/campaigns vite",
-    "dev:terminal": "bun examples/sql-terminal/run/launcher.ts",
+    "dev:terminal": "bun scripts/dev.ts sql-terminal",
     "build": "bun --bun run --cwd examples/campaigns vite build",
     "build:terminal": "bun --bun run --cwd examples/sql-terminal vite build",
     "relay": "bun packages/relay/src/server.ts",
