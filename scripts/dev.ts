@@ -1,76 +1,65 @@
 /**
- * `bun run dev`: the site against a real stack on this machine. PostgreSQL and the issuer
- * (packages/auth) run in containers, the relay runs here, and the interface's dev server signs
- * in with the issuer and reaches PostgreSQL through the relay, as a published site does. `bun run dev:ui` is the
- * dev mode alone, with PostgreSQL inside the page.
+ * `bun run dev [example]`: an example against a real stack on this machine. PostgreSQL and
+ * the issuer run in containers, the relay runs here, and the site signs in with the issuer
+ * and reaches PostgreSQL through the relay, as a published site does. `bun run dev:ui` is
+ * the campaigns example's dev mode alone, with PostgreSQL inside the page.
  *
- *   https://app.localhost:5173  the interface (Vite, over TLS: the relay takes https origins
- *                               alone), which carries /pg on to the relay
- *   http://localhost:5556       the issuer, in PostgreSQL's network namespace, as in the Compose stack;
- *                               on localhost because Entra ID takes http callbacks there alone
- *   https://localhost:8081      the relay, `bun run relay`
- *   127.0.0.1:5432              PostgreSQL over TLS, the deployment's own image (deploy/postgres)
+ * The example is named on the command line (`bun run dev sql-terminal`). What the run is —
+ * the addresses, the database, the services — is in the example's own file,
+ * `examples/<name>/run.ts`, and this script is the engine they all share. The example
+ * says which of the two shapes it is:
+ *
+ *   the interface    a dev server (Vite), over TLS: the relay takes https origins alone.
+ *                    It carries /pg on to the relay, so the site's own origin is the
+ *                    relay's address.
+ *   the files        a build (`vite build`) and a file server, as a CDN serves them.
  *
  * The certificates are made once, by deploy/compose/certs.sh, in `.dev/certs`: trust its
- * `ca.crt` in the browser, or accept the warning once. Everything else is made new on every
- * start and thrown away on every stop.
+ * `ca.crt` in the browser, or accept the warning once. Everything else is made new on
+ * every start and thrown away on every stop.
  *
- * The server is given the site's SQL without the example people of the page (`pglite.sql`):
- * its one person is the administrator, PLATFORM_ADMIN or else `git config user.email`, who
- * makes everyone else (deploy/sql/administrator.sql gives them CREATEROLE).
- *
- * The issuer keeps its storage in the schema `auth` of the same database, reached through the
- * server's socket, for its login has no password. The administrator manages the issuer on
- * the site's own pages, through the views of the `identity` schema (deploy/auth/manage.sql):
- * its identity providers, its applications and its accounts. While this runs, every login
- * role of the platform's is given an account with the one development password below, so a
- * role made on the Roles page may sign in a moment later. The PostgreSQL logins have no
- * password: over the network only a token from the issuer opens one, and the container's own
- * socket is the operator's way in:
- *
- *   podman exec -it platform-dev-postgres psql -U postgres platform
- *
- * The issuer is the Compose stack's image (the root Dockerfile's `auth`) with its
- * configuration, deploy/auth/config.ts, but the working tree's packages/auth mounted over the
- * image's copy: restart `bun run dev` to see a change. The sign-in pages are the site's own
- * (packages/ui/src/sign-in), and the dev server serves them: the issuer sends the browser
- * there, and asks there for the state of the page.
- *
- * SIGINT or SIGTERM stops the interface, the relay, the issuer and then PostgreSQL, and exits.
+ * SIGINT or SIGTERM stops the site, the relay, the issuer and then PostgreSQL, and exits.
  *
  *   PLATFORM_ADMIN         The administrator's role, as the issuer names them. Default: git's
  *                          user.email.
  *   PLATFORM_CONTAINER     podman or docker. Default: podman when it is installed.
  *   PLATFORM_DEV_PASSWORD  The password of every account. Default: platform.
- *   PLATFORM_DEV_PGPORT    PostgreSQL's port on the host loopback. Default: 5432.
- *   PLATFORM_DEV_PORT      The interface's port. Default: 5173.
+ *
+ * The ports are the example's own: `PLATFORM_DEV_PGPORT` and `PLATFORM_DEV_PORT` are read
+ * by the campaigns example, which is the one that shares the machine's PostgreSQL.
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { isAbsolute, join } from 'node:path'
+import type { Run } from './example.ts'
 
 const repository = join(import.meta.dirname, '..')
-const siteDir = join(repository, 'examples/campaigns')
 const state = join(repository, '.dev')
 const certs = join(state, 'certs')
+/** A file of the repository, or of the machine: the paths an example names are either. */
+const path = (file: string) => (isAbsolute(file) ? file : join(repository, file))
+
+/** The example to run: `bun run dev sql-terminal`. Its own file says what the run is. */
+const name = process.argv[2] ?? 'campaigns'
+const file = join(repository, 'examples', name, 'run.ts')
+if (!existsSync(file)) {
+  console.error(`There is no example named ${name}: ${file} is not there.`)
+  process.exit(1)
+}
+const { default: example } = (await import(file)) as { default: Run }
+
 const engine = process.env.PLATFORM_CONTAINER ?? (Bun.which('podman') ? 'podman' : 'docker')
 const image = 'platform-postgres:local'
 // The issuer is the image the Compose stack builds, so the two are never different.
 const authImage = 'platform-auth:local'
-const postgres = 'platform-dev-postgres'
-const auth = 'platform-dev-auth'
-// PostgreSQL's socket directory, shared with the issuer, which signs in there without a password.
-const socket = 'platform-dev-socket'
-const pgPort = process.env.PLATFORM_DEV_PGPORT ?? '5432'
-const uiPort = process.env.PLATFORM_DEV_PORT ?? '5173'
-const authPort = '5556'
-const relayPort = '8081'
+const postgres = `platform-dev-${example.name}-postgres`
+const auth = `platform-dev-${example.name}-auth`
+// PostgreSQL's socket directory, shared with the issuer, which signs in there without a
+// password.
+const socket = `platform-dev-${example.name}-socket`
 const password = process.env.PLATFORM_DEV_PASSWORD ?? 'platform'
-const issuer = `http://localhost:${authPort}`
-const origin = `https://app.localhost:${uiPort}`
-const admin =
-  process.env.PLATFORM_ADMIN ||
-  `${spawnSync('git', ['config', 'user.email'], { cwd: repository }).stdout ?? ''}`.trim()
+const admin = example.admin ?? ''
 
 const run = (args: string[], input?: string) => {
   const done = spawnSync(engine, args, {
@@ -84,20 +73,28 @@ const must = (args: string[], input?: string) => {
   if (!done.ok) throw new Error(`${engine} ${args[0]} failed:\n${done.err || done.out}`)
   return done.out
 }
-const psql = (args: string[], input?: string, database = 'platform') =>
+const psql = (args: string[], input?: string, database = example.database) =>
   must(['exec', '-i', postgres, 'psql', '-XAtq', '-U', 'postgres', '-d', database, ...args], input)
 
 if (!Bun.which(engine)) {
   console.error(`${engine} is not installed. Use \`bun run dev:ui\` for PostgreSQL in the page.`)
   process.exit(1)
 }
-if (!admin) {
+if (example.admin !== undefined && !admin) {
   console.error('Name the administrator: set PLATFORM_ADMIN, or git config user.email.')
   process.exit(1)
 }
+if (example.issuerService.kind === 'image' && example.admin === undefined) {
+  console.error(
+    'The issuer of the image is the platform’s own: the example must name an administrator.'
+  )
+  process.exit(1)
+}
 
-// The processes this script started, stopped in the reverse order: the interface first.
+// The processes this script started, stopped in the reverse order: the site first.
 const children: ChildProcess[] = []
+/** The issuer of a process keeps its signing key in a file, which is thrown away with the run. */
+let storage: string | null = null
 let stopping: Promise<void> | null = null
 const stop = (code: number) => {
   stopping ??= (async () => {
@@ -112,6 +109,7 @@ const stop = (code: number) => {
     // The image stops PostgreSQL with SIGINT, a fast shutdown: sessions end, nothing is lost.
     run(['stop', '--time', '30', postgres])
     run(['volume', 'rm', '--force', socket])
+    if (storage) rmSync(storage, { recursive: true, force: true })
     process.exit(code)
   })()
   return stopping
@@ -131,6 +129,7 @@ const start = (label: string, command: string[], env: Record<string, string>, in
     void stop(code || 1)
   })
   children.push(child)
+  return child
 }
 const until = async (what: string, ready: () => Promise<boolean> | boolean) => {
   for (let tries = 0; tries < 120; tries++) {
@@ -148,22 +147,24 @@ try {
     stdio: ['ignore', 'ignore', 'inherit'],
   })
   if (build.status !== 0) throw new Error(`${engine} build failed.`)
-  console.log(`Building ${authImage} …`)
-  const authBuild = spawnSync(
-    engine,
-    [
-      'build',
-      '--target',
-      'auth',
-      '-t',
-      authImage,
-      '-f',
-      join(repository, 'Dockerfile'),
-      repository,
-    ],
-    { stdio: ['ignore', 'ignore', 'inherit'] }
-  )
-  if (authBuild.status !== 0) throw new Error(`${engine} build of the issuer failed.`)
+  if (example.issuerService.kind === 'image') {
+    console.log(`Building ${authImage} …`)
+    const authBuild = spawnSync(
+      engine,
+      [
+        'build',
+        '--target',
+        'auth',
+        '-t',
+        authImage,
+        '-f',
+        join(repository, 'Dockerfile'),
+        repository,
+      ],
+      { stdio: ['ignore', 'ignore', 'inherit'] }
+    )
+    if (authBuild.status !== 0) throw new Error(`${engine} build of the issuer failed.`)
+  }
 
   // The certificates: one authority, and one certificate for every name the stack answers on.
   // OpenSSL is the image's, so the host needs none.
@@ -195,35 +196,45 @@ try {
   run(['rm', '--force', '--time', '5', auth])
   run(['rm', '--force', '--time', '10', postgres])
   run(['volume', 'rm', '--force', socket])
-  console.log(`Starting PostgreSQL on 127.0.0.1:${pgPort} …`)
-  must([
+  console.log(`Starting PostgreSQL on 127.0.0.1:${example.ports.postgres} …`)
+  const database = [
     'run',
     '--detach',
     '--rm',
     '--name',
     postgres,
-    // The issuer shares this network namespace: its port is published here, and the issuer,
-    // localhost, is this namespace's loopback, for the validator as for the browser.
-    '--publish',
-    `127.0.0.1:${pgPort}:5432`,
-    '--publish',
-    `127.0.0.1:${authPort}:${authPort}`,
     '--volume',
     `${certs}:/etc/certs:ro`,
     '--volume',
     `${socket}:/var/run/postgresql`,
     '--env',
-    'POSTGRES_DB=platform',
+    `POSTGRES_DB=${example.database}`,
     '--env',
     'POSTGRES_USER=postgres',
     '--env',
-    `PLATFORM_OIDC_ISSUER=${issuer}`,
+    `PLATFORM_OIDC_ISSUER=${example.issuer}`,
     '--env',
     'PLATFORM_TLS_CERT=/etc/certs/server.crt',
     '--env',
     'PLATFORM_TLS_KEY=/etc/certs/server.key',
-    image,
-  ])
+  ]
+  if (example.postgres.network === 'host') {
+    // The container shares the host's network: PostgreSQL listens on the host's loopback,
+    // and the issuer, a service of the host's own, is at the address it names.
+    database.push('--network', 'host')
+    database.push('--env', `PGPORT=${example.postgres.port}`)
+    database.push(image)
+    database.push('postgres', '-c', 'listen_addresses=127.0.0.1')
+  } else {
+    // The port is published on the host's loopback. The issuer, which shares PostgreSQL's
+    // network namespace, is published beside it: PostgreSQL and the browser reach it at
+    // the same address.
+    database.push('--publish', `127.0.0.1:${example.ports.postgres}:${example.postgres.port}`)
+    if (example.issuerService.kind === 'image')
+      database.push('--publish', `127.0.0.1:${example.ports.issuer}:${example.ports.issuer}`)
+    database.push(image)
+  }
+  must(database)
 
   // The cluster's first start runs a server on its socket alone; the real one listens.
   await until('PostgreSQL', () => {
@@ -236,157 +247,223 @@ try {
       '-U',
       'postgres',
       '-d',
-      'platform',
+      example.database,
       '-c',
       `SELECT current_setting('listen_addresses') <> ''`,
     ])
     return probe.ok && probe.out.trim() === 't'
   })
 
-  // The platform and the site, in the order platform.json names them, as one transaction: the
-  // sample's deferred constraints need it. Its `pglite.sql`, the page's people, is not for here:
-  // the administrator makes the people, so they are given the deployment's bootstrap
-  // (deploy/sql/administrator.sql), which lets them make roles and admit them to the platform.
-  const folder = JSON.parse(readFileSync(join(siteDir, 'platform.json'), 'utf8')) as {
-    sql?: string[]
-  }
-  const files = [
-    join(repository, 'packages/core/migrations/0001_platform.sql'),
-    ...(folder.sql ?? []).map((file) => join(siteDir, file)),
-    join(repository, 'deploy/sql/administrator.sql'),
-  ]
-  console.log(`Installing ${files.length} SQL files …`)
+  // The database: the site's SQL, in the order the example names it, as one transaction:
+  // the sample's deferred constraints need it. The administrator is given as
+  // `deployment.admin`, for the SQL that asks who may make roles.
+  const statements = example.sql.map((sql) =>
+    'text' in sql ? sql.text : readFileSync(path(sql.file), 'utf8')
+  )
+  console.log(`Installing ${statements.length} SQL files …`)
+  const variables = { ...example.variables }
+  if (example.admin !== undefined) variables.admin = admin
+  const given = Object.entries(variables).flatMap(([key, value]) => ['-v', `${key}=${value}`])
   psql(
-    ['-1', '-v', 'ON_ERROR_STOP=1', '-v', `admin=${admin}`, '-f', '-'],
+    ['-1', '-v', 'ON_ERROR_STOP=1', ...given, '-f', '-'],
     [
-      `SELECT set_config('deployment.admin', :'admin', false) \\g /dev/null`,
-      ...files.map((f) => readFileSync(f, 'utf8')),
+      ...(example.admin !== undefined
+        ? [`SELECT set_config('deployment.admin', :'admin', false) \\g /dev/null`]
+        : []),
+      ...statements,
     ].join('\n')
   )
 
-  // The issuer's storage: a schema of its own in this database, which nobody else is granted.
-  // Its role's search_path names it, and the issuer makes its tables there when it starts.
-  // What may be managed of it is the `identity` schema (deploy/auth/manage.sql).
-  psql(
-    ['-v', 'ON_ERROR_STOP=1'],
-    `CREATE ROLE auth LOGIN;
-     GRANT CONNECT ON DATABASE platform TO auth;
-     CREATE SCHEMA auth AUTHORIZATION auth;
-     ALTER ROLE auth SET search_path = auth;`
-  )
-
-  // The issuer sends the browser to the site's own sign-in page, which the dev server
-  // serves (deploy/auth/config.ts).
-  console.log(`Starting the issuer at ${issuer} …`)
-  must([
-    'run',
-    '--detach',
-    '--rm',
-    '--name',
-    auth,
-    '--network',
-    `container:${postgres}`,
-    '--volume',
-    `${socket}:/var/run/postgresql`,
-    // The working tree's issuer and site, over the image's copies.
-    '--volume',
-    `${join(repository, 'packages/auth/src')}:/app/src:ro`,
-    '--volume',
-    `${join(repository, 'deploy/auth/config.ts')}:/etc/auth/config.ts:ro`,
-    '--env',
-    `AUTH_ISSUER=${issuer}`,
-    '--env',
-    `AUTH_HTTP_PORT=${authPort}`,
-    '--env',
-    `PLATFORM_PUBLIC_ORIGIN=${origin}`,
-    '--env',
-    'AUTH_POSTGRES_HOST=/var/run/postgresql',
-    '--env',
-    'AUTH_POSTGRES_SSLMODE=disable',
-    // The accounts are rows of the issuer's `passwords` table, kept by the sync below.
-    '--env',
-    'AUTH_PASSWORD_DB=1',
-    // The dev server serves the sign-in page as a document of its own.
-    '--env',
-    'AUTH_PAGES_PATH=/sign-in.html',
-    authImage,
-  ])
+  // The issuer: the image the Compose stack builds, or a service of the example's own.
+  console.log(`Starting the issuer at ${example.issuer} …`)
+  if (example.issuerService.kind === 'image') {
+    // The issuer's storage: a schema of its own in this database, which nobody else is
+    // granted. Its role's search_path names it, and the issuer makes its tables there when
+    // it starts. What may be managed of it is the `identity` schema (deploy/auth/manage.sql).
+    psql(
+      ['-v', 'ON_ERROR_STOP=1'],
+      `CREATE ROLE auth LOGIN;
+       GRANT CONNECT ON DATABASE ${example.database} TO auth;
+       CREATE SCHEMA auth AUTHORIZATION auth;
+       ALTER ROLE auth SET search_path = auth;`
+    )
+    // The issuer sends the browser to the site's own sign-in page, which the dev server
+    // serves (deploy/auth/config.ts).
+    must([
+      'run',
+      '--detach',
+      '--rm',
+      '--name',
+      auth,
+      '--network',
+      `container:${postgres}`,
+      '--volume',
+      `${socket}:/var/run/postgresql`,
+      // The working tree's issuer and site, over the image's copies.
+      '--volume',
+      `${join(repository, 'packages/auth/src')}:/app/src:ro`,
+      '--volume',
+      `${join(repository, 'deploy/auth/config.ts')}:/etc/auth/config.ts:ro`,
+      '--env',
+      `AUTH_ISSUER=${example.issuer}`,
+      '--env',
+      `AUTH_HTTP_PORT=${example.ports.issuer}`,
+      '--env',
+      `PLATFORM_PUBLIC_ORIGIN=${example.origin}`,
+      '--env',
+      'AUTH_POSTGRES_HOST=/var/run/postgresql',
+      '--env',
+      'AUTH_POSTGRES_SSLMODE=disable',
+      // The accounts are rows of the issuer's `passwords` table, kept by the sync below.
+      '--env',
+      'AUTH_PASSWORD_DB=1',
+      // The dev server serves the sign-in page as a document of its own.
+      '--env',
+      `AUTH_PAGES_PATH=${example.issuerService.pages}`,
+      authImage,
+    ])
+  } else {
+    // A service of its own, with a configuration of its own: it keeps its signing key in
+    // a file, which is thrown away with the run.
+    storage = mkdtempSync(join(tmpdir(), 'platform-'))
+    start(
+      'The issuer',
+      [
+        'bun',
+        join(repository, 'packages/auth/src/main.ts'),
+        'serve',
+        path(example.issuerService.config),
+      ],
+      { AUTH_STORAGE_FILE: join(storage, 'auth.db') }
+    )
+  }
   await until('The issuer', async () => {
-    if (!run(['inspect', auth]).ok) throw new Error('The issuer exited before it was ready.')
-    const answer = await fetch(`http://127.0.0.1:${authPort}/healthz`)
+    if (example.issuerService.kind === 'image' && !run(['inspect', auth]).ok)
+      throw new Error('The issuer exited before it was ready.')
+    const answer = await fetch(`http://127.0.0.1:${example.ports.issuer}/healthz`)
       .then((response) => response.ok)
       .catch(() => false)
     return answer
   })
 
-  // The issuer has made its tables: the administrator may manage them on the site's pages.
-  psql(
-    ['-1', '-v', 'ON_ERROR_STOP=1', '-v', `admin=${admin}`, '-f', '-'],
-    [
-      `SELECT set_config('deployment.admin', :'admin', false) \\g /dev/null`,
-      readFileSync(join(repository, 'deploy/auth/manage.sql'), 'utf8'),
-    ].join('\n')
-  )
+  if (example.issuerService.kind === 'image') {
+    // The issuer has made its tables: the administrator may manage them on the site's pages.
+    psql(
+      ['-1', '-v', 'ON_ERROR_STOP=1', ...given, '-f', '-'],
+      [
+        `SELECT set_config('deployment.admin', :'admin', false) \\g /dev/null`,
+        readFileSync(join(repository, 'deploy/auth/manage.sql'), 'utf8'),
+      ].join('\n')
+    )
 
-  // Every login role of the platform's is given an account. Removing one, or any other, is
-  // the administrator's, on the Accounts page. psql's \watch runs this every two seconds.
-  start(
-    'The account sync',
-    [engine, 'exec', '-i', postgres, 'psql', '-XAtq', '-U', 'postgres', '-d', 'platform'],
-    {},
-    [
-      `\\set hash '${await Bun.password.hash(password, 'bcrypt')}'`,
-      `WITH people AS (
-         SELECT rolname::text AS email FROM pg_roles
-          WHERE rolcanlogin AND NOT rolsuper AND pg_has_role(oid, 'platform_users', 'MEMBER')),
-       added AS (
-         INSERT INTO auth.passwords (email, hash, username, user_id)
-         SELECT lower(email), :'hash', split_part(email, '@', 1), md5(lower(email))
-           FROM people ON CONFLICT (email) DO NOTHING RETURNING email)
-       SELECT 'Sign-in: ' || email || ' may sign in' FROM added`,
-      '\\watch 2',
-      '',
-    ].join('\n')
-  )
+    // Every login role of the platform's is given an account. Removing one, or any other, is
+    // the administrator's, on the Accounts page. psql's \watch runs this every two seconds.
+    start(
+      'The account sync',
+      [engine, 'exec', '-i', postgres, 'psql', '-XAtq', '-U', 'postgres', '-d', example.database],
+      {},
+      [
+        `\\set hash '${await Bun.password.hash(password, 'bcrypt')}'`,
+        `WITH people AS (
+           SELECT rolname::text AS email FROM pg_roles
+            WHERE rolcanlogin AND NOT rolsuper AND pg_has_role(oid, 'platform_users', 'MEMBER')),
+         added AS (
+           INSERT INTO auth.passwords (email, hash, username, user_id)
+           SELECT lower(email), :'hash', split_part(email, '@', 1), md5(lower(email))
+             FROM people ON CONFLICT (email) DO NOTHING RETURNING email)
+         SELECT 'Sign-in: ' || email || ' may sign in' FROM added`,
+        '\\watch 2',
+        '',
+      ].join('\n')
+    )
+  }
+
+  // The relay: a service of its own, with its own settings.
   start('The relay', ['bun', 'packages/relay/src/server.ts'], {
     PGHOST: 'localhost',
-    PGPORT: pgPort,
-    PGDATABASE: 'platform',
+    PGPORT: `${example.ports.postgres}`,
+    PGDATABASE: example.database,
     PGSSLROOTCERT: join(certs, 'ca.crt'),
-    RELAY_ORIGINS: origin,
+    // The site's exact origin. A WebSocket from any other is refused.
+    RELAY_ORIGINS: example.origin,
+    // The relay's own listener, which is always TLS.
+    RELAY_PORT: `${example.ports.relay}`,
     RELAY_TLS_CERT: join(certs, 'server.crt'),
     RELAY_TLS_KEY: join(certs, 'server.key'),
-    RELAY_PORT: relayPort,
+    // Without this the relay also serves its metrics, on 127.0.0.1:9091.
     RELAY_METRICS_BIND: 'off',
   })
-  console.log(`PostgreSQL's socket: ${engine} exec -it ${postgres} psql -U postgres platform`)
-  // The interface without PostgreSQL in the page: the mode named `server` (see vite.ts).
-  start(
-    'The interface',
-    [
-      'bun',
-      '--bun',
-      'run',
-      '--cwd',
-      siteDir,
-      'vite',
-      '--mode',
-      'server',
-      '--port',
-      uiPort,
-      '--strictPort',
-    ],
-    {
-      PLATFORM_ISSUER: issuer,
-      PLATFORM_DEV_RELAY: `https://localhost:${relayPort}`,
-      PLATFORM_DEV_TLS_CA: join(certs, 'ca.crt'),
-      PLATFORM_DEV_TLS_CERT: join(certs, 'server.crt'),
-      PLATFORM_DEV_TLS_KEY: join(certs, 'server.key'),
-      // Vite clears the screen when it is ready: who signs in is printed after, in place of
-      // its addresses (see vite.ts).
-      PLATFORM_DEV_SIGN_IN: JSON.stringify({ url: `${origin}/`, admin, password }),
-    }
+
+  // The site: the dev server, or the files a CDN would serve.
+  if (example.site.kind === 'dev') {
+    // The interface without PostgreSQL in the page: the mode named `server` (see vite.ts).
+    start(
+      'The interface',
+      [
+        'bun',
+        '--bun',
+        'run',
+        '--cwd',
+        example.dir,
+        'vite',
+        '--mode',
+        'server',
+        '--port',
+        `${example.ports.site}`,
+        '--strictPort',
+      ],
+      {
+        PLATFORM_ISSUER: example.issuer,
+        PLATFORM_DEV_RELAY: `https://localhost:${example.ports.relay}`,
+        PLATFORM_DEV_TLS_CA: join(certs, 'ca.crt'),
+        PLATFORM_DEV_TLS_CERT: join(certs, 'server.crt'),
+        PLATFORM_DEV_TLS_KEY: join(certs, 'server.key'),
+        // Vite clears the screen when it is ready: who signs in is printed after, in place of
+        // its addresses (see vite.ts).
+        ...(example.signIn
+          ? {
+              PLATFORM_DEV_SIGN_IN: JSON.stringify({
+                url: example.signIn.url,
+                admin: example.signIn.who,
+                password,
+              }),
+            }
+          : {}),
+      }
+    )
+  } else {
+    // The files: `vite build` writes them, and a file server serves them, as a CDN does.
+    const build = spawn('bun', ['--bun', 'run', '--cwd', example.dir, 'vite', 'build'], {
+      cwd: repository,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        PLATFORM_ISSUER: example.issuer,
+        PLATFORM_RELAY_URL: `wss://localhost:${example.ports.relay}`,
+        PLATFORM_DATABASE_NAME: example.database,
+        // The name the site is registered under at the issuer: the one the issuer's
+        // configuration knows.
+        ...(example.clientId ? { PLATFORM_CLIENT_ID: example.clientId } : {}),
+      },
+    })
+    const code = await new Promise<number | null>((done) => build.on('exit', done))
+    if (code) throw new Error(`The site did not build (exit code ${code}).`)
+    start(
+      'The site',
+      [
+        'bun',
+        join(repository, 'deploy/cdn/serve.ts'),
+        join(example.dir, '.dist'),
+        `${example.ports.site}`,
+      ],
+      { PLATFORM_TLS_CERT: join(certs, 'server.crt'), PLATFORM_TLS_KEY: join(certs, 'server.key') }
+    )
+  }
+
+  console.log(
+    `PostgreSQL's socket: ${engine} exec -it ${postgres} psql -U postgres ${example.database}`
   )
+  if (example.notes) console.log(example.notes)
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
   await stop(1)

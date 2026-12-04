@@ -36,8 +36,9 @@ providers, its applications, and its accounts and their passwords
 ([`deploy/auth/manage.sql`](deploy/auth/manage.sql)).
 PostgreSQL itself has no passwords: it accepts the issuer's tokens, and
 the container's socket is the operator's way in,
-`podman exec -it platform-dev-postgres psql -U postgres platform`. Ctrl+C or SIGTERM stops
-everything; the containers are removed with their data, and the next start installs afresh.
+`podman exec -it platform-dev-campaigns-postgres psql -U postgres platform`. Ctrl+C or SIGTERM
+stops everything; the containers are removed with their data, and the next start installs
+afresh.
 
 `bun run dev:ui` serves the interface alone, with no containers: PostgreSQL runs in the
 browser using PGlite. Open the URL printed by Vite and choose one of the Campaigns demo

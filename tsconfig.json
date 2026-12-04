@@ -28,7 +28,8 @@
     "e2e",
     "deploy/cdn/serve.ts",
     "deploy/auth/config.ts",
-    "scripts/dev.ts"
+    "scripts/dev.ts",
+    "scripts/example.ts"
   ],
   "exclude": ["node_modules", "**/.dist"]
 }
