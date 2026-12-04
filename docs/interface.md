@@ -46,8 +46,9 @@ take them, as those of `deploy/auth/manage.sql` are: it takes new rows, and is l
 with the tables rather than the views.
 
 Saved layouts can be private or shared according to [database policies](access.md).
-CSV export uses the current query and caps the result at 10,000 rows. CSV import
-matches writable column names and previews one insert per row, up to 1,000 rows.
+CSV export uses the current query and holds at most 10,000 rows: a longer read is refused
+rather than cut. CSV import matches writable column names and previews one insert per row,
+up to 1,000 rows.
 
 Row forms are generated from catalog metadata. A foreign key can offer a searchable
 reference and a join table can offer a multi-select. A JSON column is drawn by a JSON

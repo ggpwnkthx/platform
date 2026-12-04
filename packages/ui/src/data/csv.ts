@@ -5,9 +5,22 @@ import type { Signed } from '../session/session.ts'
 import { download } from '../ui/download.ts'
 import type { Row, Table } from './table.ts'
 
+/** The most rows a file holds: one more is read, so that a longer one is refused, not cut. */
+const MOST = 10_000
+
 /** The rows in view as a CSV file: the columns the reader may read, under the filter shown. */
 export async function exportCsv(signed: Signed, t: Table, query: Parameters<typeof selectRows>[1]) {
-  const { rows } = await selectRows(signed.db, { ...query, limit: 10_000, offset: 0 })
+  const { rows } = await selectRows(signed.db, {
+    ...query,
+    limit: MOST + 1,
+    offset: 0,
+    count: false,
+  })
+  // A file that held the first ten thousand rows of a longer read would look like all of them.
+  if (rows.length > MOST)
+    throw new Error(
+      `More than ${MOST.toLocaleString('en-US')} rows: narrow the filter, or export with psql's \copy.`
+    )
   const columns = query.columns
   const text = Papa.unparse({
     fields: columns,

@@ -13,6 +13,8 @@ export interface RowQuery extends Asked {
   sort?: string[]
   limit: number
   offset?: number
+  /** Whether the rows the same predicate allows are counted: not for a read that only wants a page. */
+  count?: boolean
 }
 /** The columns a read names as another type than their own, and the type each is read as. */
 export type Reads = Record<string, string>
@@ -42,6 +44,9 @@ export async function selectRows(db: Db, q: RowQuery) {
       (name.startsWith('-') ? o.desc() : o.asc()).nullsLast()
     )
   const rows = await run(db, page.limit(q.limit).offset(q.offset ?? 0))
+  // Counting is a second pass over every row the predicate allows, so a read that asks for no
+  // count is given the rows it read as the total: it asked for one page and nothing more.
+  if (q.count === false) return { rows: rows.rows, total: rows.rows.length }
   const counted = await run<{ total: number }>(
     db,
     from.select(sql<number>`count(*)::int`.as('total'))

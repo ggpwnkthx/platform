@@ -17,10 +17,12 @@ _The **Export CSV** and **Import CSV** buttons are in the toolbar above the rows
 Your browser downloads a file named after the table, for example
 `campaigns_places.markets.csv`. It holds:
 
-- the rows that match your current search and filter, in the current order, up to
-  10,000 rows;
+- the rows that match your current search and filter, in the current order;
 - every column you may read, including hidden ones, with the columns' database names
   (such as `advertiser_id`) as headings.
+
+A file holds at most 10,000 rows. If more rows match, nothing is downloaded and the page
+says so: narrow the search or filter, or export the whole table with `psql`'s `\copy`.
 
 Columns that point at other rows, like a market's advertiser, hold that row's ID in the
 file, not its name.
