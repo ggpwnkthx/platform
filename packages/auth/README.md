@@ -98,10 +98,13 @@ The token a person signs in with ends, as every token does. The refresh token th
 with it renews it, so that a reader stays signed in while they work, and their connector is
 not asked again for a token the database has already accepted.
 
-It is good once: every use gives another one, and the old one is remembered as used. A used
-token that is presented again was copied, so every token of that person for that client ends
-and the person signs in again. The issuer keeps the hash of the token and nothing else, so a
-copy of its table is no use to anyone, and the token is bound to the client it was given to.
+It is good once: every use gives another one, and the old one is remembered as used. Presented
+again a moment after its use — a renewal whose answer was lost on its way back, or a second
+tab holding the token the first one just used — it is answered with a token of its own, and
+the used one is forgotten so that it cannot be presented a third time. Presented again later,
+it was copied: every token of that person for that client ends and the person signs in again.
+The issuer keeps the hash of the token and nothing else, so a copy of its table is no use to
+anyone, and the token is bound to the client it was given to.
 
 It is also not asked about again: a renewal does not consult the person's connector, so
 **taking a person out of their provider does not end their sign-in here** — it ends when the

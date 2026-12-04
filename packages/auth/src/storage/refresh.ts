@@ -86,6 +86,11 @@ export class RefreshTokens {
     await this.sql`DELETE FROM refresh_tokens WHERE family = ${family}`
   }
 
+  /** The token is kept no longer, so that it cannot be presented again. */
+  async forget(id: string) {
+    await this.sql`DELETE FROM refresh_tokens WHERE id = ${id}`
+  }
+
   /** The tokens that have ended are swept away, and the used ones a little later. */
   async sweep(now: number) {
     await this.sql`DELETE FROM refresh_tokens

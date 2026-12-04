@@ -13,7 +13,8 @@ The browser and relay are both inside the credential path.
   state and the PKCE verifier until the callback. A kept sign-in is used only for the
   issuer and the client it was issued to, and only until the token expires: the issuer
   gives a refresh token with it, which renews it, and the sign-in goes on. The refresh
-  token is good once: a used one that is presented again ends every token of that person,
+  token is good once: one presented again a moment after its use — a lost answer, or a
+  second tab — is answered again, and one presented later ends every token of that person,
   and the reader signs in again.
 - A renewal does not ask the person's identity provider again. Removing a person from their
   provider therefore does not end their sign-in: it ends when the refresh token does, when

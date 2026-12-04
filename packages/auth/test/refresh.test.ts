@@ -7,6 +7,7 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test'
 import * as oidc from 'openid-client'
+import { hash } from '../src/keys.ts'
 import { claims, post, signIn, start } from './helpers.ts'
 
 const idp = await start()
@@ -38,12 +39,34 @@ describe('the refresh token', () => {
     expect(renewed.refresh_token).not.toBe(tokens.refresh_token)
   })
 
-  test('is good once: a second use ends the chain it belongs to', async () => {
+  test('is answered again at once: a lost answer, or a second tab, is the person’s own', async () => {
+    const { tokens } = await signIn(idp.issuer)
+    const first = JSON.parse((await grant(idp.issuer, tokens.refresh_token!)).html)
+    expect(first.access_token).toBeTruthy()
+    // Presented again a moment after its use, it is answered with a token of its own, and
+    // the used one is forgotten.
+    const second = JSON.parse((await grant(idp.issuer, tokens.refresh_token!)).html)
+    expect(second.access_token).toBeTruthy()
+    expect(second.refresh_token).not.toBe(first.refresh_token)
+    // A third time it is not there to be answered.
+    expect(JSON.parse((await grant(idp.issuer, tokens.refresh_token!)).html).error).toBe(
+      'invalid_grant'
+    )
+    // Neither of the two it gave is ended by that.
+    for (const one of [first, second])
+      expect(
+        JSON.parse((await grant(idp.issuer, one.refresh_token)).html).access_token
+      ).toBeTruthy()
+  })
+
+  test('is good once: a copy presented later ends the chain it belongs to', async () => {
     const { tokens } = await signIn(idp.issuer)
     const other = await signIn(idp.issuer)
     const renewed = JSON.parse((await grant(idp.issuer, tokens.refresh_token!)).html)
     expect(renewed.access_token).toBeTruthy()
-    // The token was used already: it was copied, so the person signs in again.
+    // The token was used a while ago: it was copied, so the person signs in again.
+    await idp.storage.sql`UPDATE refresh_tokens SET used = ${Date.now() - 60_000}
+                           WHERE id = ${await hash(tokens.refresh_token!)}`
     const again = JSON.parse((await grant(idp.issuer, tokens.refresh_token!)).html)
     expect(again.error).toBe('invalid_grant')
     // Every token of that chain ends with it.
@@ -54,20 +77,19 @@ describe('the refresh token', () => {
     expect(elsewhere.access_token).toBeTruthy()
   })
 
-  test('is good once, though it is used twice at the same time', async () => {
+  test('is answered to both of two uses at the same time', async () => {
     const { tokens } = await signIn(idp.issuer)
-    // Two uses of one token, at once: the first is answered, and the second finds the token
-    // used, though it may have read it as unused.
+    // Two uses of one token, at once: the first is the one, and the second is that same
+    // moment, so it is answered as well — each with a token of its own.
     const both = await Promise.all([
       grant(idp.issuer, tokens.refresh_token!),
       grant(idp.issuer, tokens.refresh_token!),
     ])
     const answered = both.map((one) => JSON.parse(one.html))
-    expect(answered.filter((one) => one.access_token)).toHaveLength(1)
-    expect(answered.filter((one) => one.error === 'invalid_grant')).toHaveLength(1)
-    // The chain ends with the copy, the new token of the answered use included.
-    const successor = answered.find((one) => one.refresh_token)
-    expect(JSON.parse((await grant(idp.issuer, successor.refresh_token)).html).error).toBe(
+    expect(answered.filter((one) => one.access_token)).toHaveLength(2)
+    expect(new Set(answered.map((one) => one.refresh_token)).size).toBe(2)
+    // And the used one is gone: it is not a token for as long as the tab keeps asking.
+    expect(JSON.parse((await grant(idp.issuer, tokens.refresh_token!)).html).error).toBe(
       'invalid_grant'
     )
   })
