@@ -19,14 +19,18 @@ export type Reads = Record<string, string>
 
 /**
  * The columns a read names: each as it is, or cast to the type it is read as, under its own
- * name. The type is named as the catalog names it, and quoted as a name is.
+ * name. The type is named as the catalog names it, and quoted as a name is. A column is one
+ * name, whatever it is called: the platform's own kit holds it, so that a name with a dot in
+ * it is not read as two names. Kysely takes a selection as a reference or as an aliased
+ * expression, and the kit's name is a reference.
  */
-const selection = (columns: string[], read: Reads = {}) =>
+// biome-ignore lint/suspicious/noExplicitAny: the columns are the installation's
+const selection = (columns: string[], read: Reads = {}): any[] =>
   columns.map((column) => {
     const type = read[column]
     return type
-      ? sql`cast(${sql.ref(column)} as ${sql.raw(ident(...type.split('.')))})`.as(column)
-      : column
+      ? sql`cast(${sql.id(column)} as ${sql.raw(ident(...type.split('.')))})`.as(column)
+      : sql.id(column)
   })
 
 /** A page of rows and the count of rows the same predicate allows under row security. */
@@ -34,7 +38,7 @@ export async function selectRows(db: Db, q: RowQuery) {
   const from = k.withSchema(q.schema).selectFrom(q.table).where(predicate(q))
   let page = from.select(selection(q.columns, q.read))
   for (const name of q.sort ?? [])
-    page = page.orderBy(name.replace(/^-/, ''), (o) =>
+    page = page.orderBy(sql.id(name.replace(/^-/, '')), (o) =>
       (name.startsWith('-') ? o.desc() : o.asc()).nullsLast()
     )
   const rows = await run(db, page.limit(q.limit).offset(q.offset ?? 0))

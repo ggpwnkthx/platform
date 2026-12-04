@@ -105,7 +105,13 @@ export const run = <Row = Record<string, unknown>>(db: Db, query: Compilable) =>
 
 // biome-ignore lint/suspicious/noExplicitAny: the columns are the installation's
 export type Eb = ExpressionBuilder<any, any>
-export const asText = (column: string) => sql<string>`cast(${sql.ref(column)} as text)`
+export const asText = (column: string) => sql<string>`cast(${sql.id(column)} as text)`
+/**
+ * The text of a column of another table in the query — a linked table's own name, and the
+ * column's. Each is one name, so a column with a dot in it is not read as two.
+ */
+export const asTextOf = (table: string, column: string) =>
+  sql<string>`cast(${sql.id(table, column)} as text)`
 /**
  * The text of a column, as PostgreSQL writes it: the reader chose the name, so the
  * platform's own kit quotes it. The key of a group and the condition that finds the rows
@@ -117,12 +123,17 @@ export const pattern = (value: unknown, before = '%', after = '%') =>
   before + String(value ?? '').replace(/([\\%_])/g, '\\$1') + after
 const comparisons = { gt: '>', gte: '>=', lt: '<', lte: '<=' } as const
 
+/**
+ * A condition on a column. The column is named as the catalog names it, and the platform's own
+ * kit holds it to one name: a name the reader chose is not read as two.
+ */
 export function condition(eb: Eb, { column, op, value }: Condition): Expression<SqlBool> {
+  const name = sql.id(column)
   switch (op) {
     case 'eq':
-      return eb(column, 'is not distinct from', value)
+      return eb(name, 'is not distinct from', value)
     case 'neq':
-      return eb(column, 'is distinct from', value)
+      return eb(name, 'is distinct from', value)
     case 'contains':
       return eb(asText(column), 'ilike', pattern(value))
     case 'starts_with':
@@ -136,14 +147,14 @@ export function condition(eb: Eb, { column, op, value }: Condition): Expression<
     case 'in':
     case 'not_in': {
       const values = [value].flat()
-      return values.length ? eb(column, op === 'in' ? 'in' : 'not in', values) : eb.lit(true)
+      return values.length ? eb(name, op === 'in' ? 'in' : 'not in', values) : eb.lit(true)
     }
     case 'is_null':
-      return eb(column, 'is', null)
+      return eb(name, 'is', null)
     case 'not_null':
-      return eb(column, 'is not', null)
+      return eb(name, 'is not', null)
     default:
       if (!(op in comparisons)) throw new Error(`Unknown filter operator: ${String(op)}`)
-      return eb(column, comparisons[op as keyof typeof comparisons], value)
+      return eb(name, comparisons[op as keyof typeof comparisons], value)
   }
 }

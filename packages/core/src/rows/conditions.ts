@@ -1,6 +1,7 @@
 import { type Expression, sql, type SqlBool } from 'kysely'
 import {
   asText,
+  asTextOf,
   condition,
   type Eb,
   type Filter,
@@ -81,19 +82,21 @@ function labelCondition(eb: Eb, base: string, reach: RelationReach, found: strin
   if (!reach.label) return []
   const key = reach.target_column ?? 'id'
   const rel = eb.selectFrom(linkTable(eb, reach)).select(one)
-  const named = (column: string) => (eb2: Eb) => eb2(asText(column), 'ilike', found)
+  // The name of the other row, as the text of that table's column: each of the two is one name.
+  const named = (table: string, column: string) => (eb2: Eb) =>
+    eb2(asTextOf(table, column), 'ilike', found)
   if (reach.kind === 'column')
     return eb.exists(
       rel
         .where(eb.ref(`rel.${key}`), '=', eb.ref(`${base}.${reach.column}`))
-        .where(named(`rel.${reach.label}`))
+        .where(named('rel', reach.label))
     )
   const other = eb.selectFrom(`${reach.target_schema}.${reach.target_table}`).selectAll().as('t')
   return eb.exists(
     rel
       .innerJoin(other, `t.${key}`, `rel.${reach.target}`)
       .where(eb.ref(`rel.${reach.fk}`), '=', eb.ref(`${base}.id`))
-      .where(named(`t.${reach.label}`))
+      .where(named('t', reach.label))
   )
 }
 

@@ -1,11 +1,10 @@
-import { named } from './kinds.ts'
-import { id, InvalidName, sql, stmt } from './kit.ts'
+import { id, InvalidName, objectName, sql, stmt } from './kit.ts'
 
 /** The database as a whole: its extensions, the upkeep of its tables, and its sessions. */
 
 /** An extension, installed into a schema or where it says it belongs. */
 export const createExtensionStatement = (name: string, schema?: string | null) =>
-  stmt`CREATE EXTENSION ${id(named(name, 'extension'))}${schema ? sql` SCHEMA ${id(schema)}` : sql.raw('')}`
+  stmt`CREATE EXTENSION ${id(objectName(name, 'extension'))}${schema ? sql` SCHEMA ${id(schema)}` : sql.raw('')}`
 export const updateExtensionStatement = (name: string) => stmt`ALTER EXTENSION ${id(name)} UPDATE`
 export const dropExtensionStatement = (name: string) => stmt`DROP EXTENSION ${id(name)}`
 

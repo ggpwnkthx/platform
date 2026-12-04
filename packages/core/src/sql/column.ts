@@ -1,4 +1,4 @@
-import { id, InvalidName, list, lit, sql } from './kit.ts'
+import { id, InvalidName, list, lit, objectName, sql } from './kit.ts'
 
 /**
  * The column a column is: its type, its emptiness, its uniqueness and its checks. The
@@ -80,7 +80,7 @@ export interface ColumnDraft {
 export function columnSql(column: ColumnDraft) {
   if (systemColumns.includes(column.name))
     throw new InvalidName(`${column.name} is made with every table`)
-  const name = id(column.name)
+  const name = id(objectName(column.name, 'column'))
   const type = column.type.split('.').map((part) => part.trim())
   if (type.length > 2 || type.some((part) => !part))
     throw new InvalidName(`${column.type} is not a type name`)

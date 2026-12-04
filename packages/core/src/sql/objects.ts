@@ -1,4 +1,4 @@
-import { id, InvalidName, sql, stmt } from './kit.ts'
+import { id, InvalidName, objectName, sql, stmt } from './kit.ts'
 import { dropOf, named } from './kinds.ts'
 
 /**
@@ -30,7 +30,7 @@ export interface ViewDraft {
   replace?: boolean
 }
 export function viewStatement(draft: ViewDraft) {
-  const name = id(draft.schema, named(draft.name, 'view'))
+  const name = id(draft.schema, objectName(draft.name, 'view'))
   const query = sql.raw(body(draft.query, 'query'))
   if (draft.materialized) return stmt`CREATE MATERIALIZED VIEW ${name} AS ${query}`
   return stmt`CREATE ${sql.raw(draft.replace ? 'OR REPLACE ' : '')}VIEW ${name} WITH (security_invoker = ${sql.raw(
@@ -82,7 +82,7 @@ export function routineStatement(draft: RoutineDraft) {
     : ''
   return stmt`CREATE ${sql.raw(draft.replace ? 'OR REPLACE ' : '')}${sql.raw(kind.toUpperCase())} ${id(
     draft.schema,
-    named(draft.name, kind)
+    objectName(draft.name, kind)
   )}(${sql.raw(String(draft.arguments ?? '').trim())})${returns} LANGUAGE ${sql.raw(language)}${sql.raw(
     volatility + definer
   )} AS ${quoted(body(draft.body, 'body'))}`
@@ -113,7 +113,7 @@ export function triggerStatement(draft: TriggerDraft) {
   if (!events.length) throw new InvalidName('Choose what it fires on.')
   const fn = body(draft.function, 'trigger function').replace(/\(.*\)$/, '')
   const when = draft.when?.trim()
-  return stmt`CREATE TRIGGER ${id(named(draft.name, 'trigger'))} ${sql.raw(draft.timing)} ${sql.raw(
+  return stmt`CREATE TRIGGER ${id(objectName(draft.name, 'trigger'))} ${sql.raw(draft.timing)} ${sql.raw(
     events.join(' OR ')
   )} ON ${id(draft.schema, draft.table)} FOR EACH ${sql.raw(draft.row ? 'ROW' : 'STATEMENT')}${sql.raw(
     when ? ` WHEN (${when})` : ''
@@ -131,7 +131,7 @@ export function sequenceStatement(draft: SequenceDraft) {
     if (!Number.isSafeInteger(Number(value))) throw new InvalidName(`${what} is a whole number`)
     return ` ${words} ${Number(value)}`
   }
-  return stmt`CREATE SEQUENCE ${id(draft.schema, named(draft.name, 'sequence'))}${sql.raw(
+  return stmt`CREATE SEQUENCE ${id(draft.schema, objectName(draft.name, 'sequence'))}${sql.raw(
     word('INCREMENT BY', draft.increment, 'The step') + word('START WITH', draft.start, 'The start')
   )}`
 }

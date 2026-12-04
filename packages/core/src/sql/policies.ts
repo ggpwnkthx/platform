@@ -1,4 +1,4 @@
-import { grantee, id, InvalidName, list, sql, stmt } from './kit.ts'
+import { grantee, id, InvalidName, list, objectName, sql, stmt } from './kit.ts'
 import { dropOf } from './kinds.ts'
 
 export const policyCommands = ['ALL', 'SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const
@@ -21,10 +21,9 @@ export const policyChecks = (command: PolicyCommand) => command !== 'SELECT' && 
  * statement, and runs one statement only, so it is the judge of what an expression may hold.
  */
 export function policyStatement(draft: PolicyDraft): string {
-  const name = draft.name.trim()
+  const name = objectName(draft.name, 'policy')
   const using = draft.using.trim()
   const check = draft.check.trim()
-  if (!name) throw new InvalidName('Name the policy')
   if (!policyCommands.includes(draft.command)) throw new InvalidName('Unknown policy command')
   if (using && !policyReads(draft.command))
     throw new InvalidName(`A policy for ${draft.command} has no USING: there is no old row.`)

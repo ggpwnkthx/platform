@@ -9,6 +9,8 @@ import {
   place,
   renameOf,
 } from '../src/sql/kinds.ts'
+import { createTableStatements, schemaStatement } from '../src/sql/alter.ts'
+import { columnSql } from '../src/sql/column.ts'
 import {
   grantee,
   id,
@@ -16,6 +18,7 @@ import {
   InvalidName,
   lit,
   list,
+  objectName,
   pgName,
   qualified,
   sql,
@@ -62,6 +65,30 @@ describe('the kit that writes the SQL', () => {
   test('a name PostgreSQL would give is cut on a character', () => {
     expect(pgName('short')).toBe('short')
     expect(pgName('x'.repeat(70))).toHaveLength(63)
+  })
+})
+
+describe('a name the platform makes', () => {
+  test('has no dot in it: a name with a dot is read as two names', () => {
+    expect(objectName('  articles  ', 'table')).toBe('articles')
+    expect(() => objectName('a.b', 'column')).toThrow(InvalidName)
+    expect(() => objectName('a.b', 'column')).toThrow(/dot/)
+    expect(() => objectName('', 'table')).toThrow('Name the table.')
+  })
+  test('is refused where a schema, a table, a column or a rename is made', () => {
+    expect(() => schemaStatement('a.b')).toThrow(InvalidName)
+    expect(() => createTableStatements('newsroom', 'a.b')).toThrow(InvalidName)
+    expect(() => createTableStatements('a.b', 'articles')).toThrow(InvalidName)
+    expect(() => columnSql({ name: 'a.b', type: 'text' })).toThrow(InvalidName)
+    expect(() => renameOf({ kind: 'table', schema: 'newsroom', name: 'old' }, 'a.b')).toThrow(
+      InvalidName
+    )
+  })
+  test('is not a role: an address is a role, and keeps its dots', () => {
+    expect(text(grantee('alice.smith@example.com'))).toBe('"alice.smith@example.com"')
+    expect(
+      ownerOf({ kind: 'table', schema: 'newsroom', name: 'articles' }, 'a.b@example.com')
+    ).toBe('ALTER TABLE "newsroom"."articles" OWNER TO "a.b@example.com";')
   })
 })
 

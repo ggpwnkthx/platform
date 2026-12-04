@@ -1,6 +1,6 @@
 import { type OnDelete, onDeleteActions } from './column.ts'
 import { dropOf } from './kinds.ts'
-import { id, InvalidName, list, pgName, type Sql, sql, stmt } from './kit.ts'
+import { id, InvalidName, list, objectName, pgName, type Sql, sql, stmt } from './kit.ts'
 
 /**
  * The constraints a table holds, and the statements that make and take them away.
@@ -20,7 +20,7 @@ export const indexName = (table: string, columns: string[]) =>
   pgName(`${table}_${columns.join('_')}_idx`)
 
 const constraint = (schema: string, table: string, name: string, rule: Sql) =>
-  stmt`ALTER TABLE ${id(schema, table)} ADD CONSTRAINT ${id(name)} ${rule}`
+  stmt`ALTER TABLE ${id(schema, table)} ADD CONSTRAINT ${id(objectName(name, 'constraint'))} ${rule}`
 const names = (columns: string[]) => {
   if (!columns.length) throw new InvalidName('Choose at least one column.')
   return list(columns.map((column) => id(column)))
@@ -99,7 +99,7 @@ export function indexDraftStatement(schema: string, table: string, draft: IndexD
   if (!indexMethods.includes(method)) throw new InvalidName(`${method} is not an index method`)
   const where = draft.where?.trim()
   return stmt`CREATE ${sql.raw(draft.unique ? 'UNIQUE ' : '')}INDEX ${id(
-    draft.name?.trim() || indexName(table, columns)
+    objectName(draft.name?.trim() || indexName(table, columns), 'index')
   )} ON ${id(schema, table)}${sql.raw(method === 'btree' ? '' : ` USING ${method}`)} (${list(
     columns.map((column) => id(column))
   )})${sql.raw(where ? ` WHERE ${where}` : '')}`

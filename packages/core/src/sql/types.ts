@@ -1,4 +1,4 @@
-import { id, InvalidName, list, lit, sql, stmt } from './kit.ts'
+import { id, InvalidName, list, lit, objectName, sql, stmt } from './kit.ts'
 import { named } from './kinds.ts'
 
 /**
@@ -27,7 +27,7 @@ export interface TypeDraft {
   columns?: string
 }
 export function typeStatement(draft: TypeDraft) {
-  const name = id(draft.schema, named(draft.name, 'type'))
+  const name = id(draft.schema, objectName(draft.name, 'type'))
   const raw = (text: unknown, what: string) => sql.raw(named(text, what))
   switch (draft.kind) {
     case 'enum':

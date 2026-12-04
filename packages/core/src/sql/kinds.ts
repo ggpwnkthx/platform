@@ -1,4 +1,4 @@
-import { id, InvalidName, lit, qualified, raw, type Sql, sql, stmt } from './kit.ts'
+import { id, InvalidName, lit, objectName, qualified, raw, type Sql, sql, stmt } from './kit.ts'
 
 /**
  * Every kind of thing PostgreSQL keeps, said once: how it is named in a statement, and what
@@ -74,7 +74,7 @@ export const catalogPlace = (kind: KindName, name: string): Sql =>
 
 /** A new name for the thing. */
 export const renameOf = (ref: Ref, to: string, what: string = ref.kind) => {
-  const name = id(named(to, what))
+  const name = id(objectName(to, what))
   return kinds[ref.kind].by === 'part'
     ? stmt`ALTER TABLE ${id(ref.schema!, ref.table!)} RENAME ${word(ref)} ${id(ref.name)} TO ${name}`
     : stmt`ALTER ${word(ref)} ${place(ref)} RENAME TO ${name}`

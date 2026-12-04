@@ -28,6 +28,26 @@ export function id(...names: string[]): Sql {
   return kysely.id(...names)
 }
 
+/**
+ * The name of an object the platform makes: a schema, a table, a column, and the other things
+ * a schema holds. A role's name is not one of these — an address is a role, and `grantee` and
+ * `id` hold it as it is.
+ *
+ * A name with a dot in it is refused. PostgreSQL would keep one, but the row browser reads a
+ * name it is given as one name or as two, by its dots: a column called `a.b` would be read as
+ * the column `b` of the table `a`, and a table called `a.b` as the table `b` of the schema
+ * `a`. The platform does not make a name it cannot read back.
+ */
+export function objectName(name: unknown, what: string): string {
+  const text = String(name ?? '').trim()
+  if (!text) throw new InvalidName(`Name the ${what}.`)
+  if (text.includes('.'))
+    throw new InvalidName(
+      `The ${what} ${text} has a dot in it: a name with a dot is read as two names, so Platform does not make one.`
+    )
+  return text
+}
+
 /** A value as a literal. Anything that is not a scalar is written as the JSON it is. */
 export function lit(value: unknown): Sql {
   if (value === null || value === undefined) return raw('NULL')
