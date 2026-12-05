@@ -17,7 +17,6 @@ export class Peer {
     readonly write: (bytes: Buffer) => void
   ) {}
 
-  /** Bytes that arrived. */
   push(chunk: Buffer): void {
     this.#chunks.push(chunk)
     this.buffered += chunk.length

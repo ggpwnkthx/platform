@@ -182,8 +182,6 @@ export async function start() {
   }
 }
 
-/** The renewed sign-in: a new token, and the refresh token that goes with it. */
-
 export const session = {
   get: () => signed,
   notice: () => notice,

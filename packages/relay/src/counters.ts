@@ -4,7 +4,6 @@ export class Slots {
   /** The slots held by everyone together. */
   total = 0
 
-  /** The slots one holder has. */
   count(holder: string): number {
     return this.#held.get(holder) ?? 0
   }

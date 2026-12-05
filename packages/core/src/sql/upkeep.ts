@@ -1,7 +1,5 @@
 import { id, InvalidName, objectName, sql, stmt } from './kit.ts'
 
-/** The database as a whole: its extensions, the upkeep of its tables, and its sessions. */
-
 /** An extension, installed into a schema or where it says it belongs. */
 export const createExtensionStatement = (name: string, schema?: string | null) =>
   stmt`CREATE EXTENSION ${id(objectName(name, 'extension'))}${schema ? sql` SCHEMA ${id(schema)}` : sql.raw('')}`

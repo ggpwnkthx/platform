@@ -2,8 +2,10 @@
  * The size of the platform's own code, by area: the newline count of its TypeScript, CSS
  * and SQL. `bun run lines`. Tests, the dev mode and the example are counted apart from the source.
  *
- * The issuer's own source is held to a size as well: no file of it may reach 200 lines, so
- * that a file says one thing. A file that does is named here, and the run fails.
+ * Two areas are held to a size as well: the issuer's source and the relay's own code, tests
+ * included, where no file may reach 200 lines, so that a file says one thing. A file that
+ * does is named here, and the run fails. The interface and the core are counted, not held:
+ * a page that draws one thing takes the room it needs.
  */
 const areas: Record<string, string[]> = {
   Relay: ['packages/relay/src/**/*.ts'],
