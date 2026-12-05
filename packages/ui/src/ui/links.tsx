@@ -3,6 +3,8 @@ import {
   type AnchorProps,
   Button,
   type ButtonProps,
+  Menu,
+  type MenuItemProps,
   NavLink,
   type NavLinkProps,
 } from '@mantine/core'
@@ -27,5 +29,10 @@ export const ButtonTo = createLink(
 export const AnchorTo = createLink(
   forwardRef<HTMLAnchorElement, AnchorProps & Native>((props, ref) => (
     <Anchor component="a" ref={ref} {...props} />
+  ))
+)
+export const MenuItemTo = createLink(
+  forwardRef<HTMLAnchorElement, MenuItemProps & Native>((props, ref) => (
+    <Menu.Item component="a" ref={ref} {...props} />
   ))
 )

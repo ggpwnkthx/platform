@@ -12,7 +12,7 @@ privileges, row policies and group members is covered in the next chapter,
 
 ## Find your way around Admin
 
-Click **Admin** in the header. The pane has three parts:
+Click **Admin** in the menu under your name. The pane has three parts:
 
 - **Server**: **Overview**, **Sessions**, **Storage** and **Extensions**.
 - **Access**: **Roles**.

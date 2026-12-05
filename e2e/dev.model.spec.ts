@@ -99,9 +99,26 @@ test('the command palette finds a table and goes to it', async ({ page }) => {
   await expect(page.getByRole('grid', { name: 'Rows of markets' })).toBeVisible()
 })
 
+test('SQL and the administration are in the menu of the person signed in', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/advertisers')
+  const account = page.getByRole('button', { name: 'Signed in as alice@example.com' })
+  await account.click()
+  await page.getByRole('menuitem', { name: 'SQL' }).click()
+  await expect(page.getByRole('textbox', { name: 'SQL' })).toBeVisible()
+  await account.click()
+  await page.getByRole('menuitem', { name: 'Admin' }).click()
+  await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible()
+  // The menu says which of them is the page under it.
+  await account.click()
+  await expect(page.getByRole('menuitem', { name: 'Admin' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  )
+  await page.keyboard.press('Escape')
+})
+
 test('the administration and its sections are drawn', async ({ page }) => {
   await signIn(page, 'admin@example.com', '/admin')
-  await expect(page.getByRole('link', { name: 'Admin' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible()
   const pane = page.getByRole('navigation', { name: 'Pane' })
   await pane.getByRole('link', { name: 'Sessions' }).click()

@@ -11,17 +11,11 @@ import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
 import { Frame } from '../ui/Frame.tsx'
 import { BrandMark } from '../ui/ThemeProvider.tsx'
 import { PaneFold, PaneList, PaneSection, ViewMark } from '../ui/Pane.tsx'
-import { ButtonTo, NavLinkTo } from '../ui/links.tsx'
+import { ButtonTo, MenuItemTo, NavLinkTo } from '../ui/links.tsx'
 import { nameOf, schemasOf, tablesOf, viewsOf } from './names.ts'
 import { usePalette } from './palette.ts'
 
-const modules = [
-  { to: '/', label: 'Data', match: 'data' },
-  { to: '/sql', label: 'SQL', match: 'sql' },
-  { to: '/admin', label: 'Admin', match: 'admin' },
-] as const
-
-/** The frame: the modules and who is signed in above, the pane at the left, the page. */
+/** The frame: the module and who is signed in above, the pane at the left, the page. */
 export function Shell({ children }: { children: ReactNode }) {
   const signed = useSession()
   const params = useParams({ strict: false }) as { schema?: string; table?: string }
@@ -38,17 +32,14 @@ export function Shell({ children }: { children: ReactNode }) {
         <Group mr="md" wrap="nowrap">
           <BrandMark />
         </Group>
-        {modules.map((m) => (
-          <ButtonTo
-            key={m.label}
-            to={m.to}
-            size="xs"
-            variant={here === m.match ? 'light' : 'subtle'}
-            aria-current={here === m.match ? 'page' : undefined}
-          >
-            {m.label}
-          </ButtonTo>
-        ))}
+        <ButtonTo
+          to="/"
+          size="xs"
+          variant={here === 'data' ? 'light' : 'subtle'}
+          aria-current={here === 'data' ? 'page' : undefined}
+        >
+          Data
+        </ButtonTo>
       </Group>
       <Group gap="xs" wrap="nowrap">
         <Button
@@ -74,6 +65,16 @@ export function Shell({ children }: { children: ReactNode }) {
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Label>PostgreSQL {signed.identity.server_version}</Menu.Label>
+            <Menu.Divider />
+            {/* SQL and the administration are not the reader's every day: they are in the
+                menu of the person signed in, under the server they are signed in to. */}
+            <MenuItemTo to="/sql" aria-current={here === 'sql' ? 'page' : undefined}>
+              SQL
+            </MenuItemTo>
+            <MenuItemTo to="/admin" aria-current={here === 'admin' ? 'page' : undefined}>
+              Admin
+            </MenuItemTo>
+            <Menu.Divider />
             <Menu.Item onClick={signOut}>Sign out</Menu.Item>
           </Menu.Dropdown>
         </Menu>

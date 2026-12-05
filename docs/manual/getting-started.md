@@ -112,9 +112,9 @@ top, the pane on the left and the rows on the right._
 The page has three parts:
 
 - The header, along the top. On the left are the site's name and logo (here
-  **Campaigns**) and the three sections: **Data**, **SQL** and **Admin**. On
+  **Campaigns**) and the **Data** section, where you spend most of your time. On
   the right are the **Find…** button, the button that turns the page from light to dark,
-  and your own name.
+  and your own name. **SQL** and **Admin** are in the menu under your name.
 - The pane, on the left. In **Data** it starts with a **Schema** picker, then lists the
   schema's **Tables** and, under them, its **Views**. The table or view you have open is
   highlighted.
@@ -123,13 +123,13 @@ The page has three parts:
 
 ### The three sections
 
-| Section   | What it holds                                                                                                                                                                           |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Data**  | The tables you may read, and the views over them. This is where you spend most of your time.                                                                                            |
-| **SQL**   | A page for typing and running SQL yourself. See [The SQL page](sql.md).                                                                                                                 |
-| **Admin** | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). |
+| Section   | What it holds                                                                                                                                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Data**  | The tables you may read, and the views over them. This is where you spend most of your time. It is in the header.                                                                                                          |
+| **SQL**   | A page for typing and running SQL yourself. See [The SQL page](sql.md). It is in the menu under your name.                                                                                                                 |
+| **Admin** | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). It is in the menu under your name. |
 
-The section you are in is highlighted in the header: **Data** in the picture above.
+**Data** is highlighted in the header while you are in it.
 
 ### Choose a schema
 
@@ -213,10 +213,11 @@ it in. The **Sign in** card and the sign-in pages have the same button.
 
 ## Sign out
 
-1. Click your name at the right of the header. The menu also shows the PostgreSQL version
-   you are connected to.
+1. Click your name at the right of the header. The menu shows the PostgreSQL version
+   you are connected to, **SQL**, **Admin** and **Sign out**.
 2. Click **Sign out**. Platform goes back to the **Sign in** card.
 
-![The menu under alice@example.com, showing PostgreSQL 19.0 and Sign out.](images/getting-started/07-account-menu.png)
+![The menu under alice@example.com, showing PostgreSQL 19.0, then SQL and Admin, then Sign out.](images/getting-started/07-account-menu.png)
 
-_The menu under your name shows the database version and **Sign out**._
+_The menu under your name: the database version, the **SQL** and **Admin** sections, and
+**Sign out**._

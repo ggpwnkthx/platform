@@ -7,8 +7,8 @@ The examples use bob, a Contoso planner, and carol, a Northwind West viewer.
 
 ## Open the SQL page
 
-Click **SQL** in the header. The page has an editor, three buttons (**Run**, **Explain**
-and **Explain and measure**), and room for the results underneath.
+Click **SQL** in the menu under your name. The page has an editor, three buttons (**Run**,
+**Explain** and **Explain and measure**), and room for the results underneath.
 
 ![The SQL page as bob, with the editor holding "SELECT current_user, now();" and the Run, Explain and Explain and measure buttons.](images/sql/01-sql-page.png)
 

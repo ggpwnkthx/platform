@@ -7,7 +7,7 @@ const pane = { x: 0, y: 56, width: 260, height: 420 }
 /** The pane down to the last link table, once they are unfolded. */
 const linkTables = { ...pane, height: 480 }
 /** The right of the header, with the menu of the person signed in open under it. */
-const account = { x: 1000, y: 0, width: 400, height: 150 }
+const account = { x: 1000, y: 0, width: 400, height: 230 }
 /** The right of the header itself: the Find… button, the colour scheme's and the name. */
 const header = { x: 1090, y: 0, width: 310, height: 56 }
 
