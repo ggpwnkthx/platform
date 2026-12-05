@@ -5,7 +5,6 @@
   "type": "module",
   "description": "A static site that signs in with the platform's issuer and runs SQL through its relay.",
   "dependencies": {
-    "@neondatabase/serverless": "1.2.1",
     "@platform/auth": "workspace:*",
     "@platform/core": "workspace:*",
     "@platform/relay": "workspace:*",
