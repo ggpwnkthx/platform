@@ -56,8 +56,22 @@ export function openSession(login: Login): Session {
       client.release(spoiled)
     }
   }
+  /**
+   * A statement that reads. The relay ends a session when its lifetime is over, and the read
+   * that was in flight is lost with it: another session is opened and the read is asked again.
+   * Nothing is written this way — a write goes through `exclusive` or `own`, which are never
+   * asked again.
+   */
+  const reading = async <T>(work: (db: Db) => Promise<T>): Promise<T> => {
+    try {
+      return await withClient(work)
+    } catch (error) {
+      if (!broken(error)) throw error
+      return await withClient(work)
+    }
+  }
   return {
-    query: (text, params) => withClient((db) => db.query(text, params)),
+    query: (text, params) => reading((db) => db.query(text, params)),
     exclusive: withClient,
     async own(work, how = {}) {
       const db = await connect(login)
