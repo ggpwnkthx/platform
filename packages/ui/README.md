@@ -39,18 +39,21 @@ Vite configuration, and it reads the same `config.json`.
 
 ## Layout
 
-| Path           | Responsibility                                                                                                                                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app/`     | Shell, sign-in screen, and routes.                                                                                                                                                                                    |
-| `src/sign-in/` | The issuer's sign-in pages, built from `sign-in.html` apart from the interface.                                                                                                                                       |
-| `src/session/` | The sign-in the interface keeps, and the `InPage` contract the dev mode fills. The sign-in itself is the issuer's client (`@platform/auth/client`), and the session is the relay's (`@platform/relay/client`).        |
-| `src/pages/`   | Database, schema, table, roles, versions, diagram, and SQL pages.                                                                                                                                                     |
-| `src/data/`    | Row grid, cards, row forms, staged edits, CSV import, and the renderers a site gives the interface.                                                                                                                   |
-| `src/kinds/`   | Columns, policies, grants, roles and other objects described as data.                                                                                                                                                 |
-| `src/change/`  | The dialog that shows a change's SQL and values, and runs it.                                                                                                                                                         |
-| `src/form/`    | Schema-driven forms. Validation is left to PostgreSQL.                                                                                                                                                                |
-| `src/ui/`      | The few components drawn by hand, and `ThemeProvider`; `src/theme.ts` and `src/theme.css` hold the look.                                                                                                              |
-| `dev/`         | The development site's in-page PostgreSQL and its choice of people. `vite.ts` brings it in for `--mode development` alone, and nothing in `src/` may import it (`biome.json`), so a published build never carries it. |
+| Path           | Responsibility                                                                                                                                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`     | Shell, sign-in screen, the SQL page, and the routes that name every page. `read.ts` (every read, through TanStack Query), `names.ts` (what things are called) and `palette.ts` (the command palette) are here too, and are used across the others.  |
+| `src/sign-in/` | The issuer's sign-in pages, built from `sign-in.html` apart from the interface.                                                                                                                                                                     |
+| `src/session/` | The sign-in the interface keeps, and the `InPage` contract the dev mode fills. The sign-in itself is the issuer's client (`@platform/auth/client`), and the session is the relay's (`@platform/relay/client`).                                      |
+| `src/data/`    | Row grid, cards, row forms, staged edits, CSV import, and the renderers a site gives the interface.                                                                                                                                                 |
+| `src/kinds/`   | Columns, policies, grants, roles and other objects described as data.                                                                                                                                                                               |
+| `src/change/`  | The dialog that shows a change's SQL and values, and runs it.                                                                                                                                                                                       |
+| `src/form/`    | Schema-driven forms. Validation is left to PostgreSQL.                                                                                                                                                                                              |
+| `src/ui/`      | The few components drawn by hand, and `ThemeProvider`; `src/theme.ts` and `src/theme.css` hold the look. `Records` and `RecordGrid` draw rows already read, beside `src/data/Grid.tsx`, which draws a table's: a list is drawn by both directories. |
+| `dev/`         | The development site's in-page PostgreSQL and its choice of people. `vite.ts` brings it in for `--mode development` alone, and nothing in `src/` may import it (`biome.json`), so a published build never carries it.                               |
+
+A page is kept where its subject is: `data/ListPage.tsx` and `data/RowPage.tsx` for rows,
+`admin/` for the administration, `kinds/KindTable.tsx` for a kind, `app/SqlPage.tsx` for
+SQL. `src/app/router.tsx` is the map of them all.
 
 Two lint rules in `rules/` keep pages consistent: outside `src/ui`, no intrinsic
 elements and no `className`, `style` or similar props.

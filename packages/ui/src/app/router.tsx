@@ -16,12 +16,12 @@ import { ExtensionsPage, OverviewPage, SessionsPage, StoragePage } from '../admi
 import { DiagramPage } from '../admin/DiagramPage.tsx'
 import { RolesPage } from '../admin/RolesPage.tsx'
 import { SchemaPage } from '../admin/SchemaPage.tsx'
-import { SqlPage } from '../pages/SqlPage.tsx'
 import { useSigned } from '../session/session.ts'
 import { NotFound, RouteFailed } from '../ui/Boundary.tsx'
 import { tablesOf } from './names.ts'
 import { Shell } from './Shell.tsx'
 import { SignIn } from './SignIn.tsx'
+import { SqlPage } from './SqlPage.tsx'
 
 /**
  * The addresses. The address is a hash, so one document serves every page; the working
