@@ -17,15 +17,13 @@ import { type Arranged, Grid } from './Grid.tsx'
 import { removeStatement } from './rowForm.ts'
 import { type Asked, groupsOf, rowQuery, useRows } from './rows.ts'
 import { staging, useStaged } from './staging.ts'
-import {
-  ColumnsMenu,
-  CsvMenu,
-  FilterButton,
-  GroupSelect,
-  KindSwitch,
-  LayoutsMenu,
-  SearchBox,
-} from './Toolbar.tsx'
+import { ColumnsMenu } from './toolbar/ColumnsMenu.tsx'
+import { CsvMenu } from './toolbar/CsvMenu.tsx'
+import { FilterButton } from './toolbar/FilterButton.tsx'
+import { GroupSelect } from './toolbar/GroupSelect.tsx'
+import { KindSwitch } from './toolbar/KindSwitch.tsx'
+import { LayoutsMenu } from './toolbar/LayoutsMenu.tsx'
+import { SearchBox } from './toolbar/SearchBox.tsx'
 import { filterFields, groupFields, readable, type Row, type Table, useTable } from './table.ts'
 
 /** The rows of a table: in a grid, a gallery or stacks, arranged as the address says. */

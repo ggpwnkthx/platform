@@ -13,7 +13,11 @@ import {
   senseOf,
   wordsOf,
 } from '../data/records.ts'
-import { ColumnsMenu, CsvMenu, FilterButton, GroupSelect, SearchBox } from '../data/Toolbar.tsx'
+import { ColumnsMenu } from '../data/toolbar/ColumnsMenu.tsx'
+import { CsvMenu } from '../data/toolbar/CsvMenu.tsx'
+import { FilterButton } from '../data/toolbar/FilterButton.tsx'
+import { GroupSelect } from '../data/toolbar/GroupSelect.tsx'
+import { SearchBox } from '../data/toolbar/SearchBox.tsx'
 import { download } from './download.ts'
 
 /** A column of rows already read: its name, its heading, and how a cell of it is drawn. */
