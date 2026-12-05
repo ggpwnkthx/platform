@@ -10,7 +10,7 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
-    "@neondatabase/serverless": "1.2.1",
+    "@neondatabase/serverless": "1.2.2",
     "@platform/core": "workspace:*",
     "@prometheus-io/client": "0.16.1"
   }
