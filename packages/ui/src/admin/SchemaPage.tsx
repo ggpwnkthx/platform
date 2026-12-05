@@ -31,87 +31,83 @@ export function SchemaPage() {
   const info = signed.catalog.schemas.find((s) => s.name === schema)
   const where = { schema }
   return (
-    <Page
-      full
-      title={nameOf(signed.presentations, schema)}
-      description={`Schema ${schema}, owned by ${info?.owner ?? 'a role you may not see'}.`}
-      actions={
-        <>
-          <ToolButtonTo to="/admin/schemas/$schema/diagram" params={{ schema }}>
-            Diagram
-          </ToolButtonTo>
-          {signed.identity.can_create_schema && (
-            <AskName
-              label="New schema"
-              field="The new schema’s name"
-              onName={(name) =>
-                propose({
-                  title: `Make schema ${name}`,
-                  statements: [schemaStatement(name)],
-                  model: true,
-                })
-              }
-            />
-          )}
-          {info?.can_alter && (
-            <DangerButton
-              size="xs"
-              onClick={() =>
-                propose({
-                  title: `Remove schema ${schema}`,
-                  statements: [dropSchemaStatement(schema)],
-                  model: true,
-                })
-              }
-            >
-              Remove schema
-            </DangerButton>
-          )}
-        </>
-      }
-    >
+    <Page full quiet title={nameOf(signed.presentations, schema)}>
       <Tabbed
         fill
+        actions={
+          <>
+            <ToolButtonTo to="/admin/schemas/$schema/diagram" params={{ schema }}>
+              Diagram
+            </ToolButtonTo>
+            {signed.identity.can_create_schema && (
+              <AskName
+                label="New schema"
+                field="The new schema’s name"
+                onName={(name) =>
+                  propose({
+                    title: `Make schema ${name}`,
+                    statements: [schemaStatement(name)],
+                    model: true,
+                  })
+                }
+              />
+            )}
+            {info?.can_alter && (
+              <DangerButton
+                size="xs"
+                onClick={() =>
+                  propose({
+                    title: `Remove schema ${schema}`,
+                    statements: [dropSchemaStatement(schema)],
+                    model: true,
+                  })
+                }
+              >
+                Remove schema
+              </DangerButton>
+            )}
+          </>
+        }
         tabs={[
           {
             value: 'tables',
             label: 'Tables',
-            content: () => <KindTable kind={tables} where={where} fill />,
+            content: () => <KindTable kind={tables} where={where} fill quiet />,
           },
           {
             value: 'types',
             label: 'Types',
-            content: () => <KindTable kind={types} where={where} fill />,
+            content: () => <KindTable kind={types} where={where} fill quiet />,
           },
           {
             value: 'views',
             label: 'Views',
-            content: () => <KindTable kind={views} where={where} fill />,
+            content: () => <KindTable kind={views} where={where} fill quiet />,
           },
           {
             value: 'routines',
             label: 'Routines',
-            content: () => <KindTable kind={routines} where={where} fill />,
+            content: () => <KindTable kind={routines} where={where} fill quiet />,
           },
           {
             value: 'sequences',
             label: 'Sequences',
-            content: () => <KindTable kind={sequences} where={where} fill />,
+            content: () => <KindTable kind={sequences} where={where} fill quiet />,
           },
           {
             value: 'triggers',
             label: 'Triggers',
-            content: () => <KindTable kind={triggers} where={where} fill />,
+            content: () => <KindTable kind={triggers} where={where} fill quiet />,
           },
           {
             value: 'privileges',
             label: 'Privileges',
-            content: () => <KindTable kind={schemaGrants} where={where} fill />,
+            content: () => <KindTable kind={schemaGrants} where={where} fill quiet />,
           },
           {
             value: 'grants',
             label: 'Other grants',
-            content: () => <KindTable kind={objectGrants} where={where} fill />,
+            content: () => <KindTable kind={objectGrants} where={where} fill quiet />,
           },
         ]}
       />

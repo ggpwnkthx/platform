@@ -1,4 +1,4 @@
-import { Tabs } from '@mantine/core'
+import { Group, Tabs } from '@mantine/core'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
@@ -6,10 +6,13 @@ import type { ReactNode } from 'react'
 export function Tabbed({
   tabs,
   fill,
+  actions,
 }: {
   tabs: { value: string; label: string; content: () => ReactNode }[]
   /** Takes the height its parent has left, and gives it to the open tab. */
   fill?: boolean
+  /** What may be done on the page, at the end of the tabs' own row: it takes no row of its own. */
+  actions?: ReactNode
 }) {
   const search = useSearch({ strict: false }) as { tab?: string }
   const navigate = useNavigate()
@@ -27,13 +30,18 @@ export function Tabbed({
         })
       }
     >
-      <Tabs.List mb="md">
-        {tabs.map((t) => (
-          <Tabs.Tab key={t.value} value={t.value}>
-            {t.label}
-          </Tabs.Tab>
-        ))}
-      </Tabs.List>
+      {/* The tabs, and what may be done on the page beside them: the two share a row, and
+          the tabs' own list holds nothing but tabs. */}
+      <Group justify="space-between" align="flex-end" wrap="nowrap" mb="md">
+        <Tabs.List>
+          {tabs.map((t) => (
+            <Tabs.Tab key={t.value} value={t.value}>
+              {t.label}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+        {actions && <Group gap="xs">{actions}</Group>}
+      </Group>
       {tabs.map((t) => (
         <Tabs.Panel key={t.value} value={t.value}>
           {t.content()}

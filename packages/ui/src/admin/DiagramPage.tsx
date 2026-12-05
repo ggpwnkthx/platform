@@ -31,15 +31,7 @@ export function DiagramPage() {
     }
   }, [model])
   return (
-    <Page
-      title={`Diagram of ${nameOf(presentations, schema)}`}
-      description={
-        <>
-          Each arrow is a foreign key, from the column that holds it to the column it points at.
-          Double-click a table to open it.
-        </>
-      }
-    >
+    <Page quiet title={`Diagram of ${nameOf(presentations, schema)}`}>
       <DiagramArea>
         {layout ? (
           <Diagram

@@ -48,28 +48,28 @@ export function TableDrawer(props: {
               {
                 value: 'columns',
                 label: 'Columns',
-                content: () => <KindTable kind={columns} where={where} />,
+                content: () => <KindTable kind={columns} where={where} fill quiet />,
               },
               {
                 value: 'constraints',
                 label: 'Constraints',
-                content: () => <KindTable kind={constraints} where={where} />,
+                content: () => <KindTable kind={constraints} where={where} fill quiet />,
               },
               {
                 value: 'indexes',
                 label: 'Indexes',
-                content: () => <KindTable kind={indexes} where={where} />,
+                content: () => <KindTable kind={indexes} where={where} fill quiet />,
               },
               {
                 value: 'privileges',
                 label: 'Privileges',
-                content: () => <KindTable kind={tableGrants} where={where} />,
+                content: () => <KindTable kind={tableGrants} where={where} fill quiet />,
               },
               {
                 value: 'policies',
                 label: 'Row security',
                 content: () => (
-                  <Stack gap="lg">
+                  <Stack gap="lg" flex={1} mih={0}>
                     <Group>
                       <Switch
                         label="Row security on"
@@ -105,14 +105,14 @@ export function TableDrawer(props: {
                         With row security off, a grant reaches every row.
                       </Text>
                     )}
-                    <KindTable kind={policies} where={where} />
+                    <KindTable kind={policies} where={where} fill quiet />
                   </Stack>
                 ),
               },
               {
                 value: 'triggers',
                 label: 'Triggers',
-                content: () => <KindTable kind={triggers} where={where} />,
+                content: () => <KindTable kind={triggers} where={where} fill quiet />,
               },
             ]
       }

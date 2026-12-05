@@ -17,10 +17,7 @@ export function OverviewPage() {
   const people = catalog.roles.filter((r) => r.login).length
   const first = schemas[0]?.name
   return (
-    <Page
-      title="Admin"
-      description={`${identity.database} on PostgreSQL ${identity.server_version}, Platform ${identity.platform_version}.`}
-    >
+    <Page quiet title="Admin">
       <Paper withBorder p="md">
         <Group gap="xl">
           <Fact label="Signed in as" value={identity.username} />
@@ -95,12 +92,8 @@ function Tile(props: { title: string; count?: number; note: string; to: ToOption
 
 /** A section of the administration that is one list, of the server as a whole. */
 function Listed({ title, children }: { title: string; children: ReactNode }) {
-  const { identity } = useSession()
   return (
-    <Page
-      title={title}
-      description={`${identity.database} on PostgreSQL ${identity.server_version}.`}
-    >
+    <Page full quiet title={title}>
       {children}
     </Page>
   )
@@ -108,16 +101,16 @@ function Listed({ title, children }: { title: string; children: ReactNode }) {
 
 export const SessionsPage = () => (
   <Listed title="Sessions">
-    <KindTable kind={sessions} where={{}} />
+    <KindTable kind={sessions} where={{}} fill />
   </Listed>
 )
 export const StoragePage = () => (
   <Listed title="Storage">
-    <KindTable kind={tableSizes} where={{}} />
+    <KindTable kind={tableSizes} where={{}} fill />
   </Listed>
 )
 export const ExtensionsPage = () => (
   <Listed title="Extensions">
-    <KindTable kind={extensions} where={{}} />
+    <KindTable kind={extensions} where={{}} fill />
   </Listed>
 )

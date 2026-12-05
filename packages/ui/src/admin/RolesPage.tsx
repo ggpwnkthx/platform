@@ -20,8 +20,8 @@ export function RolesPage() {
       replace: true,
     })
   return (
-    <Page title="Roles" description="Who may sign in, the groups they are in, and what each holds.">
-      <KindTable kind={roles} where={{}} />
+    <Page full quiet title="Roles">
+      <KindTable kind={roles} where={{}} fill />
       {role && <RoleDrawer role={role} onClose={close} />}
     </Page>
   )
@@ -45,17 +45,17 @@ function RoleDrawer({ role, onClose }: { role: string; onClose: () => void }) {
         {
           value: 'holds',
           label: 'What it holds',
-          content: () => <KindTable kind={roleReach} where={where} />,
+          content: () => <KindTable kind={roleReach} where={where} fill quiet />,
         },
         {
           value: 'members',
           label: 'Members',
-          content: () => <KindTable kind={memberships} where={where} />,
+          content: () => <KindTable kind={memberships} where={where} fill quiet />,
         },
         {
           value: 'defaults',
           label: 'Default grants',
-          content: () => <KindTable kind={defaultGrants} where={where} />,
+          content: () => <KindTable kind={defaultGrants} where={where} fill quiet />,
         },
       ]}
     />

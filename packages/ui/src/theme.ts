@@ -156,8 +156,6 @@ const platformMeasures = {
   // The frame: the header's height and the pane's width.
   '--platform-header-height': '3.5rem',
   '--platform-pane-width': '16.25rem',
-  // What the page's own head takes above the diagram, which is as tall as what is left.
-  '--platform-chrome': '10.5rem',
   // The corners: of a card, of the board the cards are drawn on, of the box of a schema,
   // and of a name that sits on a border. A card's inner corners are its own, one pixel in.
   '--platform-radius-card': 'var(--mantine-radius-md)',

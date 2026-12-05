@@ -15,8 +15,11 @@ import type { ReactNode } from 'react'
 
 /**
  * A page: its name, what it is for, what it is for doing, and what it holds. A page whose
- * name is already shown beside it — the rows of the table the pane has open — is drawn
- * `quiet`: its heading is kept for those who read a page by its headings, and takes no room.
+ * name is already shown beside it — the rows of the table the pane has open, the pages of
+ * the administration, which the pane lists — is drawn `quiet`: its heading is kept for
+ * those who read a page by its headings, and takes no room. What it is for is said by the
+ * pane, and is left out; what may be done on it is drawn by what holds the page's own tabs
+ * (`Tabbed`), or is part of the list it shows.
  */
 export function Page(props: {
   title: ReactNode

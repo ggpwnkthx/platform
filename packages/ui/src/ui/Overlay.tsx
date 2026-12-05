@@ -32,7 +32,7 @@ export function Sheet(props: {
       position="right"
       size={props.size ?? 'xl'}
     >
-      <Stack gap="md">
+      <Stack gap="md" h="100%">
         {(props.description || props.actions) && (
           <Group justify="space-between" align="flex-start" wrap="nowrap">
             {props.description ? (
@@ -46,7 +46,7 @@ export function Sheet(props: {
           </Group>
         )}
         {tabs.length > 0 ? (
-          <Tabs defaultValue={first} keepMounted={false}>
+          <Tabs defaultValue={first} keepMounted={false} className="tabs-fill">
             <Tabs.List mb="md">
               {tabs.map((t) => (
                 <Tabs.Tab key={t.value} value={t.value}>

@@ -188,7 +188,9 @@
   background: var(--platform-chosen);
 }
 .diagram {
-  height: calc(100dvh - var(--platform-chrome));
+  /* As tall as the page has left under the frame's header: its own padding is all that
+     the page draws above it. */
+  height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg));
   min-height: 24rem;
   /* The board the diagram is drawn on: a ground of its own, so that the cards are lifted
      from it and the keys are read against it. */
