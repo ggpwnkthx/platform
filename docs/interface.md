@@ -27,10 +27,12 @@ The header holds the Data module alone; SQL and Admin are in the menu under the 
 the person signed in, between the server's version and **Sign out**. Data holds the rows of
 tables and of views alike, at the same `#/data/…` addresses. Its pane lists a schema's
 tables, with its link tables folded under "Link tables", then its views, plain and
-materialized, under a heading of their own and each marked with an eye: a view that takes
-new rows as a table does (see below) is listed with the tables. Each part is in the order
-of the names as they are shown. A part is left out where the reader may read nothing of
-its kind, and a schema opens on a view when a view was open. The list page is drawn
+materialized, under a heading of their own: a view is marked with an eye before its name,
+where a table has a table's mark, and a view that takes new rows as a table does (see
+below) is listed with the tables. Each part is in the order of the names as they are shown.
+A part is left out where the reader may read nothing of its kind, and a schema opens on a
+view when a view was open. The pane is a panel of its own: the schema picker at its head
+and the heading of the part in view stay while the list scrolls. The list page is drawn
 without a heading of its own — the pane says which relation is open — so that the rows
 begin under the toolbar; the heading is kept for those who read a page by its headings.
 The Admin pane groups the administration into the server (sessions, storage,

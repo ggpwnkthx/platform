@@ -10,8 +10,8 @@ import { signOut, useSession } from '../session/session.ts'
 import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
 import { Frame } from '../ui/Frame.tsx'
 import { BrandMark } from '../ui/ThemeProvider.tsx'
-import { PaneFold, PaneList, PaneSection, ViewMark } from '../ui/Pane.tsx'
-import { ButtonTo, MenuItemTo, NavLinkTo } from '../ui/links.tsx'
+import { Pane, PaneFold, paneLink, PaneSection, TableMark, ViewMark } from '../ui/Pane.tsx'
+import { ButtonTo, MenuItemTo, PaneLinkTo } from '../ui/links.tsx'
 import { nameOf, schemasOf, tablesOf, viewsOf } from './names.ts'
 import { usePalette } from './palette.ts'
 
@@ -87,7 +87,7 @@ export function Shell({ children }: { children: ReactNode }) {
         header={header}
         pane={
           paned &&
-          (here === 'admin' ? <AdminPane /> : <Pane schema={schema} table={params.table} />)
+          (here === 'admin' ? <AdminPane /> : <DataPane schema={schema} table={params.table} />)
         }
       >
         {children}
@@ -114,7 +114,7 @@ export function Shell({ children }: { children: ReactNode }) {
  * the order of the names as they are shown, which is not always the order of the names
  * PostgreSQL holds them under.
  */
-function Pane({ schema, table }: { schema: string; table?: string }) {
+function DataPane({ schema, table }: { schema: string; table?: string }) {
   const signed = useSession()
   const navigate = useNavigate()
   const { catalog, presentations } = signed
@@ -140,6 +140,7 @@ function Pane({ schema, table }: { schema: string; table?: string }) {
   const pickable = schemasOf(catalog).filter((s) => s.name === schema || firstIn(s.name))
   const pick = (
     <Select
+      size="xs"
       aria-label="Schema"
       data={pickable.map((s) => ({
         value: s.name,
@@ -155,24 +156,24 @@ function Pane({ schema, table }: { schema: string; table?: string }) {
       }}
     />
   )
-  const link = (t: Catalog['tables'][number], mark?: ReactNode) => (
-    <NavLinkTo
+  const link = (t: Catalog['tables'][number], mark: ReactNode) => (
+    <PaneLinkTo
       key={t.name}
       to="/data/$schema/$table"
       params={{ schema, table: t.name }}
       label={nameOf(presentations, schema, t.name)}
-      rightSection={mark}
+      activeOptions={paneLink.under}
+      leftSection={mark}
     />
   )
   return (
-    <PaneList>
-      {pick}
+    <Pane head={pick}>
       {tables.length + joins.length > 0 && (
         <PaneSection title="Tables">
-          {tables.map((t) => link(t))}
+          {tables.map((t) => link(t, <TableMark />))}
           {joins.length > 0 && (
             <PaneFold label="Link tables" opened={joins.some((t) => t.name === table)}>
-              {joins.map((t) => link(t))}
+              {joins.map((t) => link(t, <TableMark />))}
             </PaneFold>
           )}
         </PaneSection>
@@ -180,6 +181,6 @@ function Pane({ schema, table }: { schema: string; table?: string }) {
       {views.length > 0 && (
         <PaneSection title="Views">{views.map((t) => link(t, <ViewMark />))}</PaneSection>
       )}
-    </PaneList>
+    </Pane>
   )
 }

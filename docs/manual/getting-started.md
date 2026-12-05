@@ -164,14 +164,15 @@ _With **Link tables** unfolded, the **Campaigns** schema shows **Contract tenant
 ### Open a view
 
 Views are saved queries that read like tables, such as **Objective overview**. They are
-listed under **Views** in the pane, each with a small eye beside its name, so that a long
-list still tells a view from a table.
+listed under **Views** in the pane, each with an eye before its name, where a table has a
+small table mark: the two are told apart in the same place on every row, and the heading
+stays at the top of the list while you scroll through it.
 
 1. Click a view under **Views** in the pane to open it.
 
 A view looks like a table, but it has no **New row** or **Import CSV** button.
 
-![The Tenant paths view open, listed under Views in the pane with an eye beside it, and the rows sorted by Path.](images/getting-started/05-views.png)
+![The Tenant paths view open, listed under Views in the pane with an eye before its name, and the rows sorted by Path.](images/getting-started/05-views.png)
 
 _**Tenant paths** open, sorted by **Path**: each of alice's tenants with the tenants above
 it. In the pane it sits under **Views**, apart from the tables._

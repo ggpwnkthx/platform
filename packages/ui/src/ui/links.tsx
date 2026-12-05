@@ -16,9 +16,14 @@ import { type AnchorHTMLAttributes, forwardRef } from 'react'
  * TanStack Router's own way of joining a component library to its links.
  */
 type Native = AnchorHTMLAttributes<HTMLAnchorElement>
-export const NavLinkTo = createLink(
+/**
+ * A pane's link, as the router's: the address is typed, and the link is a real <a>. It is
+ * inset and rounded, so that the row under the pointer and the row that is current are
+ * drawn as chips, and not as bands across the pane.
+ */
+export const PaneLinkTo = createLink(
   forwardRef<HTMLAnchorElement, NavLinkProps & Native>((props, ref) => (
-    <NavLink component="a" ref={ref} {...props} />
+    <NavLink component="a" ref={ref} className="pane-link" {...props} />
   ))
 )
 export const ButtonTo = createLink(

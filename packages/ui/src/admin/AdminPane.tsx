@@ -1,35 +1,33 @@
 import { nameOf, schemasOf } from '../app/names.ts'
 import { useSession } from '../session/session.ts'
-import { NavLinkTo } from '../ui/links.tsx'
-import { PaneList, PaneSection } from '../ui/Pane.tsx'
-
-const exact = { exact: true, includeSearch: false }
+import { PaneLinkTo } from '../ui/links.tsx'
+import { Pane, paneLink, PaneSection } from '../ui/Pane.tsx'
 
 /** The administration's sections: the server, who may reach it, and what it is made of. */
 export function AdminPane() {
   const { catalog, presentations } = useSession()
   return (
-    <PaneList>
+    <Pane>
       <PaneSection title="Server">
-        <NavLinkTo to="/admin" label="Overview" activeOptions={exact} />
-        <NavLinkTo to="/admin/sessions" label="Sessions" />
-        <NavLinkTo to="/admin/storage" label="Storage" />
-        <NavLinkTo to="/admin/extensions" label="Extensions" />
+        <PaneLinkTo to="/admin" label="Overview" activeOptions={paneLink.itself} />
+        <PaneLinkTo to="/admin/sessions" label="Sessions" activeOptions={paneLink.under} />
+        <PaneLinkTo to="/admin/storage" label="Storage" activeOptions={paneLink.under} />
+        <PaneLinkTo to="/admin/extensions" label="Extensions" activeOptions={paneLink.under} />
       </PaneSection>
       <PaneSection title="Access">
-        <NavLinkTo to="/admin/roles" label="Roles" activeOptions={{ includeSearch: false }} />
+        <PaneLinkTo to="/admin/roles" label="Roles" activeOptions={paneLink.under} />
       </PaneSection>
       <PaneSection title="Schemas">
-        {schemasOf(catalog).map((s) => [
-          <NavLinkTo
+        {schemasOf(catalog).map((s) => (
+          <PaneLinkTo
             key={s.name}
             to="/admin/schemas/$schema"
             params={{ schema: s.name }}
             label={nameOf(presentations, s.name)}
-            activeOptions={exact}
-          />,
-        ])}
+            activeOptions={paneLink.itself}
+          />
+        ))}
       </PaneSection>
-    </PaneList>
+    </Pane>
   )
 }

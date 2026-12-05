@@ -2,12 +2,13 @@ import type { ReactNode } from 'react'
 
 /**
  * The frame of every page: the header, the pane, the page. The only layout written by hand.
- * A page with nothing to list beside it has no pane, and the page takes its width.
+ * A page with nothing to list beside it has no pane, and the page takes its width; the
+ * pane it is given is a `Pane`, which is the frame's own element.
  */
 export const Frame = (props: { header: ReactNode; pane?: ReactNode; children: ReactNode }) => (
   <div className={props.pane ? 'frame' : 'frame bare'}>
     <header>{props.header}</header>
-    {props.pane && <nav aria-label="Pane">{props.pane}</nav>}
+    {props.pane}
     <main>{props.children}</main>
   </div>
 )

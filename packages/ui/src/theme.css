@@ -23,8 +23,41 @@
   border-bottom: 1px solid var(--platform-border);
 }
 .frame > nav {
+  /* The pane is a panel of its own: its list is read against this ground, and the headings
+     that stay at its top are drawn on it. Its head does not scroll with the list. */
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   border-right: 1px solid var(--platform-border);
-  overflow: auto;
+  background: var(--platform-surface);
+}
+.pane-head {
+  padding: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--platform-border-soft);
+}
+.pane-scroll {
+  flex: 1;
+  min-height: 0;
+}
+.pane-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: var(--mantine-spacing-xs);
+  background: var(--platform-surface);
+}
+/* A pane's link is a chip: inset from the pane's edge and rounded, so that the row under
+   the pointer and the row that is current are not bands across the pane. The row under the
+   pointer is tinted from the page's own words, for the pane's ground is the colour Mantine
+   would otherwise hover with. */
+.frame > nav .pane-link {
+  width: auto;
+  margin-inline: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+}
+.frame > nav .pane-link:hover {
+  background-color: color-mix(in srgb, var(--mantine-color-text) 6%, transparent);
 }
 .frame > main {
   overflow: auto;
