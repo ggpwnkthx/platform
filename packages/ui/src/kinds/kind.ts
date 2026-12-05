@@ -51,11 +51,13 @@ export const fields = (properties: Record<string, Schema>, required: string[] = 
   properties,
   required,
 })
+/** One word: a name, or anything else the reader writes as text. */
 export const word = (title: string, extra: Partial<Schema> = {}): Schema => ({
   type: 'string',
   title,
   ...extra,
 })
+/** One of a list of words: what the form offers, and PostgreSQL is asked for. */
 export const choice = (
   title: string,
   values: readonly string[],
@@ -66,11 +68,13 @@ export const choice = (
   enum: [...values],
   ...extra,
 })
+/** A yes or a no. */
 export const flag = (title: string, extra: Partial<Schema> = {}): Schema => ({
   type: 'boolean',
   title,
   ...extra,
 })
+/** A list of words, each of them once: of the values given, or of any. */
 export const words = (title: string, values?: readonly string[]): Schema => ({
   type: 'array',
   title,

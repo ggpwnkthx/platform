@@ -35,6 +35,7 @@ export interface TableGrant {
 type GrantForm = { grantee: string } & Record<string, unknown>
 const columnsKey = (privilege: string) => `${privilege.toLowerCase()}_columns`
 
+/** The privileges each role holds on one table: a privilege whole, or on some of its columns. */
 export const tableGrants: Kind<TableGrant, GrantForm> = {
   noun: 'privilege',
   title: 'Privileges',
@@ -113,6 +114,7 @@ function grantFor(form: GrantForm, where: Place, row: TableGrant) {
 // ------------------------------------------------------------------------ schema privileges
 
 type SchemaGrant = Pick<GrantInfo, 'grantee' | 'privilege' | 'grantable'>
+/** The privileges each role holds on a schema: one row for each privilege a role holds. */
 export const schemaGrants: Kind<
   SchemaGrant,
   { grantee: string; privileges: string[]; grantable: boolean }
@@ -162,6 +164,7 @@ export const schemaGrants: Kind<
 // ---------------------------------------------------------------------------- object grants
 
 type ObjectForm = { objects: string; name: string; privilege: string; grantee: string }
+/** The privileges each role holds on the other objects of a schema: sequences, routines, types. */
 export const objectGrants: Kind<ObjectGrantInfo, ObjectForm> = {
   noun: 'grant',
   title: 'Grants on other objects',
@@ -223,6 +226,7 @@ export const objectGrants: Kind<ObjectGrantInfo, ObjectForm> = {
 // --------------------------------------------------------------------------- default grants
 
 type DefaultForm = { objects: string; privileges: string[]; grantee: string; schema?: string }
+/** What the objects a role makes later start with: its default privileges, by object kind. */
 export const defaultGrants: Kind<DefaultGrantInfo, DefaultForm> = {
   noun: 'default grant',
   title: 'Default grants',

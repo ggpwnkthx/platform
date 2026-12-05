@@ -21,6 +21,7 @@ type RoleForm = {
   inherit: boolean
   connection_limit: number
 }
+/** The roles of the database: the people who sign in, and the groups they belong to. */
 export const roles: Kind<RoleInfo, RoleForm> = {
   noun: 'role',
   title: 'Roles',
@@ -78,6 +79,7 @@ export const roles: Kind<RoleInfo, RoleForm> = {
 
 // ------------------------------------------------------------------------------ memberships
 
+/** Who belongs to one group, and who may admit others to it. */
 export const memberships: Kind<MembershipInfo, { member: string; admin: boolean }> = {
   noun: 'member',
   title: 'Members',
@@ -119,6 +121,7 @@ export const memberships: Kind<MembershipInfo, { member: string; admin: boolean 
 
 // -------------------------------------------------------------------------- what a role holds
 
+/** What one role holds on every table, as PostgreSQL itself answers it: groups and PUBLIC count. */
 export const roleReach: Kind<ReachInfo & { schema: string }> = {
   noun: 'table',
   title: 'What this role holds',
