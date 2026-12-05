@@ -1,4 +1,4 @@
-import type { Db } from '@platform/core'
+import { type Catalog, type Db, tableOf } from '@platform/core'
 import type { ToOptions } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import type { Statements } from '../change/change.ts'
@@ -77,3 +77,19 @@ export const words = (title: string, values?: readonly string[]): Schema => ({
   uniqueItems: true,
   items: values ? { type: 'string', enum: [...values] } : { type: 'string' },
 })
+
+// What the kinds that name roles, tables and rights hold in common.
+
+/** The roles a grant or a policy may name: everyone, and every role the catalog holds. */
+export const roleNames = (signed: Signed) => ['PUBLIC', ...signed.catalog.roles.map((r) => r.name)]
+
+/** Whether the reader may change the table a kind is of, as PostgreSQL says. */
+export const ownsTable = (where: Place, signed: Signed) =>
+  !!tableOf(signed.catalog, where.schema ?? '', where.table ?? '')?.can_alter
+
+/** The tables of a schema, by name: what a key may point at. */
+export const tableChoices = (catalog: Catalog, schema: string) =>
+  catalog.tables.filter((t) => t.schema === schema).map((t) => t.name)
+
+/** What a boolean says in a table of rows. */
+export const yes = (value: boolean) => (value ? 'yes' : '')

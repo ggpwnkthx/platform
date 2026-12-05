@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { defaultGrants, memberships, roleReach, roles } from '../kinds/access.ts'
+import { defaultGrants } from '../kinds/grants.ts'
 import { KindTable } from '../kinds/KindTable.tsx'
+import { memberships, roleReach, roles } from '../kinds/roles.ts'
 import { useSession } from '../session/session.ts'
 import { Layered } from '../ui/Layered.tsx'
 import { Page } from '../ui/Page.tsx'
