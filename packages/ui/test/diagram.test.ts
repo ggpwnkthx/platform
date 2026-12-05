@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Catalog } from '@platform/core'
-import { diagramOf, layoutOf } from '../src/ui/diagram.ts'
+import { layoutOf } from '../src/ui/diagram/layout.ts'
+import { diagramOf } from '../src/ui/diagram/model.ts'
 
 /** A catalog with the tables and the keys a diagram is made of. */
 const catalogOf = () =>
