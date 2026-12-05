@@ -19,7 +19,7 @@ export async function exportCsv(signed: Signed, t: Table, query: Parameters<type
   // A file that held the first ten thousand rows of a longer read would look like all of them.
   if (rows.length > MOST)
     throw new Error(
-      `More than ${MOST.toLocaleString('en-US')} rows: narrow the filter, or export with psql's \copy.`
+      `More than ${MOST.toLocaleString('en-US')} rows: narrow the filter, or export with psql's \\copy.`
     )
   const columns = query.columns
   const text = Papa.unparse({
