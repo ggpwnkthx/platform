@@ -1,4 +1,5 @@
-import { ActionIcon, Button, Group, Menu, Text } from '@mantine/core'
+import { Group, Menu, Text } from '@mantine/core'
+import { DangerIcon, ToolButton } from '../../ui/controls.tsx'
 import { ident, type LayoutRow, layoutRemoveStatement, layoutStatement } from '@platform/core'
 import { Trash2 } from 'lucide-react'
 import type { ListSearch } from '../../app/router.tsx'
@@ -25,9 +26,7 @@ export function LayoutsMenu(props: {
     <Group gap={4}>
       <Menu position="bottom-start">
         <Menu.Target>
-          <Button size="xs" variant="default">
-            Layouts{props.layouts.length ? ` (${props.layouts.length})` : ''}
-          </Button>
+          <ToolButton>Layouts{props.layouts.length ? ` (${props.layouts.length})` : ''}</ToolButton>
         </Menu.Target>
         <Menu.Dropdown>
           {props.layouts.length === 0 && <Menu.Label>No saved layout</Menu.Label>}
@@ -37,10 +36,8 @@ export function LayoutsMenu(props: {
               onClick={() => props.onApply(layout)}
               rightSection={
                 layout.created_by === props.me && (
-                  <ActionIcon
+                  <DangerIcon
                     size="xs"
-                    variant="subtle"
-                    color="red"
                     aria-label={`Remove layout ${layout.name}`}
                     onClick={(e) => {
                       e.stopPropagation()
@@ -51,7 +48,7 @@ export function LayoutsMenu(props: {
                     }}
                   >
                     <Trash2 size={12} />
-                  </ActionIcon>
+                  </DangerIcon>
                 )
               }
             >

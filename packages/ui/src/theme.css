@@ -5,14 +5,21 @@
 
    The colours that differ between the schemes are the platform's tokens (theme.ts): a rule
    names `--platform-border` and not a colour of Mantine's, for the token is the same colour
-   in each scheme, and the dark one is written where the token is. */
+   in each scheme, and the dark one is written where the token is.
+
+   So are the corners, the lift, the type and the sizes of the frame: a rule names a measure
+   of the theme's (`--platform-radius-card`, `--platform-header-height`) and no number of its
+   own, so that a site's theme reaches what is drawn here as it reaches Mantine's components.
+   The lengths a rule still holds are the diagram's own geometry — the size of a card, of a
+   handle, of a key's stroke — which `diagram/model.ts` and `diagram/layout.ts` measure and
+   the drawing has to agree with. */
 
 /* The frame: a header, a pane and the page. Mantine's AppShell writes its sizes into a
    <style>, so the frame is these few rules instead. */
 .frame {
   display: grid;
-  grid-template-rows: 56px 1fr;
-  grid-template-columns: 260px 1fr;
+  grid-template-rows: var(--platform-header-height) 1fr;
+  grid-template-columns: var(--platform-pane-width) 1fr;
   height: 100vh;
 }
 .frame.bare {
@@ -181,12 +188,12 @@
   background: var(--platform-chosen);
 }
 .diagram {
-  height: calc(100dvh - 168px);
+  height: calc(100dvh - var(--platform-chrome));
   min-height: 24rem;
   /* The board the diagram is drawn on: a ground of its own, so that the cards are lifted
      from it and the keys are read against it. */
   border: 1px solid var(--platform-border);
-  border-radius: 10px;
+  border-radius: var(--platform-radius-board);
   background: var(--platform-board);
   overflow: hidden;
 }
@@ -198,7 +205,7 @@
 .diagram-schema {
   position: relative;
   border: 1px solid var(--platform-border);
-  border-radius: 14px;
+  border-radius: var(--platform-radius-box);
   background: transparent;
 }
 .diagram-schema.elsewhere {
@@ -209,21 +216,20 @@
   position: absolute;
   top: -9px;
   left: 14px;
-  padding: 0 8px;
+  padding: 0 var(--mantine-spacing-xs);
   border: 1px solid var(--platform-border);
-  border-radius: 999px;
+  border-radius: var(--platform-radius-pill);
   background: var(--mantine-color-body);
   line-height: 1.5;
 }
 .diagram-table {
   position: relative;
+  /* As wide as `card.width` in diagram/model.ts, which the layout is told. */
   width: 208px;
   border: 1px solid var(--platform-frame);
-  border-radius: 8px;
+  border-radius: var(--platform-radius-card);
   background: var(--mantine-color-body);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.12),
-    0 8px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--platform-shadow-card);
   cursor: pointer;
 }
 .diagram-table.elsewhere {
@@ -240,8 +246,7 @@
   border-color: var(--platform-key);
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--platform-key) 30%, transparent),
-    0 1px 2px rgba(0, 0, 0, 0.12),
-    0 8px 16px rgba(0, 0, 0, 0.1);
+    var(--platform-shadow-card);
 }
 .diagram-table.away {
   opacity: 0.25;
@@ -252,17 +257,17 @@
   justify-content: center;
   gap: 1px;
   height: var(--diagram-head);
-  padding: 4px 10px;
+  padding: 4px var(--mantine-spacing-xs);
   overflow: hidden;
   border-bottom: 1px solid var(--platform-border);
-  border-radius: 7px 7px 0 0;
+  border-radius: calc(var(--platform-radius-card) - 1px) calc(var(--platform-radius-card) - 1px) 0 0;
   background: var(--platform-head);
 }
 .diagram-table.elsewhere .diagram-table-head {
   background: transparent;
 }
 .diagram-table-title {
-  font-size: 15px;
+  font-size: var(--platform-text-title);
   line-height: 1.25;
 }
 .diagram-table-name {
@@ -274,7 +279,7 @@
   justify-content: space-between;
   gap: 8px;
   height: var(--diagram-row);
-  padding: 0 10px;
+  padding: 0 var(--mantine-spacing-xs);
 }
 .diagram-column-name {
   flex: 1 1 auto;
@@ -283,7 +288,7 @@
 /* The types are in a column of their own, so that they line up and can be read down. */
 .diagram-column-type {
   flex: 0 0 68px;
-  font-size: 11px;
+  font-size: var(--platform-text-fine);
   text-align: right;
 }
 /* A column that holds a key says so in the accent of the page; a column a key points at is
@@ -301,9 +306,9 @@
   align-items: center;
   gap: 4px;
   height: var(--diagram-row);
-  padding: 0 10px;
+  padding: 0 var(--mantine-spacing-xs);
   border-top: 1px dashed var(--platform-border);
-  border-radius: 0 0 7px 7px;
+  border-radius: 0 0 calc(var(--platform-radius-card) - 1px) calc(var(--platform-radius-card) - 1px);
   color: var(--mantine-color-dimmed);
 }
 /* The handles are the ends of a key: a filled one at the column that holds it, an empty one
@@ -314,7 +319,7 @@
   min-width: 0;
   min-height: 0;
   border: 2px solid var(--mantine-color-body);
-  border-radius: 2px;
+  border-radius: var(--mantine-radius-xs);
   background: var(--platform-key);
 }
 .diagram-handle.in {
@@ -357,12 +362,12 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px 10px;
+  padding: 8px var(--mantine-spacing-xs);
   border: 1px solid var(--platform-border);
-  border-radius: 8px;
+  border-radius: var(--platform-radius-card);
   background: color-mix(in srgb, var(--mantine-color-body) 90%, transparent);
   box-shadow: var(--mantine-shadow-sm);
-  font-size: 11px;
+  font-size: var(--platform-text-fine);
   color: var(--mantine-color-dimmed);
 }
 .diagram-legend-row {
@@ -374,7 +379,7 @@
   flex: 0 0 auto;
   width: 10px;
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--mantine-radius-xs);
 }
 .diagram-legend-mark.key {
   background: var(--platform-key);
@@ -391,7 +396,7 @@
   width: 160px;
   height: 110px;
   border: 1px solid var(--platform-border);
-  border-radius: 8px;
+  border-radius: var(--platform-radius-card);
   overflow: hidden;
 }
 /* React Flow's own mark, at the foot of the canvas, where it lies over nothing. */

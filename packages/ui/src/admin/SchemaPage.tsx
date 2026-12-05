@@ -1,4 +1,4 @@
-import { Button } from '@mantine/core'
+import { DangerButton } from '../ui/controls.tsx'
 import { dropSchemaStatement, schemaStatement } from '@platform/core'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { nameOf } from '../app/names.ts'
@@ -10,7 +10,7 @@ import { tables } from '../kinds/tables.ts'
 import { triggers } from '../kinds/triggers.ts'
 import { useSession } from '../session/session.ts'
 import { AskName } from '../ui/AskName.tsx'
-import { ButtonTo } from '../ui/links.tsx'
+import { ToolButtonTo } from '../ui/links.tsx'
 import { Page } from '../ui/Page.tsx'
 import { Tabbed } from '../ui/Tabbed.tsx'
 import { TableDrawer } from './TableDrawer.tsx'
@@ -37,14 +37,9 @@ export function SchemaPage() {
       description={`Schema ${schema}, owned by ${info?.owner ?? 'a role you may not see'}.`}
       actions={
         <>
-          <ButtonTo
-            to="/admin/schemas/$schema/diagram"
-            params={{ schema }}
-            variant="default"
-            size="xs"
-          >
+          <ToolButtonTo to="/admin/schemas/$schema/diagram" params={{ schema }}>
             Diagram
-          </ButtonTo>
+          </ToolButtonTo>
           {signed.identity.can_create_schema && (
             <AskName
               label="New schema"
@@ -59,10 +54,8 @@ export function SchemaPage() {
             />
           )}
           {info?.can_alter && (
-            <Button
+            <DangerButton
               size="xs"
-              color="red"
-              variant="light"
               onClick={() =>
                 propose({
                   title: `Remove schema ${schema}`,
@@ -72,7 +65,7 @@ export function SchemaPage() {
               }
             >
               Remove schema
-            </Button>
+            </DangerButton>
           )}
         </>
       }

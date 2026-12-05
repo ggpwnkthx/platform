@@ -1,3 +1,4 @@
+import { useWindowEvent } from '@mantine/hooks'
 import { useEffect, useRef } from 'react'
 
 /** The dialogs open over the page, the last on top. */
@@ -31,4 +32,21 @@ export function useLayer(opened: boolean) {
   }, [opened])
   return (event: KeyboardEvent) =>
     (topWhenPressed.has(event) ? topWhenPressed.get(event) : open.at(-1)) === me.current
+}
+
+/**
+ * Escape closes this dialog, and only when it is on top: a form or a statement opened from
+ * a drawer closes alone, and the drawer under it stays. Every dialog of the interface asks
+ * it and turns Mantine's own Escape off, so that none closes by a rule of its own. It is
+ * heard first, as a tooltip on the focused button keeps Escape to itself.
+ */
+export function useEscapeTop(onClose: () => void, opened = true) {
+  const onTop = useLayer(opened)
+  useWindowEvent(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && !event.isComposing && onTop(event)) onClose()
+    },
+    { capture: true }
+  )
 }

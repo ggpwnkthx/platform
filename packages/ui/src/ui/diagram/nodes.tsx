@@ -209,7 +209,7 @@ function KeyPath({ id, data, markerEnd }: EdgeProps<KeyEdge>) {
         labelShowBg={route.label.text !== ''}
         labelBgPadding={[3, 7]}
         labelBgBorderRadius={5}
-        labelStyle={{ fontSize: 12, fontWeight: 500 }}
+        labelStyle={{ fontSize: 'var(--platform-text-fine)', fontWeight: 500 }}
         labelBgStyle={{
           fill: 'var(--mantine-color-body)',
           stroke: 'var(--platform-border)',

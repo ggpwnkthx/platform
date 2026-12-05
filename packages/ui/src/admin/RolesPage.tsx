@@ -3,7 +3,7 @@ import { defaultGrants } from '../kinds/grants.ts'
 import { KindTable } from '../kinds/KindTable.tsx'
 import { memberships, roleReach, roles } from '../kinds/roles.ts'
 import { useSession } from '../session/session.ts'
-import { Layered } from '../ui/Layered.tsx'
+import { Sheet } from '../ui/Overlay.tsx'
 import { Page } from '../ui/Page.tsx'
 
 /**
@@ -31,7 +31,7 @@ function RoleDrawer({ role, onClose }: { role: string; onClose: () => void }) {
   const info = useSession().catalog.roles.find((r) => r.name === role)
   const where = { role }
   return (
-    <Layered
+    <Sheet
       title={role}
       onClose={onClose}
       description={

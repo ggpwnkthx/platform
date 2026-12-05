@@ -74,7 +74,7 @@ export function SqlPage() {
           {answer.results.map((result, at) => (
             <Stack gap={6} key={`${at}:${result.command}`}>
               <Group gap="xs">
-                <Badge variant="light">{result.command}</Badge>
+                <Badge>{result.command}</Badge>
                 <Text size="sm" c="dimmed">
                   {result.fields.length
                     ? `${result.rows.length} rows`

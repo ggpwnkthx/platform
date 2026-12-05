@@ -64,6 +64,13 @@ export function Refusal({ error, title }: { error: unknown; title?: string }) {
   )
 }
 
+/** A wait: what is being read, said for those who do not see it spin. */
+export const Loading = () => (
+  <Center p="xl">
+    <Loader size="sm" role="status" aria-label="Reading" />
+  </Center>
+)
+
 /** What a read gave: a wait, a refusal, or what was read. */
 export function Loaded<T>({
   query,
@@ -72,12 +79,7 @@ export function Loaded<T>({
   query: UseQueryResult<T>
   children: (data: T) => ReactNode
 }) {
-  if (query.isPending)
-    return (
-      <Center p="xl">
-        <Loader size="sm" role="status" aria-label="Reading" />
-      </Center>
-    )
+  if (query.isPending) return <Loading />
   if (query.isError) return <Refusal error={query.error} />
   return <>{children(query.data)}</>
 }

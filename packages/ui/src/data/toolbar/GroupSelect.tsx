@@ -1,4 +1,5 @@
 import { Select } from '@mantine/core'
+import { control } from '../../ui/controls.tsx'
 import { Layers } from 'lucide-react'
 import type { Field } from '../records.ts'
 
@@ -14,7 +15,7 @@ export function GroupSelect({
 }) {
   return (
     <Select
-      size="xs"
+      {...control}
       w={180}
       aria-label="Group by"
       placeholder="Group by…"

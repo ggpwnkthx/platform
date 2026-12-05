@@ -1,4 +1,4 @@
-import { Button, Group, Menu, Select, Text, UnstyledButton } from '@mantine/core'
+import { Group, Menu, Select, Text, UnstyledButton } from '@mantine/core'
 import { Spotlight, spotlight } from '@mantine/spotlight'
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router'
 import { ChevronDown, Search } from 'lucide-react'
@@ -8,10 +8,11 @@ import { AdminPane } from '../admin/AdminPane.tsx'
 import { StatementDialog } from '../change/StatementDialog.tsx'
 import { signOut, useSession } from '../session/session.ts'
 import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
+import { control, ToolButton } from '../ui/controls.tsx'
 import { Frame } from '../ui/Frame.tsx'
 import { BrandMark } from '../ui/ThemeProvider.tsx'
 import { Pane, PaneFold, paneLink, PaneSection, TableMark, ViewMark } from '../ui/Pane.tsx'
-import { ButtonTo, MenuItemTo, PaneLinkTo } from '../ui/links.tsx'
+import { MenuItemTo, PaneLinkTo, ToolButtonTo } from '../ui/links.tsx'
 import { nameOf, schemasOf, tablesOf, viewsOf } from './names.ts'
 import { usePalette } from './palette.ts'
 
@@ -32,27 +33,21 @@ export function Shell({ children }: { children: ReactNode }) {
         <Group mr="md" wrap="nowrap">
           <BrandMark />
         </Group>
-        <ButtonTo
+        <ToolButtonTo
           to="/"
-          size="xs"
           variant={here === 'data' ? 'light' : 'subtle'}
           aria-current={here === 'data' ? 'page' : undefined}
         >
           Data
-        </ButtonTo>
+        </ToolButtonTo>
       </Group>
       <Group gap="xs" wrap="nowrap">
-        <Button
-          variant="default"
-          size="xs"
-          leftSection={<Search size={14} />}
-          onClick={spotlight.open}
-        >
+        <ToolButton leftSection={<Search size={14} />} onClick={spotlight.open}>
           Find…{' '}
           <Text span size="xs" c="dimmed" ml={6}>
             Ctrl K
           </Text>
-        </Button>
+        </ToolButton>
         <ColorSchemeToggle />
         <Menu position="bottom-end">
           <Menu.Target>
@@ -140,7 +135,7 @@ function DataPane({ schema, table }: { schema: string; table?: string }) {
   const pickable = schemasOf(catalog).filter((s) => s.name === schema || firstIn(s.name))
   const pick = (
     <Select
-      size="xs"
+      {...control}
       aria-label="Schema"
       data={pickable.map((s) => ({
         value: s.name,

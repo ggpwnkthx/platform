@@ -25,8 +25,8 @@ export function OverviewPage() {
         <Group gap="xl">
           <Fact label="Signed in as" value={identity.username} />
           <Fact label="Acting as" value={identity.effective_role} />
-          {identity.is_operator && <Badge variant="light">Operator of the platform</Badge>}
-          {identity.can_create_schema && <Badge variant="light">May make schemas</Badge>}
+          {identity.is_operator && <Badge>Operator of the platform</Badge>}
+          {identity.can_create_schema && <Badge>May make schemas</Badge>}
         </Group>
       </Paper>
       <Tiles>

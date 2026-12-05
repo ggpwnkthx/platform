@@ -1,5 +1,4 @@
-import { useLayer } from '../ui/layers.ts'
-import { ActionIcon, Button, Drawer, Group, Stack, Text, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Group, Stack, Text, Title, Tooltip } from '@mantine/core'
 import { describe } from '@platform/core'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
@@ -10,6 +9,8 @@ import { Records } from '../data/Records.tsx'
 import { SchemaForm } from '../form/Form.tsx'
 import { useSession } from '../session/session.ts'
 import { AnchorTo } from '../ui/links.tsx'
+import { DangerIcon, ToolButton } from '../ui/controls.tsx'
+import { DialogActions, Sheet } from '../ui/Overlay.tsx'
 import { Loaded } from '../ui/Page.tsx'
 import type { Kind, Place } from './kind.ts'
 
@@ -71,9 +72,13 @@ export function KindTable<Row, Form extends object>({
             tools={
               kind.create &&
               (may.create?.(where, signed) ?? true) && (
-                <Button size="xs" leftSection={<Plus size={14} />} onClick={() => setEditing({})}>
+                <ToolButton
+                  variant="filled"
+                  leftSection={<Plus size={14} />}
+                  onClick={() => setEditing({})}
+                >
                   Add {kind.noun}
-                </Button>
+                </ToolButton>
               )
             }
             actions={
@@ -85,7 +90,6 @@ export function KindTable<Row, Form extends object>({
                         {kind.change && (may.change?.(row, signed) ?? true) && (
                           <Tooltip label={`Change ${kind.noun}`}>
                             <ActionIcon
-                              variant="subtle"
                               size="sm"
                               aria-label={`Change ${kind.noun} ${kind.key(row)}`}
                               onClick={() => setEditing({ row })}
@@ -96,10 +100,8 @@ export function KindTable<Row, Form extends object>({
                         )}
                         {kind.remove && (may.remove?.(row, signed) ?? true) && (
                           <Tooltip label={`Remove ${kind.noun}`}>
-                            <ActionIcon
-                              variant="subtle"
+                            <DangerIcon
                               size="sm"
-                              color="red"
                               aria-label={`Remove ${kind.noun} ${kind.key(row)}`}
                               onClick={() =>
                                 propose({
@@ -110,7 +112,7 @@ export function KindTable<Row, Form extends object>({
                               }
                             >
                               <Trash2 size={14} />
-                            </ActionIcon>
+                            </DangerIcon>
                           </Tooltip>
                         )}
                       </Group>
@@ -148,35 +150,24 @@ function KindDrawer<Row, Form extends object>(props: {
     problem = describe(error).title
   }
   const title = row ? `Change ${kind.noun} ${kind.key(row)}` : `Add ${kind.noun}`
-  useLayer(true)
   return (
-    <Drawer opened onClose={props.onClose} title={title} position="right" size="lg">
-      <Stack gap="md">
-        <SchemaForm
-          schema={form.schema}
-          uiSchema={form.uiSchema}
-          value={value}
-          onChange={setValue}
-        />
-        {problem && (
-          <Text size="sm" c="red" role="status">
-            {problem}
-          </Text>
-        )}
-        <Group justify="flex-end">
-          <Button variant="default" onClick={props.onClose}>
-            Cancel
-          </Button>
-          <Button
-            disabled={!!problem || !statements.length}
-            onClick={() =>
-              propose({ title, statements, model: kind.model ?? true, done: props.onClose })
-            }
-          >
-            Review statements
-          </Button>
-        </Group>
-      </Stack>
-    </Drawer>
+    <Sheet title={title} onClose={props.onClose} size="lg">
+      <SchemaForm schema={form.schema} uiSchema={form.uiSchema} value={value} onChange={setValue} />
+      {problem && (
+        <Text size="sm" c="red" role="status">
+          {problem}
+        </Text>
+      )}
+      <DialogActions onClose={props.onClose}>
+        <Button
+          disabled={!!problem || !statements.length}
+          onClick={() =>
+            propose({ title, statements, model: kind.model ?? true, done: props.onClose })
+          }
+        >
+          Review statements
+        </Button>
+      </DialogActions>
+    </Sheet>
   )
 }

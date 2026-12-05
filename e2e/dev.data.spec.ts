@@ -20,7 +20,7 @@ test('a cell is edited, staged, shown as an UPDATE under its version, and writte
   await page.keyboard.press('ControlOrMeta+A')
   await page.keyboard.type('Spring and summer push in Phoenix and Portland.')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toContainText('One row is changed')
+  await expect(page.getByRole('status').filter({ hasText: 'One row is changed' })).toBeVisible()
   await page.getByRole('button', { name: 'Review statements' }).click()
   await run(
     page,

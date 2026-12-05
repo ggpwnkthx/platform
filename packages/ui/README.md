@@ -56,7 +56,14 @@ A page is kept where its subject is: `data/ListPage.tsx` and `data/RowPage.tsx` 
 SQL. `src/app/router.tsx` is the map of them all.
 
 Two lint rules in `rules/` keep pages consistent: outside `src/ui`, no intrinsic
-elements and no `className`, `style` or similar props.
+elements and no `className`, `style` or similar props. Two tests in `test/interface.test.ts`
+keep the rest: outside `src/ui` nothing paints a ground of one scheme (`bg="yellow.0"`),
+and nothing imports Mantine's `Loader`, `Modal` or `Drawer`. So the states a read can be in
+(`Loading`, `Empty`, `Refusal` in `src/ui/Page.tsx`) and the dialogs (`Sheet`, `Dialog` and
+`DialogActions` in `src/ui/Overlay.tsx`, with `src/ui/layers.ts` for what Escape closes)
+look and close alike wherever they are drawn. A third test holds the same line for what a
+page would otherwise say again: the size and colour of a button, the variant of a badge, the
+size of an input.
 
 ## A site's own look
 
@@ -122,6 +129,15 @@ written in `src/theme.ts`): a rule in `src/theme.css` names a token and not a co
 Mantine's palette, for a colour of the palette is of one scheme and a token is of both.
 A site's own colours are the same in both schemes; only the ground and the words on it
 change.
+
+The tokens hold the measures as well — the height of the header and the width of the pane,
+and the corners, the lift and the type of what is drawn by hand — and they are of neither
+scheme, so they are written once. Each is the theme's own scale where the scale has that
+value (`--platform-radius-card` is `--mantine-radius-md`), so a site's radius, type and
+spacing reach the frame, the pane and the diagram as they reach Mantine's components. A
+rule in `src/theme.css` therefore holds no corner, shadow or size of type of its own: the
+lengths it still holds are the diagram's geometry, which `src/ui/diagram/model.ts` and
+`layout.ts` measure and the drawing has to agree with.
 
 ## The sign-in pages
 

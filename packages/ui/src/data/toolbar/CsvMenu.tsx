@@ -1,4 +1,5 @@
-import { Button, FileButton, Group } from '@mantine/core'
+import { FileButton, Group } from '@mantine/core'
+import { ToolButton } from '../../ui/controls.tsx'
 
 /** A CSV file out of the rows in view, and one read back in as rows to add. */
 export function CsvMenu({
@@ -12,16 +13,10 @@ export function CsvMenu({
 }) {
   return (
     <Group gap={4}>
-      <Button size="xs" variant="default" onClick={onExport}>
-        Export CSV
-      </Button>
+      <ToolButton onClick={onExport}>Export CSV</ToolButton>
       {mayImport && onImport && (
         <FileButton accept="text/csv,.csv" onChange={(file) => file && onImport(file)}>
-          {(props) => (
-            <Button size="xs" variant="default" {...props}>
-              Import CSV
-            </Button>
-          )}
+          {(props) => <ToolButton {...props}>Import CSV</ToolButton>}
         </FileButton>
       )}
     </Group>

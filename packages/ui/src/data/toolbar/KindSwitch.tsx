@@ -1,4 +1,5 @@
 import { SegmentedControl } from '@mantine/core'
+import { control } from '../../ui/controls.tsx'
 
 /** The way the rows are shown: in a grid, as a gallery, or as stacks. */
 export function KindSwitch({
@@ -10,7 +11,7 @@ export function KindSwitch({
 }) {
   return (
     <SegmentedControl
-      size="xs"
+      {...control}
       aria-label="View"
       value={value}
       onChange={(v) => onChange(v as 'grid')}

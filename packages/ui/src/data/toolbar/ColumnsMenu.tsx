@@ -1,4 +1,5 @@
-import { Button, Checkbox, Group, Menu } from '@mantine/core'
+import { Checkbox, Group, Menu } from '@mantine/core'
+import { control, ToolButton } from '../../ui/controls.tsx'
 import { Columns3 } from 'lucide-react'
 import type { Arranged } from '../../ui/arrange.ts'
 import type { Field } from '../records.ts'
@@ -17,16 +18,16 @@ export function ColumnsMenu({
   return (
     <Menu closeOnItemClick={false} position="bottom-start">
       <Menu.Target>
-        <Button size="xs" variant="default" leftSection={<Columns3 size={14} />}>
+        <ToolButton leftSection={<Columns3 size={14} />}>
           Columns {hidden ? `(${arranged.length - hidden} of ${arranged.length})` : ''}
-        </Button>
+        </ToolButton>
       </Menu.Target>
       <Menu.Dropdown mah={420}>
         {arranged.map((a) => (
           <Menu.Item key={a.column}>
             <Group gap="xs" justify="space-between" wrap="nowrap">
               <Checkbox
-                size="xs"
+                {...control}
                 label={fields.find((c) => c.name === a.column)?.label ?? a.column}
                 checked={!a.hidden}
                 onChange={(e) =>
@@ -38,7 +39,7 @@ export function ColumnsMenu({
                 }
               />
               <Checkbox
-                size="xs"
+                {...control}
                 aria-label={`Pin ${a.column}`}
                 label="pin"
                 checked={!!a.frozen}

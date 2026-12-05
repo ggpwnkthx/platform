@@ -1,4 +1,3 @@
-import { Loader } from '@mantine/core'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { nameOf } from '../app/names.ts'
@@ -7,7 +6,7 @@ import { Diagram } from '../ui/diagram/Diagram.tsx'
 import { type DiagramLayout, layoutOf } from '../ui/diagram/layout.ts'
 import { diagramOf } from '../ui/diagram/model.ts'
 import { DiagramArea } from '../ui/Frame.tsx'
-import { Page } from '../ui/Page.tsx'
+import { Loading, Page } from '../ui/Page.tsx'
 
 /** A schema's tables and the keys between them, laid out by ELK and drawn with React Flow. */
 export function DiagramPage() {
@@ -62,7 +61,7 @@ export function DiagramPage() {
             }
           />
         ) : (
-          <Loader size="sm" />
+          <Loading />
         )}
       </DiagramArea>
     </Page>

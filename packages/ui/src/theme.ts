@@ -1,4 +1,7 @@
 import {
+  ActionIcon,
+  Badge,
+  CloseButton,
   type ConvertCSSVariablesInput,
   createTheme,
   DEFAULT_THEME,
@@ -35,6 +38,12 @@ export const platformTheme = createTheme({
   defaultRadius: 'sm',
   headings: { fontFamily: '"Inter Variable", system-ui, sans-serif', fontWeight: '600' },
   components: {
+    // What every page would otherwise say again: a badge is the light one, an icon button
+    // is the subtle one, and a close button is the small one. A page that wants another
+    // says so; a page that wants the theme's says nothing.
+    Badge: Badge.extend({ defaultProps: { variant: 'light' } }),
+    ActionIcon: ActionIcon.extend({ defaultProps: { variant: 'subtle' } }),
+    CloseButton: CloseButton.extend({ defaultProps: { size: 'sm' } }),
     // A scroll lock writes a <style> into the document: a dialog leaves the page's scroll alone.
     Modal: Modal.extend({
       defaultProps: { lockScroll: false, closeButtonProps: { 'aria-label': 'Close' } },
@@ -135,6 +144,34 @@ const platformTokens = {
 }
 
 /**
+ * The platform's own measures: the sizes of the frame, and the corners, the lift and the
+ * type of what is drawn by hand (`src/theme.css`). They are of neither scheme, so they are
+ * written once, in the ground. Each is the theme's own scale where the scale has that value
+ * — `--mantine-radius-md` is 8px, `--mantine-font-size-xs` 12px — so a site's radius, type
+ * and shadows reach the frame, the pane and the diagram as they reach Mantine's components.
+ * What the scale has no value for is named here rather than in a rule, so that the rules
+ * hold no number of their own.
+ */
+const platformMeasures = {
+  // The frame: the header's height and the pane's width.
+  '--platform-header-height': '3.5rem',
+  '--platform-pane-width': '16.25rem',
+  // What the page's own head takes above the diagram, which is as tall as what is left.
+  '--platform-chrome': '10.5rem',
+  // The corners: of a card, of the board the cards are drawn on, of the box of a schema,
+  // and of a name that sits on a border. A card's inner corners are its own, one pixel in.
+  '--platform-radius-card': 'var(--mantine-radius-md)',
+  '--platform-radius-board': 'var(--mantine-radius-md)',
+  '--platform-radius-box': 'var(--mantine-radius-lg)',
+  '--platform-radius-pill': '999px',
+  // The lift of a card from the board, and of the board's legend.
+  '--platform-shadow-card': '0 1px 2px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.1)',
+  // The type of the diagram: a card's title, and its fine print.
+  '--platform-text-title': 'var(--mantine-font-size-md)',
+  '--platform-text-fine': 'var(--mantine-font-size-xs)',
+}
+
+/**
  * The theme's CSS variables, shared and for each scheme: Mantine's, and in each scheme the
  * dimmed words and the links that still read at 4.5 to 1 on that scheme's ground. It
  * throws, as Mantine would, when the primary colour is not one of the theme's colours.
@@ -145,6 +182,7 @@ const themeVariables = (site?: SiteTheme | null): ConvertCSSVariablesInput => {
   )
   return {
     ...resolved,
+    variables: { ...resolved.variables, ...platformMeasures },
     light: {
       ...resolved.light,
       '--mantine-color-dimmed': 'var(--mantine-color-gray-7)',

@@ -1,17 +1,8 @@
-import {
-  Button,
-  CloseButton,
-  Group,
-  Popover,
-  Select,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-} from '@mantine/core'
+import { CloseButton, Group, Popover, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { type Filter, valueless } from '@platform/core'
 import { Filter as FilterIcon, Plus } from 'lucide-react'
 import type { Field } from '../records.ts'
+import { control, ToolButton } from '../../ui/controls.tsx'
 import { operatorWords } from '../table.ts'
 
 /** The conditions the rows in view are held to, in groups: every group is asked. */
@@ -34,30 +25,22 @@ export function FilterButton({
   return (
     <Popover position="bottom-start" width={560} trapFocus>
       <Popover.Target>
-        <Button
-          size="xs"
-          variant={count ? 'light' : 'default'}
-          leftSection={<FilterIcon size={14} />}
-        >
+        <ToolButton variant={count ? 'light' : 'default'} leftSection={<FilterIcon size={14} />}>
           Filter{count ? ` (${count})` : ''}
-        </Button>
+        </ToolButton>
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="sm">
           {filter.groups.map((group, at) => (
-            <Stack key={`group-${at}`} gap={6} p="xs" bg="gray.0">
+            <Stack key={`group-${at}`} gap={6} p="xs" bg="var(--platform-surface)">
               <Group justify="space-between">
                 <Switch
-                  size="xs"
+                  {...control}
                   label="Any one condition is enough"
                   checked={group.any}
                   onChange={(e) => setGroup(at, { ...group, any: e.currentTarget.checked })}
                 />
-                <CloseButton
-                  size="sm"
-                  aria-label="Remove the group"
-                  onClick={() => setGroup(at, null)}
-                />
+                <CloseButton aria-label="Remove the group" onClick={() => setGroup(at, null)} />
               </Group>
               {group.conditions.map((cond, n) => {
                 const column = columns.find((c) => c.name === cond.column)
@@ -72,7 +55,7 @@ export function FilterButton({
                 return (
                   <Group key={`${cond.column}-${n}`} gap={6} wrap="nowrap">
                     <Select
-                      size="xs"
+                      {...control}
                       aria-label="Column"
                       w={170}
                       data={columns.map((c) => ({ value: c.name, label: c.label }))}
@@ -87,7 +70,7 @@ export function FilterButton({
                       }
                     />
                     <Select
-                      size="xs"
+                      {...control}
                       aria-label="Condition"
                       w={140}
                       data={choices.map((o) => ({
@@ -102,7 +85,7 @@ export function FilterButton({
                     />
                     {!valueless.includes(cond.op) && (
                       <TextInput
-                        size="xs"
+                        {...control}
                         aria-label="Value"
                         flex={1}
                         value={String(cond.value ?? '')}
@@ -122,16 +105,11 @@ export function FilterButton({
                         }}
                       />
                     )}
-                    <CloseButton
-                      size="sm"
-                      aria-label="Remove the condition"
-                      onClick={() => set(null)}
-                    />
+                    <CloseButton aria-label="Remove the condition" onClick={() => set(null)} />
                   </Group>
                 )
               })}
-              <Button
-                size="xs"
+              <ToolButton
                 variant="subtle"
                 leftSection={<Plus size={12} />}
                 w="fit-content"
@@ -150,13 +128,11 @@ export function FilterButton({
                 }
               >
                 Condition
-              </Button>
+              </ToolButton>
             </Stack>
           ))}
           <Group justify="space-between">
-            <Button
-              size="xs"
-              variant="default"
+            <ToolButton
               leftSection={<Plus size={12} />}
               onClick={() =>
                 onChange({
@@ -177,11 +153,11 @@ export function FilterButton({
               }
             >
               Group of conditions
-            </Button>
+            </ToolButton>
             {count > 0 && (
-              <Button size="xs" variant="subtle" onClick={() => onChange({ groups: [] })}>
+              <ToolButton variant="subtle" onClick={() => onChange({ groups: [] })}>
                 Clear
-              </Button>
+              </ToolButton>
             )}
           </Group>
           <Text size="xs" c="dimmed">

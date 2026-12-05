@@ -6,12 +6,9 @@ import type { Arranged } from '../ui/arrange.ts'
 import { download } from '../ui/download.ts'
 import { RecordGrid, type RecordColumn } from '../ui/RecordGrid.tsx'
 import { wordsOf } from '../ui/words.ts'
+import { RowCount } from './ListStatus.tsx'
 import { asked, type Field, grouped, operatorsFor, type Reading, senseOf } from './records.ts'
-import { ColumnsMenu } from './toolbar/ColumnsMenu.tsx'
-import { CsvMenu } from './toolbar/CsvMenu.tsx'
-import { FilterButton } from './toolbar/FilterButton.tsx'
-import { GroupSelect } from './toolbar/GroupSelect.tsx'
-import { SearchBox } from './toolbar/SearchBox.tsx'
+import { Toolbar } from './toolbar/Toolbar.tsx'
 
 /** Where the reader's arrangement of a list is kept between visits: this browser only. */
 const remembered = (key: string | undefined): Arranged[] => {
@@ -140,21 +137,24 @@ export function Records<Row>(props: {
   )
   return (
     <Stack gap="xs" flex={props.fill ? 1 : undefined} mih={props.fill ? 0 : undefined}>
-      <Group gap="xs" wrap="wrap">
-        <SearchBox value={search} onChange={setSearch} />
-        <FilterButton fields={fields} filter={filter} onChange={setFilter} />
-        <ColumnsMenu fields={fields} arranged={arrangement} onChange={setArranged} />
-        <GroupSelect
-          fields={groupable}
-          value={group}
-          onChange={(next) => {
-            setGroup(next)
-            setOpenGroup(null)
-          }}
-        />
-        <CsvMenu onExport={exportCsv} />
-        {props.tools && <Group ml="auto">{props.tools}</Group>}
-      </Group>
+      <Toolbar
+        search={search}
+        onSearch={setSearch}
+        filter={filter}
+        filterFields={fields}
+        onFilter={setFilter}
+        arranged={arrangement}
+        columns={fields}
+        onArrange={setArranged}
+        group={group}
+        groupFields={groupable}
+        onGroup={(next) => {
+          setGroup(next)
+          setOpenGroup(null)
+        }}
+        onExport={exportCsv}
+        tools={props.tools}
+      />
       {byGroup ? (
         <Accordion value={openGroup} onChange={setOpenGroup} variant="separated">
           {grouped(shown, byGroup).map((g) => (
@@ -162,9 +162,7 @@ export function Records<Row>(props: {
               <Accordion.Control>
                 <Group gap="xs">
                   <Text size="sm">{g.key}</Text>
-                  <Badge size="xs" variant="light">
-                    {g.rows.length}
-                  </Badge>
+                  <Badge size="xs">{g.rows.length}</Badge>
                 </Group>
               </Accordion.Control>
               <Accordion.Panel>{openGroup === g.key && grid(g.rows)}</Accordion.Panel>
@@ -178,11 +176,7 @@ export function Records<Row>(props: {
       ) : (
         grid(shown)
       )}
-      <Text size="xs" c="dimmed">
-        {shown.length === rows.length
-          ? `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`
-          : `${shown.length} of ${rows.length} rows`}
-      </Text>
+      <RowCount read={shown.length} of={rows.length} />
     </Stack>
   )
 }

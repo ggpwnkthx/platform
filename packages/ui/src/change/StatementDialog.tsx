@@ -1,5 +1,5 @@
-import { Button, Code, Group, Modal, ScrollArea, Stack, Table, Text } from '@mantine/core'
-import { useLayer } from '../ui/layers.ts'
+import { Button, Code, ScrollArea, Stack, Table, Text } from '@mantine/core'
+import { Dialog, DialogActions } from '../ui/Overlay.tsx'
 import { Refusal } from '../ui/Page.tsx'
 import { wordsOf } from '../ui/words.ts'
 import { change, destructive, statementOf, usePending } from './change.ts'
@@ -11,9 +11,8 @@ const shown = (value: unknown) => (value === null || value === undefined ? 'NULL
 export function StatementDialog() {
   const pending = usePending()
   const statements = (pending?.statements ?? []).map(statementOf)
-  useLayer(!!pending)
   return (
-    <Modal opened={!!pending} onClose={change.cancel} title={pending?.title} size="xl" zIndex={400}>
+    <Dialog opened={!!pending} title={pending?.title} onClose={change.cancel} zIndex={400}>
       <Stack gap="sm">
         <Text size="sm" c="dimmed">
           {statements.length === 1
@@ -45,10 +44,7 @@ export function StatementDialog() {
           </Stack>
         </ScrollArea.Autosize>
         {pending?.error ? <Refusal error={pending.error} /> : null}
-        <Group justify="flex-end">
-          <Button variant="default" onClick={change.cancel}>
-            Cancel
-          </Button>
+        <DialogActions onClose={change.cancel}>
           <Button
             color={destructive(statements) ? 'red' : undefined}
             loading={pending?.running}
@@ -56,8 +52,8 @@ export function StatementDialog() {
           >
             Run
           </Button>
-        </Group>
+        </DialogActions>
       </Stack>
-    </Modal>
+    </Dialog>
   )
 }

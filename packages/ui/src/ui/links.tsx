@@ -10,6 +10,7 @@ import {
 } from '@mantine/core'
 import { createLink } from '@tanstack/react-router'
 import { type AnchorHTMLAttributes, forwardRef } from 'react'
+import { tool } from './controls.tsx'
 
 /**
  * Mantine's links, as the router's: the address is typed, and the link is a real <a>.
@@ -29,6 +30,12 @@ export const PaneLinkTo = createLink(
 export const ButtonTo = createLink(
   forwardRef<HTMLAnchorElement, ButtonProps & Native>((props, ref) => (
     <Button component="a" ref={ref} {...props} />
+  ))
+)
+/** A button that goes somewhere, among the controls of a list or a pane. */
+export const ToolButtonTo = createLink(
+  forwardRef<HTMLAnchorElement, ButtonProps & Native>((props, ref) => (
+    <Button component="a" ref={ref} {...tool} {...props} />
   ))
 )
 export const AnchorTo = createLink(

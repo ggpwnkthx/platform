@@ -1,4 +1,5 @@
 import { TextInput } from '@mantine/core'
+import { control } from '../../ui/controls.tsx'
 import { useDebouncedCallback } from '@mantine/hooks'
 import { useState } from 'react'
 
@@ -16,7 +17,7 @@ export function SearchBox({
     <TextInput
       aria-label="Search"
       placeholder="Search…"
-      size="xs"
+      {...control}
       w={220}
       value={text}
       onChange={(e) => {

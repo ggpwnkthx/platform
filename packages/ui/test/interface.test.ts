@@ -64,6 +64,104 @@ test("the hand-written rules name the platform's tokens, not a colour of one sch
   expect(css).toContain('var(--platform-border)')
 })
 
+test('the measures of the frame are variables of the theme, and of neither scheme', () => {
+  const css = themeCss()
+  expect(css).toContain('--platform-header-height: 3.5rem;')
+  expect(css).toContain('--platform-pane-width: 16.25rem;')
+  // A corner and a size of type are the theme's own scale, so a site's reach them.
+  expect(css).toContain('--platform-radius-card: var(--mantine-radius-md);')
+  expect(css).toContain('--platform-text-fine: var(--mantine-font-size-xs);')
+  // Written once, in the ground: a measure is the same in the light scheme and the dark one.
+  expect(css.match(/--platform-header-height/g)).toHaveLength(1)
+})
+
+test('the hand-written rules hold no corner, shadow or size of type of their own', async () => {
+  const css = await Bun.file(new URL('../src/theme.css', import.meta.url)).text()
+  // A corner, a lift or a size of type written here would be one a site's theme cannot reach.
+  expect(css).not.toMatch(/border-radius:\s*[1-9]/)
+  expect(css).not.toMatch(/font-size:\s*\d/)
+  expect(css).not.toMatch(/rgba\(/)
+  expect(css).toContain('var(--platform-radius-card)')
+  expect(css).toContain('var(--platform-shadow-card)')
+  expect(css).toContain('var(--platform-header-height)')
+})
+
+test('no page paints a ground of one scheme', async () => {
+  // `bg="yellow.0"` is the light scheme's ground, whatever scheme the page is drawn in: a
+  // token (`--platform-staged`, `--platform-surface`) is of both.
+  for await (const file of new Bun.Glob('**/*.tsx').scan({
+    cwd: new URL('../src', import.meta.url).pathname,
+  })) {
+    const text = await Bun.file(new URL(`../src/${file}`, import.meta.url)).text()
+    expect(text, file).not.toMatch(/\bbg="[a-z]+\.\d"/)
+  }
+})
+
+test('the states and the dialogs are drawn by src/ui alone', async () => {
+  // A wait, a dialog or a drawer drawn by a page would close on Escape by Mantine's own
+  // rule and not by the one that closes what is on top (`ui/layers.ts`).
+  for await (const file of new Bun.Glob('**/*.tsx').scan({
+    cwd: new URL('../src', import.meta.url).pathname,
+  })) {
+    if (file.startsWith('ui/')) continue
+    const text = await Bun.file(new URL(`../src/${file}`, import.meta.url)).text()
+    expect(text, file).not.toMatch(/\b(Loader|Modal|Drawer)\b/)
+  }
+})
+
+/** The elements a file draws, each with the attributes written on it. */
+function elements(text: string) {
+  const drawn: { name: string; attrs: string }[] = []
+  for (const open of text.matchAll(/<([A-Z][\w.]*)/g)) {
+    // The attributes end at the `>` outside of a brace, and what a brace holds — an arrow
+    // function, an element of its own — is not an attribute of this one.
+    let depth = 0
+    let attrs = ''
+    for (let at = open.index! + open[0].length; at < text.length; at++) {
+      const char = text[at]
+      if (char === '{') depth++
+      else if (char === '}') depth--
+      else if (char === '>' && depth === 0) break
+      else if (depth === 0) attrs += char
+    }
+    drawn.push({ name: open[1]!, attrs })
+  }
+  return drawn
+}
+
+test('no page decides what the theme or a control of src/ui already decides', async () => {
+  // The theme's defaults (`theme.ts`) and the controls of `src/ui/controls.tsx` say how a
+  // badge, an icon button, a close button and the buttons and inputs of a list look. A page
+  // says what is done, and which of them does it.
+  const decided: Record<string, RegExp> = {
+    Button: /\b(size|color="red")=/,
+    ButtonTo: /\bsize=/,
+    Badge: /\bvariant="light"/,
+    ActionIcon: /\b(variant="subtle"|color="red")=/,
+    CloseButton: /\bsize=/,
+    TextInput: /\bsize=/,
+    Select: /\bsize=/,
+    Checkbox: /\bsize=/,
+    Switch: /\bsize=/,
+    SegmentedControl: /\bsize=/,
+    // And the controls of `src/ui/controls.tsx` are not told again what they already are.
+    ToolButton: /\b(size="xs"|variant="default")/,
+    ToolButtonTo: /\b(size="xs"|variant="default")/,
+    DangerButton: /\b(color="red"|variant="light")/,
+    DangerIcon: /\bcolor="red"/,
+  }
+  for await (const file of new Bun.Glob('**/*.tsx').scan({
+    cwd: new URL('../src', import.meta.url).pathname,
+  })) {
+    if (file.startsWith('ui/')) continue
+    const text = await Bun.file(new URL(`../src/${file}`, import.meta.url)).text()
+    for (const { name, attrs } of elements(text)) {
+      const rule = decided[name]
+      if (rule) expect(attrs, `${file}: <${name}>`).not.toMatch(rule)
+    }
+  }
+})
+
 test('the consistency rules are in force and cannot be silenced', async () => {
   const biome = await Bun.file(new URL('../../../biome.json', import.meta.url)).json()
   const plugins = (biome.plugins as { path: string }[]).map((p) => p.path)

@@ -1,14 +1,14 @@
-import { Button, Group, Stack } from '@mantine/core'
+import { Stack } from '@mantine/core'
 import { layoutsOf, type LayoutRow } from '@platform/core'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import type { SortColumn } from 'react-data-grid'
 import { nameOf } from '../app/names.ts'
 import { told, useRead } from '../app/read.ts'
 import type { ListSearch } from '../app/router.tsx'
 import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
+import { ToolButton } from '../ui/controls.tsx'
 import { Loaded, Page } from '../ui/Page.tsx'
 import type { Arranged } from '../ui/arrange.ts'
 import { Gallery, Kanban } from './Cards.tsx'
@@ -18,13 +18,9 @@ import { Chosen, Staged } from './ListStatus.tsx'
 import { type Asked, rowQuery } from './rows.ts'
 import { staging, useStaged } from './staging.ts'
 import { filterFields, groupFields, readable, type Row, type Table, useTable } from './table.ts'
-import { ColumnsMenu } from './toolbar/ColumnsMenu.tsx'
-import { CsvMenu } from './toolbar/CsvMenu.tsx'
-import { FilterButton } from './toolbar/FilterButton.tsx'
-import { GroupSelect } from './toolbar/GroupSelect.tsx'
 import { KindSwitch } from './toolbar/KindSwitch.tsx'
 import { LayoutsMenu } from './toolbar/LayoutsMenu.tsx'
-import { SearchBox } from './toolbar/SearchBox.tsx'
+import { Toolbar } from './toolbar/Toolbar.tsx'
 
 /**
  * The rows of a table: in a grid, a gallery or stacks, arranged as the address says. The
@@ -73,10 +69,6 @@ function List({ t }: { t: Table }) {
     search: search.search ?? '',
     sort: search.sort ?? (stamped ? ['-created_at'] : []),
   }
-  const sort: SortColumn[] = asked.sort.map((s) => ({
-    columnKey: s.replace(/^-/, ''),
-    direction: s.startsWith('-') ? 'DESC' : 'ASC',
-  }))
   const kind = search.kind ?? 'grid'
   const layouts = useRead(['layouts', t.schema, t.table], (s) => layoutsOf(s.db, t.schema, t.table))
   const apply = (layout: LayoutRow) => {
@@ -99,23 +91,49 @@ function List({ t }: { t: Table }) {
   const statements = staging.statements(t.schema, t.table)
   return (
     <Stack gap="sm" flex={1} mih={0}>
-      <Group gap="xs" wrap="wrap">
-        <SearchBox value={asked.search} onChange={(v) => set({ search: v || undefined })} />
-        <FilterButton
-          fields={filterFields(t)}
-          filter={asked.filter}
-          onChange={(filter) => set({ filter: filter.groups.length ? filter : undefined })}
-        />
-        <ColumnsMenu
-          fields={readable(t).map((c) => ({ name: c.name, label: c.label, operators: [] }))}
-          arranged={arranged}
-          onChange={(columns) => set({ view: { columns } })}
-        />
-        <GroupSelect
-          fields={groupFields(t)}
-          value={search.group}
-          onChange={(group) => set({ group, open: undefined })}
-        />
+      <Toolbar
+        search={asked.search}
+        onSearch={(v) => set({ search: v || undefined })}
+        filter={asked.filter}
+        filterFields={filterFields(t)}
+        onFilter={(filter) => set({ filter: filter.groups.length ? filter : undefined })}
+        arranged={arranged}
+        columns={readable(t).map((c) => ({ name: c.name, label: c.label, operators: [] }))}
+        onArrange={(columns) => set({ view: { columns } })}
+        group={search.group}
+        groupFields={groupFields(t)}
+        onGroup={(group) => set({ group, open: undefined })}
+        onExport={() => void exportCsv(signed, t, rowQuery(t, asked)).catch(told)}
+        mayImport={t.mayInsert}
+        onImport={(file) =>
+          void file
+            .text()
+            .then((text) => {
+              const { statements: inserts, skipped } = importCsv(t, text)
+              propose({
+                title: `Add ${inserts.length} rows from ${file.name}${skipped.length ? ` (left out: ${skipped.join(', ')})` : ''}`,
+                statements: inserts,
+              })
+            })
+            .catch(told)
+        }
+        tools={
+          t.mayInsert && (
+            <ToolButton
+              variant="filled"
+              leftSection={<Plus size={14} />}
+              onClick={() =>
+                void navigate({
+                  to: '/data/$schema/$table/$id',
+                  params: { schema: t.schema, table: t.table, id: 'new' },
+                })
+              }
+            >
+              New row
+            </ToolButton>
+          )
+        }
+      >
         <KindSwitch value={kind} onChange={(k) => set({ kind: k === 'grid' ? undefined : k })} />
         <LayoutsMenu
           t={t}
@@ -124,38 +142,7 @@ function List({ t }: { t: Table }) {
           onApply={apply}
           me={signed.identity.username}
         />
-        <CsvMenu
-          mayImport={t.mayInsert}
-          onExport={() => void exportCsv(signed, t, rowQuery(t, asked)).catch(told)}
-          onImport={(file) =>
-            void file
-              .text()
-              .then((text) => {
-                const { statements: inserts, skipped } = importCsv(t, text)
-                propose({
-                  title: `Add ${inserts.length} rows from ${file.name}${skipped.length ? ` (left out: ${skipped.join(', ')})` : ''}`,
-                  statements: inserts,
-                })
-              })
-              .catch(told)
-          }
-        />
-        {t.mayInsert && (
-          <Button
-            size="xs"
-            leftSection={<Plus size={14} />}
-            ml="auto"
-            onClick={() =>
-              void navigate({
-                to: '/data/$schema/$table/$id',
-                params: { schema: t.schema, table: t.table, id: 'new' },
-              })
-            }
-          >
-            New row
-          </Button>
-        )}
-      </Group>
+      </Toolbar>
       {kind === 'gallery' ? (
         <Gallery t={t} asked={asked} onOpen={open} />
       ) : kind === 'kanban' ? (
@@ -172,7 +159,7 @@ function List({ t }: { t: Table }) {
               t={t}
               asked={groupAsked}
               arranged={arranged}
-              sort={sort}
+              sort={asked.sort}
               set={set}
               selected={selected}
               onSelect={setSelected}
@@ -185,7 +172,7 @@ function List({ t }: { t: Table }) {
           t={t}
           asked={asked}
           arranged={arranged}
-          sort={sort}
+          sort={asked.sort}
           set={set}
           selected={selected}
           onSelect={setSelected}

@@ -3,7 +3,7 @@ import { updateStatement } from '@platform/core'
 import type { ReactNode } from 'react'
 import { useRead } from '../app/read.ts'
 import { propose } from '../change/change.ts'
-import { Empty, Loaded } from '../ui/Page.tsx'
+import { Empty, Loaded, Loading, Refusal } from '../ui/Page.tsx'
 import { wordsOf } from '../ui/words.ts'
 import { drawnBy } from './renderers.ts'
 import { type Asked, groupsOf, useRows } from './rows.ts'
@@ -39,7 +39,7 @@ function RowCard({
         {moves && t.mayUpdate && (
           <Menu position="bottom-end">
             <Menu.Target>
-              <Badge component="button" variant="light" size="xs">
+              <Badge component="button" size="xs">
                 Move
               </Badge>
             </Menu.Target>
@@ -114,7 +114,8 @@ export function Gallery({
   const rows = useRows(t, asked)
   const all = rows.data?.pages.flatMap((p) => p.rows as Row[]) ?? []
   const names = Object.assign({}, ...(rows.data?.pages.map((p) => p.names) ?? []))
-  if (rows.isPending) return <Empty>Reading…</Empty>
+  if (rows.isPending) return <Loading />
+  if (rows.isError) return <Refusal error={rows.error} />
   return (
     <Group gap="sm" align="flex-start">
       {all.map((row) => (
@@ -152,9 +153,7 @@ export function Kanban({
                   <Text fw={600} size="sm">
                     {g.key}
                   </Text>
-                  <Badge size="xs" variant="light">
-                    {g.count}
-                  </Badge>
+                  <Badge size="xs">{g.count}</Badge>
                 </Group>
                 <Pile
                   t={t}
@@ -183,6 +182,8 @@ function Pile({
 }) {
   const rows = useRows(t, asked)
   const names = Object.assign({}, ...(rows.data?.pages.map((p) => p.names) ?? []))
+  if (rows.isPending) return <Loading />
+  if (rows.isError) return <Refusal error={rows.error} />
   return (
     <Stack gap="xs">
       {(rows.data?.pages.flatMap((p) => p.rows as Row[]) ?? []).map((row) => (

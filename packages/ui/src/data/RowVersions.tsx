@@ -1,4 +1,5 @@
-import { Badge, Button, Group, Stack, Text, Timeline } from '@mantine/core'
+import { Badge, Group, Stack, Text, Timeline } from '@mantine/core'
+import { ToolButton } from '../ui/controls.tsx'
 import type { VersionInfo } from '@platform/core'
 
 type Values = Record<string, unknown>
@@ -81,9 +82,7 @@ export function RowVersions({
       <Timeline.Item
         title={
           <Group gap="xs">
-            <Badge size="sm" variant="light">
-              version {String(current.version)}
-            </Badge>
+            <Badge size="sm">version {String(current.version)}</Badge>
             <Text size="sm">now</Text>
           </Group>
         }
@@ -118,9 +117,9 @@ export function RowVersions({
             ) : null}
             {onPutBack && (
               <Group>
-                <Button size="compact-xs" variant="subtle" onClick={() => onPutBack(v.data)}>
+                <ToolButton size="compact-xs" variant="subtle" onClick={() => onPutBack(v.data)}>
                   Put back version {v.version}
-                </Button>
+                </ToolButton>
               </Group>
             )}
           </Stack>

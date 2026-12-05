@@ -10,8 +10,8 @@ import { KindTable } from '../kinds/KindTable.tsx'
 import { policies } from '../kinds/policies.ts'
 import { triggers } from '../kinds/triggers.ts'
 import { useSession } from '../session/session.ts'
-import { Layered } from '../ui/Layered.tsx'
-import { ButtonTo } from '../ui/links.tsx'
+import { Sheet } from '../ui/Overlay.tsx'
+import { ToolButtonTo } from '../ui/links.tsx'
 
 /** A table's model over its schema: its columns, its keys, who may reach it, and which rows. */
 export function TableDrawer(props: {
@@ -25,7 +25,7 @@ export function TableDrawer(props: {
   const info = tableOf(signed.catalog, schema, table)
   const where = { schema, table }
   return (
-    <Layered
+    <Sheet
       title={info ? nameOf(signed.presentations, schema, table) : table}
       onClose={props.onClose}
       tab={props.part}
@@ -36,14 +36,9 @@ export function TableDrawer(props: {
       }
       actions={
         info?.can_select && (
-          <ButtonTo
-            to="/data/$schema/$table"
-            params={{ schema, table }}
-            size="xs"
-            variant="default"
-          >
+          <ToolButtonTo to="/data/$schema/$table" params={{ schema, table }}>
             Rows
-          </ButtonTo>
+          </ToolButtonTo>
         )
       }
       tabs={

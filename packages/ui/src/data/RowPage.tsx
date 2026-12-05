@@ -8,6 +8,7 @@ import { propose } from '../change/change.ts'
 import { SchemaForm } from '../form/Form.tsx'
 import { RowVersions } from './RowVersions.tsx'
 import { type Signed, useSession } from '../session/session.ts'
+import { DangerButton } from '../ui/controls.tsx'
 import { AnchorTo } from '../ui/links.tsx'
 import { Empty, Loaded, Page } from '../ui/Page.tsx'
 import { putBack, removeStatement, rowForm, rowStatements, toForm } from './rowForm.ts'
@@ -94,9 +95,7 @@ function RowForm({ t, row, id }: { t: Table; row: Row; id: string | null }) {
         />
         <Group justify="space-between">
           {id !== null && t.mayDelete ? (
-            <Button
-              color="red"
-              variant="light"
+            <DangerButton
               onClick={() =>
                 propose({
                   title: 'Remove this row',
@@ -106,7 +105,7 @@ function RowForm({ t, row, id }: { t: Table; row: Row; id: string | null }) {
               }
             >
               Remove
-            </Button>
+            </DangerButton>
           ) : (
             <Box />
           )}
