@@ -56,7 +56,13 @@ export const types: Kind<
   create: (form, where) => [
     typeStatement({ ...form, schema: where.schema!, kind: form.kind as TypeKind }),
   ],
-  remove: (row) => [dropOf({ kind: row.kind === 'domain' ? 'domain' : 'type', name: row.name })],
+  remove: (row) => [
+    dropOf({
+      kind: row.kind === 'domain' ? 'domain' : 'type',
+      schema: row.schema,
+      name: row.name,
+    }),
+  ],
   may: { create: ownsSchema },
 }
 
