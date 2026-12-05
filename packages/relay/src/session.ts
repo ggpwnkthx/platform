@@ -1,7 +1,7 @@
 import type { ServerWebSocket } from 'bun'
 import type { TLSSocket } from 'node:tls'
 import { Peer } from './channel.ts'
-import type { Held } from './counters.ts'
+import type { Held } from './held.ts'
 import { HIGH_WATER, MAX_PENDING } from './limits.ts'
 import { OUTCOME, type Outcome } from './outcome.ts'
 import { authenticate, ClientError, startup, UpstreamError } from './protocol.ts'

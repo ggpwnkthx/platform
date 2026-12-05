@@ -1,6 +1,7 @@
 import type { Server } from 'bun'
-import { Slots, type Held } from './counters.ts'
+import { Slots } from './counters.ts'
 import { gate } from './gate.ts'
+import type { Held } from './held.ts'
 import { MAX_MESSAGE } from './limits.ts'
 import { logger } from './log.ts'
 import { RelayMetrics } from './metrics.ts'

@@ -1,5 +1,5 @@
 import type { Server } from 'bun'
-import type { Held } from './counters.ts'
+import type { Held } from './held.ts'
 import { MAX_TRACKED_ADDRESSES } from './limits.ts'
 import { LoginSlot } from './login.ts'
 import type { SessionData } from './session.ts'

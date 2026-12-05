@@ -90,11 +90,12 @@ carried both ways with their backpressure, and what is given back when it ends.
 `src/channel.ts` keeps the bytes that have arrived from one end, in order.
 `src/client.ts` is the other half of the relay: the browser's client of it.
 
-`src/counters.ts` counts the slots the relay's addresses and roles hold, and names what one
-relay holds. `src/metrics.ts` keeps the eight families in Prometheus's own registry, one
-registry per relay. `src/limits.ts` holds the limits, `src/upstream.ts` the verified TLS to
-PostgreSQL and the protocol's ALPN, `src/outcome.ts` the close codes, `src/log.ts` the log,
-and `src/settings.ts` the settings.
+`src/counters.ts` counts the slots the relay's addresses and roles hold, and `src/held.ts`
+names what one relay holds while it runs: its settings, its log, its metrics, its slots and
+the backend keys of its live sessions. `src/metrics.ts` keeps the eight families in
+Prometheus's own registry, one registry per relay. `src/limits.ts` holds the limits,
+`src/upstream.ts` the verified TLS to PostgreSQL and the protocol's ALPN, `src/outcome.ts`
+the close codes, `src/log.ts` the log, and `src/settings.ts` the settings.
 
 ## Dependencies
 

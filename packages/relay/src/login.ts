@@ -1,4 +1,4 @@
-import type { Held } from './counters.ts'
+import type { Held } from './held.ts'
 
 /**
  * The slot a session holds while it logs in.
