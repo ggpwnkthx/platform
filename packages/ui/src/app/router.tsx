@@ -18,6 +18,7 @@ import { RolesPage } from '../admin/RolesPage.tsx'
 import { SchemaPage } from '../admin/SchemaPage.tsx'
 import { SqlPage } from '../pages/SqlPage.tsx'
 import { useSigned } from '../session/session.ts'
+import { NotFound, RouteFailed } from '../ui/Boundary.tsx'
 import { tablesOf } from './names.ts'
 import { Shell } from './Shell.tsx'
 import { SignIn } from './SignIn.tsx'
@@ -195,6 +196,9 @@ export const router = createRouter({
   routeTree: root.addChildren(routes),
   history: createHashHistory(),
   defaultPreload: false,
+  // A route that cannot be drawn, and an address that is not a route, each say so.
+  defaultErrorComponent: RouteFailed,
+  defaultNotFoundComponent: NotFound,
 })
 declare module '@tanstack/react-router' {
   interface Register {

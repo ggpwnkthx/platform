@@ -16,6 +16,7 @@ import { createRoot } from 'react-dom/client'
 import { queries } from './app/read.ts'
 import { router } from './app/router.tsx'
 import { start } from './session/session.ts'
+import { Boundary } from './ui/Boundary.tsx'
 import { ThemeProvider } from './ui/ThemeProvider.tsx'
 import siteTheme from 'virtual:platform-theme'
 
@@ -29,10 +30,12 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* The theme's variables and Mantine's global classes are files: no <style> is written. */}
     <ThemeProvider theme={siteTheme}>
-      <Notifications />
-      <QueryClientProvider client={queries}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
+      <Boundary>
+        <Notifications />
+        <QueryClientProvider client={queries}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </Boundary>
     </ThemeProvider>
   </StrictMode>
 )
