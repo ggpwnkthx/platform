@@ -25,7 +25,7 @@
     "@mantine/hooks": "9.8.3",
     "@mantine/notifications": "9.8.3",
     "@mantine/spotlight": "9.8.3",
-    "@neondatabase/serverless": "1.2.1",
+    "@neondatabase/serverless": "1.2.2",
     "@platform/auth": "workspace:*",
     "@platform/core": "workspace:*",
     "@platform/relay": "workspace:*",
