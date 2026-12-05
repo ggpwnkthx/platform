@@ -10,14 +10,13 @@ import { signOut, useSession } from '../session/session.ts'
 import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
 import { Frame } from '../ui/Frame.tsx'
 import { BrandMark } from '../ui/ThemeProvider.tsx'
-import { PaneFold, PaneList, PaneSection } from '../ui/Pane.tsx'
+import { PaneFold, PaneList, PaneSection, ViewMark } from '../ui/Pane.tsx'
 import { ButtonTo, NavLinkTo } from '../ui/links.tsx'
-import { listedAsView, nameOf, schemasOf, tablesOf, viewsOf } from './names.ts'
+import { nameOf, schemasOf, tablesOf, viewsOf } from './names.ts'
 import { usePalette } from './palette.ts'
 
 const modules = [
-  { to: '/', label: 'Tables', match: 'tables' },
-  { to: '/', label: 'Views', match: 'views' },
+  { to: '/', label: 'Data', match: 'data' },
   { to: '/sql', label: 'SQL', match: 'sql' },
   { to: '/admin', label: 'Admin', match: 'admin' },
 ] as const
@@ -27,24 +26,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const signed = useSession()
   const params = useParams({ strict: false }) as { schema?: string; table?: string }
   const schema = params.schema ?? schemasOf(signed.catalog)[0]?.name ?? 'public'
-  // The rows of a table and of a view are at the same address; which module it is in is
-  // what the relation is, and a view that takes rows as a table does is with the tables.
-  const section = useLocation().pathname.split('/')[1] || 'data'
-  const shown = signed.catalog.tables.find((t) => t.schema === schema && t.name === params.table)
-  const here =
-    section === 'data'
-      ? shown && listedAsView(signed.catalog, shown)
-        ? 'views'
-        : 'tables'
-      : section
-  // The tables, the views and the administration list something beside the page.
-  const paned = here === 'tables' || here === 'views' || here === 'admin'
-  const readableViews = signed.catalog.tables.filter(
-    (t) => listedAsView(signed.catalog, t) && t.can_select
-  )
-  const firstView =
-    readableViews.find((t) => t.schema === schema) ??
-    readableViews.find((t) => t.schema !== 'platform')
+  // The rows of a table and of a view are at the same address, and one module holds both:
+  // the pane beside them is what says which is which.
+  const here = useLocation().pathname.split('/')[1] || 'data'
+  // The data and the administration list something beside the page.
+  const paned = here === 'data' || here === 'admin'
   const actions = usePalette()
   const header = (
     <Group h="100%" px="md" justify="space-between" wrap="nowrap">
@@ -52,30 +38,17 @@ export function Shell({ children }: { children: ReactNode }) {
         <Group mr="md" wrap="nowrap">
           <BrandMark />
         </Group>
-        {modules.map((m) => {
-          const current = here === m.match ? 'page' : undefined
-          const look = here === m.match ? 'light' : 'subtle'
-          if (m.match === 'views')
-            return (
-              firstView && (
-                <ButtonTo
-                  key={m.label}
-                  to="/data/$schema/$table"
-                  params={{ schema: firstView.schema, table: firstView.name }}
-                  size="xs"
-                  variant={look}
-                  aria-current={current}
-                >
-                  {m.label}
-                </ButtonTo>
-              )
-            )
-          return (
-            <ButtonTo key={m.label} to={m.to} size="xs" variant={look} aria-current={current}>
-              {m.label}
-            </ButtonTo>
-          )
-        })}
+        {modules.map((m) => (
+          <ButtonTo
+            key={m.label}
+            to={m.to}
+            size="xs"
+            variant={here === m.match ? 'light' : 'subtle'}
+            aria-current={here === m.match ? 'page' : undefined}
+          >
+            {m.label}
+          </ButtonTo>
+        ))}
       </Group>
       <Group gap="xs" wrap="nowrap">
         <Button
@@ -113,11 +86,7 @@ export function Shell({ children }: { children: ReactNode }) {
         header={header}
         pane={
           paned &&
-          (here === 'admin' ? (
-            <AdminPane />
-          ) : (
-            <Pane module={here} schema={schema} table={params.table} />
-          ))
+          (here === 'admin' ? <AdminPane /> : <Pane schema={schema} table={params.table} />)
         }
       >
         {children}
@@ -137,23 +106,31 @@ export function Shell({ children }: { children: ReactNode }) {
   )
 }
 
-function Pane({ module, schema, table }: { module: string; schema: string; table?: string }) {
+/**
+ * The pane beside the rows: a schema, then what it holds that the reader may read. The
+ * tables and the views are one list of two parts, kept apart by their headings and counted;
+ * a view is marked as well, so that a long list still tells one from a table.
+ */
+function Pane({ schema, table }: { schema: string; table?: string }) {
   const signed = useSession()
   const navigate = useNavigate()
   const { catalog, presentations } = signed
   const readableOnly = (list: Catalog['tables']) => list.filter((t) => t.can_select)
-  const { main: allMain, joins: allJoins } = tablesOf(catalog, schema)
-  const main = readableOnly(allMain)
-  const joins = readableOnly(allJoins)
-  const views = readableOnly(viewsOf(catalog, schema))
-  // The first of the relations a module lists in a schema, if the reader may read one there.
-  const firstIn = (s: string) =>
-    module === 'views'
-      ? readableOnly(viewsOf(catalog, s))[0]
-      : (() => {
-          const { main, joins } = tablesOf(catalog, s)
-          return readableOnly(main)[0] ?? readableOnly(joins)[0]
-        })()
+  const inSchema = (s: string) => {
+    const { main, joins } = tablesOf(catalog, s)
+    return {
+      tables: readableOnly(main),
+      joins: readableOnly(joins),
+      views: readableOnly(viewsOf(catalog, s)),
+    }
+  }
+  const { tables, joins, views } = inSchema(schema)
+  // A schema opens on what the reader was reading: a view, if they had a view open.
+  const onView = !!table && views.some((t) => t.name === table)
+  const firstIn = (s: string) => {
+    const { tables, joins, views } = inSchema(s)
+    return (onView ? views[0] : tables[0]) ?? tables[0] ?? joins[0] ?? views[0]
+  }
   const pickable = schemasOf(catalog).filter((s) => s.name === schema || firstIn(s.name))
   const pick = (
     <Select
@@ -172,28 +149,32 @@ function Pane({ module, schema, table }: { module: string; schema: string; table
       }}
     />
   )
-  const link = (t: Catalog['tables'][number]) => (
+  const link = (t: Catalog['tables'][number], mark?: ReactNode) => (
     <NavLinkTo
       key={t.name}
       to="/data/$schema/$table"
       params={{ schema, table: t.name }}
       label={nameOf(presentations, schema, t.name)}
+      rightSection={mark}
     />
   )
   return (
     <PaneList>
       <PaneSection title="Schema">{pick}</PaneSection>
-      {module === 'tables' ? (
-        <PaneSection title="Tables">
-          {main.map(link)}
+      {tables.length + joins.length > 0 && (
+        <PaneSection title="Tables" count={tables.length + joins.length}>
+          {tables.map((t) => link(t))}
           {joins.length > 0 && (
             <PaneFold label="Link tables" opened={joins.some((t) => t.name === table)}>
-              {joins.map(link)}
+              {joins.map((t) => link(t))}
             </PaneFold>
           )}
         </PaneSection>
-      ) : (
-        <PaneSection title="Views">{views.map(link)}</PaneSection>
+      )}
+      {views.length > 0 && (
+        <PaneSection title="Views" count={views.length}>
+          {views.map((t) => link(t, <ViewMark />))}
+        </PaneSection>
       )}
     </PaneList>
   )

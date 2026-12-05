@@ -104,7 +104,7 @@ finds you as them._
 
 After you sign in, Platform opens on a table.
 
-![Alice's first page: the Advertisers table in the Campaigns schema, with the header (the Campaigns mark, Tables highlighted, Find… and alice@example.com), the pane and the rows.](images/getting-started/02-layout.png)
+![Alice's first page: the Advertisers table in the Campaigns schema, with the header (the Campaigns mark, Data highlighted, Find… and alice@example.com), the pane and the rows.](images/getting-started/02-layout.png)
 
 _Alice's first page after signing in: the **Advertisers** table, with the header at the
 top, the pane on the left and the rows on the right._
@@ -112,25 +112,24 @@ top, the pane on the left and the rows on the right._
 The page has three parts:
 
 - The header, along the top. On the left are the site's name and logo (here
-  **Campaigns**) and the four sections: **Tables**, **Views**, **SQL** and **Admin**. On
+  **Campaigns**) and the three sections: **Data**, **SQL** and **Admin**. On
   the right are the **Find…** button, the button that turns the page from light to dark,
   and your own name.
-- The pane, on the left. It lists what is in the section you are in. In **Tables**
-  and **Views** it starts with a **Schema** picker, and the table or view you have open is
+- The pane, on the left. In **Data** it starts with a **Schema** picker, then lists the
+  schema's **Tables** and, under them, its **Views**. The table or view you have open is
   highlighted.
 - The page, which fills the rest. Its title is the table's name, with the table's
   database name (for example `campaigns.advertisers`) underneath.
 
-### The four sections
+### The three sections
 
-| Section    | What it holds                                                                                                                                                                           |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tables** | The tables you may read. This is where you spend most of your time.                                                                                                                     |
-| **Views**  | Saved queries that read like tables, such as **Objective overview**. You can browse them, and sometimes change their rows, but you can't add rows to them.                              |
-| **SQL**    | A page for typing and running SQL yourself. See [The SQL page](sql.md).                                                                                                                 |
-| **Admin**  | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). |
+| Section   | What it holds                                                                                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Data**  | The tables you may read, and the views over them. This is where you spend most of your time.                                                                                            |
+| **SQL**   | A page for typing and running SQL yourself. See [The SQL page](sql.md).                                                                                                                 |
+| **Admin** | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). |
 
-The section you are in is highlighted in the header: **Tables** in the picture above.
+The section you are in is highlighted in the header: **Data** in the picture above.
 
 ### Choose a schema
 
@@ -139,7 +138,8 @@ Tables are grouped into _schemas_, a bit like folders. In the Campaigns demo the
 holds Platform's own tables.
 
 1. In the pane, click the **Schema** picker.
-2. Click a schema. Platform opens its first table.
+2. Click a schema. Platform opens its first table, or its first view if you had a view
+   open.
 
 ![The Schema picker open in the pane, listing Campaigns, Audiences, Measurement, Places and Platform.](images/getting-started/03-schema-picker.png)
 
@@ -162,15 +162,19 @@ _With **Link tables** unfolded, the **Campaigns** schema shows **Contract tenant
 
 ### Open a view
 
-1. Click **Views** in the header. The pane lists the views of the schema.
-2. Click a view to open it.
+Views are saved queries that read like tables, such as **Objective overview**. They are
+listed under **Views** in the pane, each with a small eye beside its name, and the number
+beside the heading says how many there are.
 
-A view looks like a table, but it has no **New row** or **Import CSV** button.
+1. Click a view under **Views** in the pane to open it.
 
-![The Tenant paths view open in the Views section, with Views highlighted in the header and the rows sorted by Path.](images/getting-started/05-views.png)
+A view looks like a table, but it has no **New row** or **Import CSV** button, and its
+page says `· a view` beside its database name.
 
-_The **Views** section with **Tenant paths** open, sorted by **Path**: each of alice's
-tenants with the tenants above it._
+![The Tenant paths view open, listed under Views in the pane with an eye beside it, and the rows sorted by Path.](images/getting-started/05-views.png)
+
+_**Tenant paths** open, sorted by **Path**: each of alice's tenants with the tenants above
+it. In the pane it sits under **Views**, apart from the tables._
 
 ## Jump anywhere with Find…
 

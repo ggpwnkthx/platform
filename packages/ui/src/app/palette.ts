@@ -1,7 +1,7 @@
 import type { SpotlightActionData } from '@mantine/spotlight'
 import { useRouter } from '@tanstack/react-router'
 import { useSession } from '../session/session.ts'
-import { nameOf, schemasOf } from './names.ts'
+import { listedAsView, nameOf, schemasOf } from './names.ts'
 
 /** What the command palette finds: every table, its model, every role, every page. */
 export function usePalette(): SpotlightActionData[] {
@@ -16,7 +16,7 @@ export function usePalette(): SpotlightActionData[] {
       .map((t) => ({
         id: `rows:${t.schema}.${t.name}`,
         label: nameOf(presentations, t.schema, t.name),
-        description: `Rows of ${t.schema}.${t.name}`,
+        description: `Rows of ${t.schema}.${t.name}${listedAsView(catalog, t) ? ' · a view' : ''}`,
         onClick: go(`/data/${t.schema}/${t.name}`),
       })),
     ...tables.map((t) => ({

@@ -23,11 +23,12 @@ for all pages.
 | `#/admin/extensions`                                       | Extensions offered and installed.                                                                       |
 | `#/sql`                                                    | PostgreSQL script editor and results.                                                                   |
 
-The header's modules are Tables, Views, SQL, and Admin. Tables and Views
-share the `#/data/…` addresses; which module is current follows what the relation is.
-The Tables pane lists a schema's tables with its link tables folded under "Link
-tables"; the Views pane lists its views, plain and materialized, apart from a view that
-takes new rows as a table does (see below), which is listed with the tables.
+The header's modules are Data, SQL, and Admin. Data holds the rows of tables and of views
+alike, at the same `#/data/…` addresses. Its pane lists a schema's tables, with its link
+tables folded under "Link tables", then its views, plain and materialized, under a heading
+of their own and each marked with an eye: a view that takes new rows as a table does (see
+below) is listed with the tables. A section is left out where the reader may read nothing
+of its kind, and a schema opens on a view when a view was open.
 The Admin pane groups the administration into the server (sessions, storage,
 extensions), access (roles), and each schema's model. The addresses from before it —
 `#/database`, `#/roles/<role>`, and `#/schemas/…` — lead to the same pages under it.

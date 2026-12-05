@@ -38,14 +38,9 @@ test('getting started', async ({ page }) => {
   await expect(nav.getByRole('link', { name: 'Objective tenants' })).toBeVisible()
   await shot(page, '04-link-tables', { clip: linkTables })
 
-  // The Views section.
-  await page.getByRole('link', { name: 'Views' }).click()
-  await expect(page.getByRole('link', { name: 'Views' })).toHaveAttribute('aria-current', 'page')
+  // A view, opened from the pane.
   // A view keeps no order of its own: it is sorted by its path, so the image is the same each time.
-  await page
-    .getByRole('navigation', { name: 'Pane' })
-    .getByRole('link', { name: 'Tenant paths' })
-    .click()
+  await nav.getByRole('link', { name: 'Tenant paths' }).click()
   await page.goto('/#/data/campaigns/tenant_paths?sort=%5B%22path%22%5D')
   await expect(
     page.getByRole('grid', { name: 'Rows of tenant_paths' }).getByRole('row')

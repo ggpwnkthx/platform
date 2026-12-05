@@ -197,20 +197,25 @@ test('a layout is saved as a shown INSERT into platform.layouts', async ({ page 
   await expect(page.getByRole('button', { name: 'Layouts (1)' })).toBeVisible()
 })
 
-test('tables and views are kept apart, and the join tables are folded away', async ({ page }) => {
+test('one pane lists the tables and the views apart, and folds the join tables away', async ({
+  page,
+}) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objective_overview')
   const pane = page.getByRole('navigation', { name: 'Pane' })
-  await expect(page.getByRole('link', { name: 'Views' })).toHaveAttribute('aria-current', 'page')
-  await expect(pane.getByRole('link', { name: 'Objective overview' })).toBeVisible()
-  await expect(pane.getByRole('link', { name: 'Advertisers' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Data' })).toHaveAttribute('aria-current', 'page')
+  // The view is open, and both kinds are listed: the heading of each part says which is which.
+  await expect(pane.getByRole('link', { name: 'Objective overview' })).toHaveAttribute(
+    'aria-current',
+    'page'
+  )
+  await expect(pane.getByRole('region', { name: 'Tables' })).toBeVisible()
+  await expect(pane.getByRole('region', { name: 'Views' })).toBeVisible()
+  await expect(pane.getByRole('link', { name: 'Advertisers' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'New row' })).toHaveCount(0)
 
+  // A view of another schema is in neither part.
   await expect(pane.getByRole('link', { name: 'Audience labels' })).toHaveCount(0)
 
-  await page.getByRole('link', { name: 'Tables' }).click()
-  await expect(page.getByRole('link', { name: 'Tables' })).toHaveAttribute('aria-current', 'page')
-  await expect(pane.getByRole('link', { name: 'Advertisers' })).toBeVisible()
-  await expect(pane.getByRole('link', { name: 'Objective overview' })).toHaveCount(0)
   await pane.getByRole('link', { name: 'Advertisers' }).click()
   await expect(page.getByRole('button', { name: 'New row' })).toBeVisible()
   const joins = pane.getByRole('button', { name: 'Link tables' })
@@ -218,4 +223,11 @@ test('tables and views are kept apart, and the join tables are folded away', asy
   await expect(pane.getByRole('link', { name: 'Contract tenants' })).toBeHidden()
   await joins.click()
   await expect(pane.getByRole('link', { name: 'Contract tenants' })).toBeVisible()
+
+  // Reading a view, a schema opens on its first view.
+  await pane.getByRole('link', { name: 'Objective overview' }).click()
+  await page.getByRole('combobox', { name: 'Schema' }).click()
+  await page.getByRole('option', { name: 'Audiences' }).click()
+  await expect(page.getByRole('heading', { name: 'Audience labels' })).toBeVisible()
+  await expect(pane.getByRole('region', { name: 'Views' })).toBeVisible()
 })

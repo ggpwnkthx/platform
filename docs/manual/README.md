@@ -27,7 +27,7 @@ site's look; see [About the screenshots](#about-the-screenshots).
 
 1. [Getting started](getting-started.md): signing in, with an email address and a
    password or through your organization, and what to do when the sign-in doesn't go
-   through; the page layout, the **Tables**, **Views**, **SQL** and **Admin** sections,
+   through; the page layout, the **Data**, **SQL** and **Admin** sections,
    the **Find…** palette (Ctrl+K), and the light and dark looks of the page.
 2. [Browsing data](browsing-data.md): grid, gallery and kanban views, search, filters,
    sorting, grouping, columns, saved layouts, and sharing a view by its address.
