@@ -228,6 +228,6 @@ test('one pane lists the tables and the views apart, and folds the join tables a
   await pane.getByRole('link', { name: 'Objective overview' }).click()
   await page.getByRole('combobox', { name: 'Schema' }).click()
   await page.getByRole('option', { name: 'Audiences' }).click()
-  await expect(page.getByRole('heading', { name: 'Audience labels' })).toBeVisible()
+  await expect(page.getByRole('grid', { name: 'Rows of audience_labels' })).toBeVisible()
   await expect(pane.getByRole('region', { name: 'Views' })).toBeVisible()
 })

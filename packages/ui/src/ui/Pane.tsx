@@ -1,4 +1,4 @@
-import { Box, Group, NavLink, ScrollArea, Stack, Text } from '@mantine/core'
+import { Box, NavLink, ScrollArea, Stack, Text } from '@mantine/core'
 import { Eye } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -15,27 +15,12 @@ export const PaneList = ({ children }: { children: ReactNode }) => (
   </ScrollArea>
 )
 
-/** A section of a pane: what it lists, and how many there are of it. */
-export const PaneSection = ({
-  title,
-  count,
-  children,
-}: {
-  title: string
-  count?: number
-  children: ReactNode
-}) => (
+/** A section of a pane: what it lists, under a heading small enough to stay out of the way. */
+export const PaneSection = ({ title, children }: { title: string; children: ReactNode }) => (
   <Stack gap={2} component="section" aria-label={title}>
-    <Group justify="space-between" wrap="nowrap" px="sm" pb={4}>
-      <Text size="xs" fw={700} c="dimmed" tt="uppercase">
-        {title}
-      </Text>
-      {count !== undefined && (
-        <Text size="xs" c="dimmed">
-          {count}
-        </Text>
-      )}
-    </Group>
+    <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pb={4}>
+      {title}
+    </Text>
     {children}
   </Stack>
 )

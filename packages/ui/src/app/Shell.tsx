@@ -109,20 +109,25 @@ export function Shell({ children }: { children: ReactNode }) {
 
 /**
  * The pane beside the rows: a schema, then what it holds that the reader may read. The
- * tables and the views are one list of two parts, kept apart by their headings and counted;
- * a view is marked as well, so that a long list still tells one from a table.
+ * tables and the views are one list of two parts, kept apart by their headings; a view is
+ * marked as well, so that a long list still tells one from a table. Each part is read in
+ * the order of the names as they are shown, which is not always the order of the names
+ * PostgreSQL holds them under.
  */
 function Pane({ schema, table }: { schema: string; table?: string }) {
   const signed = useSession()
   const navigate = useNavigate()
   const { catalog, presentations } = signed
   const readableOnly = (list: Catalog['tables']) => list.filter((t) => t.can_select)
+  const shown = (t: Catalog['tables'][number]) => nameOf(presentations, schema, t.name)
   const inSchema = (s: string) => {
     const { main, joins } = tablesOf(catalog, s)
+    const byName = (a: Catalog['tables'][number], b: Catalog['tables'][number]) =>
+      shown(a).localeCompare(shown(b))
     return {
-      tables: readableOnly(main),
-      joins: readableOnly(joins),
-      views: readableOnly(viewsOf(catalog, s)),
+      tables: readableOnly(main).sort(byName),
+      joins: readableOnly(joins).sort(byName),
+      views: readableOnly(viewsOf(catalog, s)).sort(byName),
     }
   }
   const { tables, joins, views } = inSchema(schema)
@@ -161,9 +166,9 @@ function Pane({ schema, table }: { schema: string; table?: string }) {
   )
   return (
     <PaneList>
-      <PaneSection title="Schema">{pick}</PaneSection>
+      {pick}
       {tables.length + joins.length > 0 && (
-        <PaneSection title="Tables" count={tables.length + joins.length}>
+        <PaneSection title="Tables">
           {tables.map((t) => link(t))}
           {joins.length > 0 && (
             <PaneFold label="Link tables" opened={joins.some((t) => t.name === table)}>
@@ -173,9 +178,7 @@ function Pane({ schema, table }: { schema: string; table?: string }) {
         </PaneSection>
       )}
       {views.length > 0 && (
-        <PaneSection title="Views" count={views.length}>
-          {views.map((t) => link(t, <ViewMark />))}
-        </PaneSection>
+        <PaneSection title="Views">{views.map((t) => link(t, <ViewMark />))}</PaneSection>
       )}
     </PaneList>
   )

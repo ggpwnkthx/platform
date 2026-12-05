@@ -1,31 +1,53 @@
-import { Alert, Box, Center, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import {
+  Alert,
+  Box,
+  Center,
+  Group,
+  Loader,
+  Stack,
+  Text,
+  Title,
+  VisuallyHidden,
+} from '@mantine/core'
 import { describe } from '@platform/core'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
-/** A page: its name, what it is for, what it is for doing, and what it holds. */
+/**
+ * A page: its name, what it is for, what it is for doing, and what it holds. A page whose
+ * name is already shown beside it — the rows of the table the pane has open — is drawn
+ * `quiet`: its heading is kept for those who read a page by its headings, and takes no room.
+ */
 export function Page(props: {
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
   children: ReactNode
   full?: boolean
+  quiet?: boolean
 }) {
+  const heading = (
+    <Title order={1} size="h2">
+      {props.title}
+    </Title>
+  )
   return (
     <Stack gap="md" p="lg" h={props.full ? '100%' : undefined}>
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Box>
-          <Title order={1} size="h2">
-            {props.title}
-          </Title>
-          {props.description && (
-            <Text c="dimmed" size="sm">
-              {props.description}
-            </Text>
-          )}
-        </Box>
-        {props.actions && <Group gap="xs">{props.actions}</Group>}
-      </Group>
+      {props.quiet ? (
+        <VisuallyHidden>{heading}</VisuallyHidden>
+      ) : (
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
+          <Box>
+            {heading}
+            {props.description && (
+              <Text c="dimmed" size="sm">
+                {props.description}
+              </Text>
+            )}
+          </Box>
+          {props.actions && <Group gap="xs">{props.actions}</Group>}
+        </Group>
+      )}
       {props.children}
     </Stack>
   )

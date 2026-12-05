@@ -4,7 +4,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { SortColumn } from 'react-data-grid'
-import { listedAsView, nameOf } from '../app/names.ts'
+import { nameOf } from '../app/names.ts'
 import { told, useRead } from '../app/read.ts'
 import type { ListSearch } from '../app/router.tsx'
 import { propose } from '../change/change.ts'
@@ -26,20 +26,17 @@ import { KindSwitch } from './toolbar/KindSwitch.tsx'
 import { LayoutsMenu } from './toolbar/LayoutsMenu.tsx'
 import { SearchBox } from './toolbar/SearchBox.tsx'
 
-/** The rows of a table: in a grid, a gallery or stacks, arranged as the address says. */
+/**
+ * The rows of a table: in a grid, a gallery or stacks, arranged as the address says. The
+ * page is drawn quiet: the pane beside it already says which table or view is open, so the
+ * rows begin under the toolbar and take all the room that is left.
+ */
 export function ListPage() {
   const { schema, table } = useParams({ from: '/data/$schema/$table' })
   const t = useTable(schema, table)
-  const { catalog, presentations } = useSession()
-  // A view says what it is under its name: it is read through, and takes no new rows.
-  const shown = catalog.tables.find((x) => x.schema === schema && x.name === table)
-  const what = shown && listedAsView(catalog, shown) ? ' · a view' : ''
+  const { presentations } = useSession()
   return (
-    <Page
-      full
-      title={nameOf(presentations, schema, table)}
-      description={`${schema}.${table}${what}`}
-    >
+    <Page full quiet title={nameOf(presentations, schema, table)}>
       <Loaded query={t}>{(table) => <List t={table} />}</Loaded>
     </Page>
   )

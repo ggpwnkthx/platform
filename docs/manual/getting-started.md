@@ -104,7 +104,7 @@ finds you as them._
 
 After you sign in, Platform opens on a table.
 
-![Alice's first page: the Advertisers table in the Campaigns schema, with the header (the Campaigns mark, Data highlighted, Find… and alice@example.com), the pane and the rows.](images/getting-started/02-layout.png)
+![Alice's first page: the Advertisers table in the Campaigns schema, with the header (the Campaigns mark, Data highlighted, Find… and admin@example.com), the pane and the rows under the toolbar.](images/getting-started/02-layout.png)
 
 _Alice's first page after signing in: the **Advertisers** table, with the header at the
 top, the pane on the left and the rows on the right._
@@ -115,11 +115,12 @@ The page has three parts:
   **Campaigns**) and the **Data** section, where you spend most of your time. On
   the right are the **Find…** button, the button that turns the page from light to dark,
   and your own name. **SQL** and **Admin** are in the menu under your name.
-- The pane, on the left. In **Data** it starts with a **Schema** picker, then lists the
+- The pane, on the left. In **Data** it starts with the **Schema** picker, then lists the
   schema's **Tables** and, under them, its **Views**. The table or view you have open is
   highlighted.
-- The page, which fills the rest. Its title is the table's name, with the table's
-  database name (for example `campaigns.advertisers`) underneath.
+- The page, which fills the rest: the toolbar over the rows. It has no title of its own,
+  because the pane already says which table or view you have open, and the rows get the
+  room instead.
 
 ### The three sections
 
@@ -137,7 +138,7 @@ Tables are grouped into _schemas_, a bit like folders. In the Campaigns demo the
 **Campaigns**, **Audiences**, **Measurement** and **Places**, plus **Platform**, which
 holds Platform's own tables.
 
-1. In the pane, click the **Schema** picker.
+1. In the pane, click the **Schema** picker, at the top.
 2. Click a schema. Platform opens its first table, or its first view if you had a view
    open.
 
@@ -163,13 +164,12 @@ _With **Link tables** unfolded, the **Campaigns** schema shows **Contract tenant
 ### Open a view
 
 Views are saved queries that read like tables, such as **Objective overview**. They are
-listed under **Views** in the pane, each with a small eye beside its name, and the number
-beside the heading says how many there are.
+listed under **Views** in the pane, each with a small eye beside its name, so that a long
+list still tells a view from a table.
 
 1. Click a view under **Views** in the pane to open it.
 
-A view looks like a table, but it has no **New row** or **Import CSV** button, and its
-page says `· a view` beside its database name.
+A view looks like a table, but it has no **New row** or **Import CSV** button.
 
 ![The Tenant paths view open, listed under Views in the pane with an eye beside it, and the rows sorted by Path.](images/getting-started/05-views.png)
 
