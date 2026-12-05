@@ -62,6 +62,35 @@
       }
     },
     {
+      "includes": ["packages/relay/src/client.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@electric-sql/pglite": "PGlite is the dev mode's and the tests': it lives in dev/, never in src/.",
+                  "@platform/core/pglite": "PGlite is the dev mode's and the tests': it lives in dev/, never in src/.",
+                  "@platform/relay": "The browser's half of the relay may not import the relay itself: it is bundled for the browser, and the relay is Node's."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/dev/**", "**/test/**", "@electric-sql/pglite/**"],
+                    "message": "src/ is what is published: dev and test code may import it, never the other way round."
+                  },
+                  {
+                    "group": ["./*.ts", "node:*"],
+                    "message": "client.ts is the browser's half of the relay: it is bundled for the browser, so it may import neither the relay's own modules nor Node's. A helper both halves need belongs in @platform/core, or this rule is amended on purpose."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": [
         "examples/sql-terminal/site/main.tsx",
         "examples/sql-terminal/site/sign-in/main.tsx"
