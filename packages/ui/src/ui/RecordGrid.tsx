@@ -1,8 +1,8 @@
 import { Text } from '@mantine/core'
 import { type ReactNode, useMemo } from 'react'
 import { type Column, DataGrid, type SortColumn } from 'react-data-grid'
-import type { Arranged } from '../data/Grid.tsx'
-import { wordsOf } from '../data/records.ts'
+import { type Arranged, reordered, resized } from './arrange.ts'
+import { wordsOf } from './words.ts'
 
 /** A column of rows already read: its name, its heading, and how a cell of it is drawn. */
 export interface RecordColumn<Row> {
@@ -116,19 +116,8 @@ export function RecordGrid<Row>(props: {
         )
         event.preventDefault()
       }}
-      onColumnResize={(column, width) =>
-        props.onArrange(
-          arrangement.map((a) => (a.column === column.key ? { ...a, width: Math.round(width) } : a))
-        )
-      }
-      onColumnsReorder={(from, to) => {
-        const next = [...arrangement]
-        const a = next.findIndex((x) => x.column === from)
-        const b = next.findIndex((x) => x.column === to)
-        if (a < 0 || b < 0) return
-        next.splice(b, 0, ...next.splice(a, 1))
-        props.onArrange(next)
-      }}
+      onColumnResize={(column, width) => props.onArrange(resized(arrangement, column.key, width))}
+      onColumnsReorder={(from, to) => props.onArrange(reordered(arrangement, from, to))}
     />
   )
 }

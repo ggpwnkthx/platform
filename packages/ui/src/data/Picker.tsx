@@ -1,4 +1,4 @@
-import { MultiSelect, Select } from '@mantine/core'
+import { MultiSelect, Select, type SelectProps } from '@mantine/core'
 import type { RelationPath } from '@platform/core'
 import type { WidgetProps } from '@rjsf/utils'
 import { createElement, type ReactNode, useState } from 'react'
@@ -87,42 +87,40 @@ export function TargetPicker(
         : []
       : (props.columns ?? [])
   const data = optionsOf(rows, key, nameOf, beside)
-  if (props.single)
-    return (
-      <Select
-        label={props.label}
-        description={props.description}
-        required={props.required}
-        disabled={props.disabled || props.readonly}
-        searchable
-        // The rows are searched where they are read, in every column the reader may
-        // search: the picker does not search them again over the label, which would hide
-        // a row found by a column other than its name.
-        filter={({ options }) => options}
-        data={data}
-        value={props.value[0] ?? null}
-        onSearchChange={setWords}
-        onChange={(next) => props.onChange(next ? [next] : [])}
-        nothingFoundMessage="No such row"
-      />
-    )
-  return (
-    <MultiSelect
-      label={props.label}
-      description={props.description}
-      required={props.required}
-      disabled={props.disabled || props.readonly}
-      searchable
-      // The rows are searched where they are read, in every column the reader may search:
-      // the picker does not search them again over the label, which would hide a row
-      // found by a column other than its name.
-      filter={({ options }) => options}
-      data={data}
-      value={props.value}
-      onSearchChange={setWords}
-      onChange={(next) => props.onChange(next)}
-      nothingFoundMessage="No such row"
+  // What one row and many rows are chosen with alike: only the value and its writing differ.
+  const input: Pick<
+    SelectProps,
+    | 'label'
+    | 'description'
+    | 'required'
+    | 'disabled'
+    | 'searchable'
+    | 'filter'
+    | 'data'
+    | 'onSearchChange'
+    | 'nothingFoundMessage'
+  > = {
+    label: props.label,
+    description: props.description,
+    required: props.required,
+    disabled: props.disabled || props.readonly,
+    searchable: true,
+    // The rows are searched where they are read, in every column the reader may search:
+    // the picker does not search them again over the label, which would hide a row found
+    // by a column other than its name.
+    filter: ({ options }) => options,
+    data,
+    onSearchChange: setWords,
+    nothingFoundMessage: 'No such row',
+  }
+  return props.single ? (
+    <Select
+      {...input}
+      value={props.value[0] ?? null}
+      onChange={(next) => props.onChange(next ? [next] : [])}
     />
+  ) : (
+    <MultiSelect {...input} value={props.value} onChange={(next) => props.onChange(next)} />
   )
 }
 

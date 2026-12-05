@@ -2,8 +2,8 @@ import { Alert, Badge, Button, Code, Group, Stack, Text } from '@mantine/core'
 import { type Result, script } from '@platform/core'
 import { useMemo, useState } from 'react'
 import { useSession } from '../session/session.ts'
+import { Records } from '../data/Records.tsx'
 import { Page, Refusal } from '../ui/Page.tsx'
-import { Records } from '../ui/Records.tsx'
 import { SqlEditor } from '../ui/SqlEditor.tsx'
 
 type Answer = { results: Result[] } | { error: unknown } | null

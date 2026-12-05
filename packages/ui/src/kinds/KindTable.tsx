@@ -6,11 +6,11 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useRead } from '../app/read.ts'
 import { propose, type Statements } from '../change/change.ts'
+import { Records } from '../data/Records.tsx'
 import { SchemaForm } from '../form/Form.tsx'
 import { useSession } from '../session/session.ts'
 import { AnchorTo } from '../ui/links.tsx'
 import { Loaded } from '../ui/Page.tsx'
-import { Records } from '../ui/Records.tsx'
 import type { Kind, Place } from './kind.ts'
 
 /**

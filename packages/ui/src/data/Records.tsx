@@ -2,23 +2,16 @@ import { Accordion, Badge, Group, Stack, Text } from '@mantine/core'
 import type { Filter } from '@platform/core'
 import Papa from 'papaparse'
 import { type ReactNode, useMemo, useState } from 'react'
-import type { Arranged } from '../data/Grid.tsx'
-import {
-  asked,
-  type Field,
-  grouped,
-  operatorsFor,
-  type Reading,
-  senseOf,
-  wordsOf,
-} from '../data/records.ts'
-import { ColumnsMenu } from '../data/toolbar/ColumnsMenu.tsx'
-import { CsvMenu } from '../data/toolbar/CsvMenu.tsx'
-import { FilterButton } from '../data/toolbar/FilterButton.tsx'
-import { GroupSelect } from '../data/toolbar/GroupSelect.tsx'
-import { SearchBox } from '../data/toolbar/SearchBox.tsx'
-import { download } from './download.ts'
-import { RecordGrid, type RecordColumn } from './RecordGrid.tsx'
+import type { Arranged } from '../ui/arrange.ts'
+import { download } from '../ui/download.ts'
+import { RecordGrid, type RecordColumn } from '../ui/RecordGrid.tsx'
+import { wordsOf } from '../ui/words.ts'
+import { asked, type Field, grouped, operatorsFor, type Reading, senseOf } from './records.ts'
+import { ColumnsMenu } from './toolbar/ColumnsMenu.tsx'
+import { CsvMenu } from './toolbar/CsvMenu.tsx'
+import { FilterButton } from './toolbar/FilterButton.tsx'
+import { GroupSelect } from './toolbar/GroupSelect.tsx'
+import { SearchBox } from './toolbar/SearchBox.tsx'
 
 /** Where the reader's arrangement of a list is kept between visits: this browser only. */
 const remembered = (key: string | undefined): Arranged[] => {

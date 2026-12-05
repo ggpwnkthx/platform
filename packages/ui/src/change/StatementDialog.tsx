@@ -1,14 +1,11 @@
 import { Button, Code, Group, Modal, ScrollArea, Stack, Table, Text } from '@mantine/core'
 import { useLayer } from '../ui/layers.ts'
 import { Refusal } from '../ui/Page.tsx'
+import { wordsOf } from '../ui/words.ts'
 import { change, destructive, statementOf, usePending } from './change.ts'
 
-const shown = (value: unknown) =>
-  value === null || value === undefined
-    ? 'NULL'
-    : typeof value === 'object'
-      ? JSON.stringify(value)
-      : String(value)
+/** A value as the statement's own words: nothing is a SQL NULL, not an empty cell. */
+const shown = (value: unknown) => (value === null || value === undefined ? 'NULL' : wordsOf(value))
 
 /** The one dialog every write passes through: the statements, their values, and the answer. */
 export function StatementDialog() {

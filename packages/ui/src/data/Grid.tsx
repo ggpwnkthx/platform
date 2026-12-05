@@ -10,24 +10,12 @@ import {
   type SortColumn,
 } from 'react-data-grid'
 import { useMemo } from 'react'
+import { type Arranged, reordered, resized } from '../ui/arrange.ts'
 import { ChoiceEditor, yesNo } from '../ui/editors.tsx'
+import { wordsOf } from '../ui/words.ts'
 import { drawnBy } from './renderers.ts'
 import { staging, useStaged } from './staging.ts'
 import type { Row, Table } from './table.ts'
-
-export interface Arranged {
-  column: string
-  width?: number
-  hidden?: boolean
-  frozen?: boolean
-}
-
-const shown = (value: unknown) =>
-  value === null || value === undefined
-    ? ''
-    : typeof value === 'object'
-      ? JSON.stringify(value)
-      : String(value)
 
 /** Whether a column may be written in its cell: a word, a number, a date, a choice. */
 const inCell = (c: TableColumn) =>
@@ -90,7 +78,7 @@ export function Grid(props: {
             const value = row[c.name]
             // The column's own renderer draws the cell, when the site has one for it.
             const drawn = drawnBy(c, 'list', value, row, () => {
-              if (c.relation && value) return props.names[`${c.name}:${value}`] ?? shown(value)
+              if (c.relation && value) return props.names[`${c.name}:${value}`] ?? wordsOf(value)
               if (c.kind === 'boolean')
                 return value === null || value === undefined ? '' : value ? 'yes' : 'no'
               if (value === null || value === undefined)
@@ -99,7 +87,7 @@ export function Grid(props: {
                     —
                   </Text>
                 )
-              return shown(value)
+              return wordsOf(value)
             })
             return drawn
           },
@@ -161,24 +149,13 @@ export function Grid(props: {
         return row
       }}
       onCellCopy={({ row, column }, event) => {
-        event.clipboardData.setData('text/plain', shown(row[column.key]))
+        event.clipboardData.setData('text/plain', wordsOf(row[column.key]))
         event.preventDefault()
       }}
       onColumnResize={(column, width) =>
-        props.onArrange(
-          props.arranged.map((a) =>
-            a.column === column.key ? { ...a, width: Math.round(width) } : a
-          )
-        )
+        props.onArrange(resized(props.arranged, column.key, width))
       }
-      onColumnsReorder={(from, to) => {
-        const next = [...props.arranged]
-        const a = next.findIndex((x) => x.column === from)
-        const b = next.findIndex((x) => x.column === to)
-        if (a < 0 || b < 0) return
-        next.splice(b, 0, ...next.splice(a, 1))
-        props.onArrange(next)
-      }}
+      onColumnsReorder={(from, to) => props.onArrange(reordered(props.arranged, from, to))}
       onScroll={(event) => {
         const el = event.currentTarget
         if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80) props.onEnd()

@@ -4,12 +4,10 @@ import type { ReactNode } from 'react'
 import { useRead } from '../app/read.ts'
 import { propose } from '../change/change.ts'
 import { Empty, Loaded } from '../ui/Page.tsx'
+import { wordsOf } from '../ui/words.ts'
 import { drawnBy } from './renderers.ts'
 import { type Asked, groupsOf, useRows } from './rows.ts'
 import { readable, type Row, type Table } from './table.ts'
-
-const shown = (v: unknown) =>
-  v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 
 function RowCard({
   t,
@@ -32,10 +30,10 @@ function RowCard({
       <Group justify="space-between" wrap="nowrap" align="flex-start">
         <UnstyledButton
           onClick={() => onOpen(row)}
-          aria-label={`Open ${shown(row[t.label ?? 'id'])}`}
+          aria-label={`Open ${wordsOf(row[t.label ?? 'id'])}`}
         >
           <Text fw={600} size="sm" lineClamp={2}>
-            {shown(row[t.label ?? 'id'])}
+            {wordsOf(row[t.label ?? 'id'])}
           </Text>
         </UnstyledButton>
         {moves && t.mayUpdate && (
@@ -47,7 +45,7 @@ function RowCard({
             </Menu.Target>
             <Menu.Dropdown>
               {moves.keys
-                .filter((k) => k !== shown(row[moves.column]))
+                .filter((k) => k !== wordsOf(row[moves.column]))
                 .map((key) => (
                   <Menu.Item
                     key={key}
@@ -81,12 +79,12 @@ function RowCard({
           const v = row[c.name]
           const text =
             c.relation && v
-              ? (names[`${c.name}:${v}`] ?? shown(v))
+              ? (names[`${c.name}:${v}`] ?? wordsOf(v))
               : c.kind === 'boolean'
                 ? v
                   ? 'yes'
                   : 'no'
-                : shown(v)
+                : wordsOf(v)
           // The column's own renderer draws the value, when the site has one for it.
           const content: ReactNode = drawnBy(c, 'list', v, row, () => text)
           return content ? (

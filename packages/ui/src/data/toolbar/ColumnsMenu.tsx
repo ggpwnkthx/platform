@@ -1,6 +1,6 @@
 import { Button, Checkbox, Group, Menu } from '@mantine/core'
 import { Columns3 } from 'lucide-react'
-import type { Arranged } from '../Grid.tsx'
+import type { Arranged } from '../../ui/arrange.ts'
 import type { Field } from '../records.ts'
 
 /** Which columns the list shows, and which of them stay when it is scrolled across. */

@@ -1,14 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Filter } from '@platform/core'
-import {
-  asked,
-  grouped,
-  holds,
-  operatorsFor,
-  type Reading,
-  senseOf,
-  wordsOf,
-} from '../src/data/records.ts'
+import { asked, grouped, holds, operatorsFor, type Reading, senseOf } from '../src/data/records.ts'
+import { wordsOf } from '../src/ui/words.ts'
 
 type Row = { name: string; size: number | null; at: string; on: boolean; state: string }
 const rows: Row[] = [

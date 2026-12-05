@@ -1,4 +1,5 @@
 import type { Filter, Operator } from '@platform/core'
+import { wordsOf } from '../ui/words.ts'
 
 /**
  * Rows already read — an answer to a statement, a list of the catalog — searched, filtered,
@@ -43,16 +44,6 @@ export function senseOf(values: unknown[]): Sense {
     return 'date'
   return 'text'
 }
-
-/** A value as words: what the search finds and the CSV holds. */
-export const wordsOf = (value: unknown): string =>
-  value === null || value === undefined
-    ? ''
-    : value instanceof Date
-      ? value.toISOString()
-      : typeof value === 'object'
-        ? JSON.stringify(value)
-        : String(value)
 
 const empty = (v: unknown) => v === null || v === undefined || v === ''
 const listOf = (wanted: unknown) =>
