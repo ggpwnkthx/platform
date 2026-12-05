@@ -139,7 +139,7 @@ const platformTokens = {
  * dimmed words and the links that still read at 4.5 to 1 on that scheme's ground. It
  * throws, as Mantine would, when the primary colour is not one of the theme's colours.
  */
-export const themeVariables = (site?: SiteTheme | null): ConvertCSSVariablesInput => {
+const themeVariables = (site?: SiteTheme | null): ConvertCSSVariablesInput => {
   const resolved = defaultCssVariablesResolver(
     mergeMantineTheme(DEFAULT_THEME, mantineThemeOf(site))
   )

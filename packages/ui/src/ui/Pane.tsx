@@ -24,7 +24,7 @@ export const PaneSection = ({ title, children }: { title: string; children: Reac
 )
 
 /** Links that belong to the one above them: shown under it, set in. */
-export const PaneIndent = ({ children }: { children: ReactNode }) => (
+const PaneIndent = ({ children }: { children: ReactNode }) => (
   <Stack gap={2} pl="md">
     {children}
   </Stack>

@@ -61,7 +61,7 @@ const listOf = (wanted: unknown) =>
     .filter(Boolean)
 
 /** Compares two values as what they hold: numbers as numbers, the rest as words. */
-export function compare(a: unknown, b: unknown): number {
+function compare(a: unknown, b: unknown): number {
   if (empty(a) || empty(b)) return empty(a) ? (empty(b) ? 0 : 1) : -1
   const x = Number(a)
   const y = Number(b)

@@ -25,7 +25,7 @@ export const isView = (t: { kind: string }) => t.kind === 'v' || t.kind === 'm'
  * A view written to take rows as a table does: an enabled trigger does its inserts, INSTEAD
  * OF the insert PostgreSQL would refuse. It is listed, and written, with the tables.
  */
-export const takesRows = (catalog: Catalog, t: { schema: string; name: string; kind: string }) =>
+const takesRows = (catalog: Catalog, t: { schema: string; name: string; kind: string }) =>
   t.kind === 'v' &&
   catalog.triggers.some(
     (g) =>
