@@ -63,7 +63,7 @@ and nothing imports Mantine's `Loader`, `Modal` or `Drawer`. So the states a rea
 `DialogActions` in `src/ui/Overlay.tsx`, with `src/ui/layers.ts` for what Escape closes)
 look and close alike wherever they are drawn. A third test holds the same line for what a
 page would otherwise say again: the size and colour of a button, the variant of a badge, the
-size of an input.
+size of an input. [`DESIGN.md`](DESIGN.md) says what each of them decides.
 
 ## A site's own look
 
@@ -231,3 +231,9 @@ The tests that read the Campaigns data live with the example, in
 the forms it draws from a table's columns, and the statements it writes.
 
 Browser workflows are in the repository's `e2e/` suite (`bun run test:e2e`).
+
+The look is drawn and compared by `bun run look` (`e2e/look`): the pages of the development
+site in both schemes, against the images kept beside the spec. It fails on a difference, so
+a change in the look that no test names is seen; `bun run look:update` keeps a change that
+is meant. What the look is made of, and what may be decided where, is in
+[`DESIGN.md`](DESIGN.md).

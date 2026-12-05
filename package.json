@@ -19,6 +19,8 @@
     "test": "bun test",
     "test:e2e": "playwright test",
     "manual:capture": "playwright test -c playwright.manual.config.ts",
+    "look": "playwright test -c playwright.look.config.ts",
+    "look:update": "playwright test -c playwright.look.config.ts --update-snapshots",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint .",
     "format": "biome format --write .",
