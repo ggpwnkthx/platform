@@ -1,5 +1,5 @@
-import { Accordion, Badge, Button, Group, Paper, Stack, Text } from '@mantine/core'
-import { layoutsOf, rowsById, type LayoutRow, sqlState } from '@platform/core'
+import { Button, Group, Stack } from '@mantine/core'
+import { layoutsOf, type LayoutRow } from '@platform/core'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -9,14 +9,15 @@ import { told, useRead } from '../app/read.ts'
 import type { ListSearch } from '../app/router.tsx'
 import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
-import { Fill } from '../ui/Frame.tsx'
-import { Empty, Loaded, Page } from '../ui/Page.tsx'
+import { Loaded, Page } from '../ui/Page.tsx'
 import { Gallery, Kanban } from './Cards.tsx'
 import { exportCsv, importCsv } from './csv.ts'
-import { type Arranged, Grid } from './Grid.tsx'
-import { removeStatement } from './rowForm.ts'
-import { type Asked, groupsOf, rowQuery, useRows } from './rows.ts'
+import type { Arranged } from './Grid.tsx'
+import { Grouped, Rows } from './ListRows.tsx'
+import { Chosen, Staged } from './ListStatus.tsx'
+import { type Asked, rowQuery } from './rows.ts'
 import { staging, useStaged } from './staging.ts'
+import { filterFields, groupFields, readable, type Row, type Table, useTable } from './table.ts'
 import { ColumnsMenu } from './toolbar/ColumnsMenu.tsx'
 import { CsvMenu } from './toolbar/CsvMenu.tsx'
 import { FilterButton } from './toolbar/FilterButton.tsx'
@@ -24,7 +25,6 @@ import { GroupSelect } from './toolbar/GroupSelect.tsx'
 import { KindSwitch } from './toolbar/KindSwitch.tsx'
 import { LayoutsMenu } from './toolbar/LayoutsMenu.tsx'
 import { SearchBox } from './toolbar/SearchBox.tsx'
-import { filterFields, groupFields, readable, type Row, type Table, useTable } from './table.ts'
 
 /** The rows of a table: in a grid, a gallery or stacks, arranged as the address says. */
 export function ListPage() {
@@ -188,170 +188,8 @@ function List({ t }: { t: Table }) {
           onOpen={open}
         />
       )}
-      {staged.size > 0 && (
-        <Paper withBorder p="xs" bg="yellow.0" role="status">
-          <Group justify="space-between">
-            <Text size="sm">
-              {staged.size === 1 ? 'One row is changed' : `${staged.size} rows are changed`} and not
-              yet written.
-            </Text>
-            <Group gap="xs">
-              <Button size="xs" variant="default" onClick={staging.forget}>
-                Forget the changes
-              </Button>
-              <Button
-                size="xs"
-                onClick={() =>
-                  propose({ title: 'Write the changed rows', statements, done: staging.forget })
-                }
-              >
-                Review statements
-              </Button>
-            </Group>
-          </Group>
-        </Paper>
-      )}
-      {chosen.length > 0 && (
-        <Paper withBorder p="xs" role="status">
-          <Group justify="space-between">
-            <Text size="sm">{chosen.length} chosen</Text>
-            <Group gap="xs">
-              <Button size="xs" variant="default" onClick={() => setSelected(new Set())}>
-                Forget the choice
-              </Button>
-              {t.mayDelete && (
-                <ChosenRemoval t={t} ids={chosen} done={() => setSelected(new Set())} />
-              )}
-            </Group>
-          </Group>
-        </Paper>
-      )}
+      {staged.size > 0 && <Staged count={staged.size} statements={statements} />}
+      {chosen.length > 0 && <Chosen t={t} ids={chosen} done={() => setSelected(new Set())} />}
     </Stack>
-  )
-}
-
-function ChosenRemoval({ t, ids, done }: { t: Table; ids: string[]; done: () => void }) {
-  const signed = useSession()
-  return (
-    <Button
-      size="xs"
-      color="red"
-      variant="light"
-      onClick={async () => {
-        // The rows are removed under the versions read with them: read them again, as they are now.
-        const rows = await rowsById(signed.db, t.schema, t.table, ['id', 'version'], ids).catch(
-          (error) => {
-            told(error)
-            return []
-          }
-        )
-        propose({
-          title: `Remove ${rows.length} rows`,
-          statements: rows.map((row) => removeStatement(t, row)),
-          done,
-        })
-      }}
-    >
-      Remove them
-    </Button>
-  )
-}
-
-function Rows(props: {
-  t: Table
-  asked: Asked
-  arranged: Arranged[]
-  sort: SortColumn[]
-  set: (patch: Partial<ListSearch>) => void
-  selected: ReadonlySet<string>
-  onSelect: (selected: Set<string>) => void
-  onOpen: (row: Row) => void
-}) {
-  const rows = useRows(props.t, props.asked)
-  if (rows.isPending) return <Empty>Reading…</Empty>
-  if (rows.isError)
-    return (
-      <Empty>
-        {String(sqlState(rows.error) ?? '')} {String((rows.error as Error).message)}
-      </Empty>
-    )
-  const pages = rows.data.pages
-  const all = pages.flatMap((p) => p.rows as Row[])
-  const names = Object.assign({}, ...pages.map((p) => p.names)) as Record<string, string>
-  return (
-    <Stack gap={4} flex={1} mih={320}>
-      <Fill label="Rows">
-        <Grid
-          t={props.t}
-          rows={all}
-          arranged={props.arranged}
-          names={names}
-          sort={props.sort}
-          onSort={(s) =>
-            props.set({
-              sort: s.length
-                ? s.map((c) => (c.direction === 'DESC' ? `-${c.columnKey}` : c.columnKey))
-                : undefined,
-            })
-          }
-          onArrange={(columns) => props.set({ view: { columns } })}
-          selected={props.selected}
-          onSelect={props.onSelect}
-          onOpen={props.onOpen}
-          onEnd={() => {
-            if (rows.hasNextPage && !rows.isFetchingNextPage) void rows.fetchNextPage()
-          }}
-        />
-      </Fill>
-      <Text size="xs" c="dimmed">
-        {all.length} of {pages[0]?.total ?? 0} rows read
-      </Text>
-    </Stack>
-  )
-}
-
-/** The rows in groups PostgreSQL counted, under the reader's rights and filter; an open group reads its own. */
-function Grouped(props: {
-  t: Table
-  asked: Asked
-  column: string
-  open?: string
-  onOpenGroup: (key: string | undefined) => void
-  render: (asked: Asked) => React.ReactNode
-}) {
-  const groups = useRead(
-    ['groups', props.t.schema, props.t.table, props.column, props.asked],
-    (s) => groupsOf(s, props.t, props.column, props.asked)
-  )
-  return (
-    <Loaded query={groups}>
-      {(list) => (
-        <Accordion
-          value={props.open ?? null}
-          onChange={(v) => props.onOpenGroup(v ?? undefined)}
-          variant="separated"
-        >
-          {list.map((g) => (
-            <Accordion.Item key={g.key} value={g.key}>
-              <Accordion.Control>
-                <Group gap="xs">
-                  <Text size="sm">{g.key}</Text>
-                  <Badge size="xs" variant="light">
-                    {g.count}
-                  </Badge>
-                </Group>
-              </Accordion.Control>
-              <Accordion.Panel>
-                {props.open === g.key && (
-                  <Stack h={420}>
-                    {props.render({ ...props.asked, group: { column: props.column, key: g.key } })}
-                  </Stack>
-                )}
-              </Accordion.Panel>
-            </Accordion.Item>
-          ))}
-        </Accordion>
-      )}
-    </Loaded>
   )
 }
