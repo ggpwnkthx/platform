@@ -29,7 +29,8 @@
     "deploy/cdn/serve.ts",
     "deploy/auth/config.ts",
     "scripts/dev.ts",
-    "scripts/example.ts"
+    "scripts/example.ts",
+    "scripts/pages.ts"
   ],
   "exclude": ["node_modules", "**/.dist"]
 }

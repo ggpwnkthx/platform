@@ -1,7 +1,14 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
   "files": {
-    "includes": ["**", "!**/node_modules", "!**/.dist*", "!test-results", "!playwright-report"]
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/.dist*",
+      "!.pages",
+      "!test-results",
+      "!playwright-report"
+    ]
   },
   "linter": {
     "enabled": true,

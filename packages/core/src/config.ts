@@ -46,9 +46,17 @@ const relayAddress = (address: string): string => {
   return relative ? `${url.pathname}${url.search}` : url.toString()
 }
 
-/** The configuration the page was published with, with the relay as a WebSocket address. */
+/**
+ * The configuration the page was published with, with the relay as a WebSocket address. It
+ * is read at the site's own base (`import.meta.env.BASE_URL`, which a build under a path
+ * sets), so that a site at the root of its origin and one under a path, as GitHub Pages
+ * serves a project's, read the same file beside their pages.
+ */
 export async function loadConfig(): Promise<RuntimeConfig> {
-  const response = await fetch('/config.json', { cache: 'no-store' })
+  const base = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/'
+  const response = await fetch(new URL('config.json', new URL(base, location.href)), {
+    cache: 'no-store',
+  })
   if (!response.ok) throw new Error('The interface has no configuration: config.json is missing.')
   const config = { ...defaultRuntimeConfig, ...(await response.json()) } as RuntimeConfig
   const relay = new URL(config.relay, location.href)

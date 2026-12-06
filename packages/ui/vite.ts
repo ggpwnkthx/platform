@@ -56,6 +56,15 @@ const readFolder = (dir: string): SiteFolder =>
   JSON.parse(readFileSync(join(dir, 'platform.json'), 'utf8'))
 
 /**
+ * The path a site is published under, with a slash at each end: the root of its origin, or
+ * the path it is served under, as a project's GitHub Pages are (`PLATFORM_BASE=/platform/campaigns/`).
+ */
+function siteBase(env: Record<string, string | undefined>): string {
+  const path = (env.PLATFORM_BASE ?? '').replace(/^\/+|\/+$/g, '')
+  return path ? `/${path}/` : '/'
+}
+
+/**
  * The PGlite extensions a site depends on, as packages of their own (`@electric-sql/pglite-postgis`).
  * Each finds its files beside itself, as PGlite does, so none may be pre-bundled.
  */
@@ -94,7 +103,7 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     resolveId: (id) => (id === 'virtual:platform-site' ? '\0virtual:platform-site' : undefined),
     load: (id) => (id === '\0virtual:platform-site' ? source() : undefined),
     configureServer(server) {
-      server.middlewares.use('/config.json', (_request, response) => {
+      server.middlewares.use(`${siteBase(process.env)}config.json`, (_request, response) => {
         response.setHeader('content-type', 'application/json')
         response.end(JSON.stringify(runtime))
       })
@@ -114,6 +123,8 @@ export const site =
   (dir: string) =>
   ({ mode }: { mode: string }): UserConfig => ({
     root,
+    // Every address of the built pages, and `config.json` beside them, is under this path.
+    base: siteBase(process.env),
     plugins: [
       react(),
       platformSite(dir, mode === 'development'),
@@ -132,7 +143,7 @@ export const site =
     // PGlite finds its own WebAssembly beside itself; pre-bundling would move it away.
     optimizeDeps: { exclude: ['@electric-sql/pglite', ...pglitePackages(dir)] },
     build: {
-      outDir: join(dir, process.env.PLATFORM_DIST ?? '.dist'),
+      outDir: resolve(dir, process.env.PLATFORM_DIST ?? '.dist'),
       emptyOutDir: true,
       chunkSizeWarningLimit: 6000,
       // Nothing is inlined as a data: address: the headers let the pages load 'self' alone.
@@ -213,7 +224,7 @@ function platformSignIn(dir: string): Plugin {
  */
 export async function buildSignIn(
   dir: string,
-  outDir = join(dir, process.env.PLATFORM_DIST ?? '.dist', 'sign-in')
+  outDir = resolve(dir, process.env.PLATFORM_DIST ?? '.dist', 'sign-in')
 ): Promise<string> {
   await build({
     configFile: false,

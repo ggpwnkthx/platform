@@ -15,6 +15,7 @@
     "dev:terminal": "bun scripts/dev.ts sql-terminal",
     "build": "bun --bun run --cwd examples/campaigns vite build",
     "build:terminal": "bun --bun run --cwd examples/sql-terminal vite build",
+    "build:pages": "bun scripts/pages.ts",
     "relay": "bun packages/relay/src/server.ts",
     "test": "bun test",
     "test:e2e": "playwright test",

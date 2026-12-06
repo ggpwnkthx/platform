@@ -7,4 +7,6 @@ playwright-report
 .env.*
 deploy/compose/certs/
 .dev/
-.fallow/
+.fallow
+
+.pages

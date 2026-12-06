@@ -29,7 +29,10 @@ people. See [the Campaigns example](../../examples/campaigns).
 
 The published build reads `PLATFORM_ISSUER`, `PLATFORM_CLIENT_ID`, `PLATFORM_CLAIM`,
 `PLATFORM_RELAY_URL`, `PLATFORM_DATABASE_NAME` and `PLATFORM_STATEMENT_TIMEOUT_MS`
-into `config.json` (`@platform/core/config`).
+into `config.json` (`@platform/core/config`). `PLATFORM_BASE` is the path the site is
+served under when it is not at the root of its origin (`/platform/campaigns/` for a
+project's GitHub Pages); the pages and `config.json` are then under it, and the page
+reads `config.json` at that base.
 
 A site of its own may use the same answer: `@platform/core/config` holds it, with
 `runtimeConfigFrom` (the environment read into the answer), `loadConfig` (the page reading

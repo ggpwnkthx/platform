@@ -50,6 +50,12 @@ browser using PGlite. Open the URL printed by Vite and choose one of the Campaig
 roles. It stores data in IndexedDB when available and initializes a fresh local database
 when the installation SQL changes.
 
+`bun run build:pages` writes that same site as files, for GitHub Pages: each example
+under a path of its own, with PostgreSQL inside the page and no server at all. The
+`Pages` workflow publishes `.pages` on every push to `main`, at
+`https://<owner>.github.io/<repository>/`. GitHub Pages serves no response headers, so
+the published examples run without the Content Security Policy a deployment has.
+
 `bun run build` writes the publishable site to `examples/campaigns/.dist`. A published
 site needs a PostgreSQL database, an OAuth issuer, and the TLS relay.
 
