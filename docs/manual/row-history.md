@@ -3,7 +3,7 @@
 Most tables keep every earlier version of their rows. This chapter shows you how to see
 what changed in a row, and how to put an earlier version back.
 
-The examples use alice and the objective "Mor Furniture Phoenix spring", which has been
+The examples use alice and the objective "Quillon Furnishings Phoenix spring", which has been
 changed twice since it was made.
 
 ## See a row's history
@@ -12,7 +12,7 @@ changed twice since it was made.
    small arrows pointing outwards).
 2. Look at **Versions** in the column on the right, below **What stands on it**.
 
-![The row page of "Mor Furniture Phoenix spring", with its form on the left and Versions on the right.](images/row-history/01-row-page.png)
+![The row page of "Quillon Furnishings Phoenix spring", with its form on the left and Versions on the right.](images/row-history/01-row-page.png)
 
 _The row form on the left, and its history under **Versions** on the right._
 

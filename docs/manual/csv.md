@@ -48,7 +48,7 @@ To import:
 2. Platform shows one `INSERT` statement for each line. The dialog's title says how many
    rows it adds, the file's name, and any headings it left out.
 
-   ![The Add 1 rows from markets-to-add.csv (left out: region) dialog, with one INSERT of the title Mor Furniture - Tucson.](images/csv/02-import-review.png)
+   ![The Add 1 rows from markets-to-add.csv (left out: region) dialog, with one INSERT of the title Quillon Home Furnishings - Tucson.](images/csv/02-import-review.png)
 
    _The file named a `region` column that the table doesn't have, so the title says
    **(left out: region)**._
@@ -71,6 +71,6 @@ from the exported file:
 
 _With an `advertiser_id` column, each row names its advertiser (the IDs are covered)._
 
-![The Markets grid with the two imported markets, Mor Furniture - Mesa and Mor Furniture - Tucson, at the top.](images/csv/05-imported.png)
+![The Markets grid with the two imported markets, Quillon Home Furnishings - Mesa and Quillon Home Furnishings - Tucson, at the top.](images/csv/05-imported.png)
 
 _After **Run**, the two new markets are at the top of the grid._

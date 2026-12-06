@@ -11,7 +11,7 @@ test('browsing data', async ({ page }) => {
 
   // Search: every column that can be searched, as you type.
   const search = page.getByRole('textbox', { name: 'Search' })
-  await search.fill('Mor')
+  await search.fill('Quillon')
   await expect(grid.getByRole('row')).toHaveCount(3)
   await shot(page, '02-search')
   await search.fill('')
@@ -70,7 +70,7 @@ test('browsing data', async ({ page }) => {
   // The gallery: a card for each row.
   await page.getByText('Gallery', { exact: true }).click()
   await expect(
-    page.getByRole('button', { name: /Open Mor Furniture store visitors/ })
+    page.getByRole('button', { name: /Open Quillon Furnishings store visitors/ })
   ).toBeVisible()
   await shot(page, '09-gallery')
 

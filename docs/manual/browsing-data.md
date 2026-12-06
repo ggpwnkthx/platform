@@ -36,9 +36,9 @@ The **Search…** box looks for your words in every column you may search.
 2. Type a word. The grid updates as you type.
 3. To see every row again, clear the box.
 
-![The Audiences grid after typing "Mor" in the search box: two rows match.](images/browsing-data/02-search.png)
+![The Audiences grid after typing "Quillon" in the search box: two rows match.](images/browsing-data/02-search.png)
 
-_Searching for "Mor" leaves the two Mor Furniture audiences._
+_Searching for "Quillon" leaves the two Quillon Home Furnishings audiences._
 
 ## Filter rows
 

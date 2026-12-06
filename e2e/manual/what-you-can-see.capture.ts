@@ -12,7 +12,7 @@ test('the same rows, as alice and as bob', async ({ page }) => {
   await shot(page, '01-advertisers-alice')
   await signIn(page, 'bob@example.com', '/data/campaigns/advertisers')
   await expect(grid.getByRole('row')).toHaveCount(4)
-  await expect(grid).toContainText('Oklahoma Mattress Ventures')
+  await expect(grid).toContainText('Red Mesa Mattress Ventures')
   await shot(page, '02-advertisers-bob')
 })
 
@@ -23,17 +23,17 @@ test('the same table, as a planner and as a viewer', async ({ page }) => {
   await expect(grid.getByRole('row')).toHaveCount(7)
   await shot(page, '03-objectives-alice')
   await signIn(page, 'carol@example.com', '/data/campaigns/objectives')
-  await expect(grid).toContainText('Spencer holiday appliance run')
+  await expect(grid).toContainText('Hollis holiday appliance run')
   await expect(grid.getByRole('row')).toHaveCount(4)
   await expect(grid.getByRole('columnheader', { name: 'CPM' })).toHaveCount(0)
   await shot(page, '04-objectives-carol')
 
   // Carol's form: what she may read, and nothing she may write.
   await grid
-    .getByRole('row', { name: /Spencer holiday appliance run/ })
+    .getByRole('row', { name: /Hollis holiday appliance run/ })
     .getByRole('button', { name: /Open row/ })
     .click()
-  await expect(page.getByLabel('Name')).toHaveValue('Spencer holiday appliance run')
+  await expect(page.getByLabel('Name')).toHaveValue('Hollis holiday appliance run')
   await expect(page.getByLabel('Name')).toBeDisabled()
   await shot(page, '05-row-form-carol', { mask: [page.getByLabel('Starts at')] })
 

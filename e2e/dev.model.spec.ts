@@ -32,7 +32,7 @@ test('the SQL page runs a script as one transaction and shows each answer', asyn
   )
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByRole('grid', { name: 'Rows of statement 1' })).toContainText(
-    'Oklahoma Mattress Ventures'
+    'Red Mesa Mattress Ventures'
   )
   await expect(page.getByRole('grid', { name: 'Rows of statement 2' })).toContainText('1')
   await editor.click()

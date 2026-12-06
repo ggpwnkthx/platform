@@ -6,8 +6,8 @@ test('the people PostgreSQL would let sign in are offered, and alice sees her te
   await signIn(page, 'alice@example.com', '/data/campaigns/advertisers')
   const grid = page.getByRole('grid', { name: 'Rows of advertisers' })
   await expect(grid.getByRole('row')).toHaveCount(6) // the header and five advertisers
-  await expect(grid).toContainText('Mor Furniture')
-  await expect(grid).not.toContainText('Oklahoma Mattress Ventures')
+  await expect(grid).toContainText('Quillon Home Furnishings')
+  await expect(grid).not.toContainText('Red Mesa Mattress Ventures')
   await accessible(page)
 })
 
@@ -34,7 +34,7 @@ test('a cell is edited, staged, shown as an UPDATE under its version, and writte
 test('a viewer is not shown the commercial terms', async ({ page }) => {
   await signIn(page, 'carol@example.com', '/data/campaigns/objectives')
   const grid = page.getByRole('grid', { name: 'Rows of objectives' })
-  await expect(grid).toContainText('Spencer holiday appliance run')
+  await expect(grid).toContainText('Hollis holiday appliance run')
   await expect(grid.getByRole('columnheader', { name: 'CPM' })).toHaveCount(0)
 })
 
@@ -66,7 +66,7 @@ test('a row shows its versions, and an old one is put back through the same stat
 }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
   await page
-    .getByRole('row', { name: /Mor Furniture Phoenix spring/ })
+    .getByRole('row', { name: /Quillon Furnishings Phoenix spring/ })
     .getByRole('button', { name: /Open row/ })
     .click()
   await expect(page.getByLabel('Impressions owed')).toHaveValue('3000000')
@@ -83,15 +83,15 @@ test('a row shows its versions, and an old one is put back through the same stat
 test('a row opens with its form and what stands on it, and is saved', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
   await page
-    .getByRole('row', { name: /Mor Furniture Portland trail/ })
+    .getByRole('row', { name: /Quillon Furnishings Portland trail/ })
     .getByRole('button', { name: /Open row/ })
     .click()
-  await expect(page.getByLabel('Name')).toHaveValue('Mor Furniture Portland trail')
+  await expect(page.getByLabel('Name')).toHaveValue('Quillon Furnishings Portland trail')
   await expect(page.getByText('What stands on it')).toBeVisible()
-  await page.getByLabel('Name').fill('Mor Furniture Portland trail, spring')
+  await page.getByLabel('Name').fill('Quillon Furnishings Portland trail, spring')
   await page.getByRole('button', { name: 'Review the changes' }).click()
   await run(page, /UPDATE "campaigns"\."objectives" SET "name" = \$1/)
-  await expect(page.getByText('Mor Furniture Portland trail, spring').first()).toBeVisible()
+  await expect(page.getByText('Quillon Furnishings Portland trail, spring').first()).toBeVisible()
   await accessible(page)
 })
 
@@ -183,7 +183,9 @@ test('a PostGIS boundary is drawn by the site, and the GeoJSON written is what P
 test('the gallery and the kanban draw the same rows', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   await page.getByText('Gallery', { exact: true }).click()
-  await expect(page.getByRole('button', { name: /Mor Furniture store visitors/ })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: /Quillon Furnishings store visitors/ })
+  ).toBeVisible()
   await page.goto('/#/data/audiences/audiences?kind=%22kanban%22&group=%22ttl_unit%22')
   await expect(page.getByText('days', { exact: true })).toBeVisible()
 })

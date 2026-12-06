@@ -141,8 +141,7 @@ ALTER TABLE campaigns.advertisers
   ADD COLUMN title text NOT NULL UNIQUE,
   ADD COLUMN tenant_id uuid NOT NULL REFERENCES campaigns.tenants ON DELETE RESTRICT,
   ADD COLUMN meta text CONSTRAINT advertisers_meta_check CHECK (meta ~ '^act_[0-9]+$'),
-  ADD COLUMN freewheel text,
-  ADD COLUMN xandr text;
+  ADD COLUMN freewheel text;
 COMMENT ON COLUMN campaigns.advertisers.meta IS 'Meta ad account ID: act_ followed by digits.';
 CREATE INDEX ON campaigns.advertisers (tenant_id);
 CREATE POLICY tenant ON campaigns.advertisers

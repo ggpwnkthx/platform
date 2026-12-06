@@ -86,7 +86,7 @@ row beside it. The examples use alice and the **Objectives** table.
    outwards). In the gallery or kanban, click the card's name.
 2. Change the fields you want.
 
-   ![The row form of the objective "Mor Furniture Portland trail", with its fields on the left and its details and versions on the right.](images/editing-data/07-row-form.png)
+   ![The row form of the objective "Quillon Furnishings Portland trail", with its fields on the left and its details and versions on the right.](images/editing-data/07-row-form.png)
 
    _The row form of an objective. The column on the right holds a card with the row's id
    and who made and changed it (covered in the picture), the rows that point at it

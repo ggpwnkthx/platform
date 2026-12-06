@@ -61,7 +61,7 @@ leaves those columns out too: the second version also changed the budget, which 
 sees there, but carol sees only the changes she may read. Nor does she get
 **Put back version 1**, because she may not change the row.
 
-![Carol's row form for "Spencer holiday appliance run": every field greyed out, no CPM or Budget, and version 2 listing only the Notes and Impressions owed changes.](images/what-you-can-see/05-row-form-carol.png)
+![Carol's row form for "Hollis holiday appliance run": every field greyed out, no CPM or Budget, and version 2 listing only the Notes and Impressions owed changes.](images/what-you-can-see/05-row-form-carol.png)
 
 _Carol's form shows what she may read, greyed out, and leaves out the commercial terms.
 Version 2 shows only the **Notes** and **Impressions owed** changes, not the budget's._

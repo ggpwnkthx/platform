@@ -8,7 +8,7 @@ const aside = { x: 1000, y: 56, width: 400, height: 844 }
 test('row history', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
   await page
-    .getByRole('row', { name: /Mor Furniture Phoenix spring/ })
+    .getByRole('row', { name: /Quillon Furnishings Phoenix spring/ })
     .getByRole('button', { name: /Open row/ })
     .click()
   await expect(page.getByLabel('Impressions owed')).toHaveValue('3000000')

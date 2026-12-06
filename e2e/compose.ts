@@ -47,7 +47,7 @@ try {
   await expect(page.getByRole('button', { name: `Signed in as ${role}` })).toBeVisible({
     timeout: 15000,
   })
-  await expect(page.getByText('Mor Furniture Phoenix spring', { exact: true })).toBeVisible()
+  await expect(page.getByText('Quillon Furnishings Phoenix spring', { exact: true })).toBeVisible()
 
   // The page is loaded again: the reader is still signed in, and the issuer is not asked
   // for another sign-in: the sign-in is kept in the browser.

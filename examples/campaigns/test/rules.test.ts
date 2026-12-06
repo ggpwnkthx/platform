@@ -50,7 +50,7 @@ describe('the campaigns example, as each person', () => {
   test('a budget is worked out from the impressions owed at the CPM', async () => {
     const root = await w.root()
     const { rows } = await root.query<{ budget: string; impressions_owed: number }>(
-      `SELECT budget, impressions_owed FROM campaigns.objectives WHERE name = 'Mor Furniture Portland trail'`
+      `SELECT budget, impressions_owed FROM campaigns.objectives WHERE name = 'Quillon Furnishings Portland trail'`
     )
     expect(rows[0]).toEqual({ budget: '14400.00', impressions_owed: 800000 })
   })
@@ -58,7 +58,7 @@ describe('the campaigns example, as each person', () => {
   test('a new CPM re-prices the budget from the impressions owed', async () => {
     const alice = await w.as('alice@example.com')
     const { rows } = await alice.query<{ budget: string }>(
-      `UPDATE campaigns.objectives SET cpm = 10 WHERE name = 'Mor Furniture Portland trail' RETURNING budget`
+      `UPDATE campaigns.objectives SET cpm = 10 WHERE name = 'Quillon Furnishings Portland trail' RETURNING budget`
     )
     expect(rows[0]!.budget).toBe('8000.00')
   })
@@ -78,9 +78,7 @@ describe('the campaigns example, as each person', () => {
     expect(updated.rowCount).toBe(1)
     expect(
       await refusal(() =>
-        alice.query(
-          `UPDATE places.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`
-        )
+        alice.query(`UPDATE places.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`)
       )
     ).toBe('42501')
   })
@@ -89,7 +87,7 @@ describe('the campaigns example, as each person', () => {
     const alice = await w.as('alice@example.com')
     const refused = await refusal(() =>
       alice.query(`INSERT INTO places.markets (title, advertiser_id)
-                   SELECT 'Mor Furniture - Phoenix', id FROM campaigns.advertisers WHERE title = 'Mor Furniture'`)
+                   SELECT 'Quillon Home Furnishings - Phoenix', id FROM campaigns.advertisers WHERE title = 'Quillon Home Furnishings'`)
     )
     expect(refused).toBe('23505')
   })
@@ -173,9 +171,7 @@ describe('the tenancy of the campaigns example', () => {
   test('a tenant may not be given a role the deployment shares', async () => {
     const admin = await w.as('admin@example.com')
     const refused = await refusal(() =>
-      admin.query(
-        `INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'planners')`
-      )
+      admin.query(`INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'planners')`)
     )
     expect(refused).toBe('23514')
   })
@@ -365,15 +361,10 @@ describe('the tenancy of the campaigns example', () => {
     )
     const bob2 = await w.as('bob@example.com')
     expect(
-      (
-        await bob2.query(
-          `SELECT name FROM measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`
-        )
-      ).rows
+      (await bob2.query(`SELECT name FROM measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`))
+        .rows
     ).toEqual([{ name: 'Bob writes one' }])
-    await bob2.query(
-      `DELETE FROM measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`
-    )
+    await bob2.query(`DELETE FROM measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`)
   })
 
   test('a viewer may not ask what a claim is worth', async () => {
@@ -405,7 +396,11 @@ const versionsOf = async (db: Db, table: string, where: string) =>
 describe('the versions every row keeps', () => {
   test('an edit keeps the version it ends, and PostgreSQL keeps the versions apart', async () => {
     const alice = await w.as('alice@example.com')
-    const kept = await versionsOf(alice, 'objectives', `name = 'Mor Furniture Phoenix spring'`)
+    const kept = await versionsOf(
+      alice,
+      'objectives',
+      `name = 'Quillon Furnishings Phoenix spring'`
+    )
     expect(kept.map((v) => [v.version, v.data.impressions_owed])).toEqual([
       [1, 2000000],
       [2, 2600000],
@@ -442,12 +437,14 @@ describe('the versions every row keeps', () => {
       expect(data).toHaveProperty('impressions_owed')
     }
     const bob = await w.as('bob@example.com')
-    expect(await versionsOf(bob, 'objectives', `name = 'Mor Furniture Phoenix spring'`)).toEqual([])
+    expect(
+      await versionsOf(bob, 'objectives', `name = 'Quillon Furnishings Phoenix spring'`)
+    ).toEqual([])
     const all = await bob.query<{ name: string }>(
       `SELECT DISTINCT data->>'name' AS name FROM platform.row_versions
         WHERE relation = 'campaigns.objectives'::regclass`
     )
-    expect(all.rows.map((r) => r.name)).toEqual(['Rent King Lakeland clearance'])
+    expect(all.rows.map((r) => r.name)).toEqual(['Crown Rental Lakeland clearance'])
   })
 
   test('a removed row keeps its last version, which its table owners read', async () => {

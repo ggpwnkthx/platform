@@ -53,7 +53,6 @@ ALTER TABLE audiences.audiences
   ADD COLUMN demographic_filter jsonb,
   ADD COLUMN freewheel text,
   ADD COLUMN meta text,
-  ADD COLUMN xandr text,
   ADD COLUMN last_device_count integer;
 COMMENT ON COLUMN audiences.audiences.rebuild_schedule IS 'When the audience is rebuilt, as cron: every Monday at midnight by default.';
 COMMENT ON COLUMN audiences.audiences.last_device_count IS 'Written by the build, never by hand.';
@@ -116,7 +115,7 @@ GRANT INSERT, UPDATE, DELETE ON
   audiences.audience_tags, audiences.objective_audiences
   TO planners;
 GRANT INSERT ON audiences.tags TO planners;
--- An audience's build writes its device count and its Xandr ID: a planner never does.
+-- An audience's build writes its device count: a planner never does.
 GRANT INSERT (name, advertiser_id, audience_type_id, data_source_id, status, rebuild_schedule,
               ttl_length, ttl_unit, data_filter, demographic_filter, freewheel, meta),
       UPDATE (name, advertiser_id, audience_type_id, data_source_id, status, rebuild_schedule,

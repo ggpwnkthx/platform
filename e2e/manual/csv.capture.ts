@@ -19,7 +19,9 @@ test('exporting and importing CSV', async ({ page }) => {
   expect(download.suggestedFilename()).toBe('places.markets.csv')
   const exported = (await readFile(await download.path(), 'utf8')).split(/\r?\n/)
   const header = exported[0]!.split(',')
-  const phoenix = exported.find((line) => line.includes('Mor Furniture - Phoenix'))!.split(',')
+  const phoenix = exported
+    .find((line) => line.includes('Quillon Home Furnishings - Phoenix'))!
+    .split(',')
   const advertiser = phoenix[header.indexOf('advertiser_id')]!
 
   // Import a file that names no advertiser: shown, then refused by the row policy.
@@ -29,7 +31,7 @@ test('exporting and importing CSV', async ({ page }) => {
     await (await chooser).setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })
     await expect(review(page)).toContainText('INSERT INTO "places"."markets"')
   }
-  await import_('markets-to-add.csv', 'title,region\nMor Furniture - Tucson,Southwest\n')
+  await import_('markets-to-add.csv', 'title,region\nQuillon Home Furnishings - Tucson,Southwest\n')
   await shot(page, '02-import-review', { of: review(page) })
   await review(page).getByRole('button', { name: 'Run', exact: true }).click()
   await expect(review(page).getByRole('alert')).toContainText('42501')
@@ -39,10 +41,10 @@ test('exporting and importing CSV', async ({ page }) => {
   // The same rows with the advertiser's id, copied from the exported file.
   await import_(
     'markets-to-add.csv',
-    `title,advertiser_id\nMor Furniture - Tucson,${advertiser}\nMor Furniture - Mesa,${advertiser}\n`
+    `title,advertiser_id\nQuillon Home Furnishings - Tucson,${advertiser}\nQuillon Home Furnishings - Mesa,${advertiser}\n`
   )
   await shot(page, '04-import-with-advertiser', { of: review(page) })
   await run(page, /INSERT INTO "places"\."markets" \("title", "advertiser_id"\)/)
-  await expect(grid).toContainText('Mor Furniture - Mesa')
+  await expect(grid).toContainText('Quillon Home Furnishings - Mesa')
   await shot(page, '05-imported')
 })

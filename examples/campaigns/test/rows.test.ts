@@ -45,9 +45,7 @@ const rowsOf = async (
 
 describe('a table’s columns, as the interface meets them', () => {
   test('a join table is a link, its own column is what the link carries, and two to one table are told apart', () => {
-    const tags = joinsOf(seen, 'audiences', 'audiences').find(
-      (j) => j.table === 'audience_tags'
-    )!
+    const tags = joinsOf(seen, 'audiences', 'audiences').find((j) => j.table === 'audience_tags')!
     expect(tags.payload).toEqual(['position'])
     const links = columnsOf('markets', 'places')
       .filter((c) => c.link?.kind === 'links')
@@ -73,10 +71,10 @@ describe('a table’s columns, as the interface meets them', () => {
 describe('the rows of a table', () => {
   test('the search finds a row by the name of the row its key points at', async () => {
     const found = await rowsOf('objectives', {
-      search: "Spencer's TV",
+      search: 'Hollis TV & Appliance',
       searchable: ['advertiser_id'],
     })
-    expect(found.rows.map((r) => r.name)).toEqual(['Spencer holiday appliance run'])
+    expect(found.rows.map((r) => r.name)).toEqual(['Hollis holiday appliance run'])
   })
 
   test('a group of "any" asks one of its conditions, and two groups are both asked', async () => {
@@ -127,7 +125,7 @@ describe('the rows of a table', () => {
       },
     })
     expect(found.rows.map((r) => r.label).sort()).toEqual([
-      'NW-2026-014 Mor Furniture spring',
+      'NW-2026-014 Quillon spring',
       'NW-2026-021 Closets Portland',
     ])
   })
@@ -162,11 +160,10 @@ describe('links and the rows that stand on a row', () => {
   test('a row reads the rows it is linked to, with what each link carries', async () => {
     const audience = (
       await alice.query<{ id: string }>(
-        `SELECT id FROM audiences.audiences WHERE name = 'Mor Furniture store visitors'`
+        `SELECT id FROM audiences.audiences WHERE name = 'Quillon Furnishings store visitors'`
       )
     ).rows[0]!.id
-    const path = columnsOf('audiences', 'audiences').find((c) => c.name === 'tags')!.link!
-      .path
+    const path = columnsOf('audiences', 'audiences').find((c) => c.name === 'tags')!.link!.path
     const tags = await linkedRows(alice, seen, path, audience)
     expect(tags.map((t) => [t.label, t.payload?.position])).toEqual([
       ['sofa', 0],

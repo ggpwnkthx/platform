@@ -104,10 +104,10 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
       columns: ['id'],
       searchable: searchableColumns(t.columns),
       reaches: t.reaches,
-      search: 'Spencer',
+      search: 'Hollis',
       limit: 10,
     })
-    // The contract of the Spencer objective: the name is searched through the link.
+    // The contract of the Hollis objective: the name is searched through the link.
     expect(found.total).toBe(1)
   })
 
@@ -271,12 +271,12 @@ describe('the one way a change runs', () => {
   test('a grant that changes nothing undoes the whole change', async () => {
     const alice = await w.as('alice@example.com')
     const code = await runStatements(alice, [
-      `UPDATE places.markets SET status = false WHERE title = 'Mor Furniture - Phoenix';`,
+      `UPDATE places.markets SET status = false WHERE title = 'Quillon Home Furnishings - Phoenix';`,
       'GRANT SELECT ON places.markets TO "bob@example.com";',
     ]).then(() => null, sqlState)
     expect(code).toBe('01007')
     const kept = await alice.query<{ status: boolean }>(
-      `SELECT status FROM places.markets WHERE title = 'Mor Furniture - Phoenix'`
+      `SELECT status FROM places.markets WHERE title = 'Quillon Home Furnishings - Phoenix'`
     )
     expect(kept.rows[0]!.status).toBe(true)
   })

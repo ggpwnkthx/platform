@@ -71,7 +71,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // all of the moment the data was made, and is masked; the form's own date is too.
     await page.goto('/#/data/campaigns/objectives')
     await page
-      .getByRole('row', { name: /Mor Furniture Phoenix spring/ })
+      .getByRole('row', { name: /Quillon Furnishings Phoenix spring/ })
       .getByRole('button', { name: /Open row/ })
       .click()
     await expect(page.getByLabel('Impressions owed')).toBeVisible()

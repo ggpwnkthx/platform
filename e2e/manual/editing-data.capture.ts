@@ -41,14 +41,14 @@ test('editing in the grid', async ({ page }) => {
 test('the row form', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
   await page
-    .getByRole('row', { name: /Mor Furniture Portland trail/ })
+    .getByRole('row', { name: /Quillon Furnishings Portland trail/ })
     .getByRole('button', { name: /Open row/ })
     .click()
-  await expect(page.getByLabel('Name')).toHaveValue('Mor Furniture Portland trail')
+  await expect(page.getByLabel('Name')).toHaveValue('Quillon Furnishings Portland trail')
   await expect(page.getByText('What stands on it')).toBeVisible()
   const startsAt = page.getByLabel('Starts at')
   await shot(page, '07-row-form', { mask: [startsAt] })
-  await page.getByLabel('Name').fill('Mor Furniture Portland trail, spring')
+  await page.getByLabel('Name').fill('Quillon Furnishings Portland trail, spring')
   await page.getByRole('button', { name: 'Review the changes' }).click()
   await expect(review(page)).toContainText('UPDATE "campaigns"."objectives"')
   await shot(page, '08-row-form-review', { of: review(page) })
@@ -85,7 +85,7 @@ test('a new row, its picker, and a refusal', async ({ page }) => {
 test('a JSON field', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   await page
-    .getByRole('row', { name: /Mor Furniture store visitors/ })
+    .getByRole('row', { name: /Quillon Furnishings store visitors/ })
     .getByRole('button', { name: /Open row/ })
     .click()
   const json = page.getByLabel('Data filter')
