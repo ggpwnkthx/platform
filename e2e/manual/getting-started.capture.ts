@@ -52,9 +52,9 @@ test('getting started', async ({ page }) => {
   const find = page.getByRole('textbox', { name: 'Find' })
   await expect(find).toBeVisible()
   await find.fill('markets')
-  await expect(page.getByRole('dialog').getByText('Rows of campaigns_places.markets')).toBeVisible()
+  await expect(page.getByRole('dialog').getByText('Rows of places.markets')).toBeVisible()
   await shot(page, '06-command-palette', { of: page.getByRole('dialog') })
-  await page.getByRole('dialog').getByText('Rows of campaigns_places.markets').click()
+  await page.getByRole('dialog').getByText('Rows of places.markets').click()
   await expect(page.getByRole('grid', { name: 'Rows of markets' })).toBeVisible()
 
   // Who is signed in, and signing out.

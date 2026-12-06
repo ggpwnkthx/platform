@@ -21,7 +21,7 @@ The examples use `admin@example.com`.
 3. On the **Tables** tab, click the table's name.
 
 You can also press **Ctrl+K** and type the table's database name, such as
-`campaigns_places.markets`.
+`places.markets`.
 
 A panel opens over the schema page with the table's owner and six tabs: **Columns**,
 **Constraints**, **Indexes**, **Privileges**, **Row security** and **Triggers**. The
@@ -85,7 +85,7 @@ its data.
 The **Privileges** tab lists, for each role, what it holds on the table: **all** of a
 privilege, some of its columns (for example **15 columns**), or nothing.
 
-![The Objectives Privileges tab: campaigns_planners holds SELECT, INSERT, UPDATE and DELETE; campaigns_viewers holds SELECT on 15 columns.](images/changing-tables/05-privileges.png)
+![The Objectives Privileges tab: planners holds SELECT, INSERT, UPDATE and DELETE; viewers holds SELECT on 15 columns.](images/changing-tables/05-privileges.png)
 
 _Viewers may read 15 of the objectives' columns; planners may read and change all of
 them._
@@ -98,14 +98,14 @@ To change a role's privileges:
    **UPDATE** and **REFERENCES**, **columns**. With **columns**, choose the columns in the
    list under it, such as **SELECT: the columns**.
 
-   ![The Change privilege campaigns_viewers form: SELECT set to columns, with the 15 columns listed.](images/changing-tables/06-change-privilege.png)
+   ![The Change privilege viewers form: SELECT set to columns, with the 15 columns listed.](images/changing-tables/06-change-privilege.png)
 
-   _`campaigns_viewers` holds **SELECT** on a list of columns, and nothing else._
+   _`viewers` holds **SELECT** on a list of columns, and nothing else._
 
 3. Click **Review statements**. Platform works out the `GRANT` and `REVOKE` statements
    that turn what the role holds now into what you chose.
 
-   ![The Change privilege campaigns_viewers dialog with GRANT SELECT ("budget") ON TABLE "campaigns"."objectives" TO "campaigns_viewers".](images/changing-tables/07-privilege-review.png)
+   ![The Change privilege viewers dialog with GRANT SELECT ("budget") ON TABLE "campaigns"."objectives" TO "viewers".](images/changing-tables/07-privilege-review.png)
 
    _Adding **budget** to the list is one `GRANT` of that column._
 

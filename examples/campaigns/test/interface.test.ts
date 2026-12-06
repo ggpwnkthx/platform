@@ -90,7 +90,7 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
   })
 
   test('a JSON column of the example is drawn by the JSON editor', async () => {
-    const t = await tableAs('alice@example.com', 'audiences', 'campaigns_audiences')
+    const t = await tableAs('alice@example.com', 'audiences', 'audiences')
     const form = rowForm(t, false)
     expect(form.uiSchema.data_filter?.['ui:widget']).toBe('json')
     expect(typeOf(form.schema.properties?.data_filter)).toBe('string')
@@ -145,7 +145,7 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
 
 describe('the site’s own renderers', () => {
   test('a column that names a renderer is drawn by the site’s own', async () => {
-    const t = await tableAs('alice@example.com', 'audiences', 'campaigns_audiences')
+    const t = await tableAs('alice@example.com', 'audiences', 'audiences')
     const column = t.columns.find((c) => c.name === 'data_filter')!
     expect(column.renderers?.list?.renderer).toBe('rule')
     const drawn = rendererOf(column, 'list')
@@ -161,7 +161,7 @@ describe('the site’s own renderers', () => {
   })
 
   test('a renderer nobody has is drawn as it always was', async () => {
-    const t = await tableAs('alice@example.com', 'audiences', 'campaigns_audiences')
+    const t = await tableAs('alice@example.com', 'audiences', 'audiences')
     const column = t.columns.find((c) => c.name === 'data_filter')!
     expect(
       rendererOf(
@@ -180,7 +180,7 @@ describe('the site’s own renderers', () => {
 describe('a type an extension brings: PostGIS’s geometry', () => {
   const place = 'EF~34273'
   const read = async (person: string) => {
-    const t = await tableAs(person, 'geoframes', 'campaigns_places')
+    const t = await tableAs(person, 'geoframes', 'places')
     const db = await w.as(person)
     const [found] = (
       await selectRows(db, {
@@ -271,12 +271,12 @@ describe('the one way a change runs', () => {
   test('a grant that changes nothing undoes the whole change', async () => {
     const alice = await w.as('alice@example.com')
     const code = await runStatements(alice, [
-      `UPDATE campaigns_places.markets SET status = false WHERE title = 'Mor Furniture - Phoenix';`,
-      'GRANT SELECT ON campaigns_places.markets TO "bob@example.com";',
+      `UPDATE places.markets SET status = false WHERE title = 'Mor Furniture - Phoenix';`,
+      'GRANT SELECT ON places.markets TO "bob@example.com";',
     ]).then(() => null, sqlState)
     expect(code).toBe('01007')
     const kept = await alice.query<{ status: boolean }>(
-      `SELECT status FROM campaigns_places.markets WHERE title = 'Mor Furniture - Phoenix'`
+      `SELECT status FROM places.markets WHERE title = 'Mor Furniture - Phoenix'`
     )
     expect(kept.rows[0]!.status).toBe(true)
   })
@@ -285,7 +285,7 @@ describe('the one way a change runs', () => {
     const alice = await w.as('alice@example.com')
     const code = await runStatements(alice, [
       {
-        sql: 'UPDATE campaigns_places.markets SET status = false WHERE id = $1 AND version = $2',
+        sql: 'UPDATE places.markets SET status = false WHERE id = $1 AND version = $2',
         parameters: ['00000000-0000-0000-0000-000000000000', 1],
         changesARow: true,
       },

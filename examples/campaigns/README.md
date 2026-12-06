@@ -11,12 +11,12 @@ The operation is four schemas, and each has an owner group of its own, so that e
 may be administered on its own. The split is by ownership, not by vocabulary: the
 core holds what the whole operation shares, and the others hold what a team owns.
 
-| Schema                  | Owner                          | Holds                                                                                              |
-| ----------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `campaigns`             | `campaigns_admins`             | The tenants, the advertisers, the contracts and the objectives: the hub everything else hangs off. |
-| `campaigns_audiences`   | `campaigns_audiences_admins`   | The audiences, their types, their sources, and their tags.                                         |
-| `campaigns_places`      | `campaigns_places_admins`      | The places, and the markets that hold them.                                                        |
-| `campaigns_measurement` | `campaigns_measurement_admins` | The address lists and the matchbacks: what a campaign sold.                                        |
+| Schema        | Owner                | Holds                                                                                              |
+| ------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
+| `campaigns`   | `admins`             | The tenants, the advertisers, the contracts and the objectives: the hub everything else hangs off. |
+| `audiences`   | `audiences_admins`   | The audiences, their types, their sources, and their tags.                                         |
+| `places`      | `places_admins`      | The places, and the markets that hold them.                                                        |
+| `measurement` | `measurement_admins` | The address lists and the matchbacks: what a campaign sold.                                        |
 
 The boundaries are real: a key may cross them, and a row policy in one schema may read
 the tables of another, but each schema's owner may change its own tables and not the

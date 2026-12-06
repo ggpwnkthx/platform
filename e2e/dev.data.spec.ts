@@ -103,18 +103,18 @@ test('a filter, a search and a grouping are said in the address and read by Post
       groups: [{ any: false, conditions: [{ column: 'ttl_unit', op: 'eq', value: 'months' }] }],
     })
   )
-  await signIn(page, 'bob@example.com', '/data/campaigns_audiences/audiences')
-  await page.goto(`/#/data/campaigns_audiences/audiences?filter=${filter}`)
+  await signIn(page, 'bob@example.com', '/data/audiences/audiences')
+  await page.goto(`/#/data/audiences/audiences?filter=${filter}`)
   await expect(page.getByRole('grid', { name: 'Rows of audiences' }).getByRole('row')).toHaveCount(
     3
   )
-  await page.goto('/#/data/campaigns_audiences/audiences?group=%22ttl_unit%22')
+  await page.goto('/#/data/audiences/audiences?group=%22ttl_unit%22')
   await expect(page.getByRole('button', { name: /weeks/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /months/ })).toContainText('2')
 })
 
 test('a column the site draws its own way is drawn by the site', async ({ page }) => {
-  await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
+  await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   const grid = page.getByRole('grid', { name: 'Rows of audiences' })
   await expect(grid).toContainText('visit_count is at least 2')
   await expect(grid).not.toContainText('"visit_count"')
@@ -136,7 +136,7 @@ test('the site draws its own many-to-many picker, and it finds a row by any colu
 test('a JSON column of a row is drawn by the JSON editor, and not complained about', async ({
   page,
 }) => {
-  await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
+  await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   await page
     .getByRole('button', { name: /^Open row/ })
     .first()
@@ -148,7 +148,7 @@ test('a JSON column of a row is drawn by the JSON editor, and not complained abo
 test('a PostGIS boundary is drawn by the site, and the GeoJSON written is what PostGIS keeps', async ({
   page,
 }) => {
-  await signIn(page, 'admin@example.com', '/data/campaigns_places/geoframes')
+  await signIn(page, 'admin@example.com', '/data/places/geoframes')
   const grid = page.getByRole('grid', { name: 'Rows of geoframes' })
   await expect(grid.getByRole('img', { name: /A boundary of/ }).first()).toBeVisible()
   await grid
@@ -174,22 +174,22 @@ test('a PostGIS boundary is drawn by the site, and the GeoJSON written is what P
     })
   )
   await page.getByRole('button', { name: 'Review the changes' }).click()
-  await run(page, /UPDATE "campaigns_places"\."geoframes" SET "boundary" = \$1/)
+  await run(page, /UPDATE "places"\."geoframes" SET "boundary" = \$1/)
   // PostGIS works the area out from the boundary written: half the square, on the ground.
   await expect(page.getByLabel('Acres')).toHaveValue(/^1\.2\d$/)
   await accessible(page)
 })
 
 test('the gallery and the kanban draw the same rows', async ({ page }) => {
-  await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
+  await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   await page.getByText('Gallery', { exact: true }).click()
   await expect(page.getByRole('button', { name: /Mor Furniture store visitors/ })).toBeVisible()
-  await page.goto('/#/data/campaigns_audiences/audiences?kind=%22kanban%22&group=%22ttl_unit%22')
+  await page.goto('/#/data/audiences/audiences?kind=%22kanban%22&group=%22ttl_unit%22')
   await expect(page.getByText('days', { exact: true })).toBeVisible()
 })
 
 test('a layout is saved as a shown INSERT into platform.layouts', async ({ page }) => {
-  await signIn(page, 'alice@example.com', '/data/campaigns_places/markets')
+  await signIn(page, 'alice@example.com', '/data/places/markets')
   await page.getByRole('button', { name: 'Save layout' }).click()
   await page.getByLabel('Layout name').fill('Markets by title')
   await page.getByRole('button', { name: 'Next' }).click()

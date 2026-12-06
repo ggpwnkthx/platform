@@ -70,7 +70,7 @@ A column's metadata may name a renderer for each situation the column is drawn i
 
 ```sql
 INSERT INTO platform.item_metadata (scope, schema_name, table_name, column_name, key, value)
-VALUES ('column', 'campaigns_audiences', 'audiences', 'data_filter', 'renderers', '{"list": "rule"}');
+VALUES ('column', 'audiences', 'audiences', 'data_filter', 'renderers', '{"list": "rule"}');
 ```
 
 The interface asks for a renderer by name and never needs to know what it is. The

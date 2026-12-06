@@ -45,11 +45,11 @@ const rowsOf = async (
 
 describe('a table’s columns, as the interface meets them', () => {
   test('a join table is a link, its own column is what the link carries, and two to one table are told apart', () => {
-    const tags = joinsOf(seen, 'campaigns_audiences', 'audiences').find(
+    const tags = joinsOf(seen, 'audiences', 'audiences').find(
       (j) => j.table === 'audience_tags'
     )!
     expect(tags.payload).toEqual(['position'])
-    const links = columnsOf('markets', 'campaigns_places')
+    const links = columnsOf('markets', 'places')
       .filter((c) => c.link?.kind === 'links')
       .map((c) => [c.name, c.label])
     expect(links).toEqual([
@@ -95,7 +95,7 @@ describe('the rows of a table', () => {
           ],
         },
       },
-      'campaigns_audiences'
+      'audiences'
     )
     expect(any.total).toBe(2)
     const both = await rowsOf(
@@ -108,7 +108,7 @@ describe('the rows of a table', () => {
           ],
         },
       },
-      'campaigns_audiences'
+      'audiences'
     )
     expect(both.rows.map((r) => r.name)).toEqual(['Phoenix new movers'])
   })
@@ -134,7 +134,7 @@ describe('the rows of a table', () => {
 
   test('PostgreSQL counts the groups under the reader’s own rights', async () => {
     const mine = await readGroups(alice, {
-      schema: 'campaigns_audiences',
+      schema: 'audiences',
       table: 'audiences',
       column: 'ttl_unit',
     })
@@ -146,7 +146,7 @@ describe('the rows of a table', () => {
     const bob = await w.as('bob@example.com')
     expect(
       await readGroups(bob, {
-        schema: 'campaigns_audiences',
+        schema: 'audiences',
         table: 'audiences',
         column: 'ttl_unit',
       })
@@ -162,10 +162,10 @@ describe('links and the rows that stand on a row', () => {
   test('a row reads the rows it is linked to, with what each link carries', async () => {
     const audience = (
       await alice.query<{ id: string }>(
-        `SELECT id FROM campaigns_audiences.audiences WHERE name = 'Mor Furniture store visitors'`
+        `SELECT id FROM audiences.audiences WHERE name = 'Mor Furniture store visitors'`
       )
     ).rows[0]!.id
-    const path = columnsOf('audiences', 'campaigns_audiences').find((c) => c.name === 'tags')!.link!
+    const path = columnsOf('audiences', 'audiences').find((c) => c.name === 'tags')!.link!
       .path
     const tags = await linkedRows(alice, seen, path, audience)
     expect(tags.map((t) => [t.label, t.payload?.position])).toEqual([

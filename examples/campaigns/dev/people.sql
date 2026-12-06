@@ -18,8 +18,8 @@ BEGIN
   END LOOP;
 END $$;
 
-GRANT campaigns_planners TO "alice@example.com", "bob@example.com";
-GRANT campaigns_viewers TO "carol@example.com";
+GRANT planners TO "alice@example.com", "bob@example.com";
+GRANT viewers TO "carol@example.com";
 GRANT tenant_northwind TO "alice@example.com";
 GRANT tenant_contoso TO "bob@example.com";
 GRANT tenant_northwind_west TO "carol@example.com";

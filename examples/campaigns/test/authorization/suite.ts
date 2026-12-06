@@ -106,9 +106,9 @@ async function context(p: string, db: Db, scope = p, isolation = 'read committed
   return row
 }
 const C = 'campaigns.',
-  A = 'campaigns_audiences.',
-  P = 'campaigns_places.',
-  M = 'campaigns_measurement.'
+  A = 'audiences.',
+  P = 'places.',
+  M = 'measurement.'
 // Independent fixture oracle, from the administrator's foreign keys and tenant titles.
 const lineage: Record<string, string[]> = {
   [C + 'tenants']: [],
@@ -216,10 +216,10 @@ async function reads() {
       p === 'admin'
         ? [
             'tenant_contoso:bob@example.com',
-            'tenant_contoso:campaigns_admins',
+            'tenant_contoso:admins',
             'tenant_northwind:alice@example.com',
-            'tenant_northwind:campaigns_admins',
-            'tenant_northwind_west:campaigns_admins',
+            'tenant_northwind:admins',
+            'tenant_northwind_west:admins',
             'tenant_northwind_west:carol@example.com',
           ]
         : [
@@ -313,7 +313,7 @@ async function shared() {
             [
               'fixture',
               (
-                await admin.query('select id from campaigns_places.geoframes where title=$1', [
+                await admin.query('select id from places.geoframes where title=$1', [
                   'Fixture place',
                 ])
               ).rows[0]!.id,
@@ -369,12 +369,12 @@ async function privileges() {
       [],
       owner
         ? [
-            'campaigns_admins',
-            'campaigns_audiences_admins',
-            'campaigns_measurement_admins',
-            'campaigns_places_admins',
-            'campaigns_planners',
-            'campaigns_viewers',
+            'admins',
+            'audiences_admins',
+            'measurement_admins',
+            'places_admins',
+            'planners',
+            'viewers',
             'platform_admins',
             'platform_users',
             'tenant_contoso',
@@ -383,16 +383,11 @@ async function privileges() {
           ]
         : []
     )
-    for (const group of [
-      'campaigns_planners',
-      'campaigns_viewers',
-      'platform_users',
-      'platform_admins',
-    ]) {
+    for (const group of ['planners', 'viewers', 'platform_users', 'platform_admins']) {
       const granted =
         owner ||
         group === 'platform_users' ||
-        (p === 'carol' ? group === 'campaigns_viewers' : group === 'campaigns_planners')
+        (p === 'carol' ? group === 'viewers' : group === 'planners')
       await check(p, group, "select pg_has_role(session_user,$1,'USAGE')", [group], [granted])
     }
     for (const schema of [C, A, P, M].map((s) => s.slice(0, -1))) {
@@ -516,11 +511,10 @@ async function writes() {
     match = spare(M + 'matchbacks')
   const list = pick(M + 'address_lists', t).id,
     tenant = pick(C + 'tenants', t).id
-  const tag = (
-    await admin.query('select id from campaigns_audiences.tags where title=$1', ['Fixture tag'])
-  ).rows[0]!.id
+  const tag = (await admin.query('select id from audiences.tags where title=$1', ['Fixture tag']))
+    .rows[0]!.id
   const geo = (
-    await admin.query('select id from campaigns_places.geoframes where title=$1', ['Fixture place'])
+    await admin.query('select id from places.geoframes where title=$1', ['Fixture place'])
   ).rows[0]!.id
   // Bare contracts and matchbacks have no tenant until linked. Test their complete
   // creation below. Test each other insert with a new, non-conflicting tuple.
@@ -679,10 +673,10 @@ async function adminWrites() {
     [C + 'objective_tenants', 'delete from campaigns.objective_tenants where id=$1', [link]],
     [
       M + 'address_lists',
-      'insert into campaigns_measurement.address_lists(title,tenant_id) values ($1,$2)',
+      'insert into measurement.address_lists(title,tenant_id) values ($1,$2)',
       ['New list', tenant],
     ],
-    [M + 'address_lists', 'delete from campaigns_measurement.address_lists where id=$1', [list]],
+    [M + 'address_lists', 'delete from measurement.address_lists where id=$1', [list]],
   ]
   for (const [obj, sql, params] of cases) {
     for (const p of ['admin', 'bob', 'alice', 'carol']) {
@@ -986,7 +980,7 @@ try {
     await check(
       p,
       M + 'matchbacks',
-      'select id from campaigns_measurement.matchbacks where id=$1',
+      'select id from measurement.matchbacks where id=$1',
       [mixed.matchback_id],
       ['admin', 'bob'].includes(p) ? [mixed.matchback_id] : []
     )

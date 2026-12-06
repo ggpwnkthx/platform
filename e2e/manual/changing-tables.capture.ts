@@ -4,7 +4,7 @@ import { chapter, review, settle, test } from './shoot.ts'
 const shot = chapter('changing-tables')
 
 test('a column', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns_places?table=markets')
+  await signIn(page, 'admin@example.com', '/admin/schemas/places?table=markets')
   const drawer = page.getByRole('dialog', { name: 'Markets' })
   await expect(drawer.getByRole('grid', { name: 'Columns' })).toContainText('advertiser_id')
   await shot(page, '01-table-drawer')
@@ -17,7 +17,7 @@ test('a column', async ({ page }) => {
   await form.getByRole('button', { name: 'Review statements' }).click()
   await expect(review(page)).toContainText('ADD COLUMN "region" text')
   await shot(page, '03-add-column-review', { of: review(page) })
-  await run(page, /ALTER TABLE "campaigns_places"\."markets" ADD COLUMN "region" text/)
+  await run(page, /ALTER TABLE "places"\."markets" ADD COLUMN "region" text/)
   await expect(drawer.getByRole('grid', { name: 'Columns' })).toContainText('region')
   await shot(page, '04-column-added')
 })
@@ -30,11 +30,11 @@ test('privileges', async ({ page }) => {
   )
   const drawer = page.getByRole('dialog', { name: 'Objectives' })
   const grants = drawer.getByRole('grid', { name: 'Privileges' })
-  await expect(grants).toContainText('campaigns_viewers')
+  await expect(grants).toContainText('viewers')
   await shot(page, '05-privileges')
 
-  await grants.getByRole('button', { name: 'Change privilege campaigns_viewers' }).click()
-  const form = page.getByRole('dialog', { name: 'Change privilege campaigns_viewers' })
+  await grants.getByRole('button', { name: 'Change privilege viewers' }).click()
+  const form = page.getByRole('dialog', { name: 'Change privilege viewers' })
   await expect(form.getByText('SELECT: the columns')).toBeVisible()
   await shot(page, '06-change-privilege', { of: form, height: 900 })
   // Let viewers read the budget as well: one column more.

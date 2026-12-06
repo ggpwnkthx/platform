@@ -34,10 +34,10 @@ describe('the campaigns example, as each person', () => {
     expect(await count(alice, 'campaigns.advertisers')).toBe(5)
     expect(await count(alice, 'campaigns.contracts')).toBe(3)
     expect(await count(alice, 'campaigns.objectives')).toBe(6)
-    expect(await count(alice, 'campaigns_audiences.objective_audiences')).toBe(8)
+    expect(await count(alice, 'audiences.objective_audiences')).toBe(8)
     const bob = await w.as('bob@example.com')
     expect(await count(bob, 'campaigns.objectives')).toBe(3)
-    expect(await count(bob, 'campaigns_audiences.audiences')).toBe(3)
+    expect(await count(bob, 'audiences.audiences')).toBe(3)
   })
 
   test('a viewer reads everything but the commercial terms', async () => {
@@ -73,13 +73,13 @@ describe('the campaigns example, as each person', () => {
   test('a planner may report an issue with a place and change nothing else of it', async () => {
     const alice = await w.as('alice@example.com')
     const updated = await alice.query(
-      `UPDATE campaigns_places.geoframes SET issue_detail = 'Polygon misses the lot' WHERE external_id = 'EF~34273'`
+      `UPDATE places.geoframes SET issue_detail = 'Polygon misses the lot' WHERE external_id = 'EF~34273'`
     )
     expect(updated.rowCount).toBe(1)
     expect(
       await refusal(() =>
         alice.query(
-          `UPDATE campaigns_places.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`
+          `UPDATE places.geoframes SET title = 'x' WHERE external_id = 'EF~34273'`
         )
       )
     ).toBe('42501')
@@ -88,7 +88,7 @@ describe('the campaigns example, as each person', () => {
   test('a market title is unique within its advertiser', async () => {
     const alice = await w.as('alice@example.com')
     const refused = await refusal(() =>
-      alice.query(`INSERT INTO campaigns_places.markets (title, advertiser_id)
+      alice.query(`INSERT INTO places.markets (title, advertiser_id)
                    SELECT 'Mor Furniture - Phoenix', id FROM campaigns.advertisers WHERE title = 'Mor Furniture'`)
     )
     expect(refused).toBe('23505')
@@ -174,7 +174,7 @@ describe('the tenancy of the campaigns example', () => {
     const admin = await w.as('admin@example.com')
     const refused = await refusal(() =>
       admin.query(
-        `INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'campaigns_planners')`
+        `INSERT INTO campaigns.tenants (title, role) VALUES ('Borrowed', 'planners')`
       )
     )
     expect(refused).toBe('23514')
@@ -248,7 +248,7 @@ describe('the tenancy of the campaigns example', () => {
     } finally {
       const admin2 = await w.as('admin@example.com')
       await admin2.query(`REVOKE tenant_northwind FROM "erin@example.com"`)
-      await admin2.query(`REVOKE campaigns_viewers FROM "erin@example.com"`)
+      await admin2.query(`REVOKE viewers FROM "erin@example.com"`)
       const root2 = await w.root()
       await root2.query(`DROP ROLE "erin@example.com"`)
     }
@@ -281,7 +281,7 @@ describe('the tenancy of the campaigns example', () => {
   test('a matchback left without an objective is refused when the transaction commits', async () => {
     const bob = await w.as('bob@example.com')
     await bob.query('BEGIN')
-    await bob.query(`INSERT INTO campaigns_measurement.matchbacks (name) VALUES ('orphan')`)
+    await bob.query(`INSERT INTO measurement.matchbacks (name) VALUES ('orphan')`)
     expect(await refusal(() => bob.query('COMMIT'))).toBe('23514')
   })
 
@@ -296,7 +296,7 @@ describe('the tenancy of the campaigns example', () => {
                  JOIN campaigns.contract_tenants ct ON ct.contract_id = o.contract_id
                  JOIN campaigns.tenants t ON t.id = ct.tenant_id
                 WHERE t.title = 'Contoso' ORDER BY o.name LIMIT 1) AS objective_id
-         FROM campaigns_measurement.matchback_objectives mo
+         FROM measurement.matchback_objectives mo
          JOIN campaigns.objectives o ON o.id = mo.objective_id
          JOIN campaigns.contract_tenants ct ON ct.contract_id = o.contract_id
          JOIN campaigns.tenants t ON t.id = ct.tenant_id
@@ -305,18 +305,18 @@ describe('the tenancy of the campaigns example', () => {
     const bob = await w.as('bob@example.com')
     const refused = await refusal(() =>
       bob.query(
-        `INSERT INTO campaigns_measurement.matchback_objectives (matchback_id, objective_id)
+        `INSERT INTO measurement.matchback_objectives (matchback_id, objective_id)
          VALUES ('${rows[0]!.id}', '${rows[0]!.objective_id}')`
       )
     )
     expect(refused).toBe('42501')
     // Nothing became visible, so nothing can be read or written through it.
     const seen = await bob.query(
-      `SELECT id FROM campaigns_measurement.matchbacks WHERE id = '${rows[0]!.id}'`
+      `SELECT id FROM measurement.matchbacks WHERE id = '${rows[0]!.id}'`
     )
     expect(seen.rows.length).toBe(0)
     const changed = await bob.query(
-      `UPDATE campaigns_measurement.matchbacks SET name = 'hijacked' WHERE id = '${rows[0]!.id}'`
+      `UPDATE measurement.matchbacks SET name = 'hijacked' WHERE id = '${rows[0]!.id}'`
     )
     expect(changed.rowCount).toBe(0)
   })
@@ -329,10 +329,10 @@ describe('the tenancy of the campaigns example', () => {
                  JOIN campaigns.contract_tenants ct ON ct.contract_id = o.contract_id
                  JOIN campaigns.tenants t ON t.id = ct.tenant_id
                 WHERE t.title = 'Contoso'
-                  AND NOT EXISTS (SELECT 1 FROM campaigns_measurement.matchback_objectives x
+                  AND NOT EXISTS (SELECT 1 FROM measurement.matchback_objectives x
                                    WHERE x.matchback_id = mo.matchback_id AND x.objective_id = o.id)
                 ORDER BY o.name LIMIT 1) AS objective_id
-         FROM campaigns_measurement.matchback_objectives mo
+         FROM measurement.matchback_objectives mo
          JOIN campaigns.objectives o ON o.id = mo.objective_id
          JOIN campaigns.contract_tenants ct ON ct.contract_id = o.contract_id
          JOIN campaigns.tenants t ON t.id = ct.tenant_id
@@ -342,24 +342,24 @@ describe('the tenancy of the campaigns example', () => {
     // Every objective that measures it already is one he may see, so he may say what it
     // measures with another of his.
     await bob.query(
-      `INSERT INTO campaigns_measurement.matchback_objectives (matchback_id, objective_id)
+      `INSERT INTO measurement.matchback_objectives (matchback_id, objective_id)
        VALUES ('${rows[0]!.id}', '${rows[0]!.objective_id}')`
     )
     const linked = await bob.query(
-      `SELECT matchback_id FROM campaigns_measurement.matchback_objectives
+      `SELECT matchback_id FROM measurement.matchback_objectives
         WHERE matchback_id = '${rows[0]!.id}' AND objective_id = '${rows[0]!.objective_id}'`
     )
     expect(linked.rows.length).toBe(1)
     await bob.query(
-      `DELETE FROM campaigns_measurement.matchback_objectives
+      `DELETE FROM measurement.matchback_objectives
         WHERE matchback_id = '${rows[0]!.id}' AND objective_id = '${rows[0]!.objective_id}'`
     )
     // The one statement the interface writes: the matchback and its first link together. The
     // row is not there to be read yet, so the writer's check has to hold without reading it.
     const made = await bob.query<{ id: string }>(
-      `WITH new_row AS (INSERT INTO campaigns_measurement.matchbacks (name)
+      `WITH new_row AS (INSERT INTO measurement.matchbacks (name)
          VALUES ('Bob writes one') RETURNING id),
-            link_1 AS (INSERT INTO campaigns_measurement.matchback_objectives (matchback_id, objective_id)
+            link_1 AS (INSERT INTO measurement.matchback_objectives (matchback_id, objective_id)
                        SELECT new_row.id, '${rows[0]!.objective_id}' FROM new_row)
        SELECT id FROM new_row`
     )
@@ -367,12 +367,12 @@ describe('the tenancy of the campaigns example', () => {
     expect(
       (
         await bob2.query(
-          `SELECT name FROM campaigns_measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`
+          `SELECT name FROM measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`
         )
       ).rows
     ).toEqual([{ name: 'Bob writes one' }])
     await bob2.query(
-      `DELETE FROM campaigns_measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`
+      `DELETE FROM measurement.matchbacks WHERE id = '${made.rows[0]!.id}'`
     )
   })
 
@@ -382,7 +382,7 @@ describe('the tenancy of the campaigns example', () => {
     const carol = await w.as('carol@example.com')
     expect(
       await refusal(() =>
-        carol.query(`SELECT campaigns_measurement.matchback_is_claimable(gen_random_uuid())`)
+        carol.query(`SELECT measurement.matchback_is_claimable(gen_random_uuid())`)
       )
     ).toBe('42501')
     const alice = await w.as('alice@example.com')
@@ -424,7 +424,7 @@ describe('the versions every row keeps', () => {
     expect(
       await refusal(() =>
         alice.query(`INSERT INTO platform.versions (relation, table_key, id, period, version, ended_by, ended_how, data)
-                     VALUES ('campaigns_audiences.tags'::regclass, gen_random_uuid(), gen_random_uuid(), tstzrange(now(), null), 1, 'x', 'UPDATE', '{}')`)
+                     VALUES ('audiences.tags'::regclass, gen_random_uuid(), gen_random_uuid(), tstzrange(now(), null), 1, 'x', 'UPDATE', '{}')`)
       )
     ).toBe('42501')
     expect(await refusal(() => alice.query('SELECT * FROM platform.versions'))).toBe('42501')
@@ -453,11 +453,11 @@ describe('the versions every row keeps', () => {
   test('a removed row keeps its last version, which its table owners read', async () => {
     const alice = await w.as('alice@example.com')
     const removed = await alice.query<{ id: string }>(
-      `DELETE FROM campaigns_audiences.audiences WHERE name = 'Phoenix new movers' RETURNING id::text`
+      `DELETE FROM audiences.audiences WHERE name = 'Phoenix new movers' RETURNING id::text`
     )
     const id = removed.rows[0]!.id
     const ask = `SELECT ended_how, ended_by, data->>'name' AS name FROM platform.row_versions
-                  WHERE relation = 'campaigns_audiences.audiences'::regclass AND id = '${id}'`
+                  WHERE relation = 'audiences.audiences'::regclass AND id = '${id}'`
     expect((await alice.query(ask)).rows).toEqual([])
     const admin = await w.as('admin@example.com')
     expect((await admin.query(ask)).rows).toEqual([
@@ -468,7 +468,7 @@ describe('the versions every row keeps', () => {
   test('TRUNCATE is refused: it would end rows without their versions', async () => {
     const root = await w.root()
     const refused = await root
-      .query('TRUNCATE campaigns_measurement.matchback_blacklists')
+      .query('TRUNCATE measurement.matchback_blacklists')
       .then(() => null)
       .catch((error: Error) => error.message)
     expect(refused).toContain('without keeping their versions')

@@ -31,11 +31,11 @@
 --     -f sql/campaigns.sql -f sql/audiences.sql -f sql/places.sql \
 --     -f sql/measurement.sql -f sql/demo.sql
 
-CREATE SCHEMA campaigns AUTHORIZATION campaigns_admins;
+CREATE SCHEMA campaigns AUTHORIZATION admins;
 COMMENT ON SCHEMA campaigns IS 'Tenants, advertisers, contracts and the objectives they deliver.';
 
 -- Everything below is made by the group that owns the schema, so the group owns it.
-SET ROLE campaigns_admins;
+SET ROLE admins;
 
 -- ---------------------------------------------------------------------------------------
 -- Tenants. A tenant is a group role; the row names it, and says where it sits.
@@ -68,8 +68,8 @@ BEGIN
       USING ERRCODE = '23514';
   END IF;
   IF NEW.role::text IN ('platform_users', 'platform_admins', 'platform_core',
-                         'campaigns_admins', 'campaigns_audiences_admins', 'campaigns_places_admins',
-                         'campaigns_measurement_admins', 'campaigns_planners', 'campaigns_viewers') THEN
+                         'admins', 'audiences_admins', 'places_admins',
+                         'measurement_admins', 'planners', 'viewers') THEN
     RAISE EXCEPTION 'The role % is shared by the deployment: every member of it would hold this tenant.', NEW.role
       USING ERRCODE = '23514', HINT = 'Give the tenant a role of its own.';
   END IF;
@@ -206,7 +206,7 @@ GRANT EXECUTE ON FUNCTION campaigns.reader_holds_contract(uuid), campaigns.contr
 -- What a claim is worth is asked by the policy of a link, which only a planner writes: it is
 -- given to the planners and to this schema's owners alone, so that a reader who may not
 -- write one cannot ask it of a contract they cannot see.
-GRANT EXECUTE ON FUNCTION campaigns.contract_is_claimable(uuid) TO campaigns_planners, campaigns_admins;
+GRANT EXECUTE ON FUNCTION campaigns.contract_is_claimable(uuid) TO planners, admins;
 
 -- A link says a tenant holds a contract. Writing one says a tenant holds a contract, so it
 -- is the one thing a planner may not say about somebody else's rows: a planner may give a
@@ -322,7 +322,7 @@ REVOKE ALL ON FUNCTION campaigns.reader_sees_objective(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION campaigns.reader_sees_objective(uuid) TO platform_users;
 -- The other schemas' owners call it from their own rules, with their own rights.
 GRANT EXECUTE ON FUNCTION campaigns.reader_sees_objective(uuid)
-  TO campaigns_audiences_admins, campaigns_places_admins, campaigns_measurement_admins;
+  TO audiences_admins, places_admins, measurement_admins;
 
 -- A budget and the impressions owed are one commitment, seen from either end:
 --   budget = impressions_owed / 1000 * cpm, and impressions_owed = budget * 1000 / cpm.
@@ -379,9 +379,9 @@ BEGIN
       USING ERRCODE = '23514', HINT = 'Name the tenant as the table names it: Northwind, Contoso.';
   END IF;
   IF p_rights = 'planner' THEN
-    EXECUTE format('GRANT %I TO %I', 'campaigns_planners', p_member);
+    EXECUTE format('GRANT %I TO %I', 'planners', p_member);
   ELSIF p_rights = 'viewer' THEN
-    EXECUTE format('GRANT %I TO %I', 'campaigns_viewers', p_member);
+    EXECUTE format('GRANT %I TO %I', 'viewers', p_member);
   ELSE
     RAISE EXCEPTION 'The rights are planner or viewer, not %.', p_rights USING ERRCODE = '23514';
   END IF;
@@ -390,36 +390,36 @@ END $$;
 COMMENT ON FUNCTION campaigns.give_access(text, text, text) IS
   'Give a person the rights and the tenant: they plan (or read) that tenant''s book.';
 REVOKE ALL ON FUNCTION campaigns.give_access(text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION campaigns.give_access(text, text, text) TO campaigns_admins;
+GRANT EXECUTE ON FUNCTION campaigns.give_access(text, text, text) TO admins;
 
 RESET ROLE;
 
 -- ---------------------------------------------------------------------------------------
 -- Rights. Grants say which tables and columns; the policies above say which rows.
-GRANT USAGE ON SCHEMA campaigns TO campaigns_planners, campaigns_viewers;
-GRANT SELECT ON ALL TABLES IN SCHEMA campaigns TO campaigns_planners;
+GRANT USAGE ON SCHEMA campaigns TO planners, viewers;
+GRANT SELECT ON ALL TABLES IN SCHEMA campaigns TO planners;
 
 -- The other schemas are built on this one: their owners point their tables at these, and
 -- must be able to. USAGE lets them name these tables; REFERENCES lets them point at them.
 -- Neither is a right on the rows.
-GRANT USAGE ON SCHEMA campaigns TO campaigns_audiences_admins, campaigns_places_admins,
-  campaigns_measurement_admins;
+GRANT USAGE ON SCHEMA campaigns TO audiences_admins, places_admins,
+  measurement_admins;
 GRANT REFERENCES ON campaigns.advertisers, campaigns.objectives, campaigns.tenants
-  TO campaigns_audiences_admins, campaigns_places_admins, campaigns_measurement_admins;
+  TO audiences_admins, places_admins, measurement_admins;
 
 -- Planners plan: contracts, objectives, and the contracts' tenants and contacts.
 GRANT INSERT, UPDATE, DELETE ON
   campaigns.advertisers, campaigns.contracts, campaigns.contract_tenants, campaigns.contract_contacts,
   campaigns.objectives
-  TO campaigns_planners;
+  TO planners;
 
 -- Viewers read everything but the commercial terms.
-GRANT SELECT ON ALL TABLES IN SCHEMA campaigns TO campaigns_viewers;
-REVOKE SELECT ON campaigns.objectives FROM campaigns_viewers;
+GRANT SELECT ON ALL TABLES IN SCHEMA campaigns TO viewers;
+REVOKE SELECT ON campaigns.objectives FROM viewers;
 GRANT SELECT (id, created_at, updated_at, created_by, updated_by, version,
               name, contract_id, advertiser_id, insight_prefix, currency,
               starts_at, impressions_owed, periodicity, notes)
-   ON campaigns.objectives TO campaigns_viewers;
+   ON campaigns.objectives TO viewers;
 
 -- ---------------------------------------------------------------------------------------
 -- How the interface names and reads the tables. Metadata is the owner's to write.

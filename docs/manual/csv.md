@@ -15,7 +15,7 @@ _The **Export CSV** and **Import CSV** buttons are in the toolbar above the rows
 2. Click **Export CSV**.
 
 Your browser downloads a file named after the table, for example
-`campaigns_places.markets.csv`. It holds:
+`places.markets.csv`. It holds:
 
 - the rows that match your current search and filter, in the current order;
 - every column you may read, including hidden ones, with the columns' database names

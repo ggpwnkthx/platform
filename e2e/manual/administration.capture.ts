@@ -15,14 +15,17 @@ test('the overview, as the administrator and as a planner', async ({ page }) => 
 test('roles', async ({ page }) => {
   await signIn(page, 'admin@example.com', '/admin/roles')
   const roles = page.getByRole('grid', { name: 'Roles' })
-  await expect(roles.getByRole('row', { name: /campaigns_viewers/ })).toBeVisible()
+  await expect(roles.getByRole('row', { name: /admins/ })).toBeVisible()
   await shot(page, '03-roles')
 
+  // The roles sort by name and the list is drawn a window at a time: `viewers` is searched
+  // for, so that its row is on the page.
+  await page.getByRole('textbox', { name: 'Search' }).fill('viewers')
   await roles
-    .getByRole('row', { name: /campaigns_viewers/ })
+    .getByRole('row', { name: /viewers/ })
     .getByRole('gridcell', { name: 'group' })
     .click()
-  const drawer = page.getByRole('dialog', { name: 'campaigns_viewers' })
+  const drawer = page.getByRole('dialog', { name: 'viewers' })
   await expect(drawer.getByRole('grid', { name: 'What this role holds' })).toContainText(
     'objectives'
   )
@@ -52,7 +55,7 @@ test('schemas, the diagram, storage and extensions', async ({ page }) => {
   await shot(page, '09-schema-routines')
   await page.getByRole('tab', { name: 'Privileges' }).click()
   await expect(page.getByRole('grid', { name: 'Privileges on the schema' })).toContainText(
-    'campaigns_viewers'
+    'viewers'
   )
   await shot(page, '10-schema-privileges')
 
@@ -72,7 +75,7 @@ test('schemas, the diagram, storage and extensions', async ({ page }) => {
   const pane = page.getByRole('navigation', { name: 'Pane' })
   await pane.getByRole('link', { name: 'Storage' }).click()
   const sizes = page.getByRole('grid', { name: 'Tables by size' })
-  await expect(sizes).toContainText('campaigns_places.geoframes')
+  await expect(sizes).toContainText('places.geoframes')
   await shot(page, '13-storage')
   await sizes.getByRole('button', { name: 'Change table campaigns.objectives' }).click()
   const upkeep = page.getByRole('dialog', { name: 'Change table campaigns.objectives' })

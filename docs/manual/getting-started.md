@@ -185,14 +185,14 @@ The **Find…** palette finds tables, schemas, roles and the **Admin** pages by 
 2. Type part of a name.
 3. Click a result, or use the arrow keys to highlight one and press **Enter**.
 
-![The Find… palette with "markets" typed, listing the Markets table, highlighted, and its model page, campaigns_places.markets.](images/getting-started/06-command-palette.png)
+![The Find… palette with "markets" typed, listing the Markets table, highlighted, and its model page, places.markets.](images/getting-started/06-command-palette.png)
 
-*Typing "markets" finds the **Markets** table ("Rows of campaigns_places.markets") and
+_Typing "markets" finds the **Markets** table ("Rows of places.markets") and
 its model page ("Columns, keys, privileges and policies"). The highlighted result opens
-when you press **Enter**.*
+when you press **Enter**._
 
 Each table shows up twice: once to open its rows, and once (with its database name, like
-`campaigns_places.markets`) to open its columns and permissions under **Admin**.
+`places.markets`) to open its columns and permissions under **Admin**.
 
 ## Light and dark
 

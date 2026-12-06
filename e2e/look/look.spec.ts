@@ -90,12 +90,15 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('/#/admin/roles')
     await expect(page.getByRole('grid', { name: 'Roles' })).toBeVisible()
     await shot(page, `roles-${scheme}`)
+    // The roles sort by name and the list is drawn a window at a time: `viewers` is searched
+    // for, so that its row is on the page.
+    await page.getByRole('textbox', { name: 'Search' }).fill('viewers')
     await page
       .getByRole('grid', { name: 'Roles' })
-      .getByRole('row', { name: /campaigns_viewers/ })
+      .getByRole('row', { name: /viewers/ })
       .getByRole('gridcell', { name: 'group' })
       .click()
-    await expect(page.getByRole('dialog', { name: 'campaigns_viewers' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'viewers' })).toBeVisible()
     await shot(page, `role-drawer-${scheme}`)
     await page.keyboard.press('Escape')
 

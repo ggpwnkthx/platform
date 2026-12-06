@@ -4,7 +4,7 @@ import { chapter, review, test } from './shoot.ts'
 const shot = chapter('browsing-data')
 
 test('browsing data', async ({ page }) => {
-  await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
+  await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   const grid = page.getByRole('grid', { name: 'Rows of audiences' })
   await expect(grid.getByRole('row')).toHaveCount(7)
   await shot(page, '01-grid-overview')
@@ -27,9 +27,7 @@ test('browsing data', async ({ page }) => {
   const weeks = {
     groups: [{ any: false, conditions: [{ column: 'ttl_unit', op: 'eq', value: 'weeks' }] }],
   }
-  await page.goto(
-    `/#/data/campaigns_audiences/audiences?filter=${encodeURIComponent(JSON.stringify(weeks))}`
-  )
+  await page.goto(`/#/data/audiences/audiences?filter=${encodeURIComponent(JSON.stringify(weeks))}`)
   await expect(grid.getByRole('row')).toHaveCount(2)
   await page.getByRole('button', { name: 'Filter (1)' }).click()
   const filter = page.getByRole('dialog')

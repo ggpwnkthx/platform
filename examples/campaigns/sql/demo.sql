@@ -85,21 +85,21 @@ UPDATE campaigns.objectives SET impressions_owed = 1500000, notes = 'Wave two.'
 UPDATE campaigns.objectives SET impressions_owed = 750000, notes = 'Raised after the August numbers.'
  WHERE name = 'Rent King Lakeland clearance';
 
-INSERT INTO campaigns_audiences.tags (title) VALUES
+INSERT INTO audiences.tags (title) VALUES
   ('mattress'), ('sofa'), ('appliance'), ('electronics'), ('families'), ('new movers'),
   ('competitor visitors'), ('in-market'), ('loyalty'), ('clearance'), ('trade-in'), ('high income');
 
-INSERT INTO campaigns_audiences.audience_types (name, abbreviation, esqx) VALUES
+INSERT INTO audiences.audience_types (name, abbreviation, esqx) VALUES
   ('Geo-fenced visitors', 'GEO', true), ('Household match', 'HH', false), ('Lookalike', 'LAL', false);
 
-INSERT INTO campaigns_audiences.data_sources (title, data_type, filtering) VALUES
+INSERT INTO audiences.data_sources (title, data_type, filtering) VALUES
   ('Foot traffic panel', 'devices', '{"fields": ["visit_count", "dwell_minutes"]}'),
   ('Household file', 'households', '{"fields": ["income_band", "home_owner"]}'),
   ('Places directory', 'places', '{"fields": ["category", "brand"]}');
 
 -- The audiences of each advertiser. An audience carries the accounts of its advertiser, and
 -- the device count the build last wrote.
-INSERT INTO campaigns_audiences.audiences (name, advertiser_id, audience_type_id, data_source_id, ttl_length, ttl_unit,
+INSERT INTO audiences.audiences (name, advertiser_id, audience_type_id, data_source_id, ttl_length, ttl_unit,
                                  data_filter, demographic_filter, freewheel, meta, xandr, last_device_count)
 SELECT x.name, a.id, ty.id, ds.id, x.ttl, x.unit, x.filter::jsonb, x.demo::jsonb, a.freewheel, a.meta, a.xandr, x.devices
   FROM (VALUES
@@ -123,10 +123,10 @@ SELECT x.name, a.id, ty.id, ds.id, x.ttl, x.unit, x.filter::jsonb, x.demo::jsonb
      NULL, NULL, 22440)
   ) AS x(name, advertiser, type, source, ttl, unit, filter, demo, devices)
   JOIN campaigns.advertisers a ON a.title = x.advertiser
-  JOIN campaigns_audiences.audience_types ty ON ty.abbreviation = x.type
-  LEFT JOIN campaigns_audiences.data_sources ds ON ds.title = x.source;
+  JOIN audiences.audience_types ty ON ty.abbreviation = x.type
+  LEFT JOIN audiences.data_sources ds ON ds.title = x.source;
 
-INSERT INTO campaigns_audiences.audience_tags (audience_id, tag_id)
+INSERT INTO audiences.audience_tags (audience_id, tag_id)
 SELECT au.id, t.id FROM (VALUES
     ('Mor Furniture store visitors', 'sofa'), ('Mor Furniture store visitors', 'families'),
     ('Mor Furniture store visitors', 'in-market'),
@@ -147,21 +147,21 @@ SELECT au.id, t.id FROM (VALUES
     ('Virginia Beach furniture shoppers', 'sofa'), ('Virginia Beach furniture shoppers', 'appliance'),
     ('Virginia Beach furniture shoppers', 'competitor visitors')
   ) AS x(audience, tag)
-  JOIN campaigns_audiences.audiences au ON au.name = x.audience
-  JOIN campaigns_audiences.tags t ON t.title = x.tag;
+  JOIN audiences.audiences au ON au.name = x.audience
+  JOIN audiences.tags t ON t.title = x.tag;
 
-INSERT INTO campaigns_audiences.objective_audiences (objective_id, audience_id)
+INSERT INTO audiences.objective_audiences (objective_id, audience_id)
 SELECT o.id, au.id
   FROM campaigns.objectives o
-  JOIN campaigns_audiences.audiences au ON au.advertiser_id = o.advertiser_id;
+  JOIN audiences.audiences au ON au.advertiser_id = o.advertiser_id;
 
 -- The places: the real frames of the Keystone project, with the polygons they are drawn from.
 -- The source is SafeGraph for the places that came from it and ESQ for the rest, which the
 -- Keystone project leaves empty. Two frames are in no market: one nobody has claimed, and
 -- one a data provider has an issue with.
 -- A provider's FeatureCollection is drawn as one boundary.
-INSERT INTO campaigns_places.geoframes (external_id, title, source, street, city, state, zip_code, boundary, issue_detail)
-SELECT external_id, title, source, street, city, state, zip_code, campaigns_places.boundary_of(polygon::jsonb), issue_detail
+INSERT INTO places.geoframes (external_id, title, source, street, city, state, zip_code, boundary, issue_detail)
+SELECT external_id, title, source, street, city, state, zip_code, places.boundary_of(polygon::jsonb), issue_detail
   FROM (VALUES
   ('EF~34273', 'MOR Furniture', 'ESQ', '10165 W McDowell Road', 'Avondale', 'AZ', '85392', '{"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-112.2796204192583, 33.46322471570346], [-112.2796080176192, 33.46283009100776], [-112.2794025047438, 33.4628360030015], [-112.2793794731285, 33.4628360030015], [-112.27937415814, 33.46280939902664], [-112.2791934485427, 33.46281383302298], [-112.2791952202054, 33.46284339299353], [-112.2790091956196, 33.46284634898998], [-112.2790215972587, 33.4632335836535], [-112.2792767166905, 33.46322914967858], [-112.2792784883532, 33.46325723151581], [-112.2794840012289, 33.46324984155956], [-112.2794822295662, 33.46322471570346], [-112.2796204192583, 33.46322471570346]]]}}]}'::jsonb, NULL),
   ('EF~34312', 'MOR Furniture', 'ESQ', '5735 W Bell Rd', 'Glendale', 'AZ', '85308', '{"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-112.183296107017, 33.63690494190317], [-112.1827540503435, 33.63690941019175], [-112.1827647841388, 33.63619001266311], [-112.1833014739149, 33.63618554433661], [-112.183296107017, 33.63690494190317]]]}}]}'::jsonb, NULL),
@@ -234,7 +234,7 @@ SELECT external_id, title, source, street, city, state, zip_code, campaigns_plac
 -- Which market holds which place, and which places are the competitors it watches.
 -- The markets of the Keystone project: a market is an advertiser's own places, and the
 -- competitors it watches beside them.
-INSERT INTO campaigns_places.markets (title, advertiser_id, status)
+INSERT INTO places.markets (title, advertiser_id, status)
 SELECT m.title, a.id, m.status FROM (VALUES
     ('Mor Furniture - Phoenix', 'Mor Furniture', true),
     ('Mor Furniture - Portland', 'Mor Furniture', true),
@@ -250,19 +250,19 @@ SELECT m.title, a.id, m.status FROM (VALUES
   JOIN campaigns.advertisers a ON a.title = m.advertiser;
 
 -- Which market holds which place, and which places are the competitors it watches.
-INSERT INTO campaigns_places.market_owned (market_id, geoframe_id)
+INSERT INTO places.market_owned (market_id, geoframe_id)
 SELECT m.id, g.id FROM (VALUES ('Mor Furniture - Phoenix', 'EF~34273'), ('Mor Furniture - Phoenix', 'EF~34312'), ('Mor Furniture - Phoenix', 'EF~34319'), ('Mor Furniture - Phoenix', 'EF~34320'), ('Mor Furniture - Portland', 'EF~34290'), ('Mor Furniture - Portland', 'EF~34291'), ('Mor Furniture - Portland', 'EF~34292'), ('Mor Furniture - Portland', 'EF~34293'), ('CC OR019: Portland', 'EF~32033'), ('CC OR019: Portland', 'EF~32034'), ('CC OR019: Portland', 'EF~32858'), ('Spencers TV & Appliance - 2102 E Camelback Rd', 'EF~31817'), ('Spencers TV & Appliance - 7346 W Bell Rd', 'EF~01719'), ('Aaron''s', 'EF~17672'), ('Aaron''s', 'EF~17700'), ('Aaron''s', 'EF~17703'), ('Aaron''s', 'EF~17708'), ('Oklahoma Mattress Ventures', 'EF~17134'), ('Oklahoma Mattress Ventures', 'EF~17144'), ('Oklahoma Mattress Ventures', 'EF~17152'), ('Oklahoma Mattress Ventures', 'EF~17162'), ('Oklahoma Mattress Ventures', 'zzy-223@5r6-t7x-hnq'), ('Rent King', 'EF~36081'), ('Rent King', 'EF~36082'), ('Rent King', 'EF~36084'), ('Rent King', '222-22k@8dj-f7w-d35'), ('American Freight Furniture and Mattress - Virginia', 'EF~22278'), ('AFW - CO', 'EF~00116'), ('AFW - CO', 'EF~00497'), ('AFW - CO', 'EF~00503')) AS v(market, external_id)
-  JOIN campaigns_places.markets m ON m.title = v.market
-  JOIN campaigns_places.geoframes g ON g.external_id = v.external_id;
+  JOIN places.markets m ON m.title = v.market
+  JOIN places.geoframes g ON g.external_id = v.external_id;
 
-INSERT INTO campaigns_places.market_competitors (market_id, geoframe_id)
+INSERT INTO places.market_competitors (market_id, geoframe_id)
 SELECT m.id, g.id FROM (VALUES ('Mor Furniture - Phoenix', 'EF~00499'), ('Mor Furniture - Phoenix', 'EF~01298'), ('Mor Furniture - Phoenix', 'EF~01410'), ('Mor Furniture - Phoenix', 'EF~33479'), ('Mor Furniture - Portland', 'EF~17297'), ('Mor Furniture - Portland', 'EF~26577'), ('Mor Furniture - Portland', 'EF~28986'), ('Mor Furniture - Portland', 'EF~34331'), ('CC OR019: Portland', 'EF~31755'), ('CC OR019: Portland', 'EF~31757'), ('CC OR019: Portland', 'EF~33855'), ('Spencers TV & Appliance - 7346 W Bell Rd', 'EF~01284'), ('Spencers TV & Appliance - 7346 W Bell Rd', 'EF~01411'), ('Spencers TV & Appliance - 7346 W Bell Rd', 'EF~01541'), ('Spencers TV & Appliance - 7346 W Bell Rd', 'EF~34312'), ('Aaron''s', 'EF~34555'), ('Aaron''s', 'EF~34560'), ('Aaron''s', 'EF~32344'), ('Aaron''s', 'EF~34566'), ('Oklahoma Mattress Ventures', '222-222@5r6-t8m-73q'), ('Oklahoma Mattress Ventures', '22j-223@5r6-v2s-vzz'), ('Oklahoma Mattress Ventures', 'zzw-222@5r8-fpz-sdv'), ('Oklahoma Mattress Ventures', 'EF~17177'), ('Rent King', 'EF~04423'), ('Rent King', 'EF~36088'), ('Rent King', 'EG~00730'), ('Rent King', 'EZ~00934'), ('American Freight Furniture and Mattress - Virginia', '222-222@64h-vmb-n89'), ('American Freight Furniture and Mattress - Virginia', '223-223@64h-vmf-9mk'), ('American Freight Furniture and Mattress - Virginia', '226-226@64h-vm9-t9z'), ('American Freight Furniture and Mattress - Virginia', 'zzy-222@64h-vmb-vpv'), ('AFW - CO', 'EF~03632'), ('AFW - CO', 'EF~03653'), ('AFW - CO', 'EF~03762'), ('AFW - CO', 'EF~03801')) AS v(market, external_id)
-  JOIN campaigns_places.markets m ON m.title = v.market
-  JOIN campaigns_places.geoframes g ON g.external_id = v.external_id;
+  JOIN places.markets m ON m.title = v.market
+  JOIN places.geoframes g ON g.external_id = v.external_id;
 
 -- Address lists and matchbacks: measuring what a campaign sold. The addresses are the real
 -- ones of the places above.
-INSERT INTO campaigns_measurement.address_lists (title, tenant_id, addresses)
+INSERT INTO measurement.address_lists (title, tenant_id, addresses)
 SELECT l.title, t.id, l.addresses FROM (VALUES
     ('Northwind do-not-mail', 'tenant_northwind', ARRAY['10165 W McDowell Road, Avondale, AZ 85392',
       '5735 W Bell Rd, Glendale, AZ 85308', '10487 Southwest Cascade Avenue, Tigard, OR 97223']),
@@ -270,21 +270,21 @@ SELECT l.title, t.id, l.addresses FROM (VALUES
       '4916 East Busch Boulevard, Tampa, FL 33617'])
   ) AS l(title, role, addresses) JOIN campaigns.tenants t ON t.role = l.role;
 
-INSERT INTO campaigns_measurement.matchbacks (name, household_totals, breakdowns) VALUES
+INSERT INTO measurement.matchbacks (name, household_totals, breakdowns) VALUES
   ('Mor Furniture spring sales lift', true, '[["region"], ["channel", "store"]]'),
   ('Tulsa mattress launch lift', false, '[["model"]]'),
   ('Virginia Beach freight test', true, '[["region", "store"], ["device"]]');
-INSERT INTO campaigns_measurement.matchback_objectives (matchback_id, objective_id)
-SELECT mb.id, o.id FROM campaigns_measurement.matchbacks mb JOIN campaigns.objectives o ON
+INSERT INTO measurement.matchback_objectives (matchback_id, objective_id)
+SELECT mb.id, o.id FROM measurement.matchbacks mb JOIN campaigns.objectives o ON
   (mb.name, o.name) IN (('Mor Furniture spring sales lift', 'Mor Furniture Portland trail'),
                         ('Mor Furniture spring sales lift', 'Mor Furniture Phoenix spring'),
                         ('Tulsa mattress launch lift', 'Tulsa mattress launch'),
                         ('Virginia Beach freight test', 'Virginia Beach freight test'));
-INSERT INTO campaigns_measurement.matchback_blacklists (matchback_id, address_list_id)
-SELECT mb.id, l.id FROM campaigns_measurement.matchbacks mb JOIN campaigns_measurement.address_lists l ON
+INSERT INTO measurement.matchback_blacklists (matchback_id, address_list_id)
+SELECT mb.id, l.id FROM measurement.matchbacks mb JOIN measurement.address_lists l ON
   (mb.name, l.title) IN (('Mor Furniture spring sales lift', 'Northwind do-not-mail'),
                          ('Tulsa mattress launch lift', 'Contoso employees'));
-INSERT INTO campaigns_measurement.matchback_omitted_audiences (matchback_id, audience_id)
-SELECT mb.id, au.id FROM campaigns_measurement.matchbacks mb JOIN campaigns_audiences.audiences au ON
+INSERT INTO measurement.matchback_omitted_audiences (matchback_id, audience_id)
+SELECT mb.id, au.id FROM measurement.matchbacks mb JOIN audiences.audiences au ON
   (mb.name, au.name) IN (('Mor Furniture spring sales lift', 'Phoenix new movers'),
                          ('Virginia Beach freight test', 'Colorado clearance shoppers'));

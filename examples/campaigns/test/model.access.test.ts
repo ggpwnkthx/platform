@@ -96,7 +96,7 @@ describe('the model, changed as its owner', () => {
         query: 'SELECT id, label FROM campaigns.contracts',
       }),
     ])
-    await runAll(admin, ['GRANT SELECT ON campaigns.contract_labels TO campaigns_planners;'])
+    await runAll(admin, ['GRANT SELECT ON campaigns.contract_labels TO planners;'])
     const bob = await as('bob@example.com')
     expect((await bob.query('SELECT * FROM campaigns.contract_labels')).rows).toHaveLength(1)
   })
@@ -105,7 +105,7 @@ describe('the model, changed as its owner', () => {
 describe('access, as PostgreSQL answers it', () => {
   test('a viewer holds some of the objectives’ columns, and the role graph is the caller’s own', async () => {
     const admin = await as('admin@example.com')
-    const held = await reach(admin, 'campaigns', { role: 'campaigns_viewers' })
+    const held = await reach(admin, 'campaigns', { role: 'viewers' })
     expect(held.find((one) => one.table === 'objectives')?.select).toBe('some')
     const carol = await as('carol@example.com')
     const graph = await roles(carol)
@@ -117,7 +117,7 @@ describe('access, as PostgreSQL answers it', () => {
     const code = await refusal(() =>
       runAll(alice, [
         grantStatement({
-          schema: 'campaigns_places',
+          schema: 'places',
           table: 'markets',
           privileges: ['SELECT'],
           grantee: 'bob@example.com',
@@ -131,7 +131,7 @@ describe('access, as PostgreSQL answers it', () => {
     const admin = await as('admin@example.com')
     const saved = layoutStatement('campaigns.objectives', {
       name: 'By CPM',
-      shared_with: 'campaigns_viewers',
+      shared_with: 'viewers',
       definition: { columns: [{ column: 'cpm' }], sort: ['-cpm'] },
     })
     await admin.query(saved.sql, [...saved.parameters])

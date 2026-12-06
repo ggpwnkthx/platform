@@ -8,14 +8,14 @@
 -- The operation is four schemas, and each has an owner group of its own, so that each may
 -- be administered on its own:
 --
---   campaigns_admins             campaigns, the operation's core: the tenants, the
---                                advertisers, the contracts and the objectives
---   campaigns_audiences_admins   campaigns_audiences: the audiences and what they are
---   campaigns_places_admins      campaigns_places: the places and the markets
---   campaigns_measurement_admins campaigns_measurement: what a campaign sold
+--   admins             campaigns, the operation's core: the tenants, the
+--                      advertisers, the contracts and the objectives
+--   audiences_admins   audiences: the audiences and what they are
+--   places_admins      places: the places and the markets
+--   measurement_admins measurement: what a campaign sold
 --
--- Two more groups say what a person may do, whoever they are: campaigns_planners and
--- campaigns_viewers. And every tenant has a group of its own, whose members are the people
+-- Two more groups say what a person may do, whoever they are: planners and
+-- viewers. And every tenant has a group of its own, whose members are the people
 -- who work on it.
 --
 -- The one person made here is the deployment's administrator, `deployment.admin`
@@ -27,8 +27,8 @@ DECLARE
   admin text := coalesce(nullif(current_setting('deployment.admin', true), ''), 'admin@example.com');
   name text;
 BEGIN
-  FOREACH name IN ARRAY ARRAY['campaigns_admins', 'campaigns_audiences_admins', 'campaigns_places_admins',
-    'campaigns_measurement_admins', 'campaigns_planners', 'campaigns_viewers',
+  FOREACH name IN ARRAY ARRAY['admins', 'audiences_admins', 'places_admins',
+    'measurement_admins', 'planners', 'viewers',
     'tenant_northwind', 'tenant_northwind_west', 'tenant_contoso']
   LOOP
     -- pg_roles, not to_regrole: a name with an @ in it is not an identifier to parse.
@@ -42,8 +42,8 @@ BEGIN
   EXECUTE format('GRANT platform_users TO %I', admin);
   -- The administrator of the deployment administers the example: each schema's owner group,
   -- with the right to admit others to it.
-  FOREACH name IN ARRAY ARRAY['campaigns_admins', 'campaigns_audiences_admins', 'campaigns_places_admins',
-    'campaigns_measurement_admins']
+  FOREACH name IN ARRAY ARRAY['admins', 'audiences_admins', 'places_admins',
+    'measurement_admins']
   LOOP
     EXECUTE format('GRANT %I TO %I WITH ADMIN OPTION', name, admin);
   END LOOP;
@@ -51,16 +51,16 @@ BEGIN
   EXECUTE format('GRANT platform_admins TO %I', admin);
 END $$;
 
-GRANT platform_users TO campaigns_admins, campaigns_audiences_admins, campaigns_places_admins,
-  campaigns_measurement_admins;
+GRANT platform_users TO admins, audiences_admins, places_admins,
+  measurement_admins;
 -- A tenant's parent sees what the tenant sees. That is the tenants table's own parent_id,
 -- not a grant: one place says who is under whom, and campaigns.reader_tenants() reads it.
 
 -- The administrators may say who is in a tenant: they hold each tenant's group with the
 -- right to admit others, so the Roles page can put a person in a tenant and take them out.
--- The deployment's administrator holds campaigns_admins with that right, so it reaches them.
-GRANT tenant_northwind, tenant_northwind_west, tenant_contoso TO campaigns_admins WITH ADMIN OPTION;
+-- The deployment's administrator holds admins with that right, so it reaches them.
+GRANT tenant_northwind, tenant_northwind_west, tenant_contoso TO admins WITH ADMIN OPTION;
 -- And the same for the groups that say what a person may do: a planner plans, a viewer
 -- reads. Who may do what, and whose rows they see, are two questions, and both are
 -- answered here, by PostgreSQL.
-GRANT campaigns_planners, campaigns_viewers TO campaigns_admins WITH ADMIN OPTION;
+GRANT planners, viewers TO admins WITH ADMIN OPTION;

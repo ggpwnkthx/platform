@@ -88,9 +88,9 @@ the database lets them in on the token that sign-in gives them. See
 columns only) or **none**. It counts rights the role gets through its groups or through
 `PUBLIC` (everyone).
 
-![The campaigns_viewers role open over the Roles list, on What it holds.](images/administration/04-role-holds.png)
+![The viewers role open over the Roles list, on What it holds.](images/administration/04-role-holds.png)
 
-_`campaigns_viewers` may read most tables in full, **some** of `campaigns.objectives`,
+_`viewers` may read most tables in full, **some** of `campaigns.objectives`,
 and none of `campaigns.objective_overview`._
 
 ### Members
@@ -98,18 +98,18 @@ and none of `campaigns.objective_overview`._
 **Members** lists who belongs to a group, whether each **May admit others** to it, and
 whether each **Uses its rights** (gets the group's rights without switching to it).
 
-![The Members tab of campaigns_viewers: campaigns_admins and carol@example.com, with Add member.](images/administration/05-role-members.png)
+![The Members tab of viewers: admins and carol@example.com, with Add member.](images/administration/05-role-members.png)
 
-_carol is a member of `campaigns_viewers`; `campaigns_admins` may admit others._
+_carol is a member of `viewers`; `admins` may admit others._
 
 ### Default grants
 
 **Default grants** lists the rights that tables and other objects this role creates in
 the future start with.
 
-![The Default grants tab of campaigns_viewers: No default grant here.](images/administration/06-role-default-grants.png)
+![The Default grants tab of viewers: No default grant here.](images/administration/06-role-default-grants.png)
 
-_`campaigns_viewers` has no default grants._
+_`viewers` has no default grants._
 
 Where you may, **Add member** and **Add default grant** add to these lists. Adding a
 member is covered in
@@ -119,7 +119,7 @@ To close the panel, press **Escape**, click the **×**, or use your browser's ba
 
 A planner sees only their own role and their own groups:
 
-![The Roles page as alice: alice@example.com, campaigns_planners, platform_users and tenant_northwind.](images/administration/07-roles-alice.png)
+![The Roles page as alice: alice@example.com, planners, platform_users and tenant_northwind.](images/administration/07-roles-alice.png)
 
 _Alice sees herself and the three groups she belongs to._
 
@@ -149,10 +149,10 @@ it** saying whether you may call it._
 The **Privileges** tab says which roles may reach what is inside the schema (**USAGE**)
 and make things in it (**CREATE**).
 
-![The Privileges tab of the Campaigns schema: campaigns_admins with CREATE and USAGE, five more groups with USAGE.](images/administration/10-schema-privileges.png)
+![The Privileges tab of the Campaigns schema: admins with CREATE and USAGE, five more groups with USAGE.](images/administration/10-schema-privileges.png)
 
-_`campaigns_planners` and `campaigns_viewers` may use the **Campaigns** schema; only
-`campaigns_admins` may make things in it._
+_`planners` and `viewers` may use the **Campaigns** schema; only
+`admins` may make things in it._
 
 ## See the diagram
 
@@ -189,7 +189,7 @@ keeps the tables a key joins it to in sight, and the rest of the diagram out of 
 by changed or removed rows that hasn't been reclaimed yet), and when it was last
 vacuumed.
 
-![The Storage page: Tables by size, from campaigns_places.geoframes down.](images/administration/13-storage.png)
+![The Storage page: Tables by size, from places.geoframes down.](images/administration/13-storage.png)
 
 _The largest tables first._
 

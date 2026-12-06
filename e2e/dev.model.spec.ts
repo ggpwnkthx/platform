@@ -1,12 +1,12 @@
 import { accessible, expect, run, signIn, test } from './fixtures.ts'
 
 test('a table’s model: a column is added as an ALTER TABLE the owner runs', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns_places?table=markets')
+  await signIn(page, 'admin@example.com', '/admin/schemas/places?table=markets')
   await expect(page.getByRole('grid', { name: 'Columns' })).toContainText('advertiser_id')
   await page.getByRole('button', { name: 'Add column' }).click()
   await page.getByLabel('Name').first().fill('region')
   await page.getByRole('button', { name: 'Review statements' }).click()
-  await run(page, /ALTER TABLE "campaigns_places"\."markets" ADD COLUMN "region" text/)
+  await run(page, /ALTER TABLE "places"\."markets" ADD COLUMN "region" text/)
   await expect(page.getByRole('grid', { name: 'Columns' })).toContainText('region')
   await accessible(page)
 })
@@ -18,7 +18,7 @@ test('row security and its policies are on the table’s page', async ({ page })
 })
 
 test('a role’s page says what it holds, as PostgreSQL answers for it', async ({ page }) => {
-  await signIn(page, 'admin@example.com', '/admin/roles?role=campaigns_viewers')
+  await signIn(page, 'admin@example.com', '/admin/roles?role=viewers')
   await expect(page.getByRole('grid', { name: 'What this role holds' })).toContainText('objectives')
 })
 
@@ -54,9 +54,7 @@ test('the schema diagram draws every table and the keys between them, across the
   await signIn(page, 'admin@example.com', '/admin/schemas/campaigns/diagram')
   // The core's own tables, and the tables of the other schemas that reach it.
   await expect(page.locator('.diagram-card')).toHaveCount(12)
-  await expect(
-    page.locator('.diagram-card', { hasText: 'campaigns_audiences.audiences' })
-  ).toBeVisible()
+  await expect(page.locator('.diagram-card', { hasText: 'audiences.audiences' })).toBeVisible()
   await expect(page.locator('.react-flow__edge').first()).toBeAttached()
 
   // A key leaves by the column that holds it: the arrow is drawn from that row of the card.
@@ -64,7 +62,7 @@ test('the schema diagram draws every table and the keys between them, across the
   await expect(page.locator('[data-id="contracts"] .react-flow__handle.target')).toHaveCount(1)
 
   // And the other way about: the audiences schema reaches into the core.
-  await signIn(page, 'admin@example.com', '/admin/schemas/campaigns_audiences/diagram')
+  await signIn(page, 'admin@example.com', '/admin/schemas/audiences/diagram')
   await expect(page.locator('.diagram-card', { hasText: 'campaigns.advertisers' })).toBeVisible()
 })
 
@@ -126,8 +124,8 @@ test('the administration and its sections are drawn', async ({ page }) => {
   await pane.getByRole('link', { name: 'Roles' }).click()
   // The lists of the administration have the controls of the rows of a table.
   const roles = page.getByRole('grid', { name: 'Roles' })
-  await page.getByRole('textbox', { name: 'Search' }).fill('campaigns_')
-  await expect(roles.getByRole('row', { name: /campaigns_viewers/ })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Search' }).fill('viewers')
+  await expect(roles.getByRole('row', { name: /viewers/ })).toBeVisible()
   await expect(roles.getByRole('row', { name: /alice@example.com/ })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Search' }).fill('')
   await expect(roles.getByRole('row', { name: /alice@example.com/ })).toBeVisible()
@@ -137,15 +135,16 @@ test('the administration and its sections are drawn', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Group by' }).click()
   await page.getByRole('option', { name: 'Kind' }).click()
   await expect(roles).toBeVisible()
-  const viewers = page
-    .getByRole('grid', { name: 'Roles' })
-    .getByRole('row', { name: /campaigns_viewers/ })
+  // The roles sort by name and the list is drawn a window at a time: `viewers` is searched
+  // for, so that its row is on the page.
+  await page.getByRole('textbox', { name: 'Search' }).fill('viewers')
+  const viewers = page.getByRole('grid', { name: 'Roles' }).getByRole('row', { name: /viewers/ })
   await viewers.getByRole('gridcell', { name: 'group' }).click()
-  const drawer = page.getByRole('dialog', { name: 'campaigns_viewers' })
+  const drawer = page.getByRole('dialog', { name: 'viewers' })
   await expect(drawer.getByRole('grid', { name: 'What this role holds' })).toBeVisible()
   await drawer.getByRole('tab', { name: 'Members' }).click()
   await expect(drawer.getByRole('grid', { name: 'Members' })).toBeVisible()
-  await expect(page).toHaveURL(/role=campaigns_viewers/)
+  await expect(page).toHaveURL(/role=viewers/)
   // A change shown inside it closes on its own, and the role stays open.
   await drawer.getByRole('button', { name: 'Remove member carol@example.com' }).click()
   const shown = page.getByRole('dialog', { name: 'Remove member carol@example.com' })
@@ -156,7 +155,7 @@ test('the administration and its sections are drawn', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
   await expect(page.getByRole('grid', { name: 'Roles' })).toBeVisible()
-  await page.getByRole('link', { name: 'campaigns_viewers' }).click()
+  await page.getByRole('link', { name: 'viewers' }).click()
   await expect(drawer).toBeVisible()
   await page.goBack()
   await expect(drawer).toHaveCount(0)

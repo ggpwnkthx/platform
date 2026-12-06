@@ -1,10 +1,10 @@
 CREATE ROLE unassigned LOGIN;
 CREATE ROLE tenant_regression NOLOGIN;
 CREATE ROLE tenant_regression_delete NOLOGIN;
-GRANT platform_users, campaigns_planners TO unassigned;
+GRANT platform_users, planners TO unassigned;
 -- Give the operator grant authority for the membership-change fixture.
 REVOKE tenant_northwind FROM "alice@example.com";
-SET ROLE campaigns_admins;
+SET ROLE admins;
 GRANT tenant_northwind TO "alice@example.com";
 RESET ROLE;
 
@@ -24,38 +24,38 @@ SELECT id,'Test planner','designer' FROM campaigns.contracts WHERE label LIKE 'F
 INSERT INTO campaigns.objective_tenants(objective_id,tenant_id)
 SELECT o.id,a.tenant_id FROM campaigns.objectives o JOIN campaigns.advertisers a ON o.advertiser_id=a.id
 WHERE o.name LIKE 'Fixture %';
-INSERT INTO campaigns_audiences.audiences(name,advertiser_id)
+INSERT INTO audiences.audiences(name,advertiser_id)
 SELECT title,id FROM campaigns.advertisers WHERE created_by=session_user;
-INSERT INTO campaigns_audiences.tags(title) VALUES ('Fixture tag');
-INSERT INTO campaigns_audiences.audience_tags(audience_id,tag_id)
-SELECT a.id,t.id FROM campaigns_audiences.audiences a CROSS JOIN campaigns_audiences.tags t
+INSERT INTO audiences.tags(title) VALUES ('Fixture tag');
+INSERT INTO audiences.audience_tags(audience_id,tag_id)
+SELECT a.id,t.id FROM audiences.audiences a CROSS JOIN audiences.tags t
 WHERE a.name LIKE 'Fixture %' AND t.title='Fixture tag';
-INSERT INTO campaigns_audiences.objective_audiences(objective_id,audience_id)
-SELECT o.id,a.id FROM campaigns.objectives o JOIN campaigns_audiences.audiences a ON a.name=o.name
+INSERT INTO audiences.objective_audiences(objective_id,audience_id)
+SELECT o.id,a.id FROM campaigns.objectives o JOIN audiences.audiences a ON a.name=o.name
 WHERE o.name LIKE 'Fixture %';
 
-INSERT INTO campaigns_places.markets(title,advertiser_id)
+INSERT INTO places.markets(title,advertiser_id)
 SELECT title,id FROM campaigns.advertisers WHERE created_by=session_user;
-INSERT INTO campaigns_places.geoframes(title,external_id,boundary)
+INSERT INTO places.geoframes(title,external_id,boundary)
 VALUES ('Fixture place','ZZ~12345',ST_Multi(ST_MakeEnvelope(1,1,2,2,4326)));
-INSERT INTO campaigns_places.market_owned(market_id,geoframe_id)
-SELECT m.id,g.id FROM campaigns_places.markets m CROSS JOIN campaigns_places.geoframes g
+INSERT INTO places.market_owned(market_id,geoframe_id)
+SELECT m.id,g.id FROM places.markets m CROSS JOIN places.geoframes g
 WHERE m.title LIKE 'Fixture %' AND g.title='Fixture place';
-INSERT INTO campaigns_places.market_competitors(market_id,geoframe_id)
-SELECT mo.market_id,mo.geoframe_id FROM campaigns_places.market_owned mo WHERE created_by=session_user;
+INSERT INTO places.market_competitors(market_id,geoframe_id)
+SELECT mo.market_id,mo.geoframe_id FROM places.market_owned mo WHERE created_by=session_user;
 
-INSERT INTO campaigns_measurement.address_lists(title,tenant_id)
+INSERT INTO measurement.address_lists(title,tenant_id)
 SELECT 'Fixture '||title,id FROM campaigns.tenants;
-INSERT INTO campaigns_measurement.matchbacks(name)
+INSERT INTO measurement.matchbacks(name)
 SELECT title FROM campaigns.advertisers WHERE created_by=session_user;
-INSERT INTO campaigns_measurement.matchback_objectives(matchback_id,objective_id)
-SELECT m.id,o.id FROM campaigns_measurement.matchbacks m JOIN campaigns.objectives o ON o.name=m.name
+INSERT INTO measurement.matchback_objectives(matchback_id,objective_id)
+SELECT m.id,o.id FROM measurement.matchbacks m JOIN campaigns.objectives o ON o.name=m.name
 WHERE m.created_by=session_user;
-INSERT INTO campaigns_measurement.matchback_blacklists(matchback_id,address_list_id)
-SELECT m.id,l.id FROM campaigns_measurement.matchbacks m JOIN campaigns_measurement.address_lists l ON m.name=l.title
+INSERT INTO measurement.matchback_blacklists(matchback_id,address_list_id)
+SELECT m.id,l.id FROM measurement.matchbacks m JOIN measurement.address_lists l ON m.name=l.title
 WHERE l.created_by=session_user;
-INSERT INTO campaigns_measurement.matchback_omitted_audiences(matchback_id,audience_id)
-SELECT m.id,a.id FROM campaigns_measurement.matchbacks m JOIN campaigns_audiences.audiences a ON a.name=m.name
+INSERT INTO measurement.matchback_omitted_audiences(matchback_id,audience_id)
+SELECT m.id,a.id FROM measurement.matchbacks m JOIN audiences.audiences a ON a.name=m.name
 WHERE m.name LIKE 'Fixture %';
 
 INSERT INTO campaigns.contracts(label) VALUES ('Deletable Contoso contract');
@@ -70,9 +70,9 @@ INSERT INTO campaigns.contracts(label) VALUES ('Revocation control');
 INSERT INTO campaigns.contract_tenants(contract_id,tenant_id)
 SELECT c.id,t.id FROM campaigns.contracts c,campaigns.tenants t
 WHERE c.label='Revocation control' AND t.title='Northwind';
-INSERT INTO campaigns_measurement.matchbacks(name) VALUES ('Revocation control');
-INSERT INTO campaigns_measurement.matchback_objectives(matchback_id,objective_id)
-SELECT m.id,o.id FROM campaigns_measurement.matchbacks m,campaigns.objectives o
+INSERT INTO measurement.matchbacks(name) VALUES ('Revocation control');
+INSERT INTO measurement.matchback_objectives(matchback_id,objective_id)
+SELECT m.id,o.id FROM measurement.matchbacks m,campaigns.objectives o
 WHERE m.name='Revocation control' AND o.name='Regression Northwind';
 RESET SESSION AUTHORIZATION;
 
@@ -87,8 +87,8 @@ WHERE c.label='Shared regression contract' AND t.title IN ('Northwind','Contoso'
 INSERT INTO campaigns.objectives(name,contract_id)
 SELECT 'Deletable objective',id FROM campaigns.contracts WHERE label='Regression Contoso';
 -- A second Contoso objective permits deleting a measurement link at commit.
-INSERT INTO campaigns_measurement.matchback_objectives(matchback_id,objective_id)
-SELECT m.id,o.id FROM campaigns_measurement.matchbacks m CROSS JOIN campaigns.objectives o
+INSERT INTO measurement.matchback_objectives(matchback_id,objective_id)
+SELECT m.id,o.id FROM measurement.matchbacks m CROSS JOIN campaigns.objectives o
 WHERE m.name='Regression Contoso' AND o.name='Fixture Contoso';
 INSERT INTO campaigns.objectives(name,contract_id,cpm,impressions_owed)
 SELECT 'Regression West terms',id,25,10000 FROM campaigns.contracts WHERE label='Regression Northwind West';

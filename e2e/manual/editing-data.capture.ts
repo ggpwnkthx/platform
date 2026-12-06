@@ -83,7 +83,7 @@ test('a new row, its picker, and a refusal', async ({ page }) => {
 })
 
 test('a JSON field', async ({ page }) => {
-  await signIn(page, 'alice@example.com', '/data/campaigns_audiences/audiences')
+  await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   await page
     .getByRole('row', { name: /Mor Furniture store visitors/ })
     .getByRole('button', { name: /Open row/ })
