@@ -109,6 +109,14 @@ const C = 'campaigns.',
   A = 'audiences.',
   P = 'places.',
   M = 'measurement.'
+// The group that owns each schema. The core's is the example's own `admins`; the others
+// are named for the schema they own.
+const ownerOf: Record<string, string> = {
+  campaigns: 'admins',
+  audiences: 'audiences_admins',
+  places: 'places_admins',
+  measurement: 'measurement_admins',
+}
 // Independent fixture oracle, from the administrator's foreign keys and tenant titles.
 const lineage: Record<string, string[]> = {
   [C + 'tenants']: [],
@@ -215,10 +223,10 @@ async function reads() {
     const expected =
       p === 'admin'
         ? [
-            'tenant_contoso:bob@example.com',
             'tenant_contoso:admins',
-            'tenant_northwind:alice@example.com',
+            'tenant_contoso:bob@example.com',
             'tenant_northwind:admins',
+            'tenant_northwind:alice@example.com',
             'tenant_northwind_west:admins',
             'tenant_northwind_west:carol@example.com',
           ]
@@ -374,12 +382,12 @@ async function privileges() {
             'measurement_admins',
             'places_admins',
             'planners',
-            'viewers',
             'platform_admins',
             'platform_users',
             'tenant_contoso',
             'tenant_northwind',
             'tenant_northwind_west',
+            'viewers',
           ]
         : []
     )
@@ -395,7 +403,7 @@ async function privileges() {
         p,
         schema,
         "select pg_has_role(session_user,$1,'SET')",
-        [schema + '_admins'],
+        [ownerOf[schema]!],
         [owner]
       )
       await check(
@@ -417,7 +425,7 @@ async function privileges() {
       p,
       'pg_auth_members',
       'select count(*)::int from pg_auth_members m join pg_roles r on r.oid=m.roleid where m.member=(select oid from pg_roles where rolname=session_user) and r.rolname=any($1) and m.admin_option',
-      [[C, A, P, M].map((s) => s.slice(0, -1) + '_admins')],
+      [[C, A, P, M].map((s) => ownerOf[s.slice(0, -1)]!)],
       [owner ? 4 : 0]
     )
     const schemas = [C, A, P, M].map((s) => s.slice(0, -1))
@@ -944,7 +952,7 @@ try {
     [schemas],
     objects.map((obj) => [
       obj,
-      obj.split('.')[0] + '_admins',
+      ownerOf[obj.split('.')[0]!]!,
       !viewNames.includes(obj),
       false,
       viewNames.includes(obj),
