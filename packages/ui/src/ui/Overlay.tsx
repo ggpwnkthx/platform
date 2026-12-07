@@ -18,6 +18,8 @@ export function Sheet(props: {
   tabs?: { value: string; label: string; content: () => ReactNode }[]
   tab?: string
   size?: 'lg' | 'xl'
+  /** Above what it may be opened from: a node's dialog is below a drawer opened from it. */
+  zIndex?: number
   children?: ReactNode
 }) {
   useEscapeTop(props.onClose)
@@ -31,6 +33,7 @@ export function Sheet(props: {
       title={props.title}
       position="right"
       size={props.size ?? 'xl'}
+      zIndex={props.zIndex}
     >
       <Stack gap="md" h="100%">
         {(props.description || props.actions) && (
