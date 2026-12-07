@@ -144,6 +144,8 @@ export interface ViewInfo {
   kind: string
   definition: string
   security_invoker: boolean
+  /** A materialized view that has never been refreshed holds no rows. */
+  populated: boolean
 }
 
 /** A routine of a schema: a function or a procedure, and the arguments that name it. */
@@ -155,6 +157,10 @@ export interface RoutineInfo {
   returns: string | null
   kind: string | null
   language: string
+  /** It runs with the rights of whoever owns it, not of whoever calls it. */
+  security_definer: boolean
+  /** immutable, stable or volatile: what the planner may assume of its result. */
+  volatility: string | null
   owner: string
   comment: string | null
   body: string | null

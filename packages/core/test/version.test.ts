@@ -9,7 +9,11 @@ import { describe, expect, test } from 'bun:test'
 import { VERSION } from '../src/db.ts'
 
 const read = async (path: string) => JSON.parse(await Bun.file(path).text()) as { version: string }
-const migration = await Bun.file(new URL('../migrations/0001_platform.sql', import.meta.url)).text()
+/** The migrations, in the order they are applied: the newest is the last. */
+const migrations = [
+  ...new Bun.Glob('*.sql').scanSync({ cwd: new URL('../migrations', import.meta.url).pathname }),
+].sort()
+const newest = await Bun.file(new URL(`../migrations/${migrations.at(-1)}`, import.meta.url)).text()
 
 describe('the version of the platform', () => {
   test('is the package version', async () => {
@@ -18,9 +22,10 @@ describe('the version of the platform', () => {
     expect(VERSION).toBe((await read(root.pathname)).version)
   })
 
-  test('is the version the migration installs, and the one it will accept', () => {
-    // The marker's own constraint, and the row it inserts: both name the version.
-    expect(migration).toContain(`CHECK (version = '${VERSION}')`)
-    expect(migration).toContain(`INSERT INTO platform.installation VALUES ('${VERSION}'`)
+  test('is the version the newest migration installs, and the one it will accept', () => {
+    // The marker's own constraint, which the newest migration sets to the version it
+    // upgrades to: an installation of another version is refused at sign-in.
+    expect(migrations.length).toBeGreaterThan(0)
+    expect(newest).toContain(`CHECK (version = '${VERSION}')`)
   })
 })

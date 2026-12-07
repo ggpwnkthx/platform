@@ -40,6 +40,13 @@ export function Shell({ children }: { children: ReactNode }) {
         >
           Data
         </ToolButtonTo>
+        <ToolButtonTo
+          to="/workflow"
+          variant={here === 'workflow' ? 'light' : 'subtle'}
+          aria-current={here === 'workflow' ? 'page' : undefined}
+        >
+          Workflow
+        </ToolButtonTo>
       </Group>
       <Group gap="xs" wrap="nowrap">
         <ToolButton leftSection={<Search size={14} />} onClick={spotlight.open}>

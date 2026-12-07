@@ -27,6 +27,7 @@ export async function world() {
   const db = fromPglite(pg)
   for (const file of [
     new URL('../../../packages/core/migrations/0001_platform.sql', import.meta.url),
+    new URL('../../../packages/core/migrations/0002_workflow.sql', import.meta.url),
     ...[...site.sql, ...site.pglite.sql].map(inSite),
   ])
     await pg.exec(await Bun.file(file).text())

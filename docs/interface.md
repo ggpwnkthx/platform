@@ -42,6 +42,25 @@ is in the address (`?tab=`), so a link to a part is the reader's own, and an add
 part opens on its tables. The addresses from before it — `#/database`, `#/roles/<role>`, and
 `#/schemas/…` — lead to the same pages under it.
 
+## The workflow
+
+**Workflow** is a module of its own beside Data. It draws what runs and what it touches: the
+relations, routines, triggers, publications and the scheduler's jobs are the nodes, and the
+lines between them say how each is known. A solid line is what PostgreSQL records — what a
+view reads, what a trigger fires on and calls, what a publication carries. A dotted line is
+what a person declared for a routine, in `platform.workflow_edges`. A dashed line is what was
+read from a body, which is a reading and not a fact: **Read the bodies** fetches the parser
+and reads them, and a body that builds its statements at run time is marked opaque rather
+than guessed at.
+
+A node under the pointer keeps what it touches in sight and puts the rest of the graph out of
+the way. Clicking a node opens its panel: what it is, its definition, what touches it, and
+what may be done to it — a job paused, resumed, run once or unscheduled, a trigger enabled
+or disabled, a materialized view refreshed, a procedure scheduled, a declaration made or
+taken away. Every one is a statement shown before it runs, as the reader. The tabs beside
+the graph list the jobs, their runs and the routines, and a drawing may be saved as a named
+layout and shared.
+
 ## Browse and edit rows
 
 The list address carries search, filters, sort order, grouping, view, and column

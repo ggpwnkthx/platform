@@ -430,3 +430,52 @@
 .brand-logo.lg {
   height: 2rem;
 }
+
+/* The workflow graph: a card for each object, and the lines between them. The card's width
+   is `card.width` in workflow/layout.ts, which the layout is told; the rest is the theme's. */
+.workflow-card {
+  position: relative;
+  width: 232px;
+  border: 1px solid var(--platform-frame);
+  border-radius: var(--platform-radius-card);
+  background: var(--mantine-color-body);
+  box-shadow: var(--platform-shadow-card);
+  cursor: pointer;
+}
+.workflow-card.system {
+  border-style: dashed;
+  background: var(--platform-surface);
+  box-shadow: none;
+}
+.workflow-card:hover,
+.workflow-card.focus {
+  border-color: var(--platform-key);
+}
+.workflow-card.near {
+  border-color: var(--platform-frame);
+}
+.workflow-card.away {
+  opacity: 0.25;
+}
+.workflow-card.failed {
+  border-color: var(--platform-removed);
+}
+.workflow-card-head {
+  height: var(--diagram-row);
+}
+.workflow-card-detail {
+  color: var(--platform-muted);
+}
+.workflow-handle {
+  width: 9px;
+  height: 9px;
+  min-width: 0;
+  min-height: 0;
+  border: 2px solid var(--mantine-color-body);
+  border-radius: var(--mantine-radius-xs);
+  background: var(--platform-key);
+}
+.workflow-handle.in {
+  background: var(--mantine-color-body);
+  border-color: var(--platform-key);
+}

@@ -1,6 +1,6 @@
 {
   "name": "@platform/core",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "What the platform says to PostgreSQL and reads back: statements, catalog, rows, privileges, metadata.",
@@ -10,7 +10,8 @@
     "./config": "./src/config.ts",
     "./db": "./src/db.ts",
     "./pglite": "./dev/pglite.ts",
-    "./token-client": "./src/token-client.ts"
+    "./token-client": "./src/token-client.ts",
+    "./workflow": "./src/workflow/scan.ts"
   },
   "dependencies": {
     "kysely": "0.29.9"

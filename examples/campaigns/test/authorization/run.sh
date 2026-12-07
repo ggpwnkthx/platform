@@ -18,7 +18,7 @@ initial=$(run "${psql[@]}" -Atc "select json_build_object('major',current_settin
   'initial_user_relations',count(*),'database',current_database()) from pg_class c join pg_namespace n on n.oid=c.relnamespace
   where n.nspname not in ('pg_catalog','information_schema') and n.nspname not like 'pg_toast%'")
 bun -e 'const s=JSON.parse(process.argv[1]); console.log(JSON.stringify(s)); if(s.major!==18 || s.initial_user_relations!==0) process.exit(1)' "$initial"
-files=(-f packages/core/migrations/0001_platform.sql)
+files=(-f packages/core/migrations/0001_platform.sql -f packages/core/migrations/0002_workflow.sql)
 site_files=$(bun -e 'console.log(require("./examples/campaigns/platform.json").sql.join("\n"))')
 while read -r file; do files+=(-f "examples/campaigns/$file"); done <<< "$site_files"
 run env "PGOPTIONS=-c deployment.admin=admin@example.com -c client_min_messages=warning" "${psql[@]}" -1 \

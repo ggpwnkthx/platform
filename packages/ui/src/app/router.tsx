@@ -22,6 +22,7 @@ import { tablesOf } from './names.ts'
 import { Shell } from './Shell.tsx'
 import { SignIn } from './SignIn.tsx'
 import { SqlPage } from './SqlPage.tsx'
+import { WorkflowPage } from '../workflow/WorkflowPage.tsx'
 
 /**
  * The addresses. The address is a hash, so one document serves every page; the working
@@ -90,6 +91,12 @@ const schemaSearch = v.object({
   part: v.optional(v.string()),
 })
 const databaseSearch = v.object({ tab: v.optional(v.string()), role: v.optional(v.string()) })
+/** The workflow: which of its tabs is open, the node in the drawer, and the one in focus. */
+const workflowSearch = v.object({
+  tab: v.optional(v.string()),
+  node: v.optional(v.string()),
+  focus: v.optional(v.string()),
+})
 
 /** Where the Database page's tabs went in the administration. */
 const databaseTabs = {
@@ -188,6 +195,12 @@ const routes = [
       if (to === '/admin/roles') return <Navigate to={to} search={{ role }} replace />
       return <Navigate to={to ?? '/admin'} replace />
     },
+  }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/workflow',
+    validateSearch: workflowSearch,
+    component: WorkflowPage,
   }),
   createRoute({ getParentRoute: () => root, path: '/sql', component: SqlPage }),
 ] as const

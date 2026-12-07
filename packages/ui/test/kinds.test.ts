@@ -374,6 +374,7 @@ describe('the objects of a schema', () => {
       kind: 'view',
       definition: 'SELECT 1',
       security_invoker: true,
+      populated: true,
     }
     const kept = { ...plain, kind: 'materialized view' }
     expect(sqlOf(views.change!(form, plain, app, signedOf()))).toEqual([
@@ -396,6 +397,8 @@ describe('the objects of a schema', () => {
       returns: 'void',
       kind: 'p',
       language: 'sql',
+      security_definer: false,
+      volatility: 'volatile',
       owner: 'ada',
       comment: null,
       body: 'BEGIN END',

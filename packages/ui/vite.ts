@@ -85,6 +85,7 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     if (!inPage) return [...lines, 'export const startInPage = null'].join('\n')
     const files = [
       join(repository, 'packages/core/migrations/0001_platform.sql'),
+      join(repository, 'packages/core/migrations/0002_workflow.sql'),
       ...(folder.sql ?? []),
       ...(folder.pglite?.sql ?? []),
     ]

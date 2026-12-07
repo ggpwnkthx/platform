@@ -45,6 +45,12 @@ export function usePalette(): SpotlightActionData[] {
       description: r.login ? 'A person' : 'A group',
       onClick: go(`/admin/roles?role=${encodeURIComponent(r.name)}`),
     })),
+    {
+      id: 'workflow',
+      label: 'Workflow',
+      description: 'What runs, and what it touches',
+      onClick: go('/workflow'),
+    },
     { id: 'sql', label: 'SQL', description: 'Run a statement as yourself', onClick: go('/sql') },
     ...[
       ['admin', 'Admin', 'Who you are, on which server, and what it holds', '/admin'],

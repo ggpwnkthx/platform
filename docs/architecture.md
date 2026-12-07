@@ -55,6 +55,15 @@ table. Updates and deletes record the prior row in the same transaction, with a 
 protected by a PostgreSQL `WITHOUT OVERLAPS` key. See [row history](security.md#row-history)
 for visibility rules.
 
+## The workflow
+
+The Workflow page draws what runs and what it touches, from what PostgreSQL already holds:
+relations, routines, triggers, publications and the scheduler's jobs are the nodes, and the
+edges say how each is known — recorded by PostgreSQL, declared by a person in
+`platform.workflow_edges`, or read from a body (a parser fetched on demand, whose findings
+are drawn as readings and never as facts). What may be done to a node is said in its panel,
+and is a statement shown before it runs. See [interface](interface.md#the-workflow).
+
 ## Scheduled work
 
 PostgreSQL runs SQL on a schedule of its own, with pg_cron: a job is kept in the database and run
@@ -66,12 +75,12 @@ which runs PostgreSQL in the page, schedules nothing. See
 
 ## Repository layout
 
-| Path                                                       | Responsibility                                                                                                                                                                        |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Migration](../packages/core/migrations/0001_platform.sql) | Reserved roles, versioning, metadata, layouts, and catalog views.                                                                                                                     |
-| [Core](../packages/core)                                   | SQL generation, catalog queries, row operations, and database adapters.                                                                                                               |
-| [UI](../packages/ui)                                       | Mantine theme and components, schema-driven forms, hash routes, and SQL review.                                                                                                       |
-| [Relay](../packages/relay)                                 | TLS WebSocket listener, PostgreSQL login, session limits, and metrics.                                                                                                                |
-| [Auth](../packages/auth)                                   | The OpenID Connect issuer PostgreSQL trusts: password accounts, upstream OIDC providers, the browser and device flows, and the state of the sign-in pages, which the interface draws. |
-| [Campaigns](../examples/campaigns)                         | A site configuration, application schema, and sample data.                                                                                                                            |
-| [Deployment assets](../deploy)                             | Infrastructure and SQL references with the compatibility limits described in [operations](operations.md#deployment-assets).                                                           |
+| Path                                      | Responsibility                                                                                                                                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Migrations](../packages/core/migrations) | `0001_platform.sql` installs: reserved roles, versioning, metadata, layouts, and catalog views. `0002_workflow.sql` upgrades to 0.6.0: what a workflow is made of, what a person declares, and its layouts. |
+| [Core](../packages/core)                  | SQL generation, catalog queries, row operations, and database adapters.                                                                                                                                     |
+| [UI](../packages/ui)                      | Mantine theme and components, schema-driven forms, hash routes, and SQL review.                                                                                                                             |
+| [Relay](../packages/relay)                | TLS WebSocket listener, PostgreSQL login, session limits, and metrics.                                                                                                                                      |
+| [Auth](../packages/auth)                  | The OpenID Connect issuer PostgreSQL trusts: password accounts, upstream OIDC providers, the browser and device flows, and the state of the sign-in pages, which the interface draws.                       |
+| [Campaigns](../examples/campaigns)        | A site configuration, application schema, and sample data.                                                                                                                                                  |
+| [Deployment assets](../deploy)            | Infrastructure and SQL references with the compatibility limits described in [operations](operations.md#deployment-assets).                                                                                 |

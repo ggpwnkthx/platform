@@ -27,17 +27,18 @@ examples assume the dedicated empty database is named `platform`.
      -c "SELECT name FROM pg_available_extensions WHERE name = 'btree_gist';"
    ```
 
-2. From the repository root, run the migration once as the cluster administrator.
-   The migration creates or validates reserved cluster roles and changes privileges
-   on the target database.
+2. From the repository root, run the migrations once as the cluster administrator, in their
+   order. They create or validate reserved cluster roles and change privileges on the target
+   database.
 
    ```bash
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0002_workflow.sql
    ```
 
-   A failure rolls back the transaction. The installer initializes a dedicated empty
-   database: it refuses a database that already has a `platform` schema. A successful
-   installation has no down migration.
+   A failure rolls back the transaction of the file that failed. The first initializes a
+   dedicated empty database: it refuses a database that already has a `platform` schema. A
+   successful installation has no down migration.
 
 3. Verify the marker, then [apply the site's SQL](sql.md) if needed.
 
@@ -45,7 +46,7 @@ examples assume the dedicated empty database is named `platform`.
    psql -d platform -c 'SELECT version FROM platform.installation;'
    ```
 
-   The interface expects `0.5.1`. For a deployment without site SQL, the optional
+   The interface expects `0.6.0`. For a deployment without site SQL, the optional
    [administrator bootstrap](../deploy/sql/administrator.sql) grants the specified
    login role role-management privileges, Platform administration, and database
    `CREATE`. Review those privileges before applying it as the cluster administrator.
@@ -72,14 +73,17 @@ the publication of the interface built for it.
    and it raises the version the marker holds:
 
    ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0002_example.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0002_workflow.sql
    ```
 
 3. Publish the interface of that version. Until it is published, readers see the refusal
    that says the database is newer than the interface, and nothing is written.
 
-Version 0.5.1 is the first version with a migration, so there is nothing to upgrade from
-yet: `0001_platform.sql` installs, and it is not applied twice.
+An installation of 0.5.1 is upgraded to 0.6.0 by `0002_workflow.sql`, which adds the
+workflow: the edges PostgreSQL records between objects, the edges a person declares for a
+routine, and the layouts of the graph. `0001_platform.sql` installs a database and is not
+applied twice; every file after it upgrades the version the marker holds and refuses a
+database of any other.
 
 ## Configure PostgreSQL and the issuer
 
@@ -300,7 +304,8 @@ also be loaded at start. What follows from that:
 
    ```bash
    psql "host=<server>.postgres.database.azure.com dbname=platform user=<admin> sslmode=require" \
-     -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql
+     -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql \
+     -f packages/core/migrations/0002_workflow.sql
    ```
 
    On a managed server the scheduler's schema and tables may belong to a role the administrator

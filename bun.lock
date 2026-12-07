@@ -16,7 +16,7 @@
     },
     "examples/campaigns": {
       "name": "@platform/example-campaigns",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "dependencies": {
         "@fontsource-variable/figtree": "5.3.0",
         "@fontsource-variable/roboto": "5.3.0",
@@ -32,7 +32,7 @@
     },
     "examples/sql-terminal": {
       "name": "@platform/example-sql-terminal",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "dependencies": {
         "@platform/auth": "workspace:*",
         "@platform/core": "workspace:*",
@@ -47,7 +47,7 @@
     },
     "packages/auth": {
       "name": "@platform/auth",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "bin": {
         "platform-auth": "src/main.ts",
       },
@@ -58,7 +58,7 @@
     },
     "packages/core": {
       "name": "@platform/core",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "dependencies": {
         "kysely": "0.29.9",
       },
@@ -68,7 +68,7 @@
     },
     "packages/relay": {
       "name": "@platform/relay",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "dependencies": {
         "@neondatabase/serverless": "1.2.2",
         "@platform/core": "workspace:*",
@@ -77,7 +77,7 @@
     },
     "packages/ui": {
       "name": "@platform/ui",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "dependencies": {
         "@codemirror/lang-sql": "6.10.0",
         "@codemirror/language": "6.13.1",

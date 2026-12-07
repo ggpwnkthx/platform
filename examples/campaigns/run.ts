@@ -51,6 +51,7 @@ const run: Run = {
   postgres: { network: 'publish', port: 5432 },
   sql: [
     { file: join(repository, 'packages/core/migrations/0001_platform.sql') },
+    { file: join(repository, 'packages/core/migrations/0002_workflow.sql') },
     ...(folder.sql ?? []).map((file) => ({ file: join(dir, file) })),
     { file: join(repository, 'deploy/sql/administrator.sql') },
   ],
