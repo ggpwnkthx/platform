@@ -18,7 +18,13 @@ COPY packages/relay packages/relay/
 RUN bun build packages/relay/src/server.ts --target=bun --outfile=/out/relay.js
 
 FROM workspace AS site-build
+# The site bundles the issuer's client (`@platform/auth/client`, which the interface signs
+# in with and the sign-in page asks its state of) and the relay's (`@platform/relay/client`)
+# with its own code, so their sources are here to be bundled: without them the sign-in page
+# fails to build, and the site's own bundle keeps an import the browser cannot load.
+COPY packages/auth packages/auth/
 COPY packages/core packages/core/
+COPY packages/relay packages/relay/
 COPY packages/ui packages/ui/
 COPY examples/campaigns examples/campaigns/
 ARG PLATFORM_ISSUER
