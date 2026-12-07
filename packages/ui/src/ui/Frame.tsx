@@ -19,8 +19,9 @@ export const Fill = ({ children, label }: { children: ReactNode; label?: string 
     {children}
   </section>
 )
-export const DiagramArea = ({ children }: { children: ReactNode }) => (
-  <div className="diagram">{children}</div>
+/** The board a diagram is drawn on. `beneath` a page's own heading, tabs and bar, it takes what they leave. */
+export const DiagramArea = ({ children, beneath }: { children: ReactNode; beneath?: boolean }) => (
+  <div className={beneath ? 'diagram beneath' : 'diagram'}>{children}</div>
 )
 /** Cards, as many to a row as fit: a responsive grid without the style element Mantine's would add. */
 export const Tiles = ({ children }: { children: ReactNode }) => (

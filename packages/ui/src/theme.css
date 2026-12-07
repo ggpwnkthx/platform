@@ -479,3 +479,32 @@
   background: var(--mantine-color-body);
   border-color: var(--platform-key);
 }
+/* The legend of the workflow graph: a line drawn as each kind of edge is, and what the
+   pointer does there. */
+.workflow-legend {
+  max-width: 15rem;
+}
+.workflow-legend .diagram-legend-row:first-child {
+  flex-wrap: wrap;
+  column-gap: var(--mantine-spacing-xs);
+}
+.workflow-legend-line {
+  flex: 0 0 auto;
+  width: 22px;
+  border-top: 2px solid var(--platform-muted);
+}
+.workflow-legend-line.declared {
+  border-top-style: dotted;
+}
+.workflow-legend-line.parsed {
+  border-top-style: dashed;
+}
+.workflow-legend-hint {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--platform-border);
+}
+/* A diagram under a page's own heading, tabs and bar: as tall as what they leave. */
+.diagram.beneath {
+  height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 12rem);
+}

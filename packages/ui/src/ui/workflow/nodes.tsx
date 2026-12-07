@@ -73,3 +73,39 @@ export function WorkflowCard({ data }: NodeProps<WorkflowFlowNode>) {
 }
 
 export const nodeTypes = { workflow: WorkflowCard }
+
+/** How a line of the graph is drawn, by how it came to be known. */
+export const dashOf = { recorded: undefined, declared: '2 4', parsed: '6 4' } as const
+
+/**
+ * The legend: what the marks and the lines of the graph mean, and what the pointer does
+ * there — said on the graph, where it is asked.
+ */
+export function WorkflowLegend() {
+  return (
+    <div className="diagram-legend workflow-legend">
+      <div className="diagram-legend-row">
+        <span>{marks.relation} table or view</span>
+        <span>{marks.routine} routine</span>
+        <span>{marks.trigger} trigger</span>
+        <span>{marks.job} job</span>
+      </div>
+      <div className="diagram-legend-row">
+        <span className="workflow-legend-line recorded" />
+        recorded by PostgreSQL
+      </div>
+      <div className="diagram-legend-row">
+        <span className="workflow-legend-line declared" />
+        declared by a person
+      </div>
+      <div className="diagram-legend-row">
+        <span className="workflow-legend-line parsed" />
+        read from a routine’s body
+      </div>
+      <div className="workflow-legend-hint">
+        Click a card to open it. Drag it to move it. Drag from the dot on its right to another card
+        to connect the two.
+      </div>
+    </div>
+  )
+}

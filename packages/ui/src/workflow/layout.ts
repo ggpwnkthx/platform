@@ -37,6 +37,10 @@ export async function layoutOf(model: WorkflowModel): Promise<WorkflowLayout> {
       'elk.spacing.edgeNode': '16',
       'elk.layered.spacing.nodeNodeBetweenLayers': '64',
       'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
+      // The parts of the workflow that touch nothing of each other are set side by side, as
+      // wide as a page is: one under another, they are a column that no page holds.
+      'elk.aspectRatio': '1.8',
+      'elk.spacing.componentComponent': '48',
     },
     children: model.nodes.map((node) => ({
       id: node.id,

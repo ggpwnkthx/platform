@@ -1,17 +1,5 @@
-import { Badge, Button, Group, Select, Table, Tabs, Text, TextInput } from '@mantine/core'
-import {
-  Background,
-  type Connection,
-  Controls,
-  MarkerType,
-  MiniMap,
-  type NodeChangeset,
-  ReactFlow,
-  ReactFlowProvider,
-  useNodesInitialized,
-  useReactFlow,
-  type Edge,
-} from '@xyflow/react'
+import { Badge, Button, Table, Tabs, Text } from '@mantine/core'
+import type { Connection } from '@xyflow/react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import {
   declaredEdges as readDeclared,
@@ -29,18 +17,15 @@ import type { Scanned } from '@platform/core/workflow'
 import { useEffect, useMemo, useState } from 'react'
 import { tell, useRead } from '../app/read.ts'
 import { propose } from '../change/change.ts'
-import { DangerButton } from '../ui/controls.tsx'
 import { useSession } from '../session/session.ts'
-import { DiagramArea } from '../ui/Frame.tsx'
-import { Loading, Page } from '../ui/Page.tsx'
+import { Empty, Loading, Page } from '../ui/Page.tsx'
 import { BuildTab } from './BuildTab.tsx'
 import { Builder } from './Builder.tsx'
+import { Graph, GraphBar } from './Graph.tsx'
 import { NodePanel } from './Panel.tsx'
 import { type BuildContext, type BuildRequest, wireOf } from './build.ts'
 import { layoutOf, type WorkflowLayout } from './layout.ts'
-import { neighboursOf, workflowOf, type WorkflowModel, type WorkflowNode } from './model.ts'
-import { Focus, nodeTypes, type WorkflowFlowNode } from '../ui/workflow/nodes.tsx'
-import { deleteLayoutStatements, saveLayoutStatements, updateLayoutStatements } from './actions.ts'
+import { linksOf, shownOf, workflowOf, type WorkflowModel } from './model.ts'
 
 /** The tabs of the page, and what each shows. */
 const tabs = [
@@ -59,12 +44,16 @@ interface SavedDrawing {
 const drawingOf = (layout: WorkflowLayoutRow | undefined): SavedDrawing =>
   (layout?.definition ?? {}) as SavedDrawing
 
+/** No body read yet: what the model is first made with, to find the bodies there are to read. */
+const unread = new Map<string, Scanned>()
+
 /**
  * The workflow: what runs, and what it touches. The nodes are what PostgreSQL holds; the
  * edges are what PostgreSQL records, what a person declared and what a body was read to say
- * — and the page says which is which. What may be done to a node is in its drawer, what may
- * be made is in the builder — from the Build tab, from a node, or by dragging from one card
- * to another — and every statement is shown before it runs.
+ * — and the graph's legend says which is which. The graph draws what is wired, and the rest
+ * when it is asked for by name or all at once. What may be done to a node is in its drawer,
+ * what may be made is in the builder — from the Build tab, from a node, or by dragging from
+ * one card to another — and every statement is shown before it runs.
  */
 export function WorkflowPage() {
   const search = useSearch({ from: '/workflow' }) as { tab?: string; node?: string; focus?: string }
@@ -82,73 +71,82 @@ export function WorkflowPage() {
   }))
   const signed = useSession()
   const { catalog } = signed
-  const [scanned, setScanned] = useState<Map<string, Scanned>>(new Map())
-  const [reading, setReading] = useState(false)
+  const [scanned, setScanned] = useState<Map<string, Scanned> | null>(null)
   const [drawn, setDrawn] = useState<WorkflowLayout | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [all, setAll] = useState(false)
   const [moved, setMoved] = useState<{
     of: WorkflowLayout | null
     nodes: Record<string, { x: number; y: number }>
   } | null>(null)
   const [building, setBuilding] = useState<BuildRequest | null>(null)
-  const model = useMemo(
-    () => (read.data ? workflowOf({ ...read.data, catalog, scanned }) : null),
-    [read.data, catalog, scanned]
-  )
-  // The graph is laid out by ELK, once for each model; a saved layout may say where the
-  // nodes sit instead.
+  // The bodies are read as soon as there are any: without them most routines seem to touch
+  // nothing. Only a routine's body and a job's command are read: a view's and a trigger's
+  // edges PostgreSQL records. The reader is a parser of its own, fetched here and not with
+  // the other pages.
+  // A page that cannot fetch it draws what PostgreSQL records and what was declared.
+  const data = read.data
   useEffect(() => {
-    if (!model) return
+    if (!data) return
     let live = true
-    setDrawn(null)
-    layoutOf(model).then((laid) => {
+    import('@platform/core/workflow')
+      .then(({ scan }) => {
+        const next = new Map<string, Scanned>()
+        for (const node of workflowOf({ ...data, catalog, scanned: unread }).nodes)
+          if (node.definition && (node.kind === 'routine' || node.kind === 'job'))
+            next.set(node.id, scan(node.definition))
+        return next
+      })
+      .catch(() => unread)
+      .then((next) => {
+        if (live) setScanned(next)
+      })
+    return () => {
+      live = false
+    }
+  }, [data, catalog])
+  const model = useMemo(
+    () => (data && scanned ? workflowOf({ ...data, catalog, scanned }) : null),
+    [data, catalog, scanned]
+  )
+  const shown = useMemo(() => (model ? shownOf(model, { query, all }) : null), [model, query, all])
+  // The graph is laid out by ELK, once for each thing drawn; a saved layout may say where
+  // the nodes sit instead.
+  useEffect(() => {
+    if (!shown) return
+    let live = true
+    layoutOf(shown).then((laid) => {
       if (live) setDrawn(laid)
     })
     return () => {
       live = false
     }
-  }, [model])
-  const saved = read.data?.layouts.find((layout) => layout.id === chosen)
+  }, [shown])
+  const saved = data?.layouts.find((layout) => layout.id === chosen)
+  // A node the saved layout knows nothing of — made since, or not drawn when it was saved —
+  // sits where ELK puts it.
   const layout = useMemo<WorkflowLayout | null>(
     () =>
-      saved
-        ? {
-            nodes: drawingOf(saved).nodes ?? {},
-            width: drawn?.width ?? 0,
-            height: drawn?.height ?? 0,
-          }
+      saved && drawn
+        ? { ...drawn, nodes: { ...drawn.nodes, ...(drawingOf(saved).nodes ?? {}) } }
         : drawn,
     [saved, drawn]
   )
   // A drawing the reader has moved cards in is their own, until the layout it was made on
   // is replaced by another.
   const positions = moved?.of === layout ? moved.nodes : (layout?.nodes ?? {})
-  const scheduler = read.data?.scheduler
+  const scheduler = data?.scheduler
   const context = useMemo<BuildContext>(
     () => ({ signed, scheduler: scheduler ?? none }),
     [signed, scheduler]
   )
   const go = (next: { tab?: string; node?: string; focus?: string }) =>
     navigate({ to: '/workflow', search: { ...search, ...next }, replace: true })
-  /** The bodies are read on demand: the parser is fetched here, and not with the pages. */
-  const readBodies = async () => {
-    if (!model || reading) return
-    setReading(true)
-    try {
-      const { scan } = await import('@platform/core/workflow')
-      const next = new Map(scanned)
-      for (const node of model.nodes) {
-        if (!node.definition || next.has(node.id)) continue
-        next.set(node.id, scan(node.definition))
-      }
-      setScanned(next)
-    } finally {
-      setReading(false)
-    }
-  }
-  if (read.isPending) return <Loading />
-  if (!model || !read.data) return <Page title="Workflow">Nothing was read.</Page>
+  if (read.isPending || (data && !model)) return <Loading />
+  if (!model || !shown || !data) return <Page title="Workflow">Nothing was read.</Page>
   const node = search.node ? (model.nodes.find((one) => one.id === search.node) ?? null) : null
+  const unwired = model.nodes.length - shownOf(model, { query: '', all: false }).nodes.length
   /** Dragging from one card to another: what the pair would make, as a form or as statements. */
   const wire = (connection: Connection) => {
     const from = model.nodes.find((one) => one.id === connection.source)
@@ -166,16 +164,11 @@ export function WorkflowPage() {
   return (
     <Page
       title="Workflow"
-      description="What runs, and what it touches: recorded by PostgreSQL, declared by a person, or read from a body."
+      description="What runs in this database, and what each thing reads, writes, calls and fires. Click a card to see it and change it."
       actions={
-        <>
-          <Button variant="filled" onClick={() => setBuilding({})}>
-            Build
-          </Button>
-          <Button loading={reading} variant="default" onClick={() => void readBodies()}>
-            Read the bodies
-          </Button>
-        </>
+        <Button variant="filled" onClick={() => setBuilding({})}>
+          Build
+        </Button>
       }
       full
     >
@@ -188,15 +181,28 @@ export function WorkflowPage() {
           ))}
         </Tabs.List>
         <Tabs.Panel value="graph" pt="sm">
-          <Layouts
-            layouts={read.data.layouts}
+          <GraphBar
+            query={query}
+            onQuery={setQuery}
+            all={all}
+            onAll={setAll}
+            shown={shown.nodes.length}
+            total={model.nodes.length}
+            unwired={unwired}
+            layouts={data.layouts}
             chosen={chosen}
             positions={positions}
             onChoose={setChosen}
           />
-          {layout ? (
+          {shown.nodes.length === 0 ? (
+            <Empty>
+              {query.trim()
+                ? `Nothing here is named like “${query.trim()}”.`
+                : 'Nothing here touches anything else yet. Show what touches nothing to see every table and routine, or build something.'}
+            </Empty>
+          ) : layout ? (
             <Graph
-              model={model}
+              model={shown}
               layout={layout}
               focus={search.focus ?? null}
               onFocus={(id) => go({ focus: id ?? undefined })}
@@ -214,13 +220,13 @@ export function WorkflowPage() {
         <Tabs.Panel value="jobs" pt="sm">
           <Jobs
             model={model}
-            installed={read.data.scheduler.installed}
-            refused={read.data.scheduler.refused}
+            installed={data.scheduler.installed}
+            refused={data.scheduler.refused}
             onOpen={(id) => go({ node: id })}
           />
         </Tabs.Panel>
         <Tabs.Panel value="runs" pt="sm">
-          <Runs runs={read.data.scheduler.runs} model={model} onOpen={(id) => go({ node: id })} />
+          <Runs runs={data.scheduler.runs} model={model} onOpen={(id) => go({ node: id })} />
         </Tabs.Panel>
         <Tabs.Panel value="routines" pt="sm">
           <Routines model={model} onOpen={(id) => go({ node: id })} />
@@ -228,8 +234,10 @@ export function WorkflowPage() {
       </Tabs>
       <NodePanel
         node={node}
-        edges={model.edges}
-        declared={read.data.declared}
+        model={model}
+        declared={data.declared}
+        context={context}
+        onOpen={(id) => go({ node: id })}
         onBuild={setBuilding}
         onClose={() => go({ node: undefined })}
       />
@@ -242,175 +250,6 @@ export function WorkflowPage() {
 
 /** The scheduler of a page that has read nothing yet: none, and nothing to schedule. */
 const none: Scheduler = { installed: false, readable: false, refused: null, jobs: [], runs: [] }
-
-/** The graph itself: drawn by React Flow from where ELK, or a saved layout, put the nodes. */
-function Graph(props: {
-  model: WorkflowModel
-  layout: WorkflowLayout
-  focus: string | null
-  onFocus: (id: string | null) => void
-  onOpen: (id: string) => void
-  onWire: (connection: Connection) => void
-  onMoved: (positions: Record<string, { x: number; y: number }>) => void
-}) {
-  return (
-    <DiagramArea>
-      <ReactFlowProvider>
-        <Flow {...props} />
-      </ReactFlowProvider>
-    </DiagramArea>
-  )
-}
-
-function Flow(props: {
-  model: WorkflowModel
-  layout: WorkflowLayout
-  focus: string | null
-  onFocus: (id: string | null) => void
-  onOpen: (id: string) => void
-  onWire: (connection: Connection) => void
-  onMoved: (positions: Record<string, { x: number; y: number }>) => void
-}) {
-  const { fitView } = useReactFlow()
-  const ready = useNodesInitialized()
-  useEffect(() => {
-    if (ready) void fitView({ padding: 0.08, maxZoom: 1, duration: 0 })
-  }, [ready, fitView])
-  const near = useMemo(
-    () => (props.focus ? neighboursOf(props.model, props.focus) : null),
-    [props.model, props.focus]
-  )
-  const made = useMemo<WorkflowFlowNode[]>(
-    () =>
-      props.model.nodes.map((node) => ({
-        id: node.id,
-        type: 'workflow' as const,
-        position: props.layout.nodes[node.id] ?? { x: 0, y: 0 },
-        data: { node },
-      })),
-    [props.model, props.layout]
-  )
-  // The cards are the reader's to move: where they leave them is what a saved layout keeps.
-  const [nodes, setNodes] = useState(made)
-  useEffect(() => setNodes(made), [made])
-  const onNodesChange = (changes: NodeChangeset<WorkflowFlowNode>) =>
-    setNodes((current) => changes.applyTo(current))
-  const edges = useMemo<Edge[]>(
-    () =>
-      props.model.edges.map((edge) => {
-        const away = !!near && !(near.has(edge.from) && near.has(edge.to))
-        return {
-          id: edge.id,
-          source: edge.from,
-          target: edge.to,
-          label: edge.kind,
-          type: 'smoothstep',
-          style: {
-            strokeDasharray:
-              edge.source === 'parsed' ? '6 4' : edge.source === 'declared' ? '2 4' : undefined,
-            opacity: away ? 0.12 : 1,
-          },
-          markerEnd: { type: MarkerType.ArrowClosed },
-        }
-      }),
-    [props.model, near]
-  )
-  return (
-    <Focus.Provider value={{ focus: props.focus, near }}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
-        onNodeDragStop={() =>
-          props.onMoved(Object.fromEntries(nodes.map((one) => [one.id, one.position])))
-        }
-        onConnect={props.onWire}
-        onNodeClick={(_event, node) => props.onOpen(node.id)}
-        onNodeMouseEnter={(_event, node) => props.onFocus(node.id)}
-        onNodeMouseLeave={() => props.onFocus(null)}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background />
-        <Controls showInteractive={false} />
-        <MiniMap pannable zoomable />
-      </ReactFlow>
-    </Focus.Provider>
-  )
-}
-
-/** The layouts of the graph: the ways it is drawn, saved under a name and shared. */
-function Layouts(props: {
-  layouts: WorkflowLayoutRow[]
-  chosen: string | null
-  positions: Record<string, { x: number; y: number }>
-  onChoose: (id: string | null) => void
-}) {
-  const [name, setName] = useState('')
-  const saved = props.layouts.find((layout) => layout.id === props.chosen)
-  const definition = { nodes: props.positions }
-  return (
-    <>
-      <Group gap="xs" mb="sm" align="flex-end">
-        <Select
-          label="Layout"
-          placeholder="Laid out"
-          clearable
-          value={props.chosen}
-          data={props.layouts.map((layout) => ({
-            value: layout.id,
-            label: layout.shared_with ? `${layout.name} · ${layout.shared_with}` : layout.name,
-          }))}
-          onChange={(id) => props.onChoose(id ?? null)}
-        />
-        <TextInput
-          label="Save this drawing as"
-          value={name}
-          onChange={(event) => setName(event.currentTarget.value)}
-        />
-        <Button
-          disabled={!name}
-          onClick={() =>
-            propose({
-              title: 'Save the layout',
-              statements: saveLayoutStatements(name, null, definition),
-            })
-          }
-        >
-          Save
-        </Button>
-        {saved && (
-          <>
-            <Button
-              onClick={() =>
-                propose({
-                  title: 'Save over the layout',
-                  statements: updateLayoutStatements(saved.id, saved.version, definition),
-                })
-              }
-            >
-              Update {saved.name}
-            </Button>
-            <DangerButton
-              onClick={() =>
-                propose({
-                  title: 'Take the layout away',
-                  statements: deleteLayoutStatements(saved.id, saved.version),
-                })
-              }
-            >
-              Drop {saved.name}
-            </DangerButton>
-          </>
-        )}
-      </Group>
-      <Text size="sm" c="dimmed" mb="sm">
-        Drag a card to move it, and from its right-hand dot to another card to wire the two
-        together. What you move is what a layout saves.
-      </Text>
-    </>
-  )
-}
 
 /** The jobs, as their owners may see them. */
 function Jobs(props: {
@@ -530,10 +369,9 @@ function Runs(props: {
 /** The routines: what calls them, and what they touch. */
 function Routines(props: { model: WorkflowModel; onOpen: (id: string) => void }) {
   const routines = props.model.nodes.filter((node) => node.kind === 'routine')
-  const touches = (node: WorkflowNode) =>
-    props.model.edges
-      .filter((edge) => edge.from === node.id || edge.to === node.id)
-      .map((edge) => `${edge.kind} ${edge.from === node.id ? edge.to : edge.from} (${edge.source})`)
+  const touches = (id: string) =>
+    linksOf(props.model, id)
+      .map((link) => `${link.how} ${link.other.detail} ${link.other.title}`)
       .join(', ')
   return (
     <Table withTableBorder aria-label="Routines">
@@ -557,7 +395,7 @@ function Routines(props: { model: WorkflowModel; onOpen: (id: string) => void })
             <Table.Td>{routine.owner}</Table.Td>
             <Table.Td>
               <Text truncate maw={520}>
-                {touches(routine) || 'nothing known'}
+                {touches(routine.id) || 'nothing known'}
               </Text>
             </Table.Td>
           </Table.Tr>
