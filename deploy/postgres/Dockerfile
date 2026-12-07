@@ -27,7 +27,7 @@ RUN curl -fsSL -o validator.tar.gz \
 # entrypoint preloads it unless PLATFORM_PG_CRON is 0; deploy/sql/pg_cron.sql creates the
 # extension. See docs/operations.md.
 FROM docker.io/library/postgres:${POSTGRES_VERSION}@${POSTGRES_DIGEST} AS cron
-ARG PGCRON_VERSION=1.6.8
+ARG PGCRON_VERSION=v1.6.8
 ARG PGCRON_SHA256=c19ab9bb35406c60fb51ecda993737c083850abe424acb6c1030439d00a1f8e4
 RUN apt-get -o APT::Sandbox::User=root update \
  && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends ca-certificates curl g++ make \
