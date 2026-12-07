@@ -54,7 +54,7 @@ export const publicationStatements = (
   tables: { schema: string; name: string }[],
   operations: string[]
 ): Statements => {
-  if (!tables.length) throw new InvalidName('Choose a table for it to carry.')
+  if (!tables.length) throw new InvalidName('Choose at least one table.')
   const publish = operations.length ? operations.join(', ') : 'insert, update, delete, truncate'
   return [
     stmt`CREATE PUBLICATION ${id(objectName(name, 'publication'))} FOR TABLE ${list(

@@ -167,7 +167,7 @@ describe('what a build comes to', () => {
       `CREATE PUBLICATION "weekly" FOR TABLE "app"."people", "app"."places" WITH (publish = 'insert');`,
     ])
     // A publication of nothing is refused before PostgreSQL is asked.
-    expect(() => publicationStatements('weekly', [], [])).toThrow('Choose a table')
+    expect(() => publicationStatements('weekly', [], [])).toThrow('Choose at least one table')
     expect(sqlOf(addToPublicationStatements('weekly', 'app', 'people'))).toEqual([
       'ALTER PUBLICATION "weekly" ADD TABLE "app"."people";',
     ])
