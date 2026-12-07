@@ -1,4 +1,4 @@
-import { ident } from '@platform/core'
+import { id, ident, InvalidName, list, lit, objectName, stmt } from '@platform/core'
 import type { Statements } from '../change/run.ts'
 
 /**
@@ -44,6 +44,31 @@ export const triggerStatements = (
 export const refreshStatements = (schema: string, name: string): Statements => [
   { sql: `REFRESH MATERIALIZED VIEW ${ident(schema, name)}`, alone: true },
 ]
+
+/**
+ * Make a publication of tables, carrying the operations named. A publication is not of a
+ * schema, and PostgreSQL asks that the reader own every table it carries.
+ */
+export const publicationStatements = (
+  name: string,
+  tables: { schema: string; name: string }[],
+  operations: string[]
+): Statements => {
+  if (!tables.length) throw new InvalidName('Choose a table for it to carry.')
+  const publish = operations.length ? operations.join(', ') : 'insert, update, delete, truncate'
+  return [
+    stmt`CREATE PUBLICATION ${id(objectName(name, 'publication'))} FOR TABLE ${list(
+      tables.map((table) => id(table.schema, table.name))
+    )} WITH (publish = ${lit(publish)})`,
+  ]
+}
+
+/** Carry one more table in a publication that is already there. */
+export const addToPublicationStatements = (
+  publication: string,
+  schema: string,
+  table: string
+): Statements => [stmt`ALTER PUBLICATION ${id(publication)} ADD TABLE ${id(schema, table)}`]
 
 /** Declare what a routine touches, where its body cannot say. */
 export const declareStatements = (
