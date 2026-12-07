@@ -103,7 +103,9 @@ yet: `0001_platform.sql` installs, and it is not applied twice.
   libpq with OAuth support. This connects directly to PostgreSQL.
 
 The [PostgreSQL image source](../deploy/postgres/Dockerfile) adds a pinned OAuth
-validator. Its [entrypoint](../deploy/postgres/entrypoint.sh) shows the accepted
+validator and, preloaded unless the deployment says otherwise,
+[pg_cron](#schedule-jobs).
+Its [entrypoint](../deploy/postgres/entrypoint.sh) shows the accepted
 configuration variables. The [issuer's configuration](../deploy/auth/config.ts) shows
 the browser and device client definitions. Supply a trusted connector configuration
 for a production issuer: see [the issuer's README](../packages/auth/README.md). If the
@@ -113,6 +115,92 @@ person's mistakes lock everyone out. For a private issuer CA, mount its certific
 and set `PLATFORM_OIDC_CA` on the PostgreSQL image. The image defaults to `hostssl`.
 If you opt into a network superuser through `PLATFORM_ADMIN`, the image requires
 an explicit `PLATFORM_ADMIN_FROM` allowlist.
+
+## Schedule jobs
+
+A deployment has PostgreSQL run SQL on a schedule of its own, with
+[pg_cron](https://github.com/citusdata/pg_cron). A job is a schedule and a command kept in
+`cron.job`, which the server itself runs as the role that scheduled it — so that role's grants,
+row policies, stamps and row history apply to it as they do to anything else that role does.
+No part of Platform needs a job, and a site whose SQL schedules one schedules nothing in the
+development build, where PostgreSQL runs in the page.
+
+The [PostgreSQL image](../deploy/postgres/Dockerfile) carries pg_cron and preloads it; the
+Compose stack and `bun run dev` apply [the scheduler script](../deploy/sql/pg_cron.sql) after the
+migration. A deployment made with them schedules jobs from the start. `PLATFORM_PG_CRON=0` starts
+the server without it: no library is loaded, nothing is scheduled, and the script is not applied.
+
+1. Preload it, on a server of your own. The image does this itself: the jobs are kept in
+   `POSTGRES_DB`, they run as background workers (the network admits tokens alone, and no login
+   has a password, so a job cannot open a connection of its own), no job may run as a superuser,
+   and five may run at once. Schedules are read in GMT; pass `-c cron.timezone=Europe/Paris` in
+   the container's command to say otherwise. These are settings of the server itself, so it takes
+   a restart. On another server, set `shared_preload_libraries = 'pg_cron'`,
+   `cron.database_name`, `cron.use_background_workers = on` and
+   `cron.enable_superuser_jobs = off` in its configuration.
+
+2. Make the extension, in that database, as the cluster superuser.
+
+   ```bash
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/sql/pg_cron.sql
+   ```
+
+   The script creates `platform_jobs`, an unprivileged NOLOGIN group for the roles whose work is
+   scheduled, grants it and `platform_admins` the scheduler's functions and a read of its tables,
+   and takes them away from everyone else. Run it again whenever: it leaves what it finds as it
+   is. `DROP EXTENSION pg_cron` takes it away, and the jobs with it.
+
+3. Schedule. Grant `platform_jobs` to a role, or to a group its members are in, and that role
+   schedules its own jobs — by name, so that the schedule may live in the site's SQL and be
+   applied again without making a second job.
+
+   ```sql
+   GRANT platform_jobs TO campaigns_owners;
+   SET ROLE campaigns_owners;
+   SELECT cron.schedule('nightly analyze', '23 4 * * *', 'ANALYZE campaigns.objectives');
+   ```
+
+   A job that must run as a role other than the one scheduling it — a schema's owner group, or
+   the issuer's `auth` — is scheduled by the superuser with `cron.schedule_in_database(…)`, which
+   takes the database and the role as arguments.
+
+4. Check it. [The doctor script](../deploy/sql/doctor.sql) reports a server that lets a job run as
+   a superuser, one whose jobs would open a connection the authentication rules refuse, a job
+   owned by a role that row security does not hold, and a `cron.job_run_details` that has grown
+   large. A new deployment is tried with a job of its own:
+
+   ```sql
+   SELECT cron.schedule('smoke', '10 seconds', 'SELECT 1');
+   SELECT jobid, status, start_time, return_message FROM cron.job_run_details ORDER BY start_time DESC LIMIT 5;
+   ```
+
+What bounds a job, and what it does not:
+
+- **One database per cluster.** pg_cron keeps its jobs in `cron.database_name` and the extension
+  may be created in that database alone. A cluster with several Platform databases schedules
+  jobs in one of them; a job for another is scheduled by the superuser, in the first.
+- **The statement timeout applies.** A job runs under the server's `statement_timeout`
+  (`PLATFORM_STATEMENT_TIMEOUT`, 15 seconds by default), as any session does. A job that needs
+  longer begins with its own: `SET statement_timeout = '10min'; ANALYZE …`.
+- **The relay's limits do not apply.** A job is not a relay session: `cron.max_running_jobs` and
+  the server's worker processes are what bound it. A job that is still running when its next
+  minute comes is not started again.
+- **Row history grows.** A job's writes are stamped and versioned like anyone's, and the history
+  of what it deletes is kept. A job that prunes on a schedule is what keeps that history from
+  growing without end.
+- **`cron.job_run_details` grows.** Every run of every job adds a row. A role may delete its own
+  runs (`deploy/sql/pg_cron.sql` grants it), and nobody's else: a role that schedules a job
+  prunes its own, in the same schedule or another.
+- **A standby runs nothing.** pg_cron does not run jobs on a hot standby, and starts when one is
+  promoted: a failover may run a job that the old primary ran as well, so a job's command is
+  written to be done twice without harm.
+- **A dump carries the jobs.** pg_cron registers its tables for dumping, so a logical backup and
+  restore keeps the schedules. They name their database and role, so a restore into a database
+  or a cluster with other names needs its schedules applied afresh — one more reason to keep
+  them in SQL.
+- **A managed service differs.** A hosted PostgreSQL that offers pg_cron may not let the server
+  preload libraries or run jobs as background workers; there, follow the service's own
+  instructions for the first step, and apply the second and third as they are here.
 
 ## Run the relay
 
@@ -208,7 +296,9 @@ superuser after the migration. Review [catalog hardening](../deploy/sql/harden.s
 separately because its shared-catalog permissions affect the cluster. The
 [doctor script](../deploy/sql/doctor.sql) checks the deployment. The
 [restore script](../deploy/sql/restore.sql) removes the optional guard and puts
-public catalog read permissions back.
+public catalog read permissions back. The
+[scheduler script](../deploy/sql/pg_cron.sql) is described under
+[scheduled jobs](#schedule-jobs).
 
 For logical backups, include the application schemas with Platform's schema
 and retain the PostgreSQL roles needed to restore ownership and grants. Verify

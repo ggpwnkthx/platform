@@ -24,6 +24,8 @@
  *                          user.email.
  *   PLATFORM_CONTAINER     podman or docker. Default: podman when it is installed.
  *   PLATFORM_DEV_PASSWORD  The password of every account. Default: platform.
+ *   PLATFORM_PG_CRON       0 leaves pg_cron, the job scheduler, out of the example's database.
+ *                          Default: 1.
  *
  * The ports are the example's own: `PLATFORM_DEV_PGPORT` and `PLATFORM_DEV_PORT` are read
  * by the campaigns example, which is the one that shares the machine's PostgreSQL.
@@ -60,6 +62,8 @@ const auth = `platform-dev-${example.name}-auth`
 const socket = `platform-dev-${example.name}-socket`
 const password = process.env.PLATFORM_DEV_PASSWORD ?? 'platform'
 const admin = example.admin ?? ''
+// The scheduler, which the server preloads unless this says otherwise.
+const cron = (process.env.PLATFORM_PG_CRON ?? '1') === '1'
 
 const run = (args: string[], input?: string) => {
   const done = spawnSync(engine, args, {
@@ -217,6 +221,8 @@ try {
     'PLATFORM_TLS_CERT=/etc/certs/server.crt',
     '--env',
     'PLATFORM_TLS_KEY=/etc/certs/server.key',
+    '--env',
+    `PLATFORM_PG_CRON=${cron ? 1 : 0}`,
   ]
   if (example.postgres.network === 'host') {
     // The container shares the host's network: PostgreSQL listens on the host's loopback,
@@ -273,6 +279,13 @@ try {
       ...statements,
     ].join('\n')
   )
+
+  // The scheduler: its extension, and who may schedule, after the migration's roles are made.
+  if (cron)
+    psql(
+      ['-1', '-v', 'ON_ERROR_STOP=1', '-f', '-'],
+      readFileSync(join(repository, 'deploy/sql/pg_cron.sql'), 'utf8')
+    )
 
   // The issuer: the image the Compose stack builds, or a service of the example's own.
   console.log(`Starting the issuer at ${example.issuer} …`)

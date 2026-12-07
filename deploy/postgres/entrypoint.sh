@@ -30,6 +30,15 @@
 #                          It is a default, not a wall: a role that runs its own SQL may raise
 #                          its own, as it may on any PostgreSQL server. What bounds a session
 #                          whatever it runs is the relay's lifetime and session limits.
+#   PLATFORM_PG_CRON       "1" (the default) preloads pg_cron, the job scheduler, for the database
+#                          named by POSTGRES_DB; deploy/sql/pg_cron.sql makes its extension, and
+#                          the stacks this repository ships apply that. "0" leaves it out: no
+#                          library is loaded and nothing is scheduled. The jobs run as background
+#                          workers, because the network takes tokens alone and no login has a
+#                          password; a job may not run as a superuser; five jobs may run at once.
+#                          The schedules are read in GMT: pass `-c cron.timezone=…` in the
+#                          container's command to say otherwise. Every one of these is a setting
+#                          of the server itself, so it takes a restart.
 #
 # No login has a password. POSTGRES_PASSWORD is refused, not ignored.
 set -eu
@@ -40,6 +49,7 @@ host=${PLATFORM_HBA_HOST:-hostssl}
 superuser=${POSTGRES_USER:-postgres}
 admin=${PLATFORM_ADMIN:-}
 timeout=${PLATFORM_STATEMENT_TIMEOUT:-15s}
+cron=${PLATFORM_PG_CRON:-1}
 
 if [ -n "${POSTGRES_PASSWORD:-}${POSTGRES_PASSWORD_FILE:-}" ]; then
   echo "POSTGRES_PASSWORD is not used here: no login has a password. Name the administrator in PLATFORM_ADMIN; they sign in with a token." >&2
@@ -51,6 +61,7 @@ for value in "$issuer" "$claim" "$superuser" "$admin" "${PLATFORM_OIDC_JWKS_URL:
 done
 case $host in host|hostssl) ;; *) echo "PLATFORM_HBA_HOST must be host or hostssl" >&2; exit 1 ;; esac
 case $timeout in *[!0-9a-z.]*|'') echo "PLATFORM_STATEMENT_TIMEOUT must be a duration, such as 15s" >&2; exit 1 ;; esac
+case $cron in 0|1) ;; *) echo "PLATFORM_PG_CRON must be 1 or 0" >&2; exit 1 ;; esac
 if [ -n "${PLATFORM_OIDC_CA:-}" ]; then
   install -m 0644 "$PLATFORM_OIDC_CA" /usr/local/share/ca-certificates/platform-issuer.crt
   update-ca-certificates
@@ -151,6 +162,21 @@ if [ "${1:-}" = postgres ]; then
   fi
   if [ -n "${PLATFORM_OIDC_JWKS_URL:-}" ]; then
     set -- "$@" -c "pg_oidc_validator.discovery_url_override=$PLATFORM_OIDC_JWKS_URL"
+  fi
+  # The scheduler, which the deployment has unless it says otherwise. Its metadata lives in one
+  # database of the cluster, and the extension may be created in that one alone. The jobs are
+  # background workers: no connection, so no authentication rule to open; and none of them may be
+  # a superuser's. What a job may do is what its own role may do, row security included.
+  if [ "$cron" = 1 ]; then
+    cron_database=${POSTGRES_DB:-postgres}
+    case $cron_database in *[!a-zA-Z0-9_.-]*|'') echo "PLATFORM_PG_CRON needs POSTGRES_DB to name the database its jobs are kept in" >&2; exit 1 ;; esac
+    set -- "$@" \
+      -c shared_preload_libraries=pg_cron \
+      -c "cron.database_name=$cron_database" \
+      -c cron.use_background_workers=on \
+      -c cron.enable_superuser_jobs=off \
+      -c cron.max_running_jobs=5 \
+      -c max_worker_processes=16
   fi
 fi
 exec docker-entrypoint.sh "$@"

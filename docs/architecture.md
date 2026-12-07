@@ -55,6 +55,15 @@ table. Updates and deletes record the prior row in the same transaction, with a 
 protected by a PostgreSQL `WITHOUT OVERLAPS` key. See [row history](security.md#row-history)
 for visibility rules.
 
+## Scheduled work
+
+PostgreSQL runs SQL on a schedule of its own, with pg_cron: a job is kept in the database and run
+by the server as the role that scheduled it, so the same grants, row policies and history apply to
+it as to a session. It is outside the migration: the server preloads the library, and
+`deploy/sql/pg_cron.sql` creates the extension and says who may schedule. The development build,
+which runs PostgreSQL in the page, schedules nothing. See
+[operations](operations.md#schedule-jobs).
+
 ## Repository layout
 
 | Path                                                       | Responsibility                                                                                                                                                                        |

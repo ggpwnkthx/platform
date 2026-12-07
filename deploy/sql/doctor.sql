@@ -12,6 +12,7 @@ DECLARE
   open_rules int := 0;
   names text;
   orphan int;
+  runs int;
 BEGIN
   RETURN QUERY SELECT 'ok', format('%s on PostgreSQL %s, platform %s, as %s', current_database(),
     current_setting('server_version'), (SELECT version FROM platform.installation), session_user);
@@ -81,5 +82,39 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN
     RETURN QUERY SELECT 'skipped', 'Layouts of a table that is gone: reading the layouts needs a right on them.';
   END;
+  -- Scheduled jobs: the server preloads pg_cron unless the deployment says otherwise.
+  IF coalesce(current_setting('cron.database_name', true), '') = '' THEN
+    RETURN QUERY SELECT 'note', 'No pg_cron: nothing is scheduled on this server. The image preloads it unless PLATFORM_PG_CRON is 0, and deploy/sql/pg_cron.sql makes the extension.';
+  ELSIF to_regclass('cron.job') IS NULL THEN
+    RETURN QUERY SELECT 'note', format('pg_cron keeps its jobs in %s, and its extension is not installed here: no job runs until deploy/sql/pg_cron.sql is applied in that database.',
+      current_setting('cron.database_name'));
+  ELSE
+    IF coalesce(current_setting('cron.enable_superuser_jobs', true), 'on') <> 'off' THEN
+      RETURN QUERY SELECT 'problem', 'pg_cron lets a job run as a superuser: set cron.enable_superuser_jobs=off, which the image does.';
+    END IF;
+    IF coalesce(current_setting('cron.use_background_workers', true), 'off') <> 'on' THEN
+      RETURN QUERY SELECT 'problem', 'pg_cron opens a network connection to cron.host for every job, and this server''s rules admit tokens alone: no job can start. Set cron.use_background_workers=on, which the image does.';
+    END IF;
+    BEGIN
+      IF has_table_privilege('public', 'cron.job', 'SELECT') THEN
+        RETURN QUERY SELECT 'problem', 'Every connection that may use the scheduler''s schema reads its tables. deploy/sql/pg_cron.sql takes that away, where the role that runs it owns them.';
+      END IF;
+      SELECT string_agg(format('%s (%s)', coalesce(j.jobname, 'unnamed'), j.username), ', ' ORDER BY 1)
+        INTO names
+        FROM cron.job j JOIN pg_roles r ON r.rolname = j.username
+       WHERE r.rolsuper OR r.rolbypassrls;
+      IF names IS NOT NULL THEN
+        RETURN QUERY SELECT 'problem', 'A scheduled job runs as a role that row security does not hold: ' || names || '.';
+      END IF;
+      IF to_regclass('cron.job_run_details') IS NOT NULL THEN
+        SELECT count(*)::int INTO runs FROM cron.job_run_details;
+        IF runs > 50000 THEN
+          RETURN QUERY SELECT 'note', format('cron.job_run_details holds %s runs, and grows with every run of every job: a role prunes its own with DELETE, which deploy/sql/pg_cron.sql grants it.', runs);
+        END IF;
+      END IF;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RETURN QUERY SELECT 'skipped', 'Scheduled jobs: reading them needs a right on the cron schema, and the role catalogs to say who runs them.';
+    END;
+  END IF;
 END $$;
 SELECT * FROM pg_temp.doctor();

@@ -22,6 +22,25 @@ RUN curl -fsSL -o validator.tar.gz \
  && make USE_PGXS=1 with_llvm=no -j"$(nproc)" \
  && make USE_PGXS=1 with_llvm=no install DESTDIR=/out
 
+# pg_cron, built the same way as the validator: from a pinned, checksummed release. PostgreSQL 18
+# support is pg_cron 1.6.6 and later. The library is in the image for every deployment, and the
+# entrypoint preloads it unless PLATFORM_PG_CRON is 0; deploy/sql/pg_cron.sql creates the
+# extension. See docs/operations.md.
+FROM docker.io/library/postgres:${POSTGRES_VERSION}@${POSTGRES_DIGEST} AS cron
+ARG PGCRON_VERSION=1.6.8
+ARG PGCRON_SHA256=c19ab9bb35406c60fb51ecda993737c083850abe424acb6c1030439d00a1f8e4
+RUN apt-get -o APT::Sandbox::User=root update \
+ && apt-get -o APT::Sandbox::User=root install -y --no-install-recommends ca-certificates curl g++ make \
+      "postgresql-server-dev-${PG_MAJOR}" \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+RUN curl -fsSL -o pg_cron.tar.gz \
+      "https://github.com/citusdata/pg_cron/archive/refs/tags/${PGCRON_VERSION}.tar.gz" \
+ && echo "${PGCRON_SHA256}  pg_cron.tar.gz" | sha256sum -c - \
+ && tar xzf pg_cron.tar.gz --strip-components=1 \
+ && make USE_PGXS=1 with_llvm=no -j"$(nproc)" \
+ && make USE_PGXS=1 with_llvm=no install DESTDIR=/out
+
 FROM docker.io/library/postgres:${POSTGRES_VERSION}@${POSTGRES_DIGEST}
 # PostGIS, from the PostgreSQL project's own packages the image is built on: a site's SQL may
 # CREATE EXTENSION postgis, as the campaigns example does. Nothing installs it by itself.
@@ -31,6 +50,10 @@ RUN apt-get -o APT::Sandbox::User=root update \
  && rm -rf /var/lib/apt/lists/* \
  && install -d -o postgres -g postgres -m 0700 /etc/platform
 COPY --from=validator /out/usr/lib/postgresql/ /usr/lib/postgresql/
+# pg_cron's library, and the extension's own files: its control file and SQL are in the share
+# directory, beside the ones PostgreSQL ships, and the library alone would not install.
+COPY --from=cron /out/usr/lib/postgresql/ /usr/lib/postgresql/
+COPY --from=cron /out/usr/share/postgresql/ /usr/share/postgresql/
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/platform-postgres
 # Not executable, so the image's entrypoint reads it into its own shell when it makes a cluster.
 COPY --chmod=0644 init.sh /docker-entrypoint-initdb.d/00-platform.sh

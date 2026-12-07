@@ -5,3 +5,9 @@ psql -X --no-password --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -f /site-sql/roles.sql -f /site-sql/campaigns.sql -f /site-sql/audiences.sql \
   -f /site-sql/places.sql -f /site-sql/measurement.sql \
   -f /site-sql/views.sql -f /site-sql/demo.sql
+# The scheduler, which the server preloads unless PLATFORM_PG_CRON is 0. It is applied after
+# the migration, whose roles it grants the right to schedule.
+if [ "${PLATFORM_PG_CRON:-1}" = 1 ]; then
+  psql -X --no-password --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+    -1 -v ON_ERROR_STOP=1 -f /deploy-sql/pg_cron.sql
+fi
