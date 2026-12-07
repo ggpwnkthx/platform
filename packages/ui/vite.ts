@@ -1,4 +1,4 @@
-import { readFileSync, renameSync } from 'node:fs'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { build, type Plugin, type ServerOptions, type UserConfig } from 'vite'
@@ -242,6 +242,12 @@ export async function buildSignIn(
       rollupOptions: { input: join(root, 'sign-in.html') },
     },
   })
+  // The page reads the site's configuration at its own base (`loadConfig`), which is this
+  // folder: the site's own `config.json` is a folder up, and a host serves what is here.
+  writeFileSync(
+    join(outDir, 'config.json'),
+    JSON.stringify(runtimeConfigFrom(process.env), null, 2)
+  )
   // The issuer serves the document as index.html.
   renameSync(join(outDir, 'sign-in.html'), join(outDir, 'index.html'))
   return outDir

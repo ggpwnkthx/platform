@@ -21,6 +21,12 @@ test('the sign-in page is the site’s own document, with the site’s files bes
   const files = [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map((m) => m[1]!)
   expect(files.some((file) => /^assets\/sign-in-.*\.js$/.test(file))).toBe(true)
   for (const file of files) expect(existsSync(join(out, file))).toBe(true)
+  // The page reads the configuration at its own base, which is this folder: it is written
+  // beside the page, for the site's own is a folder up.
+  expect(JSON.parse(readFileSync(join(out, 'config.json'), 'utf8'))).toMatchObject({
+    issuer: expect.any(String),
+    relay: expect.any(String),
+  })
 })
 
 test("they are drawn in the interface's colours and type, with the site's words", () => {
