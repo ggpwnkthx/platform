@@ -80,17 +80,89 @@ const challenge = Buffer.from('R\0\0\0\x15\0\0\0\x0aOAUTHBEARER\0\0', 'latin1')
 /** AuthenticationOk. */
 const accepted = Buffer.from('R\0\0\0\x08\0\0\0\0', 'latin1')
 
+/** The authentication request a frame carries, when it is one: its code, and nothing else. */
+const request = (message: Buffer): number | undefined =>
+  message[0] === 82 && message.length >= 9 ? message.readUInt32BE(5) : undefined
+
 /**
- * The OAuth exchange, frame by frame, and the session's opening after it. `admit` is asked
- * once the database has accepted the token, with the time the token expires if it says one,
- * and throws when the session may not be had. The answer is the session's backend key.
+ * The time the token of a cleartext password ends, when the password is a token. A password
+ * the upstream asks for in another way — hashed, or in a SASL exchange — is not read, and the
+ * session then has its whole lifetime.
  */
-export async function authenticate(
+function passwordExpiry(response: Buffer): number {
+  const token = response
+    .subarray(5, response.length - (response.at(-1) === 0 ? 1 : 0))
+    .toString('latin1')
+  return token.split('.').length === 3 ? (expiresAt(token) ?? Infinity) : Infinity
+}
+
+/** The session's opening after the login: its backend key, and what it says up to ReadyForQuery. */
+async function opened(client: Peer, db: Peer): Promise<string | undefined> {
+  let key: string | undefined
+  while (true) {
+    const message = await frame(db, requireUpstream)
+    if (message[0] === 75) {
+      requireUpstream(message.length >= 13 && message.length <= 265)
+      key = message.subarray(5).toString('hex')
+    }
+    client.write(message)
+    if (message[0] === 90) return key
+  }
+}
+
+/**
+ * The login of an upstream that asks for a password and takes the token as it — a managed
+ * PostgreSQL with an identity service of its own. Every request and the browser's answer to it
+ * are carried; nothing of them is read but when a cleartext password says its token ends. The
+ * upstream that asks for anything else is not one this relay carries.
+ */
+async function byPassword(
   client: Peer,
   db: Peer,
   packet: Buffer,
   admit: (expiry: number) => void
 ): Promise<string | undefined> {
+  db.write(packet)
+  let expiry = Infinity
+  for (let round = 0; round < 8; round++) {
+    const reply = await frame(db, requireUpstream)
+    if (reply[0] === 69) {
+      client.write(reply)
+      throw new ClientError()
+    }
+    const code = request(reply)
+    requireUpstream(code !== undefined)
+    client.write(reply)
+    if (code === 0) {
+      admit(expiry)
+      return opened(client, db)
+    }
+    // Cleartext password (3), MD5 password (5), SASL (10) and its continuation (11) are
+    // answered by the browser. SASL final (12) is the server's own, and needs no answer.
+    requireUpstream(code === 3 || code === 5 || code === 10 || code === 11 || code === 12)
+    if (code === 12) continue
+    const response = await frame(client, requireClient)
+    requireClient(response[0] === 112)
+    if (code === 3) expiry = passwordExpiry(response)
+    db.write(response)
+  }
+  throw new UpstreamError()
+}
+
+/**
+ * The login, frame by frame, and the session's opening after it. `admit` is asked once the
+ * database has accepted the login, with the time the token expires if it says one, and throws
+ * when the session may not be had. The answer is the session's backend key. `how` is the login
+ * the upstream is to ask for: its own OAuth challenge, or a password.
+ */
+export async function authenticate(
+  client: Peer,
+  db: Peer,
+  packet: Buffer,
+  admit: (expiry: number) => void,
+  how: 'oauth' | 'password' = 'oauth'
+): Promise<string | undefined> {
+  if (how === 'password') return byPassword(client, db, packet, admit)
   db.write(packet)
   const first = await frame(db, requireUpstream)
   // The server must ask for OAUTHBEARER before the login is forwarded any further.
@@ -120,14 +192,5 @@ export async function authenticate(
   const bearer = /\x01auth=Bearer ([^\x01]+)\x01/i.exec(response.toString('latin1', 21))
   admit((bearer && expiresAt(bearer[1] as string)) ?? Infinity)
   client.write(reply)
-  let key: string | undefined
-  while (true) {
-    const message = await frame(db, requireUpstream)
-    if (message[0] === 75) {
-      requireUpstream(message.length >= 13 && message.length <= 265)
-      key = message.subarray(5).toString('hex')
-    }
-    client.write(message)
-    if (message[0] === 90) return key
-  }
+  return opened(client, db)
 }

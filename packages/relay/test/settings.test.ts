@@ -33,3 +33,13 @@ test('rejects wildcard and plaintext site origins', () => {
   for (const origin of ['*', 'http://localhost', 'https://app.example/path'])
     expect(() => settings({ RELAY_ORIGINS: origin })).toThrow()
 })
+
+test('rejects an upstream login or ALPN it does not carry', () => {
+  for (const [key, value] of [
+    ['RELAY_UPSTREAM_AUTH', 'basic'],
+    ['RELAY_UPSTREAM_ALPN', 'maybe'],
+  ])
+    expect(() =>
+      settings({ RELAY_ORIGINS: 'https://app.example', [key as string]: value })
+    ).toThrow(`Invalid ${key}`)
+})

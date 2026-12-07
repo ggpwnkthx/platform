@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import tls from 'node:tls'
-import { answer, auth, backendKey, challenge, message } from './wire.ts'
+import { answer, auth, backendKey, challenge, cleartext, message, password } from './wire.ts'
 
 let pem: Buffer | undefined
 /**
@@ -49,9 +49,13 @@ export function certificate(): Buffer {
 }
 
 /** A stand-in for PostgreSQL: TLS with the protocol's ALPN, on a port of its own. */
-export async function listen(session: (socket: tls.TLSSocket) => void) {
+export async function listen(session: (socket: tls.TLSSocket) => void, alpn = true) {
   const server = tls.createServer(
-    { cert: certificate(), key: certificate(), ALPNProtocols: ['postgresql'] },
+    {
+      cert: certificate(),
+      key: certificate(),
+      ...(alpn ? { ALPNProtocols: ['postgresql'] } : {}),
+    },
     (socket) => {
       socket.on('error', () => {})
       session(socket)
@@ -89,4 +93,29 @@ export async function postgres(bearer = 't') {
     })
   )
   return { ...server, cancelled }
+}
+
+/**
+ * A managed PostgreSQL, as far as the relay sees it: it asks for a password in the clear and
+ * takes the token as it, and the gateway it is reached through negotiates no ALPN. The session
+ * opens for the one password it accepts, and echoes what it is sent afterwards.
+ */
+export async function passwordPostgres(token = 't') {
+  return await listen(
+    (socket) =>
+      socket.once('data', (first: Buffer) => {
+        socket.write(cleartext)
+        socket.once('data', (response: Buffer) => {
+          if (!first.includes('user\0reader\0') || !response.equals(password(token)))
+            return socket.end(
+              message('E', Buffer.from('SFATAL\0C28P01\0Mpassword authentication failed\0\0'))
+            )
+          socket.write(
+            Buffer.concat([auth(0), message('K', backendKey), message('Z', Buffer.from('I'))])
+          )
+          socket.pipe(socket)
+        })
+      }),
+    false
+  )
 }

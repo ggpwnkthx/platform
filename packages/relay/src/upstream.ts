@@ -31,12 +31,14 @@ export function upstream(cfg: Settings): TLSSocket {
 /**
  * The handshake, and the ALPN the protocol needs: an upstream that does not speak it is not
  * the database it claims to be. The ALPN is checked once the handshake is done: the
- * certificate is verified by then, and the protocol the upstream speaks is known.
+ * certificate is verified by then, and the protocol the upstream speaks is known. A deployment
+ * that turns the check off — an endpoint whose gateway negotiates no ALPN — has the
+ * certificate alone to go by.
  */
-export function secure(socket: TLSSocket): Promise<void> {
+export function secure(socket: TLSSocket, alpn = true): Promise<void> {
   return new Promise((resolve, reject) => {
     socket.once('secureConnect', () => {
-      if (socket.alpnProtocol !== ALPN) reject(new UpstreamError('alpn'))
+      if (alpn && socket.alpnProtocol !== ALPN) reject(new UpstreamError('alpn'))
       else resolve()
     })
     socket.once('error', reject)

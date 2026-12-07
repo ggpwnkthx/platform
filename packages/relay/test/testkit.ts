@@ -64,6 +64,8 @@ export function relayFor(overrides: Partial<Settings> = {}): Relay & Disposable 
     loginSeconds: AUTH_SECONDS,
     upgradesPerIP: 32,
     ttl: 15,
+    upstreamAuth: 'oauth',
+    upstreamAlpn: 'required',
     logLevel: 'off',
     metricsBind: '127.0.0.1',
     metricsPort: 0,

@@ -31,9 +31,12 @@ The browser and relay are both inside the credential path.
   are drawn at (`frontend.site`). A form posts from any site without a preflight, so the
   origin is what says the answer is the page's own. The issuer's browser allowlist names
   exact origins, and `*` is refused when the configuration is read.
-- The relay negotiates direct TLS to PostgreSQL with the PostgreSQL ALPN and verifies
-  the upstream certificate. It handles the OAuth exchange and forwards the bearer to
-  PostgreSQL. PostgreSQL's configured validator checks it against the requested role.
+- The relay negotiates direct TLS to PostgreSQL, with the PostgreSQL ALPN where the
+  upstream speaks it, and verifies the upstream certificate. It handles the OAuth exchange
+  and forwards the bearer to PostgreSQL, which checks it against the requested role with
+  its configured validator. Where the upstream is a managed server that asks for a password
+  instead, the relay carries that exchange and reads nothing of it, and the server checks
+  the token with its own identity service.
 - Give the issuer and its connectors authority only over identities you trust. Keep
   privileged roles out of browser access. Use a private administrative connection and,
   where appropriate, an explicit relay role allowlist.

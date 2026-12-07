@@ -5,7 +5,11 @@ import type { Db, Notice, Result } from './db.ts'
  * Token logins for node-postgres and the drivers built on it (`pg` in the CLI, Neon's
  * serverless driver over a WebSocket in the page). Neither speaks OAUTHBEARER (RFC 7628) yet,
  * so the two SASL steps are answered here: the token goes to PostgreSQL 18, which checks it
- * and logs its holder in as their own role. There is no password and no other mechanism.
+ * and logs its holder in as their own role.
+ *
+ * A server that asks for a password instead — a managed PostgreSQL that takes the token of
+ * its own identity service as one — is answered by the driver itself, with the same token as
+ * the password. The token is never sent unless the server asks for the one or the other.
  */
 const kvsep = '\x01'
 // biome-ignore lint/suspicious/noExplicitAny: a mixin over either driver's Client
@@ -18,27 +22,33 @@ export function withToken<C extends AnyClient>(Base: C): C {
       throw new Error(`The PostgreSQL driver no longer has ${hook}: token logins need porting`)
   return class TokenClient extends Base {
     readonly #token: string
+    /** Whether the mechanism in hand is OAUTHBEARER, whose continuation is the failure report. */
+    #bearer = false
     // biome-ignore lint/suspicious/noExplicitAny: the driver's own configuration, and a token
     constructor(...args: any[]) {
-      super({ ...args[0], password: undefined })
+      // The password is the token: a server that asks for a password is handed the same
+      // token the OAuth challenge would have carried.
+      super({ ...args[0], password: String(args[0]?.token ?? '') })
       this.#token = String(args[0]?.token ?? '')
     }
     _handleAuthSASL(msg: { mechanisms: string[] }) {
-      if (msg.mechanisms.includes('OAUTHBEARER'))
+      if (msg.mechanisms.includes('OAUTHBEARER')) {
+        this.#bearer = true
         return this.connection.sendSASLInitialResponseMessage(
           'OAUTHBEARER',
           `n,,${kvsep}auth=Bearer ${this.#token}${kvsep}${kvsep}`
         )
-      this.emit(
-        'error',
-        Object.assign(new Error('PostgreSQL does not accept a sign-in token for this role'), {
-          code: '28000',
-        })
-      )
+      }
+      // Any other mechanism is the driver's own, and its password is the token.
+      this.#bearer = false
+      return super._handleAuthSASL(msg)
     }
-    // The server's only possible continuation is a failure report; the client acknowledges it.
-    _handleAuthSASLContinue() {
-      this.connection.sendSCRAMClientFinalMessage(kvsep)
+    // The server's only possible continuation of OAUTHBEARER is a failure report, which the
+    // client acknowledges; every other mechanism continues as its own.
+    // biome-ignore lint/suspicious/noExplicitAny: the driver's own SASL messages
+    _handleAuthSASLContinue(msg: any) {
+      if (this.#bearer) return this.connection.sendSCRAMClientFinalMessage(kvsep)
+      return super._handleAuthSASLContinue(msg)
     }
   }
 }

@@ -40,3 +40,20 @@ export function answer(token = 't'): Buffer {
 
 /** The backend key the stand-in gives every session, as its message carries it. */
 export const backendKey = Buffer.from('12345678')
+
+/** The request for a password in the clear, as a managed PostgreSQL opens with. */
+export const cleartext = auth(3)
+
+/** An MD5 password request, with the four bytes of salt it carries. */
+export const md5 = auth(5, 'salt')
+
+/** The browser's answer to a password request, carrying the token as the password. */
+export function password(token = 't'): Buffer {
+  return message('p', Buffer.from(`${token}\0`))
+}
+
+/** A token whose payload says when it ends, as a signed token of three parts. */
+export function tokenExpiringAt(seconds: number): string {
+  const part = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '')
+  return `${part({ alg: 'none' })}.${part({ exp: seconds })}.signature`
+}

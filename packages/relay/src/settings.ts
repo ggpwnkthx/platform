@@ -54,6 +54,18 @@ export interface Settings {
   ttl: number
   /** Roles the relay will ask for. Empty means any role PostgreSQL will authorize. */
   allowedRoles?: string[]
+  /**
+   * How the upstream asks a session to authenticate: PostgreSQL's own OAuth challenge, which
+   * the relay answers with the browser's token, or a password, which a managed PostgreSQL asks
+   * for and takes the same token as. With a password the relay carries the exchange and reads
+   * nothing of it, so it cannot say when the token ends.
+   */
+  upstreamAuth: 'oauth' | 'password'
+  /**
+   * Whether the upstream must speak the protocol's ALPN. An endpoint that terminates TLS in a
+   * gateway of its own may negotiate none; there the certificate is still checked.
+   */
+  upstreamAlpn: 'required' | 'off'
   /** Where the metrics are served: an address, or 'off' for nowhere. */
   metricsBind?: string
   /** The port the metrics are served on. */
@@ -78,6 +90,11 @@ export function settings(env: NodeJS.ProcessEnv = process.env): Settings {
     if (!Number.isSafeInteger(n) || n < 1 || n > max) throw new Error('Invalid ' + key)
     return n
   }
+  function choice<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
+    const value = (env[key] ?? fallback) as T
+    if (!allowed.includes(value)) throw new Error('Invalid ' + key)
+    return value
+  }
   const origins = need('RELAY_ORIGINS')
     .split(',')
     .map((s) => s.trim())
@@ -90,6 +107,10 @@ export function settings(env: NodeJS.ProcessEnv = process.env): Settings {
   for (const role of allowedRoles)
     if (role.includes('\0') || Buffer.byteLength(role) > 63)
       throw new Error('Invalid RELAY_ALLOWED_ROLES')
+  // Asked for before the certificates are read, so that a value the relay does not carry is
+  // said as such rather than as a missing file.
+  const upstreamAuth = choice('RELAY_UPSTREAM_AUTH', 'oauth', ['oauth', 'password'] as const)
+  const upstreamAlpn = choice('RELAY_UPSTREAM_ALPN', 'required', ['required', 'off'] as const)
   return {
     origins,
     database: need('PGDATABASE'),
@@ -108,6 +129,8 @@ export function settings(env: NodeJS.ProcessEnv = process.env): Settings {
     upgradesPerIP: number('RELAY_UPGRADES_PER_IP', 32, 4096),
     ttl: number('RELAY_SESSION_SECONDS', 900, 86400),
     allowedRoles,
+    upstreamAuth,
+    upstreamAlpn,
     metricsBind: env.RELAY_METRICS_BIND ?? '127.0.0.1',
     metricsPort: number('RELAY_METRICS_PORT', 9091, 65535),
     logLevel: logLevel(env.RELAY_LOG_LEVEL),

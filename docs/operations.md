@@ -1,9 +1,12 @@
 # Operations
 
 A published deployment needs a static HTTPS site, a Bun relay, a PostgreSQL server
-with TLS and an OAuth validator, and an OAuth issuer: the platform's own, [`packages/auth`](../packages/auth/README.md),
-or any OpenID Connect issuer PostgreSQL's validator accepts. For a self-contained
-local example, use the [quick start](../README.md#try-the-example).
+with TLS, and an OAuth issuer: the platform's own, [`packages/auth`](../packages/auth/README.md),
+or any OpenID Connect issuer PostgreSQL's validator accepts. A managed server that
+authenticates with an identity service of its own, and takes its token as a password,
+is described under
+[Azure Database for PostgreSQL](#azure-database-for-postgresql-flexible-server).
+For a self-contained local example, use the [quick start](../README.md#try-the-example).
 
 This page describes the deployment contract. The full stack, including networking
 and issuer integration, has to be verified in the target environment. See
@@ -214,6 +217,8 @@ the IP the relay sees.
 | `PGHOST`, `PGDATABASE`                                 | Required upstream host and allowed database.                                                                                                                                                                                             |
 | `PGPORT`                                               | Upstream port. Defaults to `5432`.                                                                                                                                                                                                       |
 | `PGSSLROOTCERT`                                        | Optional CA file for the upstream certificate. Otherwise the runtime trust store applies.                                                                                                                                                |
+| `RELAY_UPSTREAM_AUTH`                                  | How the upstream asks a session to authenticate: `oauth` (the default) for PostgreSQL's own challenge, which the relay answers with the browser's token, or `password` for a managed server that takes the same token as a password.     |
+| `RELAY_UPSTREAM_ALPN`                                  | `required` (the default) refuses an upstream that does not speak the protocol's ALPN; `off` accepts one whose gateway negotiates none. The certificate is checked either way.                                                            |
 | `RELAY_ORIGINS`                                        | Required comma-separated exact HTTPS origins, with no paths or trailing slashes.                                                                                                                                                         |
 | `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required PEM file paths for the relay listener.                                                                                                                                                                                          |
 | `RELAY_BIND`, `RELAY_PORT`                             | Listener address and port. Default to `127.0.0.1` and `8081`.                                                                                                                                                                            |
@@ -230,6 +235,11 @@ The metrics listener's `/health` reports that the process is serving requests.
 Its `/metrics` endpoint is for Prometheus. Verify upstream connectivity and
 authorization with a browser sign-in and a query as an ordinary account.
 
+With `RELAY_UPSTREAM_AUTH=password` the relay carries the upstream's own exchange and
+reads nothing of it, so it cannot say when the token ends: a session then lasts
+`RELAY_SESSION_SECONDS`, unless the upstream asks for the password in the clear and
+the token in it says otherwise.
+
 ## Publish the site
 
 Build the site with its issuer, relay, and database settings. Serve the generated
@@ -237,6 +247,124 @@ files and headers together at the root of its HTTPS origin. See
 [static hosting](../deploy/cdn/README.md) for build variables and checks. For a
 hosting rollback, restore the previous matching artifact, runtime configuration,
 and response headers.
+
+## Azure Database for PostgreSQL flexible server
+
+A flexible server runs the platform, with three things arranged differently: who signs a person
+in, what an administrator may change, and how the relay reaches the database. Everything else —
+the migration, the site's SQL, the interface, the scheduler — is as it is here.
+
+**Who signs in.** The server authenticates with Microsoft Entra ID and takes an Entra access
+token as the _password_; the role is the Entra principal name, exactly as it is spelled and
+cased. The platform's own issuer (`packages/auth`) signs tokens the server will not accept, so
+the site's issuer is Entra: a public client with authorization code and PKCE, whose redirect URL
+is the site's own origin. A token lives from five minutes to an hour, which the interface's
+renewal covers when the sign-in asks for `offline_access`.
+
+**What an administrator may change.** There is no superuser, no `pg_hba.conf` and no
+`postgresql.conf`: settings are server parameters, and network access is the firewall or the
+virtual network. An extension must be allowlisted before it can be created, and `pg_cron` must
+also be loaded at start. What follows from that:
+
+- The [image](../deploy/postgres/Dockerfile) is not used, and neither is its entrypoint: the
+  token validator, the authentication rules and the server's own settings are the service's.
+- [`guard.sql`](../deploy/sql/guard.sql) cannot be installed: an event trigger needs a superuser.
+  [`harden.sql`](../deploy/sql/harden.sql) may not be permitted either. The
+  [doctor script](../deploy/sql/doctor.sql) says so, and names the managed server.
+- The migration needs PostgreSQL 18 or newer, which the service offers; the administrator who
+  owns the database installs it, and may make roles.
+
+### Configure the server
+
+1. Set the server parameters. Allowlist the extensions the deployment uses, load the scheduler's
+   library, and name the database its jobs are kept in. Changing
+   `shared_preload_libraries` restarts the server.
+
+   ```bash
+   az postgres flexible-server parameter set --resource-group <group> --server-name <server> \
+     --name azure.extensions --value "btree_gist,pg_cron"
+   az postgres flexible-server parameter set --resource-group <group> --server-name <server> \
+     --name shared_preload_libraries --value "pg_cron"
+   az postgres flexible-server parameter set --resource-group <group> --server-name <server> \
+     --name cron.database_name --value "platform"
+   ```
+
+   A site that creates PostGIS or `pgcrypto` allows those as well. The scheduler's own settings —
+   `cron.use_background_workers`, `cron.enable_superuser_jobs` — are set where the service lets
+   them be set; [the doctor script](../deploy/sql/doctor.sql) says which of them a deployment
+   has left open.
+
+2. Make the database and install the platform, as the administrator who owns it: the migration,
+   then the site's SQL, then [the scheduler](../deploy/sql/pg_cron.sql), then the
+   [administrator bootstrap](../deploy/sql/administrator.sql).
+
+   ```bash
+   psql "host=<server>.postgres.database.azure.com dbname=platform user=<admin> sslmode=require" \
+     -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql
+   ```
+
+   On a managed server the scheduler's schema and tables may belong to a role the administrator
+   does not own. The script then says what it could not change, in two warnings: the extension is
+   installed and usable by its owner, and pg_cron's own grants stand until someone who owns them
+   closes them.
+
+3. Make a role for each person, named exactly as Entra names them, and give it the platform's
+   groups. A person signs in as themselves; a group is a role of its own, which
+   `pgaadauth_create_principal` makes and the service's group sync keeps current.
+
+   ```sql
+   CREATE ROLE "alice@contoso.com" LOGIN;
+   GRANT platform_users TO "alice@contoso.com";
+   GRANT platform_jobs TO "alice@contoso.com";  -- where they schedule jobs
+   ```
+
+### Configure the relay and the site
+
+The relay carries the server's own login instead of answering PostgreSQL's OAuth challenge, and
+it accepts an endpoint whose gateway negotiates no ALPN:
+
+```bash
+PGHOST=<server>.postgres.database.azure.com PGDATABASE=platform \
+RELAY_UPSTREAM_AUTH=password RELAY_UPSTREAM_ALPN=off \
+RELAY_ORIGINS=https://app.example.com … bun run relay
+```
+
+The server's certificate is signed by an authority the runtime trusts, so `PGSSLROOTCERT` is
+left unset. Leave `RELAY_UPSTREAM_ALPN` at `required` if the endpoint does speak the protocol's
+ALPN; `off` is what a gateway that terminates TLS itself needs. With a password the relay reads
+nothing of the login, so a session lasts `RELAY_SESSION_SECONDS` unless the server asks for the
+password in the clear.
+
+Build the site against Entra, with the scope that asks for a token for the database and the claim
+that carries the principal's name:
+
+```bash
+PLATFORM_ISSUER=https://login.microsoftonline.com/<tenant>/v2.0 \
+PLATFORM_CLIENT_ID=<application-id> \
+PLATFORM_CLAIM=upn \
+PLATFORM_SCOPE="openid profile offline_access https://ossrdbms-aad.database.windows.net/.default" \
+PLATFORM_RELAY_URL=wss://relay.example.com/pg \
+PLATFORM_DATABASE_NAME=platform \
+bun run build
+```
+
+Register the site's exact origin as the application's redirect URL, and the relay's origin in
+`RELAY_ORIGINS` as everywhere else.
+
+### Verify
+
+Sign in as an ordinary account and read a table the role may read. Schedule a job and see that it
+ran:
+
+```sql
+SELECT cron.schedule('smoke', '10 seconds', 'SELECT 1');
+SELECT jobid, status, start_time, return_message
+  FROM cron.job_run_details ORDER BY start_time DESC LIMIT 5;
+```
+
+Then run [the doctor script](../deploy/sql/doctor.sql) as the administrator. On a managed server
+it reports no token validator, no authentication rules it can read and no guard: those are the
+service's own, and it names the server as Azure's. Anything else it reports is a gap to close.
 
 ## Deployment assets
 

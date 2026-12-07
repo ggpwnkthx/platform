@@ -27,6 +27,7 @@ the in-browser database and demo data.
 | `PLATFORM_ISSUER`               | OAuth issuer URL.                                                                 |
 | `PLATFORM_CLIENT_ID`            | Public client ID. Defaults to `platform-console`.                                 |
 | `PLATFORM_CLAIM`                | Claim containing the database role name. Defaults to `email`.                     |
+| `PLATFORM_SCOPE`                | Scopes the sign-in asks for. Defaults to `openid email`.                          |
 | `PLATFORM_RELAY_URL`            | WebSocket URL for the relay's `/pg` endpoint.                                     |
 | `PLATFORM_DATABASE_NAME`        | Database name. Defaults to `platform`.                                            |
 | `PLATFORM_STATEMENT_TIMEOUT_MS` | Statement and idle-in-transaction timeouts, in milliseconds. Defaults to `15000`. |

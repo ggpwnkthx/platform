@@ -63,3 +63,30 @@ test('the relay keeps a message within 64 KiB', { timeout: 10000 }, async () => 
   big.send(new Uint8Array(65537))
   await kit.closed(big)
 })
+
+test('WSS to a managed PostgreSQL: the token as the password, behind a gateway', {
+  timeout: 10000,
+}, async () => {
+  using pg = await kit.passwordPostgres()
+  using relay = kit.relayFor({ port: pg.port, upstreamAuth: 'password', upstreamAlpn: 'off' })
+  const ws = await kit.connect(relay)
+  ws.send(kit.start)
+  expect((await kit.said(ws)).equals(kit.cleartext)).toBe(true)
+  ws.send(kit.password())
+  await kit.ready(ws)
+  const query = kit.message('Q', Buffer.from('SELECT 1\0'))
+  ws.send(query)
+  expect((await kit.said(ws)).equals(query)).toBe(true)
+  ws.close()
+})
+
+test('a password is not carried where the OAuth challenge is required', {
+  timeout: 10000,
+}, async () => {
+  using pg = await kit.passwordPostgres()
+  // The deployment says the upstream speaks the protocol's ALPN, and it does not.
+  using relay = kit.relayFor({ port: pg.port, upstreamAuth: 'password' })
+  const ws = await kit.connect(relay)
+  ws.send(kit.start)
+  expect((await kit.closed(ws)).code).toBeGreaterThan(1000)
+})

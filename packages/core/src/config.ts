@@ -7,6 +7,8 @@ export interface RuntimeConfig {
   issuer: string
   clientId: string
   claim: string
+  /** The scopes the sign-in asks the issuer for, space-separated. */
+  scope: string
   relay: string
   database: string
   statementTimeoutMs: number
@@ -15,6 +17,7 @@ const defaultRuntimeConfig: RuntimeConfig = {
   issuer: 'http://idp.localhost:5556',
   clientId: 'platform-console',
   claim: 'email',
+  scope: 'openid email',
   relay: '/pg',
   database: 'platform',
   statementTimeoutMs: 15000,
@@ -24,6 +27,7 @@ export const runtimeConfigFrom = (env: Record<string, string | undefined>): Runt
   issuer: (env.PLATFORM_ISSUER ?? defaultRuntimeConfig.issuer).replace(/\/+$/, ''),
   clientId: env.PLATFORM_CLIENT_ID ?? defaultRuntimeConfig.clientId,
   claim: env.PLATFORM_CLAIM ?? defaultRuntimeConfig.claim,
+  scope: env.PLATFORM_SCOPE ?? defaultRuntimeConfig.scope,
   relay: relayAddress(env.PLATFORM_RELAY_URL ?? defaultRuntimeConfig.relay),
   database: env.PLATFORM_DATABASE_NAME ?? defaultRuntimeConfig.database,
   statementTimeoutMs: Number(

@@ -17,10 +17,10 @@ export interface SessionData {
 
 /**
  * One session: a browser's connection, and the PostgreSQL session it carries. The relay reads
- * the startup packet, so that it knows the role and the database, and answers the OAuth
- * challenge, so that it knows the token is one PostgreSQL will accept and how long it lives.
- * Everything the browser sends after that is carried, not read. What the session holds — its
- * slots, its backend key and its upstream — it gives back when it ends.
+ * the startup packet, so that it knows the role and the database, and carries the login the
+ * upstream asks for, so that it knows when the database has accepted it and how long the token
+ * lives. Everything the browser sends after that is carried, not read. What the session holds —
+ * its slots, its backend key and its upstream — it gives back when it ends.
  */
 export class Session {
   readonly #startedAt = Date.now()
@@ -47,7 +47,7 @@ export class Session {
     this.#login().catch((error) => this.#refuse(error))
   }
 
-  /** The login: the startup packet, the OAuth challenge, and the session that follows. */
+  /** The login: the startup packet, the upstream's own challenge, and the session that follows. */
   async #login(): Promise<void> {
     const { settings, metrics, keys } = this.relay
     const { packet, user } = await startup(this.#client, settings.database)
@@ -60,9 +60,8 @@ export class Session {
     if (settings.allowedRoles?.length && !settings.allowedRoles.includes(user))
       throw new ClientError('role_refused', 'role_not_allowed')
     await this.#upstream()
-    const key = await authenticate(this.#client, this.#db, packet, (expiry) =>
-      this.#admit(user, expiry)
-    )
+    const admit = (expiry: number) => this.#admit(user, expiry)
+    const key = await authenticate(this.#client, this.#db, packet, admit, settings.upstreamAuth)
     if (!key) return this.close('auth_refused')
     this.#key = key
     keys.add(key)
@@ -86,7 +85,7 @@ export class Session {
       this.close('upstream_failure')
     })
     socket.on('close', () => this.close('ok'))
-    await secure(socket)
+    await secure(socket, this.relay.settings.upstreamAlpn === 'required')
     return socket
   }
 

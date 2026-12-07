@@ -19,6 +19,13 @@ export interface Config {
   issuer: string
   /** The name this site is registered under at the issuer. */
   clientId: string
+  /**
+   * The scopes the sign-in asks for, space-separated. An issuer that signs the login with its
+   * own token answers `openid email`; one whose token is for a service of its own — a managed
+   * PostgreSQL that takes the identity service's token as the password — is asked for that
+   * service's scope as well, and for `offline_access` to renew it.
+   */
+  scope?: string
 }
 
 /** The tokens the issuer gave. */
@@ -92,7 +99,7 @@ export async function signIn(config: Config): Promise<never> {
     oidc.buildAuthorizationUrl(await endpoints(config), {
       redirect_uri: `${location.origin}/`,
       // `email` puts the claim in the token that names the PostgreSQL role.
-      scope: 'openid email',
+      scope: config.scope ?? 'openid email',
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
       state,

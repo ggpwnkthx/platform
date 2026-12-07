@@ -2,9 +2,11 @@
 
 The WebSocket in front of PostgreSQL's port. The browser speaks PostgreSQL's wire
 protocol over `wss://…/pg`. The relay checks the origin, reads the startup packet,
-answers PostgreSQL's OAuth challenge with the browser's token, and then carries bytes
-in both directions. PostgreSQL validates the token and decides the role. The relay
-holds no passwords and makes no authorization decisions of its own.
+carries the login PostgreSQL asks for — its own OAuth challenge, answered with the
+browser's token, or the password a managed server asks for and takes the same token
+as — and then carries bytes in both directions. PostgreSQL validates the token and
+decides the role. The relay holds no passwords of its own and makes no authorization
+decisions.
 
 ## Run
 
@@ -19,6 +21,8 @@ The relay reads its settings from the environment (`src/settings.ts`):
 | `RELAY_ORIGINS`                                        | Required. Comma-separated exact HTTPS origins.                                          |
 | `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required. PEM files for the relay's own listener.                                       |
 | `PGHOST`, `PGDATABASE`                                 | Required. `PGPORT` defaults to `5432`; `PGSSLROOTCERT` names a private CA.              |
+| `RELAY_UPSTREAM_AUTH`                                  | `oauth`. The upstream's own challenge; `password` carries a managed server's instead.   |
+| `RELAY_UPSTREAM_ALPN`                                  | `required`. `off` accepts an upstream whose gateway negotiates no ALPN.                 |
 | `RELAY_BIND`, `RELAY_PORT`                             | `127.0.0.1`, `8081`                                                                     |
 | `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | `32`, `8`, `4`                                                                          |
 | `RELAY_MAX_LOGGING_IN`                                 | `8`. Sessions that may be logging in at once, before the database has accepted a token. |
@@ -62,11 +66,11 @@ connection through the listener to PostgreSQL.
 The relay has a client as well: `@platform/relay/client`, the browser's half of it, in
 [`src/client.ts`](src/client.ts). It is the driver, told to speak over the relay:
 
-| Call              | What it does                                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `settings(login)` | The driver's own settings for a session through the relay: the WebSocket, the role, the database, and the token. |
-| `open(login)`     | One PostgreSQL session through the relay, as the role the token names. The timeouts are said once it is open.    |
-| `TokenClient`     | The driver's own client, answering PostgreSQL's OAuth challenge with the token it is given.                      |
+| Call              | What it does                                                                                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings(login)` | The driver's own settings for a session through the relay: the WebSocket, the role, the database, and the token.                                                                  |
+| `open(login)`     | One PostgreSQL session through the relay, as the role the token names. The timeouts are said once it is open.                                                                     |
+| `TokenClient`     | The driver's own client, answering PostgreSQL's OAuth challenge with the token it is given — or, where the server asks for a password, letting the driver send that token as one. |
 
 A site opens a session with it and keeps it for as long as it has work:
 
@@ -86,7 +90,7 @@ The relay is one path, from the upgrade to the cleanup:
 belongs to. `src/gate.ts` admits an upgrade: the origin, the limits, the rate.
 `src/session.ts` owns one session: the login, the cancellation, the lifetime, the bytes
 carried both ways with their backpressure, and what is given back when it ends.
-`src/protocol.ts` is the wire itself: the startup packet and the OAuth exchange.
+`src/protocol.ts` is the wire itself: the startup packet, and the login the upstream asks for.
 `src/channel.ts` keeps the bytes that have arrived from one end, in order.
 `src/client.ts` is the other half of the relay: the browser's client of it.
 

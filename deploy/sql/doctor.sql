@@ -13,12 +13,16 @@ DECLARE
   names text;
   orphan int;
   runs int;
+  managed boolean;
 BEGIN
+  -- A managed server, which authenticates with an identity service of its own and has no
+  -- superuser: Azure names itself in the parameter its extension allowlist is set by.
+  managed := current_setting('azure.extensions', true) IS NOT NULL;
   RETURN QUERY SELECT 'ok', format('%s on PostgreSQL %s, platform %s, as %s', current_database(),
     current_setting('server_version'), (SELECT version FROM platform.installation), session_user);
   BEGIN
     IF coalesce(current_setting('oauth_validator_libraries', true), '') = '' THEN
-      RETURN QUERY SELECT 'problem', 'oauth_validator_libraries is empty: no token validator';
+      RETURN QUERY SELECT 'problem', 'oauth_validator_libraries is empty: no token validator. A managed server authenticates with its own identity service instead, and has none to set.';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_hba_file_rules WHERE auth_method = 'oauth') THEN
       RETURN QUERY SELECT 'problem', 'pg_hba.conf has no oauth rule: nobody can sign in with a token';
@@ -41,11 +45,16 @@ BEGIN
     RETURN QUERY SELECT 'note', 'TLS is off on this server: every token reaches it in the clear. That is for a server on the same machine or a network you would trust with a token.';
   END IF;
   IF has_table_privilege('public', 'pg_catalog.pg_auth_members', 'SELECT') THEN
-    RETURN QUERY SELECT 'problem', 'Every connection reads the role catalogs: who belongs to which group. deploy/sql/harden.sql hides them from ordinary connections.';
+    RETURN QUERY SELECT 'problem', 'Every connection reads the role catalogs: who belongs to which group. deploy/sql/harden.sql hides them from ordinary connections, where the server lets an administrator change them.';
   END IF;
   IF (SELECT count(*) FROM pg_event_trigger
        WHERE evtname IN ('platform_guard_start', 'platform_guard_end') AND evtenabled IN ('O','A')) <> 2 THEN
-    RETURN QUERY SELECT 'problem', 'No guard on row security: deploy/sql/guard.sql refuses an ordinary owner whatever would turn a table out of row security, or let writes pass by the triggers that write its history.';
+    RETURN QUERY SELECT 'problem', 'No guard on row security: deploy/sql/guard.sql refuses an ordinary owner whatever would turn a table out of row security, or let writes pass by the triggers that write its history. A server that gives no superuser cannot have it.';
+  END IF;
+  -- A managed server: its authentication, its network rules and its configuration are its own,
+  -- and it has no superuser to give. Azure names itself in the parameter its allowlist is set by.
+  IF managed THEN
+    RETURN QUERY SELECT 'note', 'This is Azure Database for PostgreSQL: the token validator, the authentication rules and the guard are not available here. Sign-in is a Microsoft Entra token sent as the password; see docs/operations.md.';
   END IF;
   BEGIN
     SELECT string_agg(format('%I.%I (%s)', n.nspname, c.relname, r.rolname), ', ' ORDER BY 1) INTO names
@@ -93,7 +102,8 @@ BEGIN
       RETURN QUERY SELECT 'problem', 'pg_cron lets a job run as a superuser: set cron.enable_superuser_jobs=off, which the image does.';
     END IF;
     IF coalesce(current_setting('cron.use_background_workers', true), 'off') <> 'on' THEN
-      RETURN QUERY SELECT 'problem', 'pg_cron opens a network connection to cron.host for every job, and this server''s rules admit tokens alone: no job can start. Set cron.use_background_workers=on, which the image does.';
+      RETURN QUERY SELECT CASE WHEN managed THEN 'note' ELSE 'problem' END,
+        'pg_cron opens a network connection to cron.host for every job. The image makes them background workers instead, because its rules admit tokens alone; a server of your own should do the same, and a managed server''s rules are its own to allow. Try a job and see that it runs.';
     END IF;
     BEGIN
       IF has_table_privilege('public', 'cron.job', 'SELECT') THEN
