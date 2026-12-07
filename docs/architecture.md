@@ -62,7 +62,10 @@ relations, routines, triggers, publications and the scheduler's jobs are the nod
 edges say how each is known — recorded by PostgreSQL, declared by a person in
 `platform.workflow_edges`, or read from a body (a parser fetched on demand, whose findings
 are drawn as readings and never as facts). What may be done to a node is said in its panel,
-and is a statement shown before it runs. See [interface](interface.md#the-workflow).
+what may be made is in the builder — `workflow/build.ts` holds each thing a workflow is made
+of as a form and the statements it comes to, `workflow/gaps.ts` says what a workflow is short
+of, and dragging from one card to another wires two of them. All of it is a statement shown
+before it runs. See [interface](interface.md#the-workflow).
 
 ## Scheduled work
 

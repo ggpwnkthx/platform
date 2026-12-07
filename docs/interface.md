@@ -54,12 +54,33 @@ and reads them, and a body that builds its statements at run time is marked opaq
 than guessed at.
 
 A node under the pointer keeps what it touches in sight and puts the rest of the graph out of
-the way. Clicking a node opens its panel: what it is, its definition, what touches it, and
-what may be done to it — a job paused, resumed, run once or unscheduled, a trigger enabled
-or disabled, a materialized view refreshed, a procedure scheduled, a declaration made or
-taken away. Every one is a statement shown before it runs, as the reader. The tabs beside
-the graph list the jobs, their runs and the routines, and a drawing may be saved as a named
-layout and shared.
+the way. Clicking a node opens its panel: what it is, its definition, what touches it, what
+may be done to it — a job paused, resumed, run once or unscheduled, a trigger enabled or
+disabled, a materialized view refreshed, a procedure scheduled, a declaration taken away —
+and what may be made from it. Every one is a statement shown before it runs, as the reader.
+The tabs beside the graph list the jobs, their runs and the routines.
+
+## Build a workflow
+
+The page builds what it draws. **Build** opens the builder: a scheduled job, a trigger, a
+function or procedure, a view, a publication, and a declaration of what a routine touches.
+Each is a form drawn from what the catalog says the reader may name — the tables they may
+alter, the schemas they may create in, the routines that return `trigger` — and each comes
+to statements that are shown before they run, as the reader. What the reader may not make is
+not offered, and why.
+
+Three doors lead to the same forms. The **Build** tab lists what may be made, and under it
+what this workflow is short of: a procedure no job runs, a trigger function no trigger calls,
+a routine nothing is known to touch — each with the form that would make it, already filled
+in. A node's panel offers what may be made from that node: a trigger fired from a table, the
+table published, a declaration for a routine. And on the graph, dragging from one card to
+another wires the two: a routine drawn to a relation or a routine is a declaration, a table
+drawn to a routine is a trigger that fires it, a table drawn to a publication is one
+`ALTER PUBLICATION`. A pair that means nothing — a job to anything, a relation to a relation
+— says so and makes nothing.
+
+Cards may be moved, and where they are left is what a layout saves: a drawing may be saved
+under a name, updated, dropped and shared.
 
 ## Browse and edit rows
 
