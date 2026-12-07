@@ -15,8 +15,8 @@ import { propose } from '../change/change.ts'
 import { DangerButton } from '../ui/controls.tsx'
 import { Dialog, DialogActions } from '../ui/Overlay.tsx'
 import type { WorkflowEdge, WorkflowNode } from './model.ts'
+import { type BuildRequest, buildOf } from './build.ts'
 import {
-  declareStatements,
   jobActiveStatements,
   refreshStatements,
   runNowStatements,
@@ -27,13 +27,15 @@ import {
 } from './actions.ts'
 
 /**
- * One node, beside the graph: what it is, what touches it, and what may be done to it. Every
- * button here shows its statement first, and runs it as the reader.
+ * One node, beside the graph: what it is, what touches it, what may be done to it, and what
+ * may be made from it. Every button here shows its statement first, and runs it as the
+ * reader.
  */
 export function NodePanel(props: {
   node: WorkflowNode | null
   edges: WorkflowEdge[]
   declared: DeclaredEdge[]
+  onBuild: (request: BuildRequest) => void
   onClose: () => void
 }) {
   const { node } = props
@@ -205,51 +207,37 @@ export function NodePanel(props: {
             </Button>
           </Group>
         )}
-        {node.kind === 'routine' && node.can.alter && <DeclareEdge node={node} />}
+        {node.kind === 'relation' && !node.system && node.can.alter && (
+          <Group gap="xs">
+            <Button
+              onClick={() =>
+                props.onBuild({ build: buildOf('trigger'), draft: { table: node.name } })
+              }
+            >
+              Fire a trigger on it
+            </Button>
+            <Button
+              onClick={() =>
+                props.onBuild({ build: buildOf('publication'), draft: { tables: [node.name] } })
+              }
+            >
+              Publish it
+            </Button>
+          </Group>
+        )}
+        {node.kind === 'routine' && node.can.alter && (
+          <Group gap="xs">
+            <Button
+              onClick={() =>
+                props.onBuild({ build: buildOf('declaration'), draft: { routine: node.name } })
+              }
+            >
+              Declare what it touches
+            </Button>
+          </Group>
+        )}
         <DialogActions onClose={props.onClose}>{null}</DialogActions>
       </Stack>
     </Dialog>
-  )
-}
-
-/** Say what a routine touches, where its body cannot: one row of platform.workflow_edges. */
-function DeclareEdge({ node }: { node: WorkflowNode }) {
-  const [target, setTarget] = useState('')
-  const [kind, setKind] = useState('reads')
-  return (
-    <Stack gap={6}>
-      <Text c="dimmed">
-        Declare what it touches, where the body cannot say: a relation as schema.name.
-      </Text>
-      <Group gap="xs" align="flex-end">
-        <TextInput
-          label="What"
-          value={target}
-          onChange={(event) => setTarget(event.currentTarget.value)}
-        />
-        <TextInput
-          label="How"
-          value={kind}
-          onChange={(event) => setKind(event.currentTarget.value)}
-        />
-        <Button
-          disabled={!target}
-          onClick={() =>
-            propose({
-              title: 'Declare what the routine touches',
-              statements: declareStatements(
-                node.name,
-                target.includes('(') ? 'routine' : 'relation',
-                target,
-                kind,
-                null
-              ),
-            })
-          }
-        >
-          Declare
-        </Button>
-      </Group>
-    </Stack>
   )
 }
