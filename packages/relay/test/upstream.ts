@@ -1,5 +1,8 @@
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import tls from 'node:tls'
 import { answer, auth, backendKey, challenge, message } from './wire.ts'
 
@@ -7,17 +10,42 @@ let pem: Buffer | undefined
 /**
  * The certificate the relay and the stand-in serve, with its key, in one PEM. It is made once,
  * by `openssl`, and it signs itself: whoever serves it is trusted by naming it as the authority.
+ *
+ * The key and the certificate are written to files of their own and read back, rather than
+ * to the command's stdout: a child's stdout cannot be opened again for writing where it is
+ * captured (`-keyout /dev/stdout`), and there openssl fails before it writes anything.
  */
 export function certificate(): Buffer {
-  pem ??= execFileSync(
-    'openssl',
-    [
-      ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost'],
-      ...['-addext', 'subjectAltName=DNS:localhost', '-keyout', '/dev/stdout'],
-    ],
-    { stdio: ['ignore', 'pipe', 'ignore'] }
-  )
-  return pem
+  if (pem) return pem
+  const dir = mkdtempSync(join(tmpdir(), 'platform-relay-'))
+  try {
+    // openssl's own words are kept: without them a refusal says only that the command failed.
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-days',
+        '1',
+        '-subj',
+        '/CN=localhost',
+        '-addext',
+        'subjectAltName=DNS:localhost',
+        '-keyout',
+        join(dir, 'key.pem'),
+        '-out',
+        join(dir, 'cert.pem'),
+      ],
+      { stdio: ['ignore', 'ignore', 'pipe'] }
+    )
+    pem = Buffer.concat([readFileSync(join(dir, 'key.pem')), readFileSync(join(dir, 'cert.pem'))])
+    return pem
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 /** A stand-in for PostgreSQL: TLS with the protocol's ALPN, on a port of its own. */

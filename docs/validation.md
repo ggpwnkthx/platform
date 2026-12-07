@@ -24,7 +24,7 @@ PostgreSQL 18 of its own; and it checks the locked dependencies for known vulner
 ## Test prerequisites
 
 - The relay's local TLS tests use `openssl` from `PATH` to generate test certificates. Where
-  it is not there, those tests are skipped and the others still run; set
+  it is not there, or cannot make one, those tests are skipped and the others still run; set
   `RELAY_TESTS_REQUIRE_TLS=1` to fail instead, which the `Check` workflow does.
 - For browser tests, install Playwright Chromium with
   `bunx playwright install chromium`, or set `PLATFORM_CHROME` to an installed

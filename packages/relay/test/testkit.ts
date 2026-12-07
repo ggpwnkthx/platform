@@ -12,22 +12,28 @@ export const origin = 'https://app.example'
 
 /**
  * Whether the certificate the relay and the stand-in serve can be made: `openssl` from PATH
- * makes it, so where there is none the tests that serve TLS are skipped, and said so once,
+ * makes it, so where it cannot be the tests that serve TLS are skipped, and said so once,
  * rather than each of them failing with a spawn error of its own.
  */
 export const tls = (() => {
   try {
     certificate()
     return true
-  } catch {
-    // A runner that cannot make the certificate must not pass by skipping: CI asks for the
+  } catch (error) {
+    // What went wrong is said as it is: openssl is not there, or it is there and refused. A
+    // runner that cannot make the certificate must not pass by skipping: CI asks for the
     // tests, and says so, so that a missing openssl is a failure there and a notice here.
+    const missing = (error as { code?: string }).code === 'ENOENT'
+    const said = missing
+      ? 'openssl is not on PATH'
+      : `openssl could not make the certificate: ${error instanceof Error ? error.message : String(error)}`
     if (process.env.RELAY_TESTS_REQUIRE_TLS)
       throw new Error(
-        'openssl is not on PATH and RELAY_TESTS_REQUIRE_TLS is set: the relay tests that serve TLS are required.'
+        `${said}, and RELAY_TESTS_REQUIRE_TLS is set: the relay tests that serve TLS are required.`,
+        { cause: error }
       )
     console.warn(
-      'openssl is not on PATH: the relay tests that serve TLS are skipped. Set RELAY_TESTS_REQUIRE_TLS=1 to fail instead.'
+      `${said}: the relay tests that serve TLS are skipped. Set RELAY_TESTS_REQUIRE_TLS=1 to fail instead.`
     )
     return false
   }
