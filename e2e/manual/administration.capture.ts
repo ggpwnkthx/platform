@@ -46,20 +46,22 @@ test('roles', async ({ page }) => {
 })
 
 test('schemas, the diagram, storage and extensions', async ({ page }) => {
+  const pane = page.getByRole('navigation', { name: 'Pane' })
   await signIn(page, 'admin@example.com', '/admin/schemas/campaigns')
   const tables = page.getByRole('grid', { name: 'Tables' })
   await expect(tables).toContainText('objectives')
   await shot(page, '08-schema')
-  await page.getByRole('tab', { name: 'Routines' }).click()
+  // What the schema holds is listed under it in the pane, each with what it holds of it.
+  await pane.getByRole('link', { name: /^Routines/ }).click()
   await expect(page.getByRole('grid', { name: 'Routines' })).toContainText('give_access')
   await shot(page, '09-schema-routines')
-  await page.getByRole('tab', { name: 'Privileges' }).click()
+  await pane.getByRole('link', { name: /^Privileges/ }).click()
   await expect(page.getByRole('grid', { name: 'Privileges on the schema' })).toContainText(
     'viewers'
   )
   await shot(page, '10-schema-privileges')
 
-  await page.getByRole('link', { name: 'Diagram' }).click()
+  await pane.getByRole('link', { name: 'Diagram' }).click()
   await expect(page.locator('.diagram-card')).toHaveCount(12)
   await expect(page.locator('.react-flow__edge').first()).toBeAttached()
   await shot(page, '11-diagram')
@@ -72,7 +74,6 @@ test('schemas, the diagram, storage and extensions', async ({ page }) => {
   await expect(objectives.getByText('fewer columns')).toBeVisible()
   await shot(page, '12-diagram-columns')
 
-  const pane = page.getByRole('navigation', { name: 'Pane' })
   await pane.getByRole('link', { name: 'Storage' }).click()
   const sizes = page.getByRole('grid', { name: 'Tables by size' })
   await expect(sizes).toContainText('places.geoframes')

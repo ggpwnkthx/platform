@@ -8,20 +8,20 @@ opens with Ctrl+K or Command+K and finds accessible data, model pages, roles, an
 The router stores page addresses after `#`, so the static host can serve one document
 for all pages.
 
-| Address                                                    | Page                                                                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `#/data/campaigns/objectives`                              | Table data in a grid, gallery, or kanban.                                                               |
-| `#/data/campaigns/objectives/<id>`                         | Row form, related rows, and row history.                                                                |
-| `#/data/campaigns/objectives/new`                          | Form for a new row.                                                                                     |
-| `#/admin`                                                  | Administration overview: who you are, the server, and counts of what it holds.                          |
-| `#/admin/sessions`                                         | Who is connected and what they run.                                                                     |
-| `#/admin/roles?role=<role>`                                | The roles, and one of them over the list: what it holds on each table, its members, its default grants. |
-| `#/admin/schemas/campaigns`                                | Schema objects and grants.                                                                              |
-| `#/admin/schemas/campaigns?table=objectives&part=policies` | A table over its schema: columns, constraints, indexes, privileges, row security, and triggers.         |
-| `#/admin/schemas/campaigns/diagram`                        | Tables and foreign keys: each key from the column that holds it to the column it points at.             |
-| `#/admin/storage`                                          | Table sizes, dead rows, VACUUM, ANALYZE, and REINDEX.                                                   |
-| `#/admin/extensions`                                       | Extensions offered and installed.                                                                       |
-| `#/sql`                                                    | PostgreSQL script editor and results.                                                                   |
+| Address                                                    | Page                                                                                                       |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `#/data/campaigns/objectives`                              | Table data in a grid, gallery, or kanban.                                                                  |
+| `#/data/campaigns/objectives/<id>`                         | Row form, related rows, and row history.                                                                   |
+| `#/data/campaigns/objectives/new`                          | Form for a new row.                                                                                        |
+| `#/admin`                                                  | Administration overview: who you are, the server, and counts of what it holds.                             |
+| `#/admin/sessions`                                         | Who is connected and what they run.                                                                        |
+| `#/admin/roles?role=<role>`                                | The roles, and one of them over the list: what it holds on each table, its members, its default grants.    |
+| `#/admin/schemas/campaigns?tab=views`                      | One part of a schema: its tables, types, views, routines, sequences, triggers, privileges or other grants. |
+| `#/admin/schemas/campaigns?table=objectives&part=policies` | A table over its schema: columns, constraints, indexes, privileges, row security, and triggers.            |
+| `#/admin/schemas/campaigns/diagram`                        | Tables and foreign keys: each key from the column that holds it to the column it points at.                |
+| `#/admin/storage`                                          | Table sizes, dead rows, VACUUM, ANALYZE, and REINDEX.                                                      |
+| `#/admin/extensions`                                       | Extensions offered and installed.                                                                          |
+| `#/sql`                                                    | PostgreSQL script editor and results.                                                                      |
 
 The header holds the Data module alone; SQL and Admin are in the menu under the name of
 the person signed in, between the server's version and **Sign out**. Data holds the rows of
@@ -36,8 +36,11 @@ and the heading of the part in view stay while the list scrolls. The list page i
 without a heading of its own — the pane says which relation is open — so that the rows
 begin under the toolbar; the heading is kept for those who read a page by its headings.
 The Admin pane groups the administration into the server (sessions, storage,
-extensions), access (roles), and each schema's model. The addresses from before it —
-`#/database`, `#/roles/<role>`, and `#/schemas/…` — lead to the same pages under it.
+extensions), access (roles), and each schema's model. Under the schema that is open it lists what
+the schema holds — each part with how many of them it holds — and the diagram of its keys; the part
+is in the address (`?tab=`), so a link to a part is the reader's own, and an address that names no
+part opens on its tables. The addresses from before it — `#/database`, `#/roles/<role>`, and
+`#/schemas/…` — lead to the same pages under it.
 
 ## Browse and edit rows
 

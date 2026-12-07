@@ -7,7 +7,7 @@ import { useEscapeTop } from './layers.ts'
  * What is chosen is in the address, so the back button puts the list back. It says what it
  * is (its title), what it is for (its description) and what may be done with it (its
  * actions), and holds either tabs of its own or what it is given. Its own tabs are only the
- * drawer's; the page's own tabs are in the address, and are drawn by `Tabbed`.
+ * drawer's; a page's own parts are in the address, and are listed by the pane beside it.
  */
 export function Sheet(props: {
   title: string

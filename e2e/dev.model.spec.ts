@@ -164,6 +164,10 @@ test('the administration and its sections are drawn', async ({ page }) => {
   // four schemas, and each is administered on its own.
   await pane.getByRole('link', { name: 'Campaigns', exact: true }).click()
   await expect(page.getByRole('grid', { name: 'Tables' })).toContainText('objectives')
+  // What the schema holds is listed under it in the pane, and the part is in the address.
+  await pane.getByRole('link', { name: /^Routines/ }).click()
+  await expect(page).toHaveURL(/tab=routines/)
+  await expect(page.getByRole('grid', { name: 'Routines' })).toContainText('price_objective')
   await pane.getByRole('link', { name: 'Places', exact: true }).click()
   await page.getByRole('grid', { name: 'Tables' }).getByRole('link', { name: 'markets' }).click()
   await expect(
