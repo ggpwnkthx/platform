@@ -27,27 +27,57 @@ try {
       })
       .toBe(200)
   }
-  await page.goto(`${site}/#/data/campaigns/objectives`)
-  await page.getByRole('button', { name: 'Sign in with your organization' }).click()
-  await page.locator('#login').fill(role)
-  await page.locator('#password').fill(password)
-  const tokenResponse = page.waitForResponse(
-    (response) => response.url() === `${issuer}/token` && response.ok()
-  )
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  const { access_token, id_token, refresh_token } = (await (await tokenResponse).json()) as {
-    access_token?: string
-    id_token?: string
-    refresh_token?: string
-  }
-  const token = [access_token, id_token].find((value) => value?.split('.').length === 3)
-  if (!token) throw new Error('The issuer returned no signed token.')
-  // The token comes with a refresh token, which renews it without the person being asked.
-  if (!refresh_token) throw new Error('The issuer returned no refresh token.')
-  await expect(page.getByRole('button', { name: `Signed in as ${role}` })).toBeVisible({
-    timeout: 15000,
+  // What the sign-in does, as it goes: when it does not finish, the check says where it stopped.
+  const said: string[] = []
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url())
+    if (response.url().startsWith(issuer))
+      said.push(`${response.request().method()} ${pathname} ${response.status()}`)
   })
-  await expect(page.getByText('Quillon Furnishings Phoenix spring', { exact: true })).toBeVisible()
+  page.on('requestfailed', (request) =>
+    said.push(
+      `${request.method()} ${new URL(request.url()).pathname} failed: ${request.failure()?.errorText}`
+    )
+  )
+  page.on('console', (message) => {
+    if (message.type() === 'error') said.push(`the page said: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => said.push(`the page threw: ${error.message}`))
+  let token = ''
+  try {
+    await page.goto(`${site}/#/data/campaigns/objectives`)
+    await page.getByRole('button', { name: 'Sign in with your organization' }).click()
+    await page.locator('#login').fill(role)
+    await page.locator('#password').fill(password)
+    const tokenResponse = page.waitForResponse(
+      (response) => response.url() === `${issuer}/token` && response.ok()
+    )
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    const { access_token, id_token, refresh_token } = (await (await tokenResponse).json()) as {
+      access_token?: string
+      id_token?: string
+      refresh_token?: string
+    }
+    token = [access_token, id_token].find((value) => value?.split('.').length === 3) ?? ''
+    if (!token) throw new Error('The issuer returned no signed token.')
+    // The token comes with a refresh token, which renews it without the person being asked.
+    if (!refresh_token) throw new Error('The issuer returned no refresh token.')
+    await expect(page.getByRole('button', { name: `Signed in as ${role}` })).toBeVisible({
+      timeout: 15000,
+    })
+    await expect(
+      page.getByText('Quillon Furnishings Phoenix spring', { exact: true })
+    ).toBeVisible()
+  } catch (error) {
+    const shown = await page
+      .locator('body')
+      .textContent()
+      .catch(() => '(the page is gone)')
+    console.log(`The sign-in did not finish, at ${page.url()}`)
+    console.log(`The page shows: ${(shown ?? '(nothing)').replace(/\s+/g, ' ')}`)
+    console.log(`What was said: ${said.join(' | ') || '(nothing)'}`)
+    throw error
+  }
 
   // The page is loaded again: the reader is still signed in, and the issuer is not asked
   // for another sign-in: the sign-in is kept in the browser.
