@@ -263,7 +263,7 @@ const publication: Build = {
 const declaration: Build = {
   noun: 'declaration',
   title: 'A declaration',
-  note: 'What a routine reads, writes or calls, said by you: PostgreSQL keeps no dependency for a body. It is drawn like an edge PostgreSQL records, because a person stands behind it.',
+  note: 'What a routine reads, writes or calls, said by you, where its body does not say: PostgreSQL keeps no dependency for a body. It is drawn as a dotted line, and stays until you take it away.',
   form: ({ signed }) => ({
     schema: fields(
       {

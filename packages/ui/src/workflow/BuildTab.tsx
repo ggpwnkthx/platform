@@ -22,8 +22,8 @@ export function BuildTab(props: {
           What to build
         </Title>
         <Text size="sm" c="dimmed">
-          Each is a form, and the statements it comes to: shown before they run, as you. On the
-          graph, drag from one card to another to wire two things together.
+          Pick what to make. Each opens a form, and shows the statements it comes to before they
+          run, as you. On the graph, dragging from one card to another connects the two.
         </Text>
         <Group gap="sm" align="stretch">
           {offered.map((one) => (
@@ -49,6 +49,10 @@ export function BuildTab(props: {
         <Title order={2} size="h4">
           Not wired yet
         </Title>
+        <Text size="sm" c="dimmed">
+          The routines you may run that no job runs, no trigger fires, or nothing is known to touch
+          — each with the form that would wire it, already filled in.
+        </Text>
         {gaps.length === 0 ? (
           <Text c="dimmed">
             Nothing is waiting: every routine you may run is scheduled, fired or declared.
