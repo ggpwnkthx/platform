@@ -49,16 +49,24 @@ relations, routines, triggers, publications and the scheduler's jobs are the nod
 lines between them say how each is known. A solid line is what PostgreSQL records — what a
 view reads, what a trigger fires on and calls, what a publication carries. A dotted line is
 what a person declared for a routine, in `platform.workflow_edges`. A dashed line is what was
-read from a body, which is a reading and not a fact: **Read the bodies** fetches the parser
-and reads them, and a body that builds its statements at run time is marked opaque rather
-than guessed at.
+read from a routine's body or a job's command, which is a reading and not a fact: the bodies
+are read when the page opens, by a parser fetched with this page alone, and a body that
+builds its statements at run time is marked opaque rather than guessed at. The legend on the
+graph says all of this where it is asked.
+
+A database holds much that touches nothing, so the graph draws what is wired. The bar over
+it draws the rest: a name draws what is named so and what each of those touches, and the
+switch beside it draws everything. The view is fitted to what is drawn, and no further out
+than a card can be read at; a graph too big for the page starts at its corner and is panned
+over, with the map beside it.
 
 A node under the pointer keeps what it touches in sight and puts the rest of the graph out of
-the way. Clicking a node opens its panel: what it is, its definition, what touches it, what
-may be done to it — a job paused, resumed, run once or unscheduled, a trigger enabled or
-disabled, a materialized view refreshed, a procedure scheduled, a declaration taken away —
-and what may be made from it. Every one is a statement shown before it runs, as the reader.
-The tabs beside the graph list the jobs, their runs and the routines.
+the way. Clicking a node opens its panel beside the graph: what it is, what it touches and
+what touches it — in words, and each a way to that node — what may be done to it — a job
+paused, resumed, run once or unscheduled, a trigger enabled or disabled, a materialized view
+refreshed, a procedure scheduled, a declaration taken away — what may be made from it, and
+its definition. Every one is a statement shown before it runs, as the reader. The tabs
+beside the graph list the jobs, their runs and the routines.
 
 ## Build a workflow
 
@@ -80,7 +88,8 @@ drawn to a routine is a trigger that fires it, a table drawn to a publication is
 — says so and makes nothing.
 
 Cards may be moved, and where they are left is what a layout saves: a drawing may be saved
-under a name, updated, dropped and shared.
+under a name, updated, dropped and shared. A card a layout knows nothing of — made since, or
+not drawn when it was saved — sits where the graph's own layout puts it.
 
 ## Browse and edit rows
 
