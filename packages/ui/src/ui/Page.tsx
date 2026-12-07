@@ -74,6 +74,19 @@ export const Loading = () => (
   </Center>
 )
 
+/**
+ * A wait that says what it is waiting for: the words are drawn beside the spin, and are
+ * what a screen reader tells. A wait that has nothing to be said of it is `Loading`.
+ */
+export const Waiting = ({ words }: { words: string }) => (
+  <Group gap="sm" role="status">
+    <Loader size="sm" />
+    <Text size="sm" c="dimmed">
+      {words}
+    </Text>
+  </Group>
+)
+
 /** What a read gave: a wait, a refusal, or what was read. */
 export function Loaded<T>({
   query,

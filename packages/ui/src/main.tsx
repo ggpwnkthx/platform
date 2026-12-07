@@ -13,6 +13,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { startInPage } from 'virtual:platform-site'
 import { queries } from './app/read.ts'
 import { router } from './app/router.tsx'
 import { start } from './session/session.ts'
@@ -25,7 +26,11 @@ import siteTheme from 'virtual:platform-theme'
  * login. Nothing is kept outside memory; the address is a hash, so one document serves
  * every page.
  */
-await start()
+// The dev mode is drawn at once, so that its sign-in screen can say what PostgreSQL in the
+// page is doing while it starts and installs the site. A published site has nothing to say
+// while it reads its configuration and the sign-in that was kept, and is drawn when it is ready.
+if (startInPage) void start()
+else await start()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* The theme's variables and Mantine's global classes are files: no <style> is written. */}

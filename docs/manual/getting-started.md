@@ -94,6 +94,10 @@ PostgreSQL runs inside the page and there is no sign-in page. Its **Sign in** ca
 **PostgreSQL runs inside this page, with the site installed. Choose who to be.** and lists
 the demo people, each with the groups they are in. Click a person to become them.
 
+The first time the page is opened it takes a moment to start PostgreSQL and install the
+site. The card says what it is doing while it does — **Starting PostgreSQL in this page**,
+then **Installing the platform and the site** — and lists the people when it is done.
+
 ![The development version's Sign in card: the Campaigns mark, the note PostgreSQL runs inside this page, with the site installed. Choose who to be., and a button for each of the four demo people with the groups they are in.](images/getting-started/01-sign-in.png)
 
 _The development version's **Sign in** card lists the demo people instead of sending you

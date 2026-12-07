@@ -3,7 +3,7 @@ import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
 import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
 import type { Session } from '../src/session/connect.ts'
-import type { InPage } from '../src/session/session.ts'
+import type { InPage, Say } from '../src/session/session.ts'
 import { choose, type Person } from './Choose.tsx'
 
 /**
@@ -12,10 +12,28 @@ import { choose, type Person } from './Choose.tsx'
  * page is the identity provider here: choosing a person makes the one session theirs, and
  * every grant, row policy and trigger applies to them as it would on a server. It is never part of a published build: `vite.ts` imports it
  * in the development mode alone, and nothing in `src` may import it (biome.json).
+ *
+ * Starting takes a while the first time, so the page is told what is being done as it goes:
+ * `say` is what the sign-in screen shows while it waits.
  */
 export function inPage(files: string[], extensions: Extensions = {}): InPage {
   const prefix = 'platform-dev-'
-  const boot = async () => {
+  const starting = 'Starting PostgreSQL in this page'
+  const silent: Say = () => {}
+  // Words are of no use if the work that follows takes the thread before they are drawn,
+  // and the installing does: each step waits for a frame before it begins.
+  const drawn = () =>
+    new Promise<void>((done) => {
+      // A tab in the background is given no frame: it goes on when the moment has passed.
+      const moment = setTimeout(done, 100)
+      requestAnimationFrame(() => {
+        clearTimeout(moment)
+        setTimeout(done)
+      })
+    })
+  const boot = async (say: Say) => {
+    say(starting)
+    await drawn()
     // What is installed names the database, so a change to any of it starts a fresh one.
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(files.join('\0')))
     const key =
@@ -32,9 +50,14 @@ export function inPage(files: string[], extensions: Extensions = {}): InPage {
     const found = await pg.query<{ found: boolean }>(
       `SELECT to_regclass('platform.installation') IS NOT NULL AS found`
     )
-    if (!found.rows[0]?.found)
+    if (!found.rows[0]?.found) {
+      say('Installing the platform and the site')
+      await drawn()
       await pg.transaction(async (tx) => void (await tx.exec(files.join('\n'))))
+    }
     // The people who may sign in are the roles that may: read once, as the server's own user.
+    say('Finding who may sign in')
+    await drawn()
     const people = await pg.query<Person>(
       `SELECT r.rolname::text AS role,
               coalesce(nullif(concat_ws(', ',
@@ -50,8 +73,8 @@ export function inPage(files: string[], extensions: Extensions = {}): InPage {
     return { pg, people: people.rows }
   }
   let booted: ReturnType<typeof boot> | null = null
-  const start = () => {
-    booted ??= boot()
+  const start = (say: Say) => {
+    booted ??= boot(say)
     return booted
   }
   // There is one session for everyone, so everything takes its turn on it: the work of one
@@ -62,18 +85,23 @@ export function inPage(files: string[], extensions: Extensions = {}): InPage {
     turn = result.catch(() => undefined)
     return result
   }
-  const people = async () => (await start()).people
+  const people = async (say: Say = silent) => (await start(say)).people
   // The person chosen is kept for the tab's next load, until their session is closed.
   const chosenKey = 'platform.dev.person'
   return {
     notice: 'PostgreSQL runs inside this page, with the site installed. Choose who to be.',
-    Choose: choose(people),
-    async resume() {
+    starting,
+    Choose: choose(() => people()),
+    async resume(say) {
+      // PostgreSQL is up before anyone is offered, chosen or not: the page says what it is
+      // doing while it starts, and the people are there when it is over.
+      const { people } = await start(say)
       const chosen = sessionStorage.getItem(chosenKey)
-      return chosen && (await people()).some((p) => p.role === chosen) ? chosen : null
+      return chosen && people.some((p) => p.role === chosen) ? chosen : null
     },
-    async open(role): Promise<Session> {
-      const { pg } = await start()
+    async open(role, say): Promise<Session> {
+      const { pg } = await start(say)
+      say(`Signing in as ${role}`)
       const become = async () => {
         await pg.query('RESET SESSION AUTHORIZATION')
         await pg.query(`SET SESSION AUTHORIZATION ${ident(role)}`)

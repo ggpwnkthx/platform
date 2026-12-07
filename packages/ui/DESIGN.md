@@ -12,7 +12,7 @@ theme, the tokens and the components of `src/ui` say how it looks. This is the v
 | The frame's sizes, the corners and type of what is drawn by hand | the measures in `src/theme.ts`                                                                | the same test                                                                           |
 | What a badge, an icon button and a close button look like        | `components` in `src/theme.ts`                                                                | a test: no page says `variant` or `size` for them                                       |
 | The buttons and inputs of a list's controls                      | `src/ui/controls.tsx` (`ToolButton`, `ToolButtonTo`, `DangerButton`, `DangerIcon`, `control`) | a test: no page says what a control already is                                          |
-| A wait, an empty place, a refusal                                | `src/ui/Page.tsx` (`Loading`, `Empty`, `Refusal`)                                             | a test: nothing outside `src/ui` imports Mantine's `Loader`                             |
+| A wait, an empty place, a refusal                                | `src/ui/Page.tsx` (`Loading`, `Waiting`, `Empty`, `Refusal`)                                  | a test: nothing outside `src/ui` imports Mantine's `Loader`                             |
 | A drawer, a dialog, their buttons, what Escape closes            | `src/ui/Overlay.tsx`, `src/ui/layers.ts`                                                      | a test: nothing outside `src/ui` imports Mantine's `Modal` or `Drawer`                  |
 | A list's controls, its count, its grid                           | `src/data/toolbar/Toolbar.tsx`, `RowCount`, `src/ui/RowGrid.tsx`                              | by construction: both lists call them                                                   |
 | A page's own layout                                              | Mantine components and their props                                                            | two lint rules (`rules/`): no intrinsic elements, no `className` or `style`             |
@@ -40,12 +40,13 @@ token is written for each scheme in `src/theme.ts`. A ground a page paints itsel
 
 ## The states of a read
 
-| State   | Drawn as                                                                    |
-| ------- | --------------------------------------------------------------------------- |
-| Waiting | `Loading` — a small loader, centred, `role="status"`, named "Reading"       |
-| Refused | `Refusal` — a red alert with PostgreSQL's own words and its SQLSTATE        |
-| Empty   | `Empty` — dimmed words; a grid says it across its width                     |
-| Held    | a control's `variant="light"`, or a bar under the list with `role="status"` |
+| State                                    | Drawn as                                                                    |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| Waiting                                  | `Loading` — a small loader, centred, `role="status"`, named "Reading"       |
+| Waiting, for something that can be named | `Waiting` — the loader beside the words it waits for, `role="status"`       |
+| Refused                                  | `Refusal` — a red alert with PostgreSQL's own words and its SQLSTATE        |
+| Empty                                    | `Empty` — dimmed words; a grid says it across its width                     |
+| Held                                     | a control's `variant="light"`, or a bar under the list with `role="status"` |
 
 A read that fails is never dimmed text: it is a refusal, wherever it happens.
 

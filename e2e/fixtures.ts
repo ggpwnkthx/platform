@@ -43,13 +43,15 @@ export { expect }
 export async function signIn(page: Page, person: string, at = '/') {
   await page.goto(at === '/' ? '/' : `/#${at}`)
   const menu = page.getByRole('button', { name: /^Signed in as/ })
-  await expect(menu.or(page.getByRole('heading', { name: 'Sign in' }))).toBeVisible()
+  const chosen = page.getByRole('button', { name: new RegExp(person) })
+  // The dev mode draws the page while PostgreSQL in it is still starting: it is one or the
+  // other once it has.
+  await expect(menu.or(chosen)).toBeVisible()
   if (await menu.isVisible()) {
     await menu.click()
     await page.getByRole('menuitem', { name: 'Sign out' }).click()
   }
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-  await page.getByRole('button', { name: new RegExp(person) }).click()
+  await chosen.click()
   await expect(page.getByRole('button', { name: `Signed in as ${person}` })).toBeVisible()
   if (at !== '/') await page.goto(`/#${at}`)
 }

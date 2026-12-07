@@ -2,8 +2,9 @@ import { Alert, Button, Card, Center, Group, Stack, Title } from '@mantine/core'
 import { describe } from '@platform/core'
 import { useState } from 'react'
 import { startInPage } from 'virtual:platform-site'
-import { session, signInAs } from '../session/session.ts'
+import { session, signInAs, useWaiting } from '../session/session.ts'
 import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
+import { Waiting } from '../ui/Page.tsx'
 import { BrandMark } from '../ui/ThemeProvider.tsx'
 
 /**
@@ -12,6 +13,7 @@ import { BrandMark } from '../ui/ThemeProvider.tsx'
  */
 export function SignIn() {
   const Choose = startInPage?.Choose
+  const waiting = useWaiting()
   const [problem, setProblem] = useState<string | null>(null)
   const go = (role: string) =>
     signInAs(role).catch((error: unknown) => setProblem(describe(error).title))
@@ -26,15 +28,23 @@ export function SignIn() {
           <Title order={1} size="h2">
             Sign in
           </Title>
-          {(problem ?? session.notice()) && (
-            <Alert color={problem ? 'red' : 'gray'} role="status">
-              {problem ?? session.notice()}
-            </Alert>
-          )}
-          {Choose ? (
-            <Choose onChoose={(role) => void go(role)} />
+          {/* While the dev mode's PostgreSQL starts, and while the person chosen is signed
+              in, the page says what it is doing, where the people will be. */}
+          {waiting ? (
+            <Waiting words={waiting} />
           ) : (
-            <Button onClick={() => void go('')}>Sign in with your organization</Button>
+            <>
+              {(problem ?? session.notice()) && (
+                <Alert color={problem ? 'red' : 'gray'} role="status">
+                  {problem ?? session.notice()}
+                </Alert>
+              )}
+              {Choose ? (
+                <Choose onChoose={(role) => void go(role)} />
+              ) : (
+                <Button onClick={() => void go('')}>Sign in with your organization</Button>
+              )}
+            </>
           )}
         </Stack>
       </Card>

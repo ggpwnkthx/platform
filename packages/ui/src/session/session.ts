@@ -20,16 +20,23 @@ import { browser, forget, keep, remembered } from './kept.ts'
 import { renewed, signedIn, signIn } from './signin.ts'
 
 /**
+ * What the page is told while it waits for something: the words it shows.
+ */
+export type Say = (words: string) => void
+
+/**
  * The dev mode, which `packages/ui/dev` plugs in through `virtual:platform-site` when the site
  * is served or built with `--mode development`: PostgreSQL inside the page, and the people
  * who may sign in to it. A published build has none, and nothing in `src` knows how it works.
  */
 export interface InPage {
   notice: string
+  /** What the page says from its first paint, until `resume` says what is being done. */
+  starting: string
   /** The person chosen before the page was loaded again, if they may still sign in. */
-  resume(): Promise<string | null>
+  resume(say: Say): Promise<string | null>
   /** Opens the person's session, and keeps them for the next load until it is closed. */
-  open(role: string): Promise<Session>
+  open(role: string, say: Say): Promise<Session>
   /** The sign-in screen's choice of people. */
   Choose: ComponentType<{ onChoose: (role: string) => void }>
 }
@@ -47,11 +54,30 @@ export interface Signed {
 }
 let config: RuntimeConfig | null = null
 let signed: Signed | null = null
-let notice: string | null = startInPage?.notice ?? null
+/**
+ * What the sign-in screen says, and what it says while it waits for a sign-in. Only the
+ * dev mode has words for either — PostgreSQL in the page, starting — and a published site
+ * waits for nothing it says anything of. Both are taken when the page starts, and not when
+ * this module is made: which of the two modules a bundler lays out first is not the
+ * interface's to rely on.
+ */
+let notice: string | null = null
+let waiting: string | null = null
 let expiry: ReturnType<typeof setTimeout> | undefined
 let age = 0
 const listeners = new Set<() => void>()
 const tell = () => listeners.forEach((listener) => void listener())
+const say: Say = (words) => {
+  waiting = words
+  tell()
+}
+/** Nothing more is waited for: the page is drawn as it is. */
+const said = () => {
+  if (waiting === null) return
+  waiting = null
+  tell()
+}
+const silent: Say = () => {}
 const read = async (db: Session) => {
   const identity = await readIdentity(db)
   const mismatch = versionMismatch(identity.platform_version)
@@ -72,10 +98,10 @@ const read = async (db: Session) => {
   )
   return { db, identity, catalog, presentations }
 }
-async function enter(role: string, token: string | null, refresh?: string) {
+async function enter(role: string, token: string | null, refresh?: string, saying: Say = silent) {
   const previous = signed?.db
   const db = startInPage
-    ? await startInPage.open(role)
+    ? await startInPage.open(role, saying)
     : openSession({ ...config!, role, token: token ?? '' })
   try {
     signed = await read(db)
@@ -146,11 +172,13 @@ function leave(reason?: string) {
 
 /** Before anything is drawn: the configuration, and a sign-in that is coming back or kept. */
 export async function start() {
+  notice = startInPage?.notice ?? null
+  waiting = startInPage?.starting ?? null
   try {
     config = await loadConfig()
     if (startInPage) {
-      const chosen = await startInPage.resume()
-      if (chosen) await enter(chosen, null)
+      const chosen = await startInPage.resume(say)
+      if (chosen) await enter(chosen, null, undefined, say)
       return
     }
     const answer = await signedIn(config)
@@ -179,12 +207,16 @@ export async function start() {
   } catch (error) {
     // The database refused the sign-in, so the one that was kept is no good either.
     if (!refused(error)) notice = describe(error).title
+  } finally {
+    said()
   }
 }
 
 export const session = {
   get: () => signed,
   notice: () => notice,
+  /** What the page is waiting for, if it is waiting: the words it shows while it does. */
+  waiting: () => waiting,
   /** Reads the catalog again: after a change, what PostgreSQL says may be different. */
   async refresh() {
     if (!signed) return
@@ -203,15 +235,21 @@ export const session = {
   },
 }
 export const useSigned = () => useSyncExternalStore(session.subscribe, session.get)
+/** What the sign-in screen says while it waits for one: the dev mode's PostgreSQL, starting. */
+export const useWaiting = () => useSyncExternalStore(session.subscribe, session.waiting)
 /** The sign-in a page inside the frame works with: there is one, or the page is not drawn. */
 export const useSession = () => useSigned()!
 
 /** Signs in: to the issuer, or to the person the dev mode offers. */
 export async function signInAs(role: string, returnTo = where()) {
   if (!startInPage) return signIn(config!, returnTo)
-  await enter(role, null).catch((error) => {
+  try {
+    await enter(role, null, undefined, say)
+  } catch (error) {
     throw new Error(describe(error).title)
-  })
+  } finally {
+    said()
+  }
 }
 
 /** The address the reader was on: the sign-in brings them back to it. */

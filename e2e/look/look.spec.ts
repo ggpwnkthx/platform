@@ -39,9 +39,11 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`the pages, in the ${scheme} scheme`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme })
 
-    // The sign-in, before anyone is signed in.
+    // The sign-in, before anyone is signed in: PostgreSQL in the page has started, and the
+    // people are offered. While it starts the page says what it is doing, and that is a
+    // moment, not a look.
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /admin@example.com/ })).toBeVisible()
     await shot(page, `sign-in-${scheme}`)
 
     // The rows of a table, with a row changed and not yet written, and a group of conditions.
