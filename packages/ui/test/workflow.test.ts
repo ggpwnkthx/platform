@@ -5,7 +5,7 @@ import type { Signed } from '../src/session/session.ts'
 import { addToPublicationStatements, publicationStatements } from '../src/workflow/actions.ts'
 import { type BuildContext, buildOf, builds, wireOf } from '../src/workflow/build.ts'
 import { gapsOf } from '../src/workflow/gaps.ts'
-import type { WorkflowModel, WorkflowNode } from '../src/workflow/model.ts'
+import { linksOf, shownOf, type WorkflowModel, type WorkflowNode } from '../src/workflow/model.ts'
 
 /**
  * Building a workflow: what each build comes to as statements, what wiring two cards of
@@ -404,5 +404,44 @@ describe('what a workflow is short of', () => {
       edges: [],
     }
     expect(gapsOf(context, hidden).map((gap) => gap.id)).not.toContain('declaration:app.hidden()')
+  })
+})
+
+describe('what is drawn of a workflow', () => {
+  const view = node({ id: 'relation:app.names', kind: 'relation', title: 'names', detail: 'view' })
+  const alone = node({ id: 'relation:app.alone', kind: 'relation', title: 'alone' })
+  const fired = node({ id: 'trigger:app.people:stamp', kind: 'trigger', title: 'stamp' })
+  const model: WorkflowModel = {
+    nodes: [relation, view, alone, fired],
+    edges: [
+      { id: 'a', from: view.id, to: relation.id, kind: 'reads', source: 'recorded' },
+      { id: 'b', from: fired.id, to: relation.id, kind: 'fires', source: 'recorded' },
+    ],
+  }
+  const ids = (shown: WorkflowModel) => shown.nodes.map((one) => one.id)
+
+  test('what touches nothing is left out until everything is asked for', () => {
+    expect(ids(shownOf(model, { query: '', all: false }))).toEqual([relation.id, view.id, fired.id])
+    expect(shownOf(model, { query: '', all: true })).toBe(model)
+  })
+
+  test('a name draws what is named so and what it touches, wired or not', () => {
+    const named = shownOf(model, { query: ' NAMES ', all: false })
+    expect(ids(named)).toEqual([relation.id, view.id])
+    expect(named.edges.map((edge) => edge.id)).toEqual(['a'])
+    expect(ids(shownOf(model, { query: 'alone', all: false }))).toEqual([alone.id])
+    expect(ids(shownOf(model, { query: 'no such thing', all: true }))).toEqual([])
+  })
+
+  test('an edge is said from the side of the node that is read', () => {
+    expect(linksOf(model, view.id).map((link) => `${link.how} ${link.other.title}`)).toEqual([
+      'reads people',
+    ])
+    expect(linksOf(model, relation.id).map((link) => `${link.how} ${link.other.title}`)).toEqual([
+      'read by names',
+      'fires stamp',
+    ])
+    expect(linksOf(model, fired.id).map((link) => link.how)).toEqual(['fires on'])
+    expect(linksOf(model, alone.id)).toEqual([])
   })
 })

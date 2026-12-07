@@ -366,3 +366,74 @@ export function neighboursOf(model: WorkflowModel, id: string): Set<string> {
   }
   return near
 }
+
+/** How an edge came to be known, in words a reader need not look up. */
+export const knownBy: Record<EdgeSource, string> = {
+  recorded: 'recorded by PostgreSQL',
+  declared: 'declared by a person',
+  parsed: 'read from a routine’s body',
+}
+
+/** An edge as its far end reads it: a table is read by a view, a function is called by a trigger. */
+const inward: Record<string, string> = {
+  reads: 'read by',
+  writes: 'written by',
+  calls: 'called by',
+  fires: 'fires',
+  publishes: 'published by',
+}
+
+/** An edge as the node it starts from reads it. */
+const outward: Record<string, string> = { fires: 'fires on' }
+
+/** One thing a node touches, or that touches it: how, in words, and what. */
+export interface Link {
+  edge: WorkflowEdge
+  other: WorkflowNode
+  /** "reads", "called by": the edge, said from this node's side. */
+  how: string
+}
+
+/** What a node touches and what touches it, said from its own side. */
+export function linksOf(model: WorkflowModel, id: string): Link[] {
+  const nodes = new Map(model.nodes.map((node) => [node.id, node]))
+  const links: Link[] = []
+  for (const edge of model.edges) {
+    const out = edge.from === id
+    if (!out && edge.to !== id) continue
+    const other = nodes.get(out ? edge.to : edge.from)
+    if (!other) continue
+    const how = out
+      ? (outward[edge.kind] ?? edge.kind)
+      : (inward[edge.kind] ?? `${edge.kind}, from`)
+    links.push({ edge, other, how })
+  }
+  return links
+}
+
+/**
+ * The part of the workflow that is drawn. A database holds many things that touch nothing,
+ * and a graph of all of them is a wall of cards: so what is drawn is what is wired, unless
+ * the reader asks for everything, or for a name — which draws what is named so, and what
+ * each of those touches.
+ */
+export function shownOf(
+  model: WorkflowModel,
+  show: { query: string; all: boolean }
+): WorkflowModel {
+  const query = show.query.trim().toLowerCase()
+  if (!query && show.all) return model
+  const keep = new Set<string>()
+  if (query) {
+    for (const node of model.nodes) {
+      const named = `${node.title} ${node.name} ${node.detail}`.toLowerCase()
+      if (named.includes(query)) for (const id of neighboursOf(model, node.id)) keep.add(id)
+    }
+  } else {
+    for (const edge of model.edges) keep.add(edge.from).add(edge.to)
+  }
+  return {
+    nodes: model.nodes.filter((node) => keep.has(node.id)),
+    edges: model.edges.filter((edge) => keep.has(edge.from) && keep.has(edge.to)),
+  }
+}
