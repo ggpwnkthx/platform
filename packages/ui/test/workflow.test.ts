@@ -15,6 +15,7 @@ import {
   flowOf,
   flowsOf,
   linksOf,
+  reasonsOf,
   startsOf,
   whenOf,
   workflowOf,
@@ -460,6 +461,28 @@ describe('what a flow is', () => {
     // A routine a trigger fires is part of that flow, and is not a flow of its own.
     expect(ids(flows[1]!)).toEqual([relation.id, procedure.id, trigger.id, touch.id])
     expect(ids(flows[2]!)).toEqual([alone.id])
+  })
+
+  test('a trigger’s own table starts its flow, and is not a step of it', () => {
+    // The table is touched in no other way: the trigger says it, and it is not drawn.
+    const fires = model.edges.filter((edge) => edge.id === 'b' || edge.id === 'c')
+    const short = flowOf({ nodes: model.nodes, edges: fires }, trigger.id)!
+    expect(ids(short)).toEqual([trigger.id, touch.id])
+    expect(short.steps).toBe(1)
+    // The trigger's function reads the table: the table is a step, led to by the function alone.
+    const read = { id: 'f', from: touch.id, to: relation.id, kind: 'reads', source: 'parsed' }
+    const long = flowOf({ nodes: model.nodes, edges: [...fires, read as never] }, trigger.id)!
+    expect(ids(long)).toEqual([relation.id, trigger.id, touch.id])
+    expect(long.model.edges.map((edge) => edge.id)).toEqual(['c', 'f'])
+    // A table that leads on, and is led to by the trigger alone, keeps its line.
+    expect(flowOf(model, trigger.id)!.model.edges.map((edge) => edge.id)).toContain('b')
+  })
+
+  test('each step of a flow says why it is in it', () => {
+    const reasons = reasonsOf(flowOf(model, trigger.id)!)
+    expect(reasons.get(trigger.id)).toBe('Before insert on people')
+    expect(reasons.get(touch.id)).toBe('Called by stamp')
+    expect(reasons.get(relation.id)).toBe('Fires stamp and 1 more')
   })
 
   test('a flow says when it starts, in words', () => {

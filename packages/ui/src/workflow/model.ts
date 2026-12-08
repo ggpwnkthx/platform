@@ -436,17 +436,30 @@ export function downstreamOf(model: WorkflowModel, id: string): Set<string> {
   return near
 }
 
-/** The flow that starts at a node: that node and everything it leads to. */
+/**
+ * The flow that starts at a node: that node and everything it leads to. A trigger's own
+ * table is what starts it, and not a step it leads to: the trigger says "on audience_tags"
+ * itself. So the table is left out where the flow touches it in no other way, and where it
+ * does — the trigger's function reads it — only the line from the trigger to it is.
+ */
 export function flowOf(model: WorkflowModel, id: string): Flow | null {
   const root = model.nodes.find((node) => node.id === id)
   if (!root) return null
   const keep = downstreamOf(model, id)
+  let edges = model.edges.filter((edge) => keep.has(edge.from) && keep.has(edge.to))
+  if (root.kind === 'trigger') {
+    for (const fired of edges.filter((edge) => edge.from === id && edge.kind === 'fires')) {
+      const rest = edges.filter((edge) => edge !== fired)
+      const alone = !rest.some((edge) => edge.from === fired.to || edge.to === fired.to)
+      // The table stays where it is, with its other lines, if it is still led to by them.
+      if (!alone && !downstreamOf({ nodes: model.nodes, edges: rest }, id).has(fired.to)) continue
+      if (alone) keep.delete(fired.to)
+      edges = rest
+    }
+  }
   return {
     root,
-    model: {
-      nodes: model.nodes.filter((node) => keep.has(node.id)),
-      edges: model.edges.filter((edge) => keep.has(edge.from) && keep.has(edge.to)),
-    },
+    model: { nodes: model.nodes.filter((node) => keep.has(node.id)), edges },
     steps: keep.size - 1,
     started: entryKinds.includes(root.kind),
   }
@@ -481,6 +494,28 @@ export function startsOf(node: WorkflowNode): string {
   if (node.kind === 'event trigger') return `on ${node.facts[0] ?? 'an event'}`
   if (node.kind === 'subscription') return node.facts.join(', ') || 'of nothing'
   return 'nothing starts it'
+}
+
+/**
+ * Why each step of a flow is in it, in a line: what starts the flow says when, and every
+ * other step says what led to it — "Called by place", "Read by place_tag and 1 more". The
+ * cards say it themselves, so the lines between them need no words.
+ */
+export function reasonsOf(flow: Flow): Map<string, string> {
+  const said = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
+  const reasons = new Map<string, string>([[flow.root.id, said(startsOf(flow.root))]])
+  for (const node of flow.model.nodes) {
+    if (node.id === flow.root.id) continue
+    const led = linksOf(flow.model, node.id).filter((link) => !link.out)
+    const first = led[0]
+    if (!first) continue
+    const more = new Set(led.map((link) => link.other.id)).size - 1
+    reasons.set(
+      node.id,
+      said(`${first.how} ${first.other.title}${more > 0 ? ` and ${more} more` : ''}`)
+    )
+  }
+  return reasons
 }
 
 /** The nodes a node touches, and the ones that touch it: what a focus keeps in sight. */
