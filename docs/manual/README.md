@@ -40,8 +40,8 @@ site's look; see [About the screenshots](#about-the-screenshots).
 5. [Importing and exporting CSV](csv.md)
 6. [What you can see, and why](what-you-can-see.md)
 7. [The workflow page](workflows.md): what the database does by itself, the flows and the
-   map of what depends on what, and adding a trigger, a function, a view, a publication or
-   a manual link.
+   steps they lead to, what a workflow is short of, and adding a trigger, a function, a
+   view, a publication or a manual link.
 8. [The SQL page](sql.md) (for people who write SQL): running a script, the query plan,
    refused statements, and signing in to `psql` to run SQL from a terminal.
 9. [Administration](administration.md): the overview, sessions, roles, schemas, the
@@ -90,12 +90,12 @@ between them. Row counts are for the demo data as it is installed.
 | **Admin** > **Roles**: which roles are listed                                                | Every role                                                     | Her own and her groups                 | His own and his groups                 | Her own and her groups                      |
 | **Add role**, **Add table**, **Remove schema**                                               | Yes                                                            | No                                     | No                                     | No                                          |
 | **Workflow**: flows listed                                                                   | All 20                                                         | All 20                                 | All 20                                 | All 20                                      |
-| **Workflow** > **New**: what may be made                                                     | Trigger, function or procedure, view, publication, manual link | Manual link                            | Manual link                            | Manual link                                 |
+| **Workflow** > **New**: what may be made                                                     | Trigger, function or procedure, view, publication, manual link | Nothing                                | Nothing                                | Nothing                                     |
 | SQL page: `SELECT cpm FROM campaigns.objectives`                                             | Runs                                                           | Runs                                   | Runs                                   | Refused (42501)                             |
 
 Screenshots of the same page as two different people are in
 [What you can see, and why](what-you-can-see.md): the advertisers as alice and as bob,
-and the objectives as alice and as carol. What a planner may add to the workflow is in
+and the objectives as alice and as carol. What a planner is shown of the workflow is in
 [The workflow page](workflows.md#what-you-may-make).
 
 ## About the screenshots

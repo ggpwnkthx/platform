@@ -14,7 +14,8 @@ privileges, row policies and group members is covered in the next chapter,
 
 Click **Admin** in the menu under your name. The pane has three parts:
 
-- **Server**: **Overview**, **Sessions**, **Storage** and **Extensions**.
+- **Server**: **Overview**, **Sessions**, **Storage**, **Extensions** and — for whoever may
+  make something of the workflow — **Workflow**.
 - **Access**: **Roles**.
 - **Schemas**: one link for each schema.
 
@@ -220,3 +221,14 @@ _Three extensions are installed; two more are offered._
 
 Whether you may install an extension is up to the database. Each change is shown as a
 statement first, as everywhere else.
+
+## Finish the workflow
+
+**Workflow** lists what the database's workflow is short of: a procedure no scheduled job
+runs, a trigger function no trigger uses, a routine nothing is known to touch. Each row
+says what is missing and why, and names the step it is short of — a way to that step on the
+workflow page. **Set up** opens the form that would finish it, already filled in; you see
+the SQL before anything runs.
+
+The page is shown to whoever may create in a schema or alter a table, and to nobody else.
+What a workflow is, and how it is read, is in [The workflow page](workflows.md).
