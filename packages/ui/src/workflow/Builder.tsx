@@ -60,16 +60,27 @@ export function Builder(props: {
           onClose={props.onClose}
         />
       ) : (
-        <Stack gap="md">
+        <Stack gap="xs">
           {offered.map((one) => (
-            <Stack key={one.build.noun} gap={2}>
-              <Button variant="default" onClick={() => setChosen(one)}>
-                {one.build.title}
-              </Button>
-              <Text size="sm" c="dimmed">
-                {one.build.note}
-              </Text>
-            </Stack>
+            // One row for each thing that may be made: its name, and what it makes, in the
+            // button itself, so that the whole of it is the thing to click.
+            <Button
+              key={one.build.noun}
+              variant="default"
+              fullWidth
+              h="auto"
+              py="xs"
+              onClick={() => setChosen(one)}
+            >
+              <Stack gap={2} align="flex-start">
+                <Text size="sm" fw={600}>
+                  {one.build.title}
+                </Text>
+                <Text size="xs" c="dimmed" fw={400}>
+                  {one.build.note}
+                </Text>
+              </Stack>
+            </Button>
           ))}
           {offered.length === 0 && (
             <Text size="sm" c="dimmed">

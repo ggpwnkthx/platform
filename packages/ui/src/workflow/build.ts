@@ -13,12 +13,7 @@ import type { Statements } from '../change/run.ts'
 import type { Schema, UiSchema } from '../form/Form.tsx'
 import { choice, fields, flag, word, words } from '../kinds/kind.ts'
 import type { Signed } from '../session/session.ts'
-import {
-  addToPublicationStatements,
-  declareStatements,
-  publicationStatements,
-  scheduleStatements,
-} from './actions.ts'
+import { declareStatements, publicationStatements, scheduleStatements } from './actions.ts'
 import type { WorkflowNode } from './model.ts'
 
 /**
@@ -327,6 +322,14 @@ export const builds: Build[] = [job, trigger, routine, view, publication, declar
 /** One build, by its noun. */
 export const buildOf = (noun: string) => builds.find((one) => one.noun === noun)
 
+/**
+ * Whether the reader may make or change anything of a workflow here: they may create in a
+ * schema, or alter a table. Whoever may neither reads the workflow: the page offers them
+ * nothing to make, and nothing to do to what it draws.
+ */
+export const mayAdjust = (signed: Signed) =>
+  creatable(signed).length > 0 || alterable(signed).length > 0
+
 /** One thing that may be made from a step of a flow: what it is, and the form that step fills. */
 export interface Offered {
   build: Build
@@ -350,59 +353,4 @@ export interface BuildRequest {
   draft?: Record<string, unknown>
   /** The step of a flow it is made from: only what may follow that step is offered. */
   after?: WorkflowNode
-}
-
-/** What wiring two cards of the graph makes: a form to fill, or the statements themselves. */
-export interface Wire {
-  title: string
-  build?: Build
-  draft?: Record<string, unknown>
-  statements?: Statements
-  model?: boolean
-}
-
-/**
- * What dragging from one card to another makes. The graph is drawn from what schedules and
- * fires to what it touches, so the pair says what the link would be: a routine that touches
- * a relation or calls a routine is a declaration; a table that fires a routine is a trigger;
- * a table carried by a publication is one statement. A pair that means nothing — a job to
- * anything, a relation to a relation — makes nothing, and is said so.
- */
-export function wireOf(from: WorkflowNode, to: WorkflowNode): Wire | null {
-  if (from.system || to.system) return null
-  if (from.kind === 'routine' && (to.kind === 'relation' || to.kind === 'routine')) {
-    return {
-      title: `Link ${from.title} to ${to.title}`,
-      build: declaration,
-      draft: {
-        routine: from.name,
-        target: to.name,
-        kind: to.kind === 'routine' ? 'calls' : 'reads',
-      },
-    }
-  }
-  if (from.kind === 'relation' && to.kind === 'routine') {
-    if (!from.can.alter) return null
-    return {
-      title: `Run ${to.title} when ${from.title} changes`,
-      build: trigger,
-      draft: {
-        table: from.name,
-        function: to.name,
-        name: `${from.title}_${to.title}`,
-        timing: 'BEFORE',
-        events: ['INSERT'],
-        row: true,
-      },
-    }
-  }
-  if (from.kind === 'relation' && to.kind === 'publication') {
-    if (!from.can.alter) return null
-    return {
-      title: `Add ${from.title} to ${to.title}`,
-      statements: addToPublicationStatements(to.title, from.schema ?? 'public', from.title),
-      model: true,
-    }
-  }
-  return null
 }

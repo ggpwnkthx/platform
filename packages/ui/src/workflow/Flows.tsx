@@ -1,9 +1,10 @@
-import { Badge, Box, Group, NavLink, Stack, Text, Title } from '@mantine/core'
-import type { ReactNode } from 'react'
+import { Badge, Box, Group, NavLink, Stack, Text, TextInput, Title } from '@mantine/core'
+import type { JobRunInfo } from '@platform/core'
+import { type ReactNode, useState } from 'react'
+import { control } from '../ui/controls.tsx'
 import { steps } from '../ui/workflow/board.tsx'
 import { Mark } from '../ui/workflow/nodes.tsx'
-import type { Gap } from './gaps.ts'
-import { type Flow, startsOf, type WorkflowNode } from './model.ts'
+import { type Flow, startsOf, type WorkflowModel, type WorkflowNode } from './model.ts'
 
 /** The colour of a status: a failure in red, a thing switched off in grey, the rest as it is. */
 export const statusColor = (status: string | null) =>
@@ -13,54 +14,82 @@ export const statusColor = (status: string | null) =>
 const notable = (status: string | null) =>
   status === 'failed' || status === 'disabled' || status === 'paused' || status === 'never run'
 
+/** How many runs the rail lists: the latest ones, enough to see what has lately happened. */
+const latest = 8
+
 /**
  * The flows there are to read: what starts by itself, and the routines nothing starts. Each
  * is a way to that flow, drawn as the sentence it starts with — a job at its times, a
- * trigger when its table's rows change — and how many steps it leads to. What a routine
- * nothing starts is short of is counted beside it.
+ * trigger when its table's rows change — and how many steps it leads to. Where the server
+ * schedules jobs and has run them, the latest runs are listed under them: a run that failed
+ * is how a flow is found that needs attention. The box above narrows the list to what is
+ * named so.
  */
 export function FlowRail(props: {
   flows: Flow[]
   chosen: string | null
-  gaps: Gap[]
+  /** The scheduler's runs, newest first; none where the server schedules nothing. */
+  runs: JobRunInfo[]
+  model: WorkflowModel
   onChoose: (id: string) => void
 }) {
-  const started = props.flows.filter((flow) => flow.started)
-  const unstarted = props.flows.filter((flow) => !flow.started)
-  const link = (flow: Flow) => {
-    const short = props.gaps.filter((gap) => gap.node === flow.root.id).length
-    return (
-      <NavLink
-        key={flow.root.id}
-        component="button"
-        active={flow.root.id === props.chosen}
-        onClick={() => props.onChoose(flow.root.id)}
-        label={flow.root.title}
-        description={startsOf(flow.root)}
-        leftSection={<Mark kind={flow.root.kind} />}
-        rightSection={
-          <Stack gap={2} align="flex-end">
-            {notable(flow.root.status) && (
-              <Badge size="xs" color={statusColor(flow.root.status)}>
-                {flow.root.status}
-              </Badge>
-            )}
-            <Text size="xs" c="dimmed">
-              {short > 0 ? `${short} to set up` : steps(flow.steps)}
-            </Text>
-          </Stack>
-        }
-      />
-    )
-  }
+  const [filter, setFilter] = useState('')
+  const query = filter.trim().toLowerCase()
+  const named = (flow: Flow) =>
+    !query ||
+    `${flow.root.title} ${flow.root.name} ${startsOf(flow.root)}`.toLowerCase().includes(query)
+  const started = props.flows.filter((flow) => flow.started && named(flow))
+  const unstarted = props.flows.filter((flow) => !flow.started && named(flow))
+  const jobs = new Map(
+    props.model.nodes.filter((node) => node.kind === 'job').map((node) => [node.id, node])
+  )
+  const runs = props.runs
+    .map((run) => ({ run, job: jobs.get(`job:${run.jobid}`) }))
+    .filter((one): one is { run: JobRunInfo; job: WorkflowNode } => !!one.job)
+    .slice(0, latest)
+  const link = (flow: Flow) => (
+    <NavLink
+      key={flow.root.id}
+      component="button"
+      active={flow.root.id === props.chosen}
+      onClick={() => props.onChoose(flow.root.id)}
+      label={flow.root.title}
+      description={startsOf(flow.root)}
+      leftSection={<Mark kind={flow.root.kind} />}
+      rightSection={
+        <Stack gap={2} align="flex-end">
+          {notable(flow.root.status) && (
+            <Badge size="xs" color={statusColor(flow.root.status)}>
+              {flow.root.status}
+            </Badge>
+          )}
+          <Text size="xs" c="dimmed">
+            {steps(flow.steps)}
+          </Text>
+        </Stack>
+      }
+    />
+  )
   if (props.flows.length === 0)
     return (
       <Text size="sm" c="dimmed" p="sm">
-        Nothing runs by itself here yet, and there is no function to start. Use New to add one.
+        Nothing runs by itself here yet, and there is no function to start.
       </Text>
     )
   return (
     <Stack gap="md" p="xs">
+      <TextInput
+        aria-label="Filter the flows"
+        placeholder="Filter flows…"
+        {...control}
+        value={filter}
+        onChange={(event) => setFilter(event.currentTarget.value)}
+      />
+      {started.length === 0 && unstarted.length === 0 && (
+        <Text size="sm" c="dimmed" px="sm">
+          No flow is named so.
+        </Text>
+      )}
       {started.length > 0 && (
         <Stack gap={2} component="section" aria-label="Starts by itself">
           <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pb={4}>
@@ -75,6 +104,29 @@ export function FlowRail(props: {
             Nothing starts these
           </Text>
           {unstarted.map(link)}
+        </Stack>
+      )}
+      {runs.length > 0 && !query && (
+        <Stack gap={2} component="section" aria-label="Latest runs">
+          <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pb={4}>
+            Latest runs
+          </Text>
+          {runs.map(({ run, job }) => (
+            <NavLink
+              key={run.runid}
+              component="button"
+              active={job.id === props.chosen}
+              onClick={() => props.onChoose(job.id)}
+              label={job.title}
+              description={run.start_time}
+              leftSection={<Mark kind={job.kind} />}
+              rightSection={
+                <Badge size="xs" color={run.status === 'failed' ? 'red' : 'teal'}>
+                  {run.status}
+                </Badge>
+              }
+            />
+          ))}
         </Stack>
       )}
     </Stack>
@@ -102,9 +154,7 @@ export function FlowHead(props: { flow: Flow; actions: ReactNode }) {
           {line(root, props.flow)}
         </Text>
       </Box>
-      <Group gap="xs" wrap="wrap">
-        {props.actions}
-      </Group>
+      {props.actions}
     </Group>
   )
 }

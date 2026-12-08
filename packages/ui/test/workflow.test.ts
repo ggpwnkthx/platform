@@ -3,13 +3,18 @@ import type { Catalog, Identity, Scheduler } from '@platform/core'
 import { statementOf, type Statements } from '../src/change/run.ts'
 import type { Signed } from '../src/session/session.ts'
 import { addToPublicationStatements, publicationStatements } from '../src/workflow/actions.ts'
-import { type BuildContext, buildOf, builds, buildsAfter, wireOf } from '../src/workflow/build.ts'
+import {
+  type BuildContext,
+  buildOf,
+  builds,
+  buildsAfter,
+  mayAdjust,
+} from '../src/workflow/build.ts'
 import { gapsOf } from '../src/workflow/gaps.ts'
 import {
   flowOf,
   flowsOf,
   linksOf,
-  shownOf,
   startsOf,
   whenOf,
   workflowOf,
@@ -18,8 +23,8 @@ import {
 } from '../src/workflow/model.ts'
 
 /**
- * Building a workflow: what each build comes to as statements, what wiring two cards of
- * the graph makes, and what a workflow is said to be short of. None of this opens a
+ * Building a workflow: what each build comes to as statements, who may make or change
+ * anything of one, and what a workflow is said to be short of. None of this opens a
  * database: it is the interface's own doing, and PostgreSQL is the judge of the rest.
  */
 
@@ -301,52 +306,22 @@ describe('what a build comes to', () => {
   })
 })
 
-describe('what wiring two cards makes', () => {
-  test('a routine drawn to a relation or a routine is a declaration', () => {
-    expect(wireOf(procedure, relation)).toMatchObject({
-      build: { noun: 'declaration' },
-      draft: { routine: 'app.refresh()', target: 'app.people', kind: 'reads' },
-    })
-    expect(
-      wireOf(procedure, node({ id: 'routine:app.touch', kind: 'routine', name: 'app.touch()' }))
-    ).toMatchObject({
-      draft: { target: 'app.touch()', kind: 'calls' },
-    })
+describe('who may make or change anything of a workflow', () => {
+  const signedOf = (catalog: Catalog) =>
+    ({ identity, catalog, presentations: {} }) as unknown as Signed
+
+  test('one who may create in a schema, or alter a table, may', () => {
+    expect(mayAdjust(signedOf(catalogOf()))).toBe(true)
+    const noCreate = catalogOf()
+    noCreate.schemas = noCreate.schemas.map((one) => ({ ...one, can_create: false }))
+    expect(mayAdjust(signedOf(noCreate))).toBe(true)
   })
 
-  test('a table drawn to a routine is a trigger that fires it', () => {
-    expect(
-      wireOf(
-        relation,
-        node({ id: 'routine:app.touch', kind: 'routine', name: 'app.touch()', title: 'touch' })
-      )
-    ).toMatchObject({
-      build: { noun: 'trigger' },
-      draft: { table: 'app.people', function: 'app.touch()', name: 'people_touch' },
-    })
-  })
-
-  test('a table drawn to a publication is one statement', () => {
-    const made = wireOf(
-      relation,
-      node({ id: 'publication:weekly', kind: 'publication', name: 'weekly', schema: null })
-    )
-    expect(made?.build).toBeUndefined()
-    expect(sqlOf(made?.statements ?? [])).toEqual([
-      'ALTER PUBLICATION "weekly" ADD TABLE "app"."people";',
-    ])
-  })
-
-  test('a pair that means nothing makes nothing', () => {
-    expect(
-      wireOf(relation, node({ id: 'relation:app.places', kind: 'relation', name: 'app.places' }))
-    ).toBeNull()
-    expect(
-      wireOf(procedure, node({ id: 'job:1', kind: 'job', name: 'nightly', schema: null }))
-    ).toBeNull()
-    // Nor where the reader may not alter the table, nor where a node is the platform's own.
-    expect(wireOf({ ...relation, can: { alter: false, run: true } }, procedure)).toBeNull()
-    expect(wireOf({ ...relation, system: true }, procedure)).toBeNull()
+  test('one who may neither only reads: a planner is offered nothing to do', () => {
+    const reader = catalogOf()
+    reader.schemas = reader.schemas.map((one) => ({ ...one, can_create: false }))
+    reader.tables = reader.tables.map((one) => ({ ...one, can_alter: false }))
+    expect(mayAdjust(signedOf(reader))).toBe(false)
   })
 })
 
@@ -551,21 +526,6 @@ describe('what is drawn of a workflow', () => {
       { id: 'b', from: fired.id, to: relation.id, kind: 'fires', source: 'recorded' },
     ],
   }
-  const ids = (shown: WorkflowModel) => shown.nodes.map((one) => one.id)
-
-  test('what touches nothing is left out until everything is asked for', () => {
-    expect(ids(shownOf(model, { query: '', all: false }))).toEqual([relation.id, view.id, fired.id])
-    expect(shownOf(model, { query: '', all: true })).toBe(model)
-  })
-
-  test('a name draws what is named so and what it touches, wired or not', () => {
-    const named = shownOf(model, { query: ' NAMES ', all: false })
-    expect(ids(named)).toEqual([relation.id, view.id])
-    expect(named.edges.map((edge) => edge.id)).toEqual(['a'])
-    expect(ids(shownOf(model, { query: 'alone', all: false }))).toEqual([alone.id])
-    expect(ids(shownOf(model, { query: 'no such thing', all: true }))).toEqual([])
-  })
-
   test('an edge is said from the side of the node that is read', () => {
     expect(linksOf(model, view.id).map((link) => `${link.how} ${link.other.title}`)).toEqual([
       'reads people',
@@ -580,30 +540,6 @@ describe('what is drawn of a workflow', () => {
   test('a link says which way it goes: what a thing uses, and what uses it', () => {
     expect(linksOf(model, view.id).map((link) => link.out)).toEqual([true])
     expect(linksOf(model, relation.id).map((link) => link.out)).toEqual([false, false])
-  })
-
-  test('a schema draws what is in it and what that touches', () => {
-    const far = node({ id: 'relation:far.copy', kind: 'relation', title: 'copy', schema: 'far' })
-    const lone = node({ id: 'relation:far.lone', kind: 'relation', title: 'lone', schema: 'far' })
-    const wider: WorkflowModel = {
-      nodes: [...model.nodes, far, lone],
-      edges: [
-        ...model.edges,
-        { id: 'c', from: far.id, to: relation.id, kind: 'reads', source: 'recorded' },
-      ],
-    }
-    // What is in the schema and wired, and the table of another schema it reads.
-    expect(ids(shownOf(wider, { query: '', all: false, schema: 'far' }))).toEqual([
-      relation.id,
-      far.id,
-    ])
-    // Everything of the schema when everything is asked for, and still nothing else.
-    expect(ids(shownOf(wider, { query: '', all: true, schema: 'far' }))).toEqual([
-      relation.id,
-      far.id,
-      lone.id,
-    ])
-    expect(ids(shownOf(wider, { query: 'lone', all: false, schema: 'far' }))).toEqual([lone.id])
   })
 
   test('when a trigger fires is read from its definition', () => {

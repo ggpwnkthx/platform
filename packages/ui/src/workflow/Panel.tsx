@@ -1,73 +1,117 @@
-import { Anchor, Badge, Button, Code, Group, ScrollArea, Stack, Table, Text } from '@mantine/core'
+import { Anchor, Badge, Code, Group, ScrollArea, Stack, Table, Text } from '@mantine/core'
 import type { DeclaredEdge, JobRunInfo } from '@platform/core'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { propose } from '../change/change.ts'
-import { DangerButton, ToolButton } from '../ui/controls.tsx'
+import { control, DangerButton, ToolButton } from '../ui/controls.tsx'
 import { Detail, Part } from '../ui/workflow/board.tsx'
-import { actionsOf } from './acts.tsx'
+import { Actions, actionsOf } from './acts.tsx'
 import { undeclareStatements } from './actions.ts'
 import type { BuildContext, BuildRequest } from './build.ts'
 import type { Gap } from './gaps.ts'
 import { knownBy, type Link, linksOf, type WorkflowModel, type WorkflowNode } from './model.ts'
 
-/** The things a node uses, or the things that use it: how, what, and how that is known. */
-function Links(props: { label: string; links: Link[]; onOpen: (id: string) => void }) {
+/** How many of a job's runs its details list, newest first. */
+const runsShown = 25
+
+/** The things a node uses, or the things that use it: how, and what. */
+function Links(props: {
+  label: string
+  links: Link[]
+  /** The declarations of this routine, by what each points at and how: what may be taken away. */
+  mine: Map<string, DeclaredEdge>
+  /** Whether the reader may take a declaration away. */
+  adjust: boolean
+  onOpen: (id: string) => void
+  onRemove: (edge: DeclaredEdge) => void
+}) {
   return (
     <Table withTableBorder aria-label={props.label}>
       <Table.Tbody>
-        {props.links.map((link) => (
-          <Table.Tr key={link.edge.id}>
-            <Table.Td w={110}>{link.how}</Table.Td>
-            <Table.Td>
-              <Anchor component="button" size="sm" onClick={() => props.onOpen(link.other.id)}>
-                {link.other.detail} {link.other.title}
-              </Anchor>
-            </Table.Td>
-            <Table.Td>
-              <Text size="xs" c="dimmed">
-                {knownBy[link.edge.source]}
-              </Text>
-            </Table.Td>
-          </Table.Tr>
-        ))}
+        {props.links.map((link) => {
+          // What a person declared is said to be so; what PostgreSQL records is said by
+          // being the plain row it is.
+          const said = link.edge.source === 'recorded' ? null : knownBy[link.edge.source]
+          const declared =
+            link.edge.source === 'declared'
+              ? props.mine.get(`${link.edge.kind} ${link.other.name}`)
+              : undefined
+          return (
+            <Table.Tr key={link.edge.id}>
+              <Table.Td w={110}>{link.how}</Table.Td>
+              <Table.Td>
+                <Anchor component="button" size="sm" onClick={() => props.onOpen(link.other.id)}>
+                  {link.other.detail} {link.other.title}
+                </Anchor>
+                {said && (
+                  <Text span size="xs" c="dimmed" ml={6}>
+                    {said}
+                  </Text>
+                )}
+              </Table.Td>
+              {declared && props.adjust && (
+                <Table.Td w={1}>
+                  <DangerButton
+                    {...control}
+                    aria-label={`Remove the link to ${link.other.title}`}
+                    onClick={() => props.onRemove(declared)}
+                  >
+                    Remove
+                  </DangerButton>
+                </Table.Td>
+              )}
+            </Table.Tr>
+          )
+        })}
       </Table.Tbody>
     </Table>
   )
 }
 
 /**
- * The details of one step, beside the steps it is of: what it is, what may be done to it
- * and made from it, what it uses and what uses it — each a way to that thing — what it is
- * short of, its runs, and its definition. Every button here shows its statement first, and
- * runs it as the reader.
+ * The details of one step, beside the steps it is of. Four parts, in the order they are
+ * wanted: what it is short of, what may be done to it, what it is connected to — each a way
+ * to that thing — and its definition, which is long and so is shown when it is asked for.
+ * Every button here shows its statement first, and runs it as the reader. Whoever may not
+ * change the workflow is shown the first and the third, and nothing to do.
  */
 export function NodePanel(props: {
   node: WorkflowNode | null
   model: WorkflowModel
   declared: DeclaredEdge[]
   context: BuildContext
+  /** Whether the reader may make or change anything of the workflow. */
+  adjust: boolean
   /** What this node is short of, and the form that would finish it. */
   gaps: Gap[]
   /** The scheduler's runs, newest first: those of a job are its own. */
   runs: JobRunInfo[]
   onOpen: (id: string) => void
-  /** Shows it on the map with what it is connected to; left out where it already is. */
-  onMap?: (id: string) => void
   onBuild: (request: BuildRequest) => void
   onClose: () => void
   /** The actions are drawn at the head of the flow this node starts, and not again here. */
   headActions?: boolean
 }) {
+  const [shown, setShown] = useState(false)
   const { node } = props
   if (!node) return null
   const links = linksOf(props.model, node.id)
   const uses = links.filter((link) => link.out)
   const usedBy = links.filter((link) => !link.out)
-  const mine = props.declared.filter((edge) => edge.routine === node.name)
+  const mine = new Map(
+    props.declared
+      .filter((edge) => edge.routine === node.name)
+      .map((edge) => [`${edge.kind} ${edge.target}`, edge])
+  )
   const gaps = props.gaps.filter((gap) => gap.node === node.id)
   const job = node.kind === 'job' ? Number(node.id.slice('job:'.length)) : null
-  const runs = job === null ? [] : props.runs.filter((run) => run.jobid === job).slice(0, 10)
-  const doing = props.headActions ? [] : actionsOf(node, props.context, props.onBuild)
+  const runs = job === null ? [] : props.runs.filter((run) => run.jobid === job).slice(0, runsShown)
+  const doing =
+    props.adjust && !props.headActions ? actionsOf(node, props.context, props.onBuild) : []
+  const remove = (edge: DeclaredEdge) =>
+    propose({
+      title: 'Remove the manual link',
+      statements: undeclareStatements(edge.id, edge.version),
+    })
   const about: ReactNode[] = []
   if (node.takes || node.gives)
     about.push(
@@ -119,28 +163,8 @@ export function NodePanel(props: {
         </Group>
       )}
       {about.length > 0 && <Stack gap="xs">{about}</Stack>}
-      {(doing.length > 0 || props.onMap) && (
-        <Part title="Actions">
-          <Group gap="xs">
-            {props.onMap && (
-              <Button variant="default" onClick={() => props.onMap?.(node.id)}>
-                Show on the map
-              </Button>
-            )}
-            {doing}
-          </Group>
-          {doing.length > 0 && (
-            <Text size="xs" c="dimmed">
-              Nothing runs until you have seen its SQL.
-            </Text>
-          )}
-        </Part>
-      )}
       {gaps.length > 0 && (
         <Part title="Suggestions">
-          <Text size="sm" c="dimmed">
-            What looks unfinished here. Each opens a form that is already filled in.
-          </Text>
           {gaps.map((gap) => (
             <Group key={gap.id} justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
               <Stack gap={0}>
@@ -154,6 +178,14 @@ export function NodePanel(props: {
           ))}
         </Part>
       )}
+      {doing.length > 0 && (
+        <Part title="Actions">
+          <Actions doing={doing} />
+          <Text size="xs" c="dimmed">
+            Nothing runs until you have seen its SQL.
+          </Text>
+        </Part>
+      )}
       {links.length === 0 && (
         <Text size="sm" c="dimmed">
           {node.opaque
@@ -163,33 +195,26 @@ export function NodePanel(props: {
       )}
       {uses.length > 0 && (
         <Part title="Uses">
-          <Links label="Uses" links={uses} onOpen={props.onOpen} />
+          <Links
+            label="Uses"
+            links={uses}
+            mine={mine}
+            adjust={props.adjust}
+            onOpen={props.onOpen}
+            onRemove={remove}
+          />
         </Part>
       )}
       {usedBy.length > 0 && (
         <Part title="Used by">
-          <Links label="Used by" links={usedBy} onOpen={props.onOpen} />
-        </Part>
-      )}
-      {node.kind === 'routine' && mine.length > 0 && (
-        <Part title="Links added by hand">
-          {mine.map((edge) => (
-            <Group key={edge.id} justify="space-between" gap="xs">
-              <Text>
-                {edge.kind} {edge.target}
-              </Text>
-              <DangerButton
-                onClick={() =>
-                  propose({
-                    title: 'Remove the manual link',
-                    statements: undeclareStatements(edge.id, edge.version),
-                  })
-                }
-              >
-                Remove
-              </DangerButton>
-            </Group>
-          ))}
+          <Links
+            label="Used by"
+            links={usedBy}
+            mine={mine}
+            adjust={props.adjust}
+            onOpen={props.onOpen}
+            onRemove={remove}
+          />
         </Part>
       )}
       {runs.length > 0 && (
@@ -215,12 +240,16 @@ export function NodePanel(props: {
       )}
       {node.definition && (
         <Part title="Definition">
-          {/* A long definition scrolls in its own place, and so may be reached by the keyboard. */}
-          <ScrollArea.Autosize mah="40vh" viewportProps={{ tabIndex: 0 }}>
-            <Code block aria-label="Definition">
-              {node.definition}
-            </Code>
-          </ScrollArea.Autosize>
+          {shown ? (
+            // A long definition scrolls in its own place, and so may be reached by the keyboard.
+            <ScrollArea.Autosize mah="40vh" viewportProps={{ tabIndex: 0 }}>
+              <Code block aria-label="Definition">
+                {node.definition}
+              </Code>
+            </ScrollArea.Autosize>
+          ) : (
+            <ToolButton onClick={() => setShown(true)}>Show definition</ToolButton>
+          )}
         </Part>
       )}
     </Detail>

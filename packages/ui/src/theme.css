@@ -476,21 +476,21 @@
 .workflow-card-detail {
   color: var(--platform-muted);
 }
+/* Where the lines of a card end. Nothing is drawn there, and nothing is dragged from
+   there: the lines are what PostgreSQL holds, and a step is added from the card itself. */
 .workflow-handle {
-  width: 9px;
-  height: 9px;
+  width: 1px;
+  height: 1px;
   min-width: 0;
   min-height: 0;
-  border: 2px solid var(--mantine-color-body);
-  border-radius: var(--mantine-radius-xs);
-  background: var(--platform-key);
-}
-.workflow-handle.in {
-  background: var(--mantine-color-body);
-  border-color: var(--platform-key);
+  border: 0;
+  background: none;
+  opacity: 0;
+  pointer-events: none;
 }
 /* The button under a card that adds what may follow it: it hangs below the card, where the
-   layer ELK leaves between steps is, and is drawn by hand so that it never drags the card. */
+   layer ELK leaves between steps is, and is drawn by hand so that it never drags the card.
+   It is shown for the card the pointer is on, and for the card that has the keyboard. */
 .workflow-add {
   position: absolute;
   bottom: -26px;
@@ -506,6 +506,13 @@
   font-size: var(--mantine-font-size-sm);
   line-height: 1;
   cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.workflow-card:hover .workflow-add,
+.workflow-card.chosen .workflow-add,
+.workflow-add:focus-visible {
+  opacity: 1;
 }
 .workflow-add:hover,
 .workflow-add:focus-visible {
@@ -513,8 +520,8 @@
   background: var(--platform-key);
   color: var(--mantine-color-white);
 }
-/* The legend of the workflow map: one row under its bar, a line drawn as each kind of edge
-   is, and what the pointer does. */
+/* The legend of a drawing: one row under the steps, a line drawn as each kind of edge is,
+   and what the pointer does. */
 .workflow-legend {
   display: flex;
   flex-wrap: wrap;
@@ -544,20 +551,16 @@
   flex-basis: 100%;
 }
 /* The board of the workflow page: the flows, the steps of one of them, and the details of a
-   step, side by side. It is as tall as the page has left under its own heading and tabs, or
-   under its bar where the map draws one. */
+   step, side by side. It is as tall as the page has left under its own heading. */
 .workflow-board {
   display: grid;
   grid-template-columns: 17rem minmax(0, 1fr) auto;
   gap: var(--mantine-spacing-sm);
-  height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 12rem);
+  height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 6rem);
   min-height: 24rem;
 }
 .workflow-board.bare {
   grid-template-columns: minmax(0, 1fr) auto;
-}
-.workflow-board.beneath {
-  height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 19rem);
 }
 .workflow-rail {
   min-height: 0;
@@ -572,9 +575,6 @@
   gap: var(--mantine-spacing-xs);
   min-width: 0;
   min-height: 0;
-}
-.workflow-steps.plain {
-  overflow: auto;
 }
 .workflow-canvas {
   flex: 1;
@@ -631,7 +631,7 @@
 .diagram.beneath {
   height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 14rem);
 }
-/* The legend under the steps of a flow: one row, as it is under the map's bar. */
+/* The legend under the steps of a flow. */
 .workflow-foot {
   color: var(--platform-muted);
 }

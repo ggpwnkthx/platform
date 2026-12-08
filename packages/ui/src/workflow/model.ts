@@ -403,9 +403,9 @@ export function workflowOf(data: WorkflowData): WorkflowModel {
 
 /**
  * A flow: one thing that starts, and everything it leads to. Nothing here is a thing the
- * platform keeps — a flow is a reading of the graph, as the map is — and a node may belong
- * to as many flows as lead to it. The flows that start by themselves are the ones a person
- * made; the rest are routines nothing is known to start, which the page offers to set up.
+ * platform keeps — a flow is a reading of the graph — and a node may belong to as many flows
+ * as lead to it. The flows that start by themselves are the ones a person made; the rest are
+ * routines nothing is known to start, which the administration offers to set up.
  */
 export interface Flow {
   /** The node the flow starts at. */
@@ -546,38 +546,4 @@ export function linksOf(model: WorkflowModel, id: string): Link[] {
 export function whenOf(definition: string | null): string {
   const found = /\b(BEFORE|AFTER|INSTEAD OF)\s+(.+?)\s+ON\s/is.exec(definition ?? '')
   return found ? `${found[1]} ${found[2]}`.replace(/\s+/g, ' ').toLowerCase() : ''
-}
-
-/** The schemas the nodes are in, by name: what the map may be narrowed to. */
-export const schemasOf = (model: WorkflowModel): string[] =>
-  [...new Set(model.nodes.flatMap((node) => (node.schema ? [node.schema] : [])))].sort()
-
-/**
- * The part of the workflow that is drawn. A database holds many things that touch nothing,
- * and a graph of all of them is a wall of cards: so what is drawn is what is wired, unless
- * the reader asks for everything, or for a name — which draws what is named so, and what
- * each of those touches. A schema narrows any of these to what is in it, and what each of
- * those touches.
- */
-export function shownOf(
-  model: WorkflowModel,
-  show: { query: string; all: boolean; schema?: string | null }
-): WorkflowModel {
-  const query = show.query.trim().toLowerCase()
-  if (!query && show.all && !show.schema) return model
-  const wired = new Set<string>()
-  for (const edge of model.edges) wired.add(edge.from).add(edge.to)
-  const keep = new Set<string>()
-  for (const node of model.nodes) {
-    if (show.schema && node.schema !== show.schema) continue
-    if (query) {
-      const named = `${node.title} ${node.name} ${node.detail}`.toLowerCase()
-      if (!named.includes(query)) continue
-    } else if (!show.all && !wired.has(node.id)) continue
-    for (const id of neighboursOf(model, node.id)) keep.add(id)
-  }
-  return {
-    nodes: model.nodes.filter((node) => keep.has(node.id)),
-    edges: model.edges.filter((edge) => keep.has(edge.from) && keep.has(edge.to)),
-  }
 }

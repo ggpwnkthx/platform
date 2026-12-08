@@ -1,7 +1,7 @@
 import { Badge, Group, Text } from '@mantine/core'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import { createContext, useContext } from 'react'
-import type { WorkflowNode } from '../../workflow/model.ts'
+import type { WorkflowModel, WorkflowNode } from '../../workflow/model.ts'
 
 /** A node of the workflow, as a card. */
 export type WorkflowFlowNode = Node<{ node: WorkflowNode }, 'workflow'>
@@ -15,10 +15,8 @@ export const Focus = createContext<{ focus: string | null; near: Set<string> | n
   near: null,
 })
 
-/** What the board a card is drawn on lets it do: which way it runs, what is chosen, and what may be added. */
+/** What the board a card is drawn on lets it do: what is chosen, and what may be added. */
 export interface BoardProps {
-  /** The steps run downward, from what starts them to what they touch. */
-  vertical: boolean
   /** The card whose details are open beside the board. */
   selected: string | null
   /** Adds a step after a card; nothing is added where it is left out. */
@@ -29,7 +27,6 @@ export interface BoardProps {
 
 /** What a card is drawn on: the board's own doings, which every card reads. */
 export const Board = createContext<BoardProps>({
-  vertical: false,
   selected: null,
   onAdd: null,
   canAdd: null,
@@ -45,6 +42,17 @@ export const marks: Record<string, string> = {
   'event trigger': '⚡',
   job: '◷',
 }
+
+/** What each kind of thing is called in the legend, and the order they are said in. */
+const kinds: [string, string][] = [
+  ['relation', 'table or view'],
+  ['routine', 'function'],
+  ['trigger', 'trigger'],
+  ['event trigger', 'event trigger'],
+  ['job', 'scheduled job'],
+  ['publication', 'publication'],
+  ['subscription', 'subscription'],
+]
 
 /** The mark of a kind of node, for the lists beside the board. */
 export const Mark = ({ kind }: { kind: string }) => (
@@ -73,10 +81,12 @@ export function WorkflowCard({ data }: NodeProps<WorkflowFlowNode>) {
   const add = board.onAdd
   return (
     <div className={classes} title={`${node.detail} ${node.name}`}>
+      {/* The lines end at these, which are drawn by the theme and not seen. */}
       <Handle
         type="target"
-        position={board.vertical ? Position.Top : Position.Left}
-        className="workflow-handle in"
+        position={Position.Top}
+        className="workflow-handle"
+        isConnectable={false}
       />
       <Group gap={6} wrap="nowrap" className="workflow-card-head">
         <Text span size="sm" aria-hidden>
@@ -108,8 +118,9 @@ export function WorkflowCard({ data }: NodeProps<WorkflowFlowNode>) {
       ))}
       <Handle
         type="source"
-        position={board.vertical ? Position.Bottom : Position.Right}
-        className="workflow-handle out"
+        position={Position.Bottom}
+        className="workflow-handle"
+        isConnectable={false}
       />
       {add && board.canAdd?.(node) && (
         <button
@@ -135,31 +146,41 @@ export const nodeTypes = { workflow: WorkflowCard }
 /** How a line of the graph is drawn, by how it came to be known. */
 export const dashOf = { recorded: undefined, declared: '2 4', parsed: '6 4' } as const
 
+/** What each kind of line is, in the legend, and the order they are said in. */
+const sources: [keyof typeof dashOf, string][] = [
+  ['recorded', 'known to PostgreSQL'],
+  ['declared', 'added by hand'],
+  ['parsed', 'read from code'],
+]
+
 /**
- * The legend: what the marks and the lines of the map mean, and what the pointer does
- * there — in one row beside the map, where it lies over none of its cards. Where steps may
- * be added, it says what the button under a card does.
+ * The legend of a drawing: what the marks and the lines in it mean, and what the pointer
+ * does — in one row under the steps, where it lies over none of the cards. It says only
+ * what the drawing holds: a flow of triggers and functions, joined by what PostgreSQL
+ * records, has two marks and one line to explain and not seven.
  */
-export function WorkflowLegend({ add }: { add?: boolean }) {
+export function WorkflowLegend({ model, add }: { model: WorkflowModel; add?: boolean }) {
+  const drawn = new Set(model.nodes.map((node) => node.kind))
+  const known = new Set(model.edges.map((edge) => edge.source))
   return (
     <div className="workflow-legend">
-      <span>{marks.relation} table or view</span>
-      <span>{marks.routine} function</span>
-      <span>{marks.trigger} trigger</span>
-      <span>{marks.job} scheduled job</span>
-      <span className="workflow-legend-rule" />
-      <span>
-        <span className="workflow-legend-line recorded" /> known to PostgreSQL
-      </span>
-      <span>
-        <span className="workflow-legend-line declared" /> added by hand
-      </span>
-      <span>
-        <span className="workflow-legend-line parsed" /> read from code
-      </span>
+      {kinds
+        .filter(([kind]) => drawn.has(kind as WorkflowNode['kind']))
+        .map(([kind, name]) => (
+          <span key={kind}>
+            {marks[kind]} {name}
+          </span>
+        ))}
+      {sources.some(([source]) => known.has(source)) && <span className="workflow-legend-rule" />}
+      {sources
+        .filter(([source]) => known.has(source))
+        .map(([source, name]) => (
+          <span key={source}>
+            <span className={`workflow-legend-line ${source}`} /> {name}
+          </span>
+        ))}
       <span className="workflow-legend-hint">
-        Click a card for details. Drag a card to move it. Drag from the dot on a card’s edge to
-        another card to connect them.
+        Click a card for its details.
         {add ? ' The + under a card adds what may follow it.' : ''}
       </span>
     </div>

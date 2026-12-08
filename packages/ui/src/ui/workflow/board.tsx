@@ -6,9 +6,8 @@ import type { ReactNode } from 'react'
  * The board of the workflow page: what may be chosen on the left, the steps in the middle,
  * and the details of one step on the right. The three stand side by side, so that a step's
  * details are read beside the steps they are of, and the board is the height the page has
- * left under its own heading and tabs — or under its bar, where it is drawn `beneath` one.
- * Each column scrolls within itself: a long flow never pushes the others away. A board
- * that holds a list rather than steps is `plain`: its middle column is the page's own.
+ * left under its own heading. Each column scrolls within itself: a long flow never pushes
+ * the others away.
  */
 export function Board(props: {
   /** What may be chosen: the flows. Left out where there is nothing to choose between. */
@@ -19,32 +18,18 @@ export function Board(props: {
   panel?: ReactNode
   /** What is said under the steps: the legend of the lines between them. */
   foot?: ReactNode
-  /** A bar of the page's own stands above the board. */
-  beneath?: boolean
-  /** The middle column holds a list of the page's own, and not a canvas. */
-  plain?: boolean
   children: ReactNode
 }) {
-  const classes = ['workflow-board', props.rail ? '' : 'bare', props.beneath ? 'beneath' : '']
-    .filter(Boolean)
-    .join(' ')
   return (
-    <div className={classes}>
+    <div className={props.rail ? 'workflow-board' : 'workflow-board bare'}>
       {props.rail && (
         <nav className="workflow-rail" aria-label="Flows">
           <ScrollArea h="100%">{props.rail}</ScrollArea>
         </nav>
       )}
-      <section
-        className={props.plain ? 'workflow-steps plain' : 'workflow-steps'}
-        aria-label="Steps"
-      >
+      <section className="workflow-steps" aria-label="Steps">
         {props.head && <div className="workflow-head">{props.head}</div>}
-        {props.plain ? (
-          <div className="workflow-list">{props.children}</div>
-        ) : (
-          <div className="workflow-canvas">{props.children}</div>
-        )}
+        <div className="workflow-canvas">{props.children}</div>
         {props.foot && <div className="workflow-foot">{props.foot}</div>}
       </section>
       {props.panel && (

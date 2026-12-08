@@ -5,8 +5,8 @@ import type { Statements } from '../change/run.ts'
  * What may be done to a workflow's objects, as the statements the interface shows before it
  * runs them. Nothing here is a statement of the platform's own making beyond the scheduler's
  * functions: a job is paused, resumed and taken away through pg_cron, a trigger and a
- * materialized view through PostgreSQL's own DDL, and a declaration and a layout through the
- * platform's tables — all as the reader, and all shown first.
+ * materialized view through PostgreSQL's own DDL, and a declaration through the platform's
+ * own table — all as the reader, and all shown first.
  */
 
 /** Schedule a command under a name, so that applying it again changes the job it made. */
@@ -89,41 +89,6 @@ export const declareStatements = (
 export const undeclareStatements = (id: string, version: number): Statements => [
   {
     sql: 'DELETE FROM platform.workflow_edges WHERE id = $1 AND version = $2',
-    parameters: [id, version],
-    changesARow: true,
-  },
-]
-
-/** Save the way the graph is drawn under a name. */
-export const saveLayoutStatements = (
-  name: string,
-  sharedWith: string | null,
-  definition: unknown
-): Statements => [
-  {
-    sql: `INSERT INTO platform.workflow_layouts (name, shared_with, definition)
-          VALUES ($1, $2, $3::jsonb)`,
-    parameters: [name, sharedWith, JSON.stringify(definition)],
-  },
-]
-
-/** Replace what a layout draws, under the version the reader saw. */
-export const updateLayoutStatements = (
-  id: string,
-  version: number,
-  definition: unknown
-): Statements => [
-  {
-    sql: `UPDATE platform.workflow_layouts SET definition = $3::jsonb WHERE id = $1 AND version = $2`,
-    parameters: [id, version, JSON.stringify(definition)],
-    changesARow: true,
-  },
-]
-
-/** Take a layout away, under the version the reader saw. */
-export const deleteLayoutStatements = (id: string, version: number): Statements => [
-  {
-    sql: 'DELETE FROM platform.workflow_layouts WHERE id = $1 AND version = $2',
     parameters: [id, version],
     changesARow: true,
   },

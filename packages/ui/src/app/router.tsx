@@ -123,9 +123,8 @@ const schemaSearch = v.object({
   part: v.optional(v.string()),
 })
 const databaseSearch = v.object({ tab: v.optional(v.string()), role: v.optional(v.string()) })
-/** The workflow: which of its tabs is open, which flow, the step whose details are open, and the card in focus. */
+/** The workflow: which flow is open, the step whose details are open, and the card in focus. */
 const workflowSearch = v.object({
-  tab: v.optional(v.string()),
   flow: v.optional(v.string()),
   node: v.optional(v.string()),
   focus: v.optional(v.string()),
