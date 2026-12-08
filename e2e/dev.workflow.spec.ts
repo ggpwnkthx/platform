@@ -1,31 +1,15 @@
 import type { Page } from '@playwright/test'
 import { accessible, expect, run, signIn, test } from './fixtures.ts'
 
-/** Narrows the graph to what is named so, and what it touches: the cards are then in sight. */
-async function find(page: Page, name: string) {
-  await page.getByLabel('Find on the map').fill(name)
-  // The cards are laid out again, a moment later: they are in sight once they are still.
-  const first = page.locator('.workflow-card').first()
-  let last = ''
-  await expect
-    .poll(async () => {
-      const now = JSON.stringify(await first.boundingBox())
-      const still = now === last
-      last = now
-      return still
-    })
-    .toBe(true)
-}
-
-/** The map of the workflow, as the address names it. */
-const map = '/workflow?tab=map'
 /** The flows of the workflow, where the page starts. */
 const flows = '/workflow'
-/** The details of one step, beside the steps it is of. */
-const details = (page: Page) => page.getByRole('complementary', { name: 'Details' })
+/** What the workflow is short of, in the administration. */
+const setup = '/admin/workflow'
 /** The flows there are to read, beside the steps of one of them. */
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Flows' })
-/** Waits for the cards of a drawing to be laid out and still, as a search or a flow narrows them. */
+/** The details of one step, beside the steps it is of. */
+const details = (page: Page) => page.getByRole('complementary', { name: 'Details' })
+/** Waits for the cards of a drawing to be laid out and still, as a flow is chosen. */
 async function settled(page: Page) {
   const first = page.locator('.workflow-card').first()
   let last = ''
@@ -40,12 +24,15 @@ async function settled(page: Page) {
 }
 
 /**
- * The page starts with the flows: what starts by itself, the routines nothing starts, and
- * the steps of the one that is open — with one button for everything that may be made.
+ * The page is one board: the flows there are to read, the steps of the one that is open,
+ * and the details of a step. There are no tabs to choose between and nothing to search
+ * for: what starts by itself is the list, and everything else is reached from it.
  */
-test('the page starts with the flows, and one button for what may be made', async ({ page }) => {
+test('the page is the flows, their steps, and one button for what may be made', async ({
+  page,
+}) => {
   await signIn(page, 'admin@example.com', flows)
-  await expect(page.getByRole('tab', { name: 'Flows' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab')).toHaveCount(0)
   // A trigger is a flow, said as the sentence it starts with.
   const place = rail(page).getByRole('button', { name: /before insert on audience_tags/ })
   await expect(place).toContainText('place')
@@ -55,18 +42,19 @@ test('the page starts with the flows, and one button for what may be made', asyn
   await expect(
     rail(page).getByRole('button', { name: /after delete or update on contract_tenants/ })
   ).toBeVisible()
-  // A routine nothing is known to start is a flow of its own, and is said to be short of something.
+  // A routine nothing is known to start is listed as one, and nothing is said of what it is
+  // short of: that list is the administration's.
   const unstarted = rail(page).getByRole('region', { name: 'Nothing starts these' })
   await expect(unstarted.getByRole('button', { name: /boundary_of/ })).toBeVisible()
-  await expect(unstarted.getByRole('button', { name: /boundary_of/ })).toContainText('to set up')
+  await expect(unstarted).not.toContainText('to set up')
   await accessible(page)
   // One button offers everything that may be made, and says what may not.
   await page.getByRole('button', { name: 'New', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: 'Add to the workflow' })
-  await expect(sheet.getByRole('button', { name: 'Trigger', exact: true })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: 'Manual link', exact: true })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /^Trigger/ })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /^Manual link/ })).toBeVisible()
   // The example runs PostgreSQL in the page, which schedules nothing: no job is offered.
-  await expect(sheet.getByRole('button', { name: 'Scheduled job' })).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: /^Scheduled job/ })).toHaveCount(0)
   await expect(sheet.getByText('Not available to you here: scheduled job.')).toBeVisible()
 })
 
@@ -92,6 +80,10 @@ test('a flow is read as its steps, and a step’s details open beside them', asy
   await expect(
     details(page).getByRole('heading', { name: 'trigger audiences.audience_tags: place' })
   ).toBeVisible()
+  // A definition is long, and is shown when it is asked for.
+  await expect(details(page).getByLabel('Definition')).toHaveCount(0)
+  await details(page).getByRole('button', { name: 'Show definition' }).click()
+  await expect(details(page).getByLabel('Definition')).toContainText('CREATE TRIGGER')
   await accessible(page)
 })
 
@@ -105,10 +97,10 @@ test('a step offers what may follow it, and the form is filled in from it', asyn
   // What may follow a table: a trigger on it, a routine that uses it, a view over it, a
   // publication of it — and nothing that is only for a routine.
   const sheet = page.getByRole('dialog', { name: 'Add after audience_tags' })
-  await expect(sheet.getByRole('button', { name: 'Trigger', exact: true })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: 'View', exact: true })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: 'Manual link', exact: true })).toHaveCount(0)
-  await sheet.getByRole('button', { name: 'Trigger', exact: true }).click()
+  await expect(sheet.getByRole('button', { name: /^Trigger/ })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /^View/ })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /^Manual link/ })).toHaveCount(0)
+  await sheet.getByRole('button', { name: /^Trigger/ }).click()
   const form = page.getByRole('dialog', { name: 'New trigger' })
   await expect(form.getByRole('combobox', { name: 'Table' })).toHaveValue('audiences.audience_tags')
   await form.getByLabel('Name').fill('stamped')
@@ -134,36 +126,18 @@ test('the head of a flow does to what starts it', async ({ page }) => {
   ).toContainText('disabled')
 })
 
-test('dragging from a routine to a table declares what it touches', async ({ page }) => {
-  await signIn(page, 'admin@example.com', map)
-  await find(page, 'objective')
-  const from = page.locator('.workflow-card', { hasText: 'price_objective' }).first()
-  const to = page.locator('.workflow-card', { hasText: 'objectives' }).first()
-  const out = await from.locator('.workflow-handle.out').boundingBox()
-  const into = await to.locator('.workflow-handle.in').boundingBox()
-  expect(out).not.toBeNull()
-  expect(into).not.toBeNull()
-  await page.mouse.move(out!.x + out!.width / 2, out!.y + out!.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(into!.x + into!.width / 2, into!.y + into!.height / 2, { steps: 12 })
-  await page.mouse.up()
-  // The pair says what the link would be, and the form is filled with it.
-  const sheet = page.getByRole('dialog', { name: 'New manual link' })
-  await expect(sheet).toBeVisible()
-  await expect(sheet.getByRole('combobox', { name: 'Function or procedure' })).toHaveValue(
-    'campaigns.price_objective()'
-  )
-  await expect(sheet.getByRole('combobox', { name: 'Uses' })).toHaveValue('campaigns.objectives')
-  await sheet.getByRole('button', { name: 'Review SQL' }).click()
-  await run(page, /INSERT INTO platform\.workflow_edges/)
-  // The routine's details now show what was declared for it.
-  await page.locator('.workflow-card', { hasText: 'price_objective' }).first().click()
-  await expect(details(page).getByText('reads campaigns.objectives')).toBeVisible()
+test('the rail lists the flows named so', async ({ page }) => {
+  await signIn(page, 'admin@example.com', flows)
+  await rail(page).getByLabel('Filter the flows').fill('audience_tags')
+  await expect(
+    rail(page).getByRole('button', { name: /before insert on audience_tags/ })
+  ).toBeVisible()
+  await expect(rail(page).getByRole('button', { name: /keeps_a_tenant/ })).toHaveCount(0)
+  await rail(page).getByLabel('Filter the flows').fill('no such flow')
+  await expect(rail(page).getByText('No flow is named so.')).toBeVisible()
 })
 
-test('what a routine nothing starts is short of opens its form with the routine named', async ({
-  page,
-}) => {
+test('a routine nothing starts is offered the form that would finish it', async ({ page }) => {
   await signIn(page, 'admin@example.com', flows)
   await rail(page)
     .getByRole('region', { name: 'Nothing starts these' })
@@ -177,61 +151,48 @@ test('what a routine nothing starts is short of opens its form with the routine 
   )
 })
 
-test('a card may be moved, and the drawing saved holds where it was left', async ({ page }) => {
-  await signIn(page, 'admin@example.com', map)
-  await find(page, 'audience_tags')
-  const card = page.locator('.workflow-card', { hasText: 'audience_tags' }).first()
-  await expect(card).toBeVisible()
-  const before = await card.boundingBox()
-  expect(before).not.toBeNull()
-  await page.mouse.move(before!.x + 60, before!.y + 12)
-  await page.mouse.down()
-  await page.mouse.move(before!.x + 260, before!.y + 132, { steps: 10 })
-  await page.mouse.up()
-  // Moving a card does not open it: the pointer was a drag, and not a click.
-  await expect(details(page)).toHaveCount(0)
-  const after = await card.boundingBox()
-  expect(after!.x).toBeGreaterThan(before!.x + 100)
-  // And the drawing that is saved is the one the cards were left in.
-  await page.getByRole('button', { name: 'Save layout as…' }).click()
-  await page.getByLabel('Layout name').fill('mine')
-  await page.getByRole('button', { name: 'Next', exact: true }).click()
-  await expect(page.getByRole('dialog').getByLabel('Values')).toContainText(
-    'relation:audiences.audience_tags'
+test('the administration lists what the workflow is short of', async ({ page }) => {
+  await signIn(page, 'admin@example.com', setup)
+  const table = page.getByRole('table', { name: 'What the workflow is short of' })
+  await expect(table).toBeVisible()
+  // A routine nothing is known to touch, and the form that would say what it touches.
+  const row = table.getByRole('row', { name: /Link boundary_of to what it uses/ })
+  await expect(row).toBeVisible()
+  await row.getByRole('button', { name: /^Set up: Link boundary_of/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'New manual link' })
+  await expect(sheet.getByRole('combobox', { name: 'Function or procedure' })).toHaveValue(
+    /^places\.boundary_of\(/
   )
-})
-
-test('the map draws what is connected, and the rest by name or all at once', async ({ page }) => {
-  await signIn(page, 'admin@example.com', map)
-  const cards = page.locator('.workflow-card')
-  await expect(cards.first()).toBeVisible()
-  // What a routine's body reads is drawn without being asked for.
-  await expect(page.getByText(/^\d+ of \d+ shown$/)).toBeVisible()
-  const wired = await cards.count()
-  // A table that touches nothing is not drawn until everything is asked for.
-  await page.getByRole('switch', { name: /Show unconnected \(\d+\)/ }).check({ force: true })
-  await expect.poll(() => cards.count()).toBeGreaterThan(wired)
-  // A name draws what is named so, and what it touches.
-  await find(page, 'audience_tags')
-  await expect(cards).toHaveCount(4)
-  // A card's details say what it touches in words, and each is a way to that card.
-  await page.locator('.workflow-card', { hasText: 'audience_labels' }).first().click()
-  const links = details(page).getByRole('table', { name: 'Uses', exact: true })
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  // Each is a way to the step it is short of.
+  await row.getByRole('link', { name: /^function places\.boundary_of/ }).click()
   await expect(
-    links.getByRole('row', { name: /reads table audience_tags known to PostgreSQL/ })
-  ).toBeVisible()
-  await links.getByRole('button', { name: 'table audience_tags' }).click()
-  await expect(
-    details(page).getByRole('heading', { name: 'table audiences.audience_tags' })
+    details(page).getByRole('heading', { name: /^function places\.boundary_of/ })
   ).toBeVisible()
   await accessible(page)
 })
 
-test('a schema narrows the map to what is in it, and what that touches', async ({ page }) => {
-  await signIn(page, 'admin@example.com', map)
-  await expect(page.locator('.workflow-card', { hasText: 'audience_tags' }).first()).toBeVisible()
-  await page.getByRole('combobox', { name: 'Schema' }).click()
-  await page.getByRole('option', { name: 'places', exact: true }).click()
-  await expect(page.locator('.workflow-card', { hasText: 'geoframes' }).first()).toBeVisible()
-  await expect(page.locator('.workflow-card', { hasText: 'audience_tags' })).toHaveCount(0)
+test('one who may make nothing reads the workflow, and is offered nothing to do', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', flows)
+  await rail(page)
+    .getByRole('button', { name: /before insert on audience_tags/ })
+    .click()
+  await settled(page)
+  // Nothing to make, nothing to add after a step, and nothing to do to what starts a flow.
+  await expect(page.getByRole('button', { name: 'New', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Add a step after/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Disable', exact: true })).toHaveCount(0)
+  // And a step's details say what it is connected to, and nothing of what may be done.
+  await page.locator('.workflow-card', { hasText: 'audience_tags' }).first().click()
+  await expect(details(page).getByRole('table', { name: 'Used by' })).toBeVisible()
+  await expect(details(page).getByRole('button', { name: 'Set up' })).toHaveCount(0)
+  // The list of what is short of is the administrator's, and is not offered to her.
+  await page.goto(`/#${setup}`)
+  await expect(
+    page.getByText('You may not make or change anything of this workflow.')
+  ).toBeVisible()
+  await accessible(page)
 })
