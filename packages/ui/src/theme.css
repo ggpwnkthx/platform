@@ -669,6 +669,27 @@
 .diagram.beneath {
   height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 14rem);
 }
+/* What the builder offers to make: a tile for each, with its mark, its name and what it is,
+   said in full. */
+.workflow-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--mantine-spacing-xs);
+}
+.workflow-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--platform-border);
+  border-radius: var(--platform-radius-card);
+  background: var(--mantine-color-body);
+  text-align: left;
+}
+.workflow-tile:hover,
+.workflow-tile:focus-visible {
+  border-color: var(--platform-key);
+}
 /* The legend under the steps of a flow. */
 .workflow-foot {
   color: var(--platform-muted);

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { propose, type Statements } from '../change/change.ts'
 import { SchemaForm } from '../form/Form.tsx'
 import { DialogActions, Sheet } from '../ui/Overlay.tsx'
+import { Tile, Tiles } from '../ui/workflow/board.tsx'
 import {
   type Build,
   type BuildContext,
@@ -61,27 +62,17 @@ export function Builder(props: {
         />
       ) : (
         <Stack gap="xs">
-          {offered.map((one) => (
-            // One row for each thing that may be made: its name, and what it makes, in the
-            // button itself, so that the whole of it is the thing to click.
-            <Button
-              key={one.build.noun}
-              variant="default"
-              fullWidth
-              h="auto"
-              py="xs"
-              onClick={() => setChosen(one)}
-            >
-              <Stack gap={2} align="flex-start">
-                <Text size="sm" fw={600}>
-                  {one.build.title}
-                </Text>
-                <Text size="xs" c="dimmed" fw={400}>
-                  {one.build.note}
-                </Text>
-              </Stack>
-            </Button>
-          ))}
+          <Tiles>
+            {offered.map((one) => (
+              <Tile
+                key={one.build.noun}
+                kind={one.build.noun}
+                title={one.build.title}
+                note={one.build.note}
+                onClick={() => setChosen(one)}
+              />
+            ))}
+          </Tiles>
           {offered.length === 0 && (
             <Text size="sm" c="dimmed">
               Nothing may be added after {after?.title}.

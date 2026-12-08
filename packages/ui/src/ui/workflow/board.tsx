@@ -1,6 +1,7 @@
-import { ActionIcon, ScrollArea, Stack, Text, Title } from '@mantine/core'
+import { ActionIcon, ScrollArea, Stack, Text, Title, UnstyledButton } from '@mantine/core'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Mark } from './nodes.tsx'
 
 /**
  * The board of the workflow page: what may be chosen on the left, the steps in the middle,
@@ -89,3 +90,26 @@ export const Part = ({ title, children }: { title: string; children: ReactNode }
 
 /** What a flow's steps are counted in: "1 step", "4 steps". */
 export const steps = (count: number) => `${count} ${count === 1 ? 'step' : 'steps'}`
+
+/** What may be made, as tiles to choose between. */
+export const Tiles = ({ children }: { children: ReactNode }) => (
+  <div className="workflow-tiles">{children}</div>
+)
+
+/**
+ * One thing that may be made: its mark, its name, and what it makes, said in full, so that
+ * the whole of it is the thing to click.
+ */
+export const Tile = (props: { kind: string; title: string; note: string; onClick: () => void }) => (
+  <UnstyledButton className="workflow-tile" onClick={props.onClick}>
+    <Mark kind={props.kind} />
+    <Stack gap={2}>
+      <Text size="sm" fw={600}>
+        {props.title}
+      </Text>
+      <Text size="xs" c="dimmed">
+        {props.note}
+      </Text>
+    </Stack>
+  </UnstyledButton>
+)
