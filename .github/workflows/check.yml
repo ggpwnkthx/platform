@@ -1,7 +1,19 @@
 name: Check
-on: [push, pull_request]
+on:
+  push:
+    # Nothing in the documentation is built or run by the checks: a push that changes only
+    # the manual costs no runner.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  pull_request:
 permissions:
   contents: read
+# A newer push to a branch takes the place of a run of it that has not finished. On main a
+# run is left to finish, so that what main was found to be is always on record.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   test:
     runs-on: ubuntu-latest
