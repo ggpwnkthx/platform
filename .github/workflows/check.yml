@@ -57,16 +57,25 @@ jobs:
           ENGINE: docker
   browser:
     runs-on: ubuntu-latest
-    # The Playwright image of the version this repository pins: the browser and the
-    # libraries it needs are already in it. Installing them on the runner is most of what
-    # this job used to take, and it varied from five minutes to twenty.
-    container: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      # The same browser the deployment drives: what the runner already has runs it, and
+      # the libraries are asked for only where it will not start without them.
+      - name: Cache the browser Playwright drives
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - name: Install the browser, and the libraries it needs where they are missing
+        run: |
+          bunx playwright install chromium
+          if ! bun -e 'const { chromium } = await import("playwright"); const browser = await chromium.launch(); await browser.close()'; then
+            bunx playwright install-deps chromium
+          fi
       - run: bun run test:e2e
   deployment:
     runs-on: ubuntu-latest
