@@ -1,6 +1,6 @@
 // The interface's own forms and statements, drawn over the campaigns example's rows.
 
-import { beforeAll, describe, expect, test } from 'bun:test'
+import { beforeAll, describe, expect, test, setDefaultTimeout } from 'bun:test'
 import {
   catalog,
   columnMetadata,
@@ -28,7 +28,10 @@ import { rendererOf } from '@platform/ui/renderers'
 import { siteWidgets } from '@platform/ui/site'
 // The site's own renderers, as the site plugin imports them.
 import '../extensions/index.tsx'
-import { world } from './world.ts'
+import { world, worldTimeout } from './world.ts'
+
+// The world is installed in a PostgreSQL of its own: a test that does so is given the time it takes.
+setDefaultTimeout(worldTimeout)
 
 let w: Awaited<ReturnType<typeof world>>
 beforeAll(async () => {

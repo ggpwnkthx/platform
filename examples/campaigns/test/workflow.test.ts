@@ -3,7 +3,7 @@
  * person declares, the layouts of the graph, and the scheduler where there is none. The
  * world is the example installed in PostgreSQL in memory, as `world()` makes it.
  */
-import { expect, test } from 'bun:test'
+import { expect, test, setDefaultTimeout } from 'bun:test'
 import {
   declaredEdges,
   eventTriggers,
@@ -14,7 +14,10 @@ import {
   subscriptions,
   workflowLayouts,
 } from '@platform/core'
-import { world } from './world.ts'
+import { world, worldTimeout } from './world.ts'
+
+// The world is installed in a PostgreSQL of its own: a test that does so is given the time it takes.
+setDefaultTimeout(worldTimeout)
 
 test('PostgreSQL records what a view reads and what a trigger fires on and calls', async () => {
   const { db } = await world()

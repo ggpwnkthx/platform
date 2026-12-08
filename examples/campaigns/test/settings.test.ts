@@ -3,9 +3,12 @@
  * nobody — the administrator neither — reads or writes another's. The world is the example
  * installed in PostgreSQL in memory, as `world()` makes it.
  */
-import { expect, test } from 'bun:test'
+import { expect, test, setDefaultTimeout } from 'bun:test'
 import { settingRemoveStatement, settingStatement, settingsOf, sqlState } from '@platform/core'
-import { world } from './world.ts'
+import { world, worldTimeout } from './world.ts'
+
+// The world is installed in a PostgreSQL of its own: a test that does so is given the time it takes.
+setDefaultTimeout(worldTimeout)
 
 const alice = 'alice@example.com'
 const bob = 'bob@example.com'

@@ -1,14 +1,17 @@
 import { PGlite } from '@electric-sql/pglite'
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist'
-import { setDefaultTimeout } from 'bun:test'
 import site from '../platform.json'
 import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
 
-// The world is installed in a PostgreSQL of its own, in memory, and that installation is
-// the slow part of these tests: on a loaded machine it takes longer than the five seconds
-// a test is given, and the hook is what is left waiting.
-setDefaultTimeout(30_000)
+/**
+ * The time a test that installs the world is given. The installation is the slow part of
+ * these tests — on a loaded machine it takes longer than the five seconds a test is given
+ * by default — and Bun takes the default from the file that is registering the tests: a
+ * call made here, or in a preload, holds for the first file of a run and no other. So each
+ * file that installs the world says `setDefaultTimeout(worldTimeout)` itself.
+ */
+export const worldTimeout = 30_000
 
 const inSite = (path: string) => new URL(`../${path}`, import.meta.url)
 

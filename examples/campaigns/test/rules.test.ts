@@ -1,9 +1,12 @@
 // The campaigns example's own rules: the tenancy that holds the rows apart, the pricing
 // trigger, the deferred constraints, and the versions every row keeps.
 
-import { beforeAll, describe, expect, test } from 'bun:test'
+import { beforeAll, describe, expect, test, setDefaultTimeout } from 'bun:test'
 import { type Db, sqlState } from '@platform/core'
-import { world } from './world.ts'
+import { world, worldTimeout } from './world.ts'
+
+// The world is installed in a PostgreSQL of its own: a test that does so is given the time it takes.
+setDefaultTimeout(worldTimeout)
 
 type World = Awaited<ReturnType<typeof world>>
 let w: World

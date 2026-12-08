@@ -1,7 +1,7 @@
 // The rows of the campaigns example, read the way the interface reads them: the columns, the
 // filters, the groups, and the rows that stand on a row.
 
-import { beforeAll, describe, expect, test } from 'bun:test'
+import { beforeAll, describe, expect, test, setDefaultTimeout } from 'bun:test'
 import {
   catalog,
   type Catalog,
@@ -16,7 +16,10 @@ import {
   tableColumns,
   transaction,
 } from '@platform/core'
-import { world } from './world.ts'
+import { world, worldTimeout } from './world.ts'
+
+// The world is installed in a PostgreSQL of its own: a test that does so is given the time it takes.
+setDefaultTimeout(worldTimeout)
 
 let w: Awaited<ReturnType<typeof world>>
 let alice: Db
