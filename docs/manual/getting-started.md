@@ -106,35 +106,37 @@ finds you as them._
 
 ## Find your way around
 
-After you sign in, Platform opens on a table.
+After you sign in, Platform opens on a table: the first one you may read, unless you have
+chosen another page to start on (see [Your settings](#your-settings)).
 
-![Alice's first page: the Advertisers table in the Campaigns schema, with the header (the Campaigns mark, Data highlighted, Find… and admin@example.com), the pane and the rows under the toolbar.](images/getting-started/02-layout.png)
+![Alice's first page: the Audience types table in the Audiences schema, with the header (the Campaigns mark, Data highlighted, Workflow, Find… and alice@example.com), the pane and the rows under the toolbar.](images/getting-started/02-layout.png)
 
-_Alice's first page after signing in: the **Advertisers** table, with the header at the
-top, the pane on the left and the rows on the right._
+_Alice's first page after signing in: the **Audience types** table, the first she may
+read, with the header at the top, the pane on the left and the rows on the right._
 
 The page has three parts:
 
 - The header, along the top. On the left are the site's name and logo (here
-  **Campaigns**) and the **Data** section, where you spend most of your time. On
+  **Campaigns**) and the two sections, **Data** and **Workflow**. On
   the right are the **Find…** button, the button that turns the page from light to dark,
-  and your own name. **SQL** and **Admin** are in the menu under your name.
+  and your own name. **SQL**, **Admin** and **Settings** are in the menu under your name.
 - The pane, on the left. In **Data** it starts with the **Schema** picker, then lists the
   schema's **Tables** and, under them, its **Views**. The table or view you have open is
-  highlighted.
+  highlighted. **Workflow** has no pane: it fills the page.
 - The page, which fills the rest: the toolbar over the rows. It has no title of its own,
   because the pane already says which table or view you have open, and the rows get the
   room instead.
 
-### The three sections
+### The sections
 
-| Section   | What it holds                                                                                                                                                                                                              |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Data**  | The tables you may read, and the views over them. This is where you spend most of your time. It is in the header.                                                                                                          |
-| **SQL**   | A page for typing and running SQL yourself. See [The SQL page](sql.md). It is in the menu under your name.                                                                                                                 |
-| **Admin** | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). It is in the menu under your name. |
+| Section      | What it holds                                                                                                                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Data**     | The tables you may read, and the views over them. This is where you spend most of your time. It is in the header.                                                                                                          |
+| **Workflow** | What the database does by itself, and how its tables, views and functions depend on each other. See [The workflow page](workflows.md). It is in the header, beside **Data**.                                               |
+| **SQL**      | A page for typing and running SQL yourself. See [The SQL page](sql.md). It is in the menu under your name.                                                                                                                 |
+| **Admin**    | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). It is in the menu under your name. |
 
-**Data** is highlighted in the header while you are in it.
+**Data** and **Workflow** are highlighted in the header while you are in them.
 
 ### Choose a schema
 
@@ -146,9 +148,10 @@ holds Platform's own tables.
 2. Click a schema. Platform opens its first table, or its first view if you had a view
    open.
 
-![The Schema picker open in the pane, listing Campaigns, Audiences, Measurement, Places and Platform.](images/getting-started/03-schema-picker.png)
+![The Schema picker open in the pane, listing Audiences, Campaigns, Measurement, Places and Platform.](images/getting-started/03-schema-picker.png)
 
-_The **Schema** picker lists only the schemas where you may read something._
+_The **Schema** picker lists only the schemas where you may read something. Alice starts
+in **Audiences**; choosing **Campaigns** opens its first table, **Advertisers**._
 
 ### Find the link tables
 
@@ -183,7 +186,8 @@ it. In the pane it sits under **Views**, apart from the tables._
 
 ## Jump anywhere with Find…
 
-The **Find…** palette finds tables, schemas, roles and the **Admin** pages by name.
+The **Find…** palette finds tables, schemas, roles and the pages — **Workflow**, **SQL**,
+**Settings** and the **Admin** pages — by name.
 
 1. Press **Ctrl+K** (**Command+K** on a Mac), or click **Find…** in the header.
 2. Type part of a name.
@@ -222,6 +226,10 @@ that browser or another, the page is in the scheme you left it in. The **Sign in
 choice takes effect as you make it and is kept in the database, where it is yours alone, so
 it is the same wherever you sign in.
 
+![The Settings page as alice: Appearance, Dates and times, Starting and Lists.](images/getting-started/10-settings.png)
+
+_The **Settings** page: what you have chosen for yourself, kept under your own name._
+
 - **Colour scheme**: light, dark, or your system's. The button beside your name changes
   the same setting.
 - **Time zone**: the zone dates with a time are written in — in the rows, in a search, in a
@@ -232,6 +240,12 @@ it is the same wherever you sign in.
 - **Lists**: the lists under **Admin** keep their columns as you arrange them. **Forget
   them** puts every list back as it was.
 
+![The Start page list open: The first table you may read, Workflow and SQL under Pages, then the tables of each schema.](images/getting-started/11-start-page.png)
+
+_The **Start page** list: the pages of Platform first, then every table you may read, by
+schema. Choosing **Workflow** means the site's own address opens the workflow from then
+on._
+
 Nothing here changes what you may read or write.
 
 ## Sign out
@@ -240,7 +254,7 @@ Nothing here changes what you may read or write.
    you are connected to, **SQL**, **Admin**, **Settings** and **Sign out**.
 2. Click **Sign out**. Platform goes back to the **Sign in** card.
 
-![The menu under alice@example.com, showing PostgreSQL 19.0, then SQL and Admin, then Sign out.](images/getting-started/07-account-menu.png)
+![The menu under alice@example.com, showing PostgreSQL 19.0, then SQL and Admin, then Settings and Sign out.](images/getting-started/07-account-menu.png)
 
 _The menu under your name: the database version, the **SQL** and **Admin** sections, and
-**Sign out**._
+then **Settings** and **Sign out**._
