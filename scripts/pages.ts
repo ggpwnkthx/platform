@@ -12,7 +12,7 @@
  *   PLATFORM_PAGES_BASE  The path the pages are served under. Default: `/<repository>/`,
  *                        which is where GitHub Pages serves a project's site.
  */
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 const repository = join(import.meta.dirname, '..')
@@ -72,7 +72,22 @@ for (const name of examples) {
   if (code) throw new Error(`${name} did not build (exit code ${code}).`)
 }
 
-const links = examples.map((name) => `      <li><a href="./${name}/">${name}</a></li>`).join('\n')
+/** What an example says of itself, as its own `package.json` does, without the markup. */
+function descriptionOf(name: string): string {
+  const read = JSON.parse(
+    readFileSync(join(repository, 'examples', name, 'package.json'), 'utf8')
+  ) as { description?: string }
+  return (read.description ?? '').replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)
+}
+
+const links = examples
+  .map(
+    (name) => `      <li>
+        <a href="./${name}/">${name}</a>
+        <p>${descriptionOf(name)}</p>
+      </li>`
+  )
+  .join('\n')
 await Bun.write(
   join(out, 'index.html'),
   `<!doctype html>

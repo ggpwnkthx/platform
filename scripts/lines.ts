@@ -24,6 +24,12 @@ const areas: Record<string, string[]> = {
     'examples/campaigns/*.{ts,json}',
     'examples/campaigns/dev/*.ts',
   ],
+  'Tutorial example (SQL and site)': [
+    'examples/tutorial/sql/*.sql',
+    'examples/tutorial/dev/*.sql',
+    'examples/tutorial/*.{ts,tsx,json}',
+    'examples/tutorial/coach/*.{ts,tsx,css}',
+  ],
   Tests: [
     'packages/*/test/**/*.{ts,tsx}',
     'examples/*/test/**/*.ts',

@@ -1,0 +1,58 @@
+/* The coach: the tour's own panel, launcher and ring. It is drawn over the interface, in a
+   portal of its own, so that it sits above the pages and their dialogs alike, and lets the
+   pointer through everywhere but on the panel itself.
+
+   The colours and the measures are the theme's: a rule names a variable of the theme and
+   no colour or length of its own, so the coach looks like whatever site it is drawn in, in
+   either scheme. */
+
+.coach {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  /* The coach is over the page and not in the way of it: only the card takes the pointer. */
+  pointer-events: none;
+}
+
+.coach-card {
+  position: fixed;
+  /* The seat is set from the page's own corner, in Coach.tsx; this is where it is drawn first. */
+  left: var(--mantine-spacing-md);
+  bottom: var(--mantine-spacing-md);
+  width: min(24rem, calc(100vw - 2 * var(--mantine-spacing-md)));
+  max-height: calc(100vh - 2 * var(--mantine-spacing-md));
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.coach-launcher {
+  position: fixed;
+  /* Seated from the page's own corner, as the card is. */
+  left: var(--mantine-spacing-md);
+  bottom: var(--mantine-spacing-md);
+  z-index: 1200;
+}
+
+.coach-chapter {
+  display: block;
+  width: 100%;
+  padding: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-md);
+}
+.coach-chapter:hover,
+.coach-chapter:focus-visible {
+  background: var(--platform-surface);
+}
+
+/* The ring: it marks a thing and is drawn over it, and the pointer goes through it. */
+.coach-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border: 2px solid var(--mantine-primary-color-filled);
+  border-radius: var(--mantine-radius-md);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--mantine-primary-color-filled) 22%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}

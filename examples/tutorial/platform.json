@@ -1,0 +1,9 @@
+{
+  "sql": ["sql/roles.sql", "sql/library.sql", "sql/views.sql", "sql/demo.sql"],
+  "extensions": "coach/index.tsx",
+  "theme": "theme/index.ts",
+  "signIn": "sign-in.tsx",
+  "pglite": {
+    "sql": ["dev/people.sql"]
+  }
+}

@@ -56,6 +56,12 @@ under a path of its own, with PostgreSQL inside the page and no server at all. T
 `https://<owner>.github.io/<repository>/`. GitHub Pages serves no response headers, so
 the published examples run without the Content Security Policy a deployment has.
 
+`bun --bun run --cwd examples/tutorial vite` serves the
+[tutorial example](examples/tutorial/README.md) alone, the same way: a small library in
+PostgreSQL, and a guided tour over the interface that teaches it in five chapters. It is
+published to Pages beside the others, at `…/tutorial/`, and `bun run dev tutorial` runs it
+against a real stack on ports of its own.
+
 `bun run build` writes the publishable site to `examples/campaigns/.dist`. A published
 site needs a PostgreSQL database, an OAuth issuer, and the TLS relay.
 
@@ -67,6 +73,7 @@ using `@platform/auth` and `@platform/relay`.
 ## Documentation
 
 - [Campaigns example](examples/campaigns/README.md) for demo roles and database rules.
+- [Tutorial example](examples/tutorial/README.md) for a guided tour of the interface.
 - [Interface](docs/interface.md) for data, modeling, permissions, and SQL workflows.
 - [Architecture](docs/architecture.md) for the browser, relay, database, and code layout.
 - [Privileges](docs/access.md) and [security](docs/security.md) for the access model.
