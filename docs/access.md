@@ -30,6 +30,12 @@ it is forced, and an owner still controls the table's policies and triggers.
   metadata to the new names as part of the change. For a direct SQL rename, save
   and remove applicable metadata under the original names before renaming the
   objects. Insert it under the new names in the same transaction.
+- **Settings** are each person's own. `platform.settings` holds them by the login that
+  wrote them (`session_user`), and its one policy, forced on the owner of the table too,
+  shows and lets write a row to that login alone: there is no sharing, and an operator
+  reads no more of them than anybody. A superuser and a role with `BYPASSRLS` are held to
+  no policy, here as everywhere. A setting changes what its owner is shown, and never what
+  they may read or write.
 
 Grant delegation follows PostgreSQL's `WITH GRANT OPTION` and group delegation follows
 `WITH ADMIN OPTION`. The structured change dialog previews each statement, runs the

@@ -22,9 +22,12 @@ for all pages.
 | `#/admin/storage`                                          | Table sizes, dead rows, VACUUM, ANALYZE, and REINDEX.                                                      |
 | `#/admin/extensions`                                       | Extensions offered and installed.                                                                          |
 | `#/sql`                                                    | PostgreSQL script editor and results.                                                                      |
+| `#/settings`                                               | What the reader has chosen for themself: the colour scheme, the time zone, and the page they start on.     |
 
 The header holds the Data module alone; SQL and Admin are in the menu under the name of
-the person signed in, between the server's version and **Sign out**. Data holds the rows of
+the person signed in, under the server's version, and **Settings** is beside **Sign out**
+at its foot. `#/` is the page the reader chose to start on ([Settings](#settings)), and
+`#/data` is the first table they may read, which is where the header's **Data** leads. Data holds the rows of
 tables and of views alike, at the same `#/data/…` addresses. Its pane lists a schema's
 tables, with its link tables folded under "Link tables", then its views, plain and
 materialized, under a heading of their own: a view is marked with an eye before its name,
@@ -253,8 +256,8 @@ same grid as table rows, under the same controls: search, filter groups, columns
 hidden, pinned, resized, reordered), sort by the headings, group by a column whose values
 repeat, and CSV export of the rows in view. These rows are already read, so the controls
 work on them in the browser rather than asking PostgreSQL again. Each Admin list keeps its
-column arrangement in this browser between visits; search, filter, sort, and grouping last
-for the visit. Saved layouts, gallery, and kanban stay with table rows.
+column arrangement with the reader's [settings](#settings), so it is the same in the next
+browser they sign in with; search, filter, sort, and grouping last for the visit. Saved layouts, gallery, and kanban stay with table rows.
 
 ## The diagram of a schema
 
@@ -293,6 +296,28 @@ plan. Explain and measure executes the statement and rolls back its transaction.
 
 The interface has a light scheme and a dark one. The page follows the reader's system
 until they choose, and the button in the header — beside the brand on the sign-in pages
-— turns the page from one to the other; the choice is remembered for the next visit. The
-grid of rows, the diagram of a schema, and the SQL editor are drawn in the same scheme
-as the page around them.
+— turns the page from one to the other. The choice is kept with the reader's
+[settings](#settings), and in the browser as well, so that the sign-in pages are drawn in
+it before anybody has signed in. The grid of rows, the diagram of a schema, and the SQL
+editor are drawn in the same scheme as the page around them.
+
+## Settings
+
+The Settings page, under the reader's name, holds what they have chosen for themself. A
+choice is in force as it is made and is written a moment after, without the review a
+change to the site's data is given: it changes what its owner is shown and nothing anybody
+else reads. The choices are rows of `platform.settings`, which PostgreSQL shows to the
+login that wrote them and to nobody else ([privileges](access.md)), so they are the same
+wherever the reader signs in. A write PostgreSQL refuses is told, and the choice stays for
+the visit.
+
+| Setting       | What it does                                                                                                                                                                                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colour scheme | Light, dark, or the system's. The header's button writes the same setting. A choice made in a browser before the settings were kept is brought along the first time its maker signs in.                                                                                                                    |
+| Time zone     | The zone of the reader's PostgreSQL sessions (`TimeZone`), from the server's own list. PostgreSQL writes every `timestamptz` in it, so the rows, a search of them, a CSV and the answers to SQL say a moment the same way, and a time written without a zone is read in it. Unset, it is the server's own. |
+| Start page    | Where `#/` leads: the first table the reader may read, the workflow, SQL, or a table of their choosing. A table they may no longer read falls back to the first they may.                                                                                                                                  |
+| Lists         | How many of the administration's lists keep an arrangement of their columns, and a button that forgets them. Arrangements a browser kept before are brought along once.                                                                                                                                    |
+
+A zone the server does not know is refused by PostgreSQL and the session keeps the
+server's: a setting never stands between a reader and their rows. Nothing among the
+settings grants or limits access.

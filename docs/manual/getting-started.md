@@ -213,13 +213,31 @@ while it is dark._
 
 _The same page in the dark look: the grid is drawn in the scheme of the page around it._
 
-Your choice is remembered: the next page you open in that browser is in the scheme you left
-it in. The **Sign in** card and the sign-in pages have the same button.
+Your choice is kept with your [settings](#your-settings): the next time you sign in, in
+that browser or another, the page is in the scheme you left it in. The **Sign in** card and the sign-in pages have the same button.
+
+## Your settings
+
+**Settings**, in the menu under your name, holds what you have chosen for yourself. Each
+choice takes effect as you make it and is kept in the database, where it is yours alone, so
+it is the same wherever you sign in.
+
+- **Colour scheme**: light, dark, or your system's. The button beside your name changes
+  the same setting.
+- **Time zone**: the zone dates with a time are written in — in the rows, in a search, in a
+  CSV and in the answers to SQL. A time you type without a zone is read in it. Until you
+  choose one it is the server's.
+- **Start page**: where you are taken when you sign in: the first table you may read, the
+  workflow, SQL, or a table you pick.
+- **Lists**: the lists under **Admin** keep their columns as you arrange them. **Forget
+  them** puts every list back as it was.
+
+Nothing here changes what you may read or write.
 
 ## Sign out
 
 1. Click your name at the right of the header. The menu shows the PostgreSQL version
-   you are connected to, **SQL**, **Admin** and **Sign out**.
+   you are connected to, **SQL**, **Admin**, **Settings** and **Sign out**.
 2. Click **Sign out**. Platform goes back to the **Sign in** card.
 
 ![The menu under alice@example.com, showing PostgreSQL 19.0, then SQL and Admin, then Sign out.](images/getting-started/07-account-menu.png)

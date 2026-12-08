@@ -114,8 +114,9 @@ The provider and the brand are also in `@platform/ui/site` (`ThemeProvider`, `us
 ## The colour scheme
 
 The interface has two schemes, light and dark. Until the reader chooses one, the page
-follows their system; the choice is remembered (in the browser's own storage, under
-Mantine's key), and the button in the header — and beside the brand on the sign-in
+follows their system; the choice is kept with the reader's settings in the database, and in
+the browser's own storage as well (under Mantine's key, for the pages drawn before a
+sign-in), and the button in the header — and beside the brand on the sign-in
 pages — turns the page from one to the other. A site's own components may use the same
 button (`ColorSchemeToggle`) or ask the page for the scheme (`useColorScheme`); both are
 in `@platform/ui/site`.
