@@ -69,6 +69,25 @@ export async function settle(page: Page) {
 }
 
 /**
+ * Waits until the cards of the workflow's drawing are laid out and still. The board is laid
+ * out a moment after the page has read, and again whenever a flow, a name or a step's details
+ * change what is drawn, so a picture is taken of a drawing that has come to rest.
+ */
+export async function drawn(page: Page) {
+  const first = page.locator('.workflow-card').first()
+  await expect(first).toBeVisible()
+  let last = ''
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await first.boundingBox())
+      const still = now === last
+      last = now
+      return still
+    })
+    .toBe(true)
+}
+
+/**
  * The capture of one chapter: `shot('01-grid-overview')` writes
  * `docs/manual/images/<chapter>/01-grid-overview.png`, of the window or of one element.
  */
