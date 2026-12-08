@@ -43,7 +43,6 @@ test('privileges', async ({ page }) => {
     .or(form.getByRole('combobox', { name: 'SELECT: the columns' }))
   await columns.click()
   await page.getByRole('option', { name: 'budget', exact: true }).click()
-  await page.keyboard.press('Escape')
   await form.getByRole('button', { name: 'Review statements' }).click()
   await expect(review(page)).toContainText('GRANT SELECT ("budget")')
   await shot(page, '07-privilege-review', { of: review(page) })

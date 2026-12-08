@@ -16,7 +16,7 @@ The examples use `admin@example.com`.
 
 ## Open a table's model
 
-1. Click **Admin** in the header.
+1. Click **Admin** in the menu under your name.
 2. In the pane, under **Schemas**, click the schema.
 3. On the **Tables** tab, click the table's name.
 

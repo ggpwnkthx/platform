@@ -35,9 +35,8 @@ _Alice sees the five advertisers of Northwind and Northwind West._
 
 _Bob sees the three advertisers of Contoso, and none of alice's._
 
-Neither of them is missing anything by mistake: the line at the bottom says "5 of 5 rows
-read" for alice and "3 of 3 rows read" for bob, because the other rows don't exist for
-them.
+Neither of them is missing anything by mistake: the line at the bottom says "5 rows" for
+alice and "3 rows" for bob, because the other rows don't exist for them.
 
 ## The same table, different columns
 
@@ -93,11 +92,11 @@ Ask an administrator if you think you need access.
 A table can open normally and show no rows at all. That usually means none of its rows
 belong to your tenants, or to anything of theirs you may see.
 
-![The Matchbacks table as carol: the column headings, no rows, and "0 of 0 rows read".](images/what-you-can-see/08-no-rows-carol.png)
+![The Matchbacks table as carol: the column headings, "No rows here", and "0 rows".](images/what-you-can-see/08-no-rows-carol.png)
 
 _Carol may read **Matchbacks**, but a matchback is seen through the objectives it
 measures, and none of the demo's matchbacks measures a Northwind West objective. She sees
-the column headings and "0 of 0 rows read"._
+the column headings, "No rows here" and "0 rows"._
 
 ## What this means for a shared address
 

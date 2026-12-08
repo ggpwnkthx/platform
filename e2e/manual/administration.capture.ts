@@ -15,7 +15,8 @@ test('the overview, as the administrator and as a planner', async ({ page }) => 
 test('roles', async ({ page }) => {
   await signIn(page, 'admin@example.com', '/admin/roles')
   const roles = page.getByRole('grid', { name: 'Roles' })
-  await expect(roles.getByRole('row', { name: /admins/ })).toBeVisible()
+  // Every schema has a group of its own, so the row is named as the one role `admins`.
+  await expect(roles.getByRole('row', { name: /^Change role admins\b/ })).toBeVisible()
   await shot(page, '03-roles')
 
   // The roles sort by name and the list is drawn a window at a time: `viewers` is searched

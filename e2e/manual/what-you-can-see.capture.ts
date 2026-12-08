@@ -48,6 +48,7 @@ test('a view, and a table with no rows for you', async ({ page }) => {
   await expect(page.getByText('permission denied for view objective_overview')).toBeVisible()
   await shot(page, '07-view-refused-carol')
   await page.goto('/#/data/measurement/matchbacks')
-  await expect(page.getByText('0 of 0 rows read')).toBeVisible()
+  await expect(page.getByText('No rows here')).toBeVisible()
+  await expect(page.getByText('0 rows', { exact: true })).toBeVisible()
   await shot(page, '08-no-rows-carol')
 })

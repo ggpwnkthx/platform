@@ -12,17 +12,17 @@ When you open a table, its rows appear in a grid, much like a spreadsheet.
 
 ![The Audiences table in the grid as alice: six rows, with the toolbar above them.](images/browsing-data/01-grid-overview.png)
 
-_The **Audiences** table as alice sees it: six rows, the toolbar above them, and "6 of 6
-rows read" at the bottom._
+_The **Audiences** table as alice sees it: six rows, the toolbar above them, and "6 rows"
+at the bottom._
 
 - Each row starts with a check box (to choose the row, see
   [Remove rows](editing-data.md#remove-rows)) and an open icon (to open the row's form).
 - The column headings are the columns' display names. Some columns are hidden at first;
-  **Columns (14 of 20)** says how many are shown.
+  **Columns (13 of 19)** says how many are shown.
 - An empty value shows as a dash (—).
-- The line under the grid says how many rows Platform has read out of how many there
-  are, for example **6 of 6 rows read**. Platform reads 100 rows at a time and reads more
-  as you scroll down.
+- The line under the grid says how many rows there are, for example **6 rows**, or how
+  many Platform has read out of how many there are, for example **100 of 240 rows**.
+  Platform reads 100 rows at a time and reads more as you scroll down.
 
 The toolbar above the grid holds everything this chapter describes, from **Search…** to
 **Save layout**. **Export CSV**, at its end, saves the rows to a file; see
