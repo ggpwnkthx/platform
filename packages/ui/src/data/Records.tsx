@@ -4,28 +4,20 @@ import Papa from 'papaparse'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { Arranged } from '../ui/arrange.ts'
 import { download } from '../ui/download.ts'
+import { arrangementOf, settings } from '../session/settings.ts'
 import { RecordGrid, type RecordColumn } from '../ui/RecordGrid.tsx'
 import { wordsOf } from '../ui/words.ts'
 import { RowCount } from './ListStatus.tsx'
 import { asked, type Field, grouped, operatorsFor, type Reading, senseOf } from './records.ts'
 import { Toolbar } from './toolbar/Toolbar.tsx'
 
-/** Where the reader's arrangement of a list is kept between visits: this browser only. */
+/** The reader's arrangement of a list, kept with their settings: theirs wherever they sign in. */
 const remembered = (key: string | undefined): Arranged[] => {
-  if (!key) return []
-  try {
-    return JSON.parse(localStorage.getItem(`platform.records.${key}`) ?? '[]') as Arranged[]
-  } catch {
-    return []
-  }
+  const kept = key ? settings.get(arrangementOf(key)) : undefined
+  return Array.isArray(kept) ? (kept as Arranged[]) : []
 }
 const remember = (key: string | undefined, arranged: Arranged[]) => {
-  if (!key) return
-  try {
-    localStorage.setItem(`platform.records.${key}`, JSON.stringify(arranged))
-  } catch {
-    // A browser that keeps nothing keeps the arrangement for the visit only.
-  }
+  if (key) settings.set(arrangementOf(key), arranged)
 }
 
 /**

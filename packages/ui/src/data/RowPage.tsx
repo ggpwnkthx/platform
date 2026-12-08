@@ -8,6 +8,7 @@ import { propose } from '../change/change.ts'
 import { SchemaForm } from '../form/Form.tsx'
 import { RowVersions } from './RowVersions.tsx'
 import { type Signed, useSession } from '../session/session.ts'
+import { momentOf } from '../session/settings.ts'
 import { DangerButton } from '../ui/controls.tsx'
 import { AnchorTo } from '../ui/links.tsx'
 import { Empty, Loaded, Page } from '../ui/Page.tsx'
@@ -173,12 +174,10 @@ function Aside({
             {id}
           </Text>
           <Text size="xs">
-            Made by {String(row.created_by)}{' '}
-            {row.created_at ? new Date(String(row.created_at)).toLocaleString() : ''}
+            Made by {String(row.created_by)} {momentOf(row.created_at)}
           </Text>
           <Text size="xs">
-            Changed by {String(row.updated_by)}{' '}
-            {row.updated_at ? new Date(String(row.updated_at)).toLocaleString() : ''}
+            Changed by {String(row.updated_by)} {momentOf(row.updated_at)}
           </Text>
         </Stack>
       </Card>

@@ -52,6 +52,12 @@ export function usePalette(): SpotlightActionData[] {
       onClick: go('/workflow'),
     },
     { id: 'sql', label: 'SQL', description: 'Run a statement as yourself', onClick: go('/sql') },
+    {
+      id: 'settings',
+      label: 'Settings',
+      description: 'What you have chosen for yourself',
+      onClick: go('/settings'),
+    },
     ...[
       ['admin', 'Admin', 'Who you are, on which server, and what it holds', '/admin'],
       ['sessions', 'Sessions', 'Who is connected and what they run', '/admin/sessions'],

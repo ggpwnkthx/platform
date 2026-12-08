@@ -17,9 +17,11 @@ import { DiagramPage } from '../admin/DiagramPage.tsx'
 import { RolesPage } from '../admin/RolesPage.tsx'
 import { SchemaPage } from '../admin/SchemaPage.tsx'
 import { useSigned } from '../session/session.ts'
+import { useSetting } from '../session/settings.ts'
 import { NotFound, RouteFailed } from '../ui/Boundary.tsx'
 import { tablesOf } from './names.ts'
 import { Shell } from './Shell.tsx'
+import { SettingsPage } from './SettingsPage.tsx'
 import { SignIn } from './SignIn.tsx'
 import { SqlPage } from './SqlPage.tsx'
 import { WorkflowPage } from '../workflow/WorkflowPage.tsx'
@@ -39,7 +41,8 @@ function Root() {
 }
 const root = createRootRoute({ component: Root })
 
-function Home() {
+/** The data: the first table the reader may read, or SQL where they may read none. */
+function Data() {
   const signed = useSigned()
   const catalog = signed?.catalog
   const first =
@@ -50,10 +53,39 @@ function Home() {
       .find((t) => t.can_select) ??
     catalog?.tables.find((t) => t.can_select && t.schema !== 'platform')
   return first ? (
-    <Navigate to="/data/$schema/$table" params={{ schema: first.schema, table: first.name }} />
+    <Navigate
+      to="/data/$schema/$table"
+      params={{ schema: first.schema, table: first.name }}
+      replace
+    />
   ) : (
-    <Navigate to="/sql" />
+    <Navigate to="/sql" replace />
   )
+}
+
+/**
+ * Where a sign-in starts: the page the reader chose in their settings, or the data. A
+ * table they chose and may no longer read is not a page of theirs: the data is.
+ */
+function Home() {
+  const signed = useSigned()
+  const start = useSetting('start')
+  if (start?.page === 'workflow') return <Navigate to="/workflow" replace />
+  if (start?.page === 'sql') return <Navigate to="/sql" replace />
+  if (
+    start?.page === 'table' &&
+    signed?.catalog.tables.some(
+      (t) => t.schema === start.schema && t.name === start.table && t.can_select
+    )
+  )
+    return (
+      <Navigate
+        to="/data/$schema/$table"
+        params={{ schema: start.schema, table: start.table }}
+        replace
+      />
+    )
+  return <Data />
 }
 
 const condition = v.object({ column: v.string(), op: v.picklist(operators), value: v.unknown() })
@@ -109,6 +141,7 @@ const databaseTabs = {
 
 const routes = [
   createRoute({ getParentRoute: () => root, path: '/', component: Home }),
+  createRoute({ getParentRoute: () => root, path: '/data', component: Data }),
   createRoute({
     getParentRoute: () => root,
     path: '/data/$schema/$table',
@@ -204,6 +237,7 @@ const routes = [
     component: WorkflowPage,
   }),
   createRoute({ getParentRoute: () => root, path: '/sql', component: SqlPage }),
+  createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),
 ] as const
 
 export const router = createRouter({

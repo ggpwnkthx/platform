@@ -1,4 +1,5 @@
 import { Badge, Group, Stack, Text, Timeline } from '@mantine/core'
+import { momentOf } from '../session/settings.ts'
 import { ToolButton } from '../ui/controls.tsx'
 import type { VersionInfo } from '@platform/core'
 
@@ -32,13 +33,13 @@ const shown = (value: unknown) =>
   value == null
     ? '(empty)'
     : value instanceof Date
-      ? value.toLocaleString()
+      ? momentOf(value)
       : typeof value === 'string'
         ? dated.test(value) && !Number.isNaN(Date.parse(value))
-          ? new Date(value).toLocaleString()
+          ? momentOf(value)
           : value
         : JSON.stringify(value)
-const when = (value: unknown) => (value ? new Date(String(value)).toLocaleString() : '')
+const when = (value: unknown) => momentOf(value)
 
 type Naming = (column: string) => string
 

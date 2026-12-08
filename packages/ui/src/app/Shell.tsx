@@ -15,6 +15,7 @@ import { Pane, PaneFold, paneLink, PaneSection, TableMark, ViewMark } from '../u
 import { MenuItemTo, PaneLinkTo, ToolButtonTo } from '../ui/links.tsx'
 import { nameOf, schemasOf, tablesOf, viewsOf } from './names.ts'
 import { usePalette } from './palette.ts'
+import { useKeptScheme } from './SettingsPage.tsx'
 
 /** The frame: the module and who is signed in above, the pane at the left, the page. */
 export function Shell({ children }: { children: ReactNode }) {
@@ -27,6 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
   // The data and the administration list something beside the page.
   const paned = here === 'data' || here === 'admin'
   const actions = usePalette()
+  useKeptScheme()
   const header = (
     <Group h="100%" px="md" justify="space-between" wrap="nowrap">
       <Group gap="xs" wrap="nowrap">
@@ -34,7 +36,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <BrandMark />
         </Group>
         <ToolButtonTo
-          to="/"
+          to="/data"
           variant={here === 'data' ? 'light' : 'subtle'}
           aria-current={here === 'data' ? 'page' : undefined}
         >
@@ -77,6 +79,10 @@ export function Shell({ children }: { children: ReactNode }) {
               Admin
             </MenuItemTo>
             <Menu.Divider />
+            {/* What the reader has chosen for themself, beside the way out. */}
+            <MenuItemTo to="/settings" aria-current={here === 'settings' ? 'page' : undefined}>
+              Settings
+            </MenuItemTo>
             <Menu.Item onClick={signOut}>Sign out</Menu.Item>
           </Menu.Dropdown>
         </Menu>
