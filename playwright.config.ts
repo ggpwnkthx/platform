@@ -10,12 +10,13 @@ const build = (mode: string, dist: string) =>
   `PLATFORM_DIST=${dist} bun --bun x vite build --mode ${mode} --logLevel error`
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  // On the runner two workers run at once. Each test boots PostgreSQL inside its own page,
+  // which is most of what a test takes, and two of them at once on four cores are slower
+  // each: so the time a test and a wait are given are doubled with them.
+  timeout: process.env.CI ? 120_000 : 60_000,
+  expect: { timeout: process.env.CI ? 30_000 : 15_000 },
   fullyParallel: false,
-  // One worker: each test boots PostgreSQL inside its own page, which is most of what a
-  // test takes, and two of them at once on the runner's four cores left a test waiting.
-  workers: 1,
+  workers: process.env.CI ? 2 : 1,
   reporter: [['list']],
   use: {
     viewport: { width: 1400, height: 900 },
