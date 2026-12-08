@@ -36,9 +36,15 @@ middle, and the legend of the lines between the cards underneath._
 
 ### Read a flow
 
-1. Click a flow in the list. Its steps are drawn from the top down, from what starts it to
-   what that touches.
+1. Click a flow in the list. Its steps are drawn from left to right, from what starts it to
+   what that touches. The card that starts the flow is marked at its left edge, and says
+   when it starts; every other card says what led to it — _Called by place_, _Read by
+   place_tag_.
 2. Click a card to open that step's details beside the steps.
+
+A trigger's own table is what starts it, and the trigger's card says so — _Before insert on
+audience_tags_. The table is a step of the flow only where the flow touches it again, as
+when the trigger's function reads it.
 
 The head of the flow says what starts it, when, and how long it is, and holds what may be
 done to the thing that starts it: a trigger is switched off with **Disable**; a scheduled
@@ -107,11 +113,11 @@ when that cannot be worked out from its code.
 _**New** offers what may be made. What may not be made here — a scheduled job, because
 this server has no scheduler — is named rather than left out silently._
 
-The same forms open already filled in from two other places: the **+** under a step of a
-flow, and a suggestion in a step's details.
+The same forms open already filled in from two other places: the **+** at the edge of a
+step of a flow, and a suggestion in a step's details.
 
-1. Open a flow and click the **+** under a step. Only what may follow that step is
-   offered: a trigger on that table, a view over it, a publication of it, a job that calls
+1. Open a flow and click the **+** at the right edge of a step. Only what may follow that
+   step is offered: a trigger on that table, a view over it, a publication of it, a job that calls
    that procedure.
 2. Choose one, for example **Trigger**. The form is filled in from the step.
 3. Click **Review SQL**. Platform shows the statement it will run.
@@ -141,7 +147,7 @@ insert on `audience_tags`._
 The flows are the same for everyone, because they are what PostgreSQL holds. What you may
 add is not: an administrator may make all of it. Whoever may neither create in a schema
 nor alter a table reads the same board and is offered nothing to do — no **New**, no **+**
-under a step, nothing to do to what starts a flow, and no **Workflow** in **Admin**.
+at a step, nothing to do to what starts a flow, and no **Workflow** in **Admin**.
 
 ![The workflow page as alice, a planner: the flows, the steps of place, and the details of audience_tags, with nothing to make and nothing to do.](images/workflows/11-planner.png)
 

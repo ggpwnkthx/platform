@@ -62,7 +62,7 @@ test('adding to the workflow', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(sheet).toHaveCount(0)
 
-  // The + under a step offers only what may follow that step, and fills the form from it.
+  // The + at the edge of a step offers only what may follow that step, and fills the form from it.
   await rail(page)
     .getByRole('button', { name: /before insert on audience_tags/ })
     .click()
