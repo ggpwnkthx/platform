@@ -20,6 +20,7 @@ import { SetupPage } from '../admin/SetupPage.tsx'
 import { useSigned } from '../session/session.ts'
 import { useSetting } from '../session/settings.ts'
 import { NotFound, RouteFailed } from '../ui/Boundary.tsx'
+import { SiteOverlays } from '../ui/overlays.tsx'
 import { tablesOf } from './names.ts'
 import { Shell } from './Shell.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
@@ -32,12 +33,19 @@ import { WorkflowPage } from '../workflow/WorkflowPage.tsx'
  * state of a list — its filter, sort, grouping, view and columns — is in the address too.
  */
 function Root() {
-  return useSigned() ? (
-    <Shell>
-      <Outlet />
-    </Shell>
-  ) : (
-    <SignIn />
+  const signed = useSigned()
+  return (
+    <>
+      {signed ? (
+        <Shell>
+          <Outlet />
+        </Shell>
+      ) : (
+        <SignIn />
+      )}
+      {/* What the site draws over the interface, whether a person is signed in or not. */}
+      <SiteOverlays />
+    </>
   )
 }
 const root = createRootRoute({ component: Root })

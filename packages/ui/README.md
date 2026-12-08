@@ -224,6 +224,28 @@ A type an extension brings — PostGIS's `geometry` — is said once by its name
 as, a type they are read as by a cast PostgreSQL has, and the conditions a filter
 offers on it. See [a type an extension brings](../../docs/interface.md#a-type-an-extension-brings).
 
+## A site's own layer
+
+A site may give the interface a component of its own to draw over its pages, with
+`registerOverlays` from `@platform/ui/site`:
+
+```tsx
+import { registerOverlays } from '@platform/ui/site'
+import { Coach } from './Coach.tsx'
+
+registerOverlays([Coach])
+```
+
+The component is drawn inside the interface's own providers — the theme, the router, the
+reads and the sign-in — and beside the page, so that it is over the sign-in screen and
+over every page alike, in the site's colours. It is given nothing else: no session, no
+reads, no state of the pages. A site that teaches the interface, or that watches what is
+done in it, finds what it points at in the page as a person would, and learns what was done
+from the page and the address. See [the tutorial example](../../examples/tutorial), which
+is such a site: a guided tour of the interface over a small library of its own.
+
+A site that registers no overlay adds nothing to the page.
+
 ## Tests
 
 ```bash

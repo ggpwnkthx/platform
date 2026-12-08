@@ -34,3 +34,5 @@ export {
   type Scheme,
 } from './src/ui/ThemeProvider.tsx'
 export { ColorSchemeToggle } from './src/ui/ColorScheme.tsx'
+/** What a site draws over the interface: a component of its own, in the interface's providers. */
+export { registerOverlays, type Overlay } from './src/ui/overlays.tsx'
