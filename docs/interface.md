@@ -44,52 +44,77 @@ part opens on its tables. The addresses from before it — `#/database`, `#/role
 
 ## The workflow
 
-**Workflow** is a module of its own beside Data. It draws what runs and what it touches: the
-relations, routines, triggers, publications and the scheduler's jobs are the nodes, and the
-lines between them say how each is known. A solid line is what PostgreSQL records — what a
-view reads, what a trigger fires on and calls, what a publication carries. A dotted line is
-what a person declared for a routine, in `platform.workflow_edges`. A dashed line is what was
-read from a routine's body or a job's command, which is a reading and not a fact: the bodies
-are read when the page opens, by a parser fetched with this page alone, and a body that
-builds its statements at run time is marked opaque rather than guessed at. The legend on the
-graph says all of this where it is asked.
+**Workflow** is a module of its own beside Data. It says what the database does by itself,
+and how its tables, views and functions depend on each other. Its tabs are **Flows**,
+**Map**, **Functions** and **Run history**.
 
-A database holds much that touches nothing, so the graph draws what is wired. The bar over
-it draws the rest: a name draws what is named so and what each of those touches, and the
-switch beside it draws everything. The view is fitted to what is drawn, and no further out
-than a card can be read at; a graph too big for the page starts at its corner and is panned
-over, with the map beside it.
+A _flow_ is one thing that starts and everything it leads to. Nothing about it is kept by
+the platform: a flow is a reading of the objects PostgreSQL already holds, as the map is,
+and one object may belong to as many flows as lead to it.
 
-A node under the pointer keeps what it touches in sight and puts the rest of the graph out of
-the way. Clicking a node opens its panel beside the graph: what it is, what it touches and
-what touches it — in words, and each a way to that node — what may be done to it — a job
-paused, resumed, run once or unscheduled, a trigger enabled or disabled, a materialized view
-refreshed, a procedure scheduled, a declaration taken away — what may be made from it, and
-its definition. Every one is a statement shown before it runs, as the reader. The tabs
-beside the graph list the jobs, their runs and the routines.
+**Flows** is where the page starts, and it is three columns. The first lists the flows:
+_Starts by itself_ holds each scheduled job, trigger, event trigger and subscription, said
+as the sentence it starts with — _before insert on audience_tags_ — with how many steps it
+leads to and its state when that is not simply working; _Nothing starts these_ holds the
+functions and procedures nothing is known to start, with how many things each is short of.
+The middle draws the open flow's steps from the top down, from what starts it to what it
+touches. The third is the details of one step, beside the steps it is of.
 
-## Build a workflow
+The head of a flow says what starts it, when, and how long it is, and does to it what may
+be done to it: a job paused, resumed or run once, a trigger switched off. Each is a
+statement shown before it runs, as the reader.
 
-The page builds what it draws. **Build** opens the builder: a scheduled job, a trigger, a
-function or procedure, a view, a publication, and a declaration of what a routine touches.
-Each is a form drawn from what the catalog says the reader may name — the tables they may
-alter, the schemas they may create in, the routines that return `trigger` — and each comes
-to statements that are shown before they run, as the reader. What the reader may not make is
-not offered, and why.
+A step's details say what it is — what a function takes and gives, what its owner said it
+is for — what may be done to it and made from it, what it _uses_ and what it is _used by_,
+each a way to that step, what it is short of, a job's runs, and its definition. **Show on
+the map** opens the map narrowed to that step and what it is connected to.
 
-Three doors lead to the same forms. The **Build** tab lists what may be made, and under it
-what this workflow is short of: a procedure no job runs, a trigger function no trigger calls,
-a routine nothing is known to touch — each with the form that would make it, already filled
-in. A node's panel offers what may be made from that node: a trigger fired from a table, the
-table published, a declaration for a routine. And on the graph, dragging from one card to
-another wires the two: a routine drawn to a relation or a routine is a declaration, a table
-drawn to a routine is a trigger that fires it, a table drawn to a publication is one
-`ALTER PUBLICATION`. A pair that means nothing — a job to anything, a relation to a relation
-— says so and makes nothing.
+**Functions** lists the functions and procedures with what each uses and what uses it, and
+**Run history** the runs of the jobs; a name in either opens the same details.
+
+## The map
+
+The map draws the same things as cards, and what connects them as lines: the relations,
+routines, triggers, publications and jobs are the nodes, and the lines say how each
+connection is known. A solid line is known to PostgreSQL — what a view reads, what a trigger
+fires on and calls, what a publication carries. A dotted line was added by hand for a
+routine, in `platform.workflow_edges`. A dashed line was read from a routine's code or a
+job's command, which is a reading and not a fact: the code is read when the page opens, by a
+parser fetched with this page alone, and a routine that builds its SQL when it runs is
+marked _dynamic_ rather than guessed at. The legend — under the map's bar, and under a
+flow's steps — says all of this, and what the pointer does.
+
+A database holds much that is connected to nothing, so the map draws what is connected. The
+bar over it draws the rest: a name draws what is named so and what each of those touches, a
+schema draws what is in it and what that touches, and the switch draws the unconnected too.
+The view is fitted to what is drawn, and no further out than a card can be read at; a map
+too big for the page starts at its corner and is panned over, with the small map beside it.
+
+A card under the pointer keeps what it is connected to in sight and puts the rest out of the
+way. Clicking a card opens its details beside the map.
 
 Cards may be moved, and where they are left is what a layout saves: a drawing may be saved
-under a name, updated, dropped and shared. A card a layout knows nothing of — made since, or
-not drawn when it was saved — sits where the graph's own layout puts it.
+under a name, updated, deleted and shared. A card a layout knows nothing of — made since, or
+not drawn when it was saved — sits where the map's own layout puts it.
+
+## Add to a workflow
+
+The page makes what it draws. **New** offers a scheduled job, a trigger, a function or
+procedure, a view, a publication, and a manual link — a record of what a routine reads,
+writes or calls, for when that cannot be worked out from its code. Each is a form drawn from
+what the catalog says the reader may name — the tables they may alter, the schemas they may
+create in, the routines that return `trigger` — and each comes to statements that are shown
+before they run, as the reader. What the reader may not make is named, and not offered.
+
+The same forms open already filled in from three other places. The **+** under a step of a
+flow offers only what may follow that step, and fills the form from it: a trigger on that
+table, a view over it, a publication of it, a job that calls that procedure, a manual link
+for that routine — and nothing after a step that starts a flow rather than being one. A
+suggestion in a step's details offers what that step is short of. And dragging from one
+card to another connects the two — a routine drawn to a relation or a routine is a manual
+link, a table drawn to a routine is a trigger that runs it, a table drawn to a publication
+is one `ALTER PUBLICATION`. A pair that cannot be connected — a job to anything, a relation
+to a relation — says so and makes nothing.
 
 ## Browse and edit rows
 

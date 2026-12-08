@@ -57,15 +57,21 @@ for visibility rules.
 
 ## The workflow
 
-The Workflow page draws what runs and what it touches, from what PostgreSQL already holds:
+The Workflow page reads what runs and what it touches from what PostgreSQL already holds:
 relations, routines, triggers, publications and the scheduler's jobs are the nodes, and the
-edges say how each is known — recorded by PostgreSQL, declared by a person in
+edges say how each is known — recorded by PostgreSQL, added by hand in
 `platform.workflow_edges`, or read from a body (a parser fetched on demand, whose findings
-are drawn as readings and never as facts). What may be done to a node is said in its panel,
-what may be made is in the builder — `workflow/build.ts` holds each thing a workflow is made
-of as a form and the statements it comes to, `workflow/gaps.ts` says what a workflow is short
-of, and dragging from one card to another wires two of them. All of it is a statement shown
-before it runs. See [interface](interface.md#the-workflow).
+are drawn as readings and never as facts). One model (`workflow/model.ts`) is drawn twice:
+as flows (`workflow/Flows.tsx`, `workflow/Graph.tsx`), where the page starts, and as the map
+of everything at once. A flow is a reading of that model — a node that starts, and every node
+that follows it (`flowsOf`) — so nothing about a flow is kept, and one node may be in many
+flows. What may be done to a node is in its details beside the steps (`workflow/Panel.tsx`,
+docked by `ui/workflow/board.tsx`), what may be made from a step is behind the button under
+its card: `workflow/build.ts` holds each thing a workflow is made of as a form and the
+statements it comes to, and each says what it would be made from a given step (`after`);
+`workflow/gaps.ts` says what a step is short of, which its details offer; and dragging from
+one card to another connects two of them. All of it is a statement shown before it runs. See
+[interface](interface.md#the-workflow).
 
 ## Scheduled work
 
