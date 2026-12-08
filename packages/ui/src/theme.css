@@ -473,6 +473,37 @@
 .workflow-card-head {
   height: var(--diagram-row);
 }
+/* The card that starts the flow: the "when" of the sentence the flow is read as. It wears
+   the accent at the edge the flow is read from. */
+.workflow-card.start {
+  border-left: 3px solid var(--platform-key);
+  background: color-mix(in srgb, var(--platform-key) 5%, var(--mantine-color-body));
+}
+/* Why a step is in the flow: the line a reader follows from card to card. */
+.workflow-card-reason {
+  font-weight: 500;
+}
+/* The mark of a kind of thing. What starts something by itself wears the accent, and
+   everything else the colour of quiet words: the shape says the kind, and the colour says
+   only where a flow begins. */
+.workflow-mark {
+  --mark: var(--platform-muted);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--mantine-radius-sm);
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+  color: var(--mark);
+}
+.workflow-mark[data-kind="trigger"],
+.workflow-mark[data-kind="event trigger"],
+.workflow-mark[data-kind="job"],
+.workflow-mark[data-kind="subscription"] {
+  --mark: var(--platform-key);
+}
 .workflow-card-detail {
   color: var(--platform-muted);
 }
@@ -488,25 +519,27 @@
   opacity: 0;
   pointer-events: none;
 }
-/* The button under a card that adds what may follow it: it hangs below the card, where the
-   layer ELK leaves between steps is, and is drawn by hand so that it never drags the card.
-   It is shown for the card the pointer is on, and for the card that has the keyboard. */
+/* The button that adds what may follow a card: it stands at the edge the card leads on
+   from, in the room ELK leaves between steps, and is drawn by hand so that it never drags
+   the card. It is always there, faintly, and plain for the card the pointer or the keyboard
+   is on. */
 .workflow-add {
   position: absolute;
-  bottom: -26px;
-  left: 50%;
+  top: 50%;
+  right: -11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 20px;
   height: 20px;
   padding: 0;
-  transform: translateX(-50%);
+  transform: translateY(-50%);
   border: 1px solid var(--platform-border);
   border-radius: var(--platform-radius-pill);
   background: var(--mantine-color-body);
   color: var(--platform-muted);
-  font-size: var(--mantine-font-size-sm);
-  line-height: 1;
   cursor: pointer;
-  opacity: 0;
+  opacity: 0.55;
   transition: opacity 120ms ease;
 }
 .workflow-card:hover .workflow-add,
@@ -529,6 +562,11 @@
   gap: 2px var(--mantine-spacing-md);
   color: var(--platform-muted);
   font-size: var(--mantine-font-size-xs);
+}
+.workflow-legend-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .workflow-legend-rule {
   align-self: stretch;

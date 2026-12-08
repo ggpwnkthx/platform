@@ -1,10 +1,28 @@
 import { Badge, Group, Text } from '@mantine/core'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Clock,
+  Link2,
+  type LucideIcon,
+  Plus,
+  SquareFunction,
+  Table2,
+  Zap,
+} from 'lucide-react'
 import { createContext, useContext } from 'react'
+import { linesOf } from '../../workflow/layout.ts'
 import type { WorkflowModel, WorkflowNode } from '../../workflow/model.ts'
 
-/** A node of the workflow, as a card. */
-export type WorkflowFlowNode = Node<{ node: WorkflowNode }, 'workflow'>
+/**
+ * A node of the workflow, as a card: the node, why it is in the flow drawn, and whether it
+ * is what starts that flow.
+ */
+export type WorkflowFlowNode = Node<
+  { node: WorkflowNode; reason?: string; start?: boolean },
+  'workflow'
+>
 
 /**
  * The node the pointer is over, and the nodes it touches. The cards read it themselves,
@@ -32,15 +50,20 @@ export const Board = createContext<BoardProps>({
   canAdd: null,
 })
 
-/** The marks that say what kind of thing a card is, before its name. */
-export const marks: Record<string, string> = {
-  relation: '▦',
-  routine: 'ƒ',
-  trigger: '⚡',
-  publication: '↗',
-  subscription: '↘',
-  'event trigger': '⚡',
-  job: '◷',
+/**
+ * The mark of each kind of thing, before its name: on a card, in the lists beside the board,
+ * and on what the builder offers to make, which is named as the builder names it.
+ */
+const icons: Record<string, LucideIcon> = {
+  relation: Table2,
+  view: Table2,
+  routine: SquareFunction,
+  trigger: Zap,
+  'event trigger': Zap,
+  job: Clock,
+  publication: ArrowUpRight,
+  subscription: ArrowDownRight,
+  declaration: Link2,
 }
 
 /** What each kind of thing is called in the legend, and the order they are said in. */
@@ -54,14 +77,25 @@ const kinds: [string, string][] = [
   ['subscription', 'subscription'],
 ]
 
-/** The mark of a kind of node, for the lists beside the board. */
-export const Mark = ({ kind }: { kind: string }) => (
-  <Text span size="sm" aria-hidden>
-    {marks[kind] ?? '•'}
-  </Text>
-)
+/**
+ * The mark of a kind of thing, in the colour of its kind. It is a picture beside a name, and
+ * says nothing of its own to one who cannot see it.
+ */
+export function Mark({ kind }: { kind: string }) {
+  const Icon = icons[kind] ?? Link2
+  return (
+    <span className="workflow-mark" data-kind={kind} aria-hidden>
+      <Icon size={14} />
+    </span>
+  )
+}
 
-/** The card of a node: its kind, its name, and the few facts that change a decision. */
+/**
+ * The card of a node: its kind, its name, why it is in the flow, and the few facts that
+ * change a decision. The flow is read from left to right, so a card is led to at its left
+ * edge and leads on from its right, where the button that adds what may follow it stands.
+ * The card that starts the flow is marked as that: it is the "when" of the sentence.
+ */
 export function WorkflowCard({ data }: NodeProps<WorkflowFlowNode>) {
   const { node } = data
   const { focus, near } = useContext(Focus)
@@ -69,6 +103,7 @@ export function WorkflowCard({ data }: NodeProps<WorkflowFlowNode>) {
   const away = !!near && !near.has(node.id)
   const classes = [
     'workflow-card',
+    data.start ? 'start' : '',
     node.system ? 'system' : '',
     away ? 'away' : '',
     focus === node.id ? 'focus' : '',
@@ -84,14 +119,12 @@ export function WorkflowCard({ data }: NodeProps<WorkflowFlowNode>) {
       {/* The lines end at these, which are drawn by the theme and not seen. */}
       <Handle
         type="target"
-        position={Position.Top}
+        position={Position.Left}
         className="workflow-handle"
         isConnectable={false}
       />
       <Group gap={6} wrap="nowrap" className="workflow-card-head">
-        <Text span size="sm" aria-hidden>
-          {marks[node.kind] ?? '•'}
-        </Text>
+        <Mark kind={node.kind} />
         <Text fw={600} size="sm" truncate title={node.name}>
           {node.title}
         </Text>
@@ -111,14 +144,20 @@ export function WorkflowCard({ data }: NodeProps<WorkflowFlowNode>) {
         {node.schema && node.schema !== 'public' ? ` · ${node.schema}` : ''}
         {node.status ? ` · ${node.status}` : ''}
       </Text>
-      {node.facts.slice(0, 3).map((fact) => (
-        <Text key={fact} size="xs" truncate className="workflow-card-fact" title={fact}>
-          {fact}
+      {linesOf(node, data.reason).map((line) => (
+        <Text
+          key={line}
+          size="xs"
+          truncate
+          className={line === data.reason ? 'workflow-card-reason' : 'workflow-card-fact'}
+          title={line}
+        >
+          {line}
         </Text>
       ))}
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={Position.Right}
         className="workflow-handle"
         isConnectable={false}
       />
@@ -134,7 +173,7 @@ export function WorkflowCard({ data }: NodeProps<WorkflowFlowNode>) {
             add(node)
           }}
         >
-          +
+          <Plus size={12} aria-hidden />
         </button>
       )}
     </div>
@@ -167,8 +206,8 @@ export function WorkflowLegend({ model, add }: { model: WorkflowModel; add?: boo
       {kinds
         .filter(([kind]) => drawn.has(kind as WorkflowNode['kind']))
         .map(([kind, name]) => (
-          <span key={kind}>
-            {marks[kind]} {name}
+          <span key={kind} className="workflow-legend-kind">
+            <Mark kind={kind} /> {name}
           </span>
         ))}
       {sources.some(([source]) => known.has(source)) && <span className="workflow-legend-rule" />}
@@ -181,7 +220,7 @@ export function WorkflowLegend({ model, add }: { model: WorkflowModel; add?: boo
         ))}
       <span className="workflow-legend-hint">
         Click a card for its details.
-        {add ? ' The + under a card adds what may follow it.' : ''}
+        {add ? ' The + at a card’s edge adds what may follow it.' : ''}
       </span>
     </div>
   )

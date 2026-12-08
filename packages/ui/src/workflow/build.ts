@@ -48,7 +48,7 @@ export interface Build {
   may?(context: BuildContext): boolean
   /**
    * What one made from a step of a flow would be, as that step fills the form — or nothing,
-   * where none may follow it. This is what the button under a card offers, and what it
+   * where none may follow it. This is what the button at the edge of a card offers, and what it
    * fills the form with: a trigger on that table, a job that calls that procedure.
    */
   after?(node: WorkflowNode): Record<string, unknown> | null

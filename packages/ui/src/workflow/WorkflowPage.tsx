@@ -10,14 +10,14 @@ import { type BuildRequest, buildsAfter } from './build.ts'
 import { FlowHead, FlowRail } from './Flows.tsx'
 import { Graph } from './Graph.tsx'
 import { layoutOf, type WorkflowLayout } from './layout.ts'
-import { flowOf, type Flow, type WorkflowModel, type WorkflowNode } from './model.ts'
+import { type Flow, flowOf, reasonsOf, type WorkflowModel, type WorkflowNode } from './model.ts'
 import { NodePanel } from './Panel.tsx'
 import { useWorkflow } from './read.ts'
 
 /**
  * The workflow: what runs, and what it touches. The page is one board: the flows there are
  * to read, the steps of the one that is open, and the details of one step. A flow is what
- * starts by itself and everything it leads to, drawn from the top down as the steps they
+ * starts by itself and everything it leads to, drawn from left to right as the steps they
  * are. A step's details say what it is short of, what may be done to it, and what it is
  * connected to — each a way to that step. Whoever may make or change nothing reads the same
  * board, and is offered nothing to do. Every statement is shown before it runs.
@@ -37,19 +37,20 @@ export function WorkflowPage() {
     return (search.flow ? flowOf(model, search.flow) : null) ?? flows[0] ?? null
   }, [model, flows, search.flow])
   const shown = flow?.model ?? null
+  const reasons = useMemo(() => (flow ? reasonsOf(flow) : undefined), [flow])
   // The graph is laid out by ELK, once for each flow drawn. What is drawn is the layout of
   // the flow it was made for, and nothing else: a flow is not drawn in the place of another.
   const [drawn, setDrawn] = useState<{ of: WorkflowModel; layout: WorkflowLayout } | null>(null)
   useEffect(() => {
     if (!shown) return
     let live = true
-    layoutOf(shown).then((layout) => {
+    layoutOf(shown, reasons).then((layout) => {
       if (live) setDrawn({ of: shown, layout })
     })
     return () => {
       live = false
     }
-  }, [shown])
+  }, [shown, reasons])
   const canAdd = useCallback(
     (node: WorkflowNode) => adjust && buildsAfter(node, context).length > 0,
     [adjust, context]
@@ -116,6 +117,8 @@ export function WorkflowPage() {
           <Graph
             model={shown}
             layout={layout}
+            start={flow?.root.id}
+            reasons={reasons}
             focus={search.focus ?? null}
             selected={search.node ?? null}
             onFocus={(id) => go({ focus: id ?? undefined })}
