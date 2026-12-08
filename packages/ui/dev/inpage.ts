@@ -4,6 +4,7 @@ import { type Db, ident } from '@platform/core'
 import { fromPglite, pgliteParsers } from '@platform/core/pglite'
 import type { Session } from '../src/session/connect.ts'
 import type { InPage, Say } from '../src/session/session.ts'
+import { zone, zoneStatement } from '../src/session/settings.ts'
 import { choose, type Person } from './Choose.tsx'
 
 /**
@@ -86,6 +87,8 @@ export function inPage(files: string[], extensions: Extensions = {}): InPage {
     return result
   }
   const people = async (say: Say = silent) => (await start(say)).people
+  // The one session is in one time zone: the reader's, said again when it is another's.
+  let zoned = ''
   // The person chosen is kept for the tab's next load, until their session is closed.
   const chosenKey = 'platform.dev.person'
   return {
@@ -105,6 +108,12 @@ export function inPage(files: string[], extensions: Extensions = {}): InPage {
       const become = async () => {
         await pg.query('RESET SESSION AUTHORIZATION')
         await pg.query(`SET SESSION AUTHORIZATION ${ident(role)}`)
+        const chosen = zone()
+        if (chosen === zoned) return
+        zoned = chosen
+        const { sql, parameters } = zoneStatement(chosen)
+        // A zone PostgreSQL does not know is refused, and the server's own stays.
+        await pg.query(sql, parameters).catch(() => undefined)
       }
       await inTurn(become)
       sessionStorage.setItem(chosenKey, role)
@@ -143,6 +152,7 @@ export function inPage(files: string[], extensions: Extensions = {}): InPage {
           } finally {
             await pg.query('ROLLBACK')
             await pg.query('DISCARD ALL')
+            zoned = ''
             await pg.query(`SET SESSION AUTHORIZATION ${ident(role)}`)
           }
         })

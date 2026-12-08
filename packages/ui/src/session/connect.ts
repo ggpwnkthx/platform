@@ -3,6 +3,8 @@ import { broken, type Db, transaction } from '@platform/core'
 import { fromPg } from '@platform/core/token-client'
 import { open, settings, timeouts, TokenClient, type Login } from '@platform/relay/client'
 
+import { zone, zoneStatement } from './settings.ts'
+
 export type { Login }
 
 /** The reader's sign-in, as the pages use it. */
@@ -22,10 +24,32 @@ export interface Own {
   undo?: boolean
 }
 
+/** The time zone each login was last told, so that it is told again only when it changes. */
+const zoned = new WeakMap<object, string>()
+
+/**
+ * Says the reader's time zone to a login, before it works, when it is not the zone the
+ * login is in. A zone the server does not know is refused, and the server's own stays: a
+ * setting never stands between the reader and their rows.
+ */
+async function inZone(login: object, db: Db) {
+  const chosen = zone()
+  if ((zoned.get(login) ?? '') === chosen) return
+  zoned.set(login, chosen)
+  const { sql, parameters } = zoneStatement(chosen)
+  try {
+    await db.query(sql, parameters)
+  } catch (error) {
+    if (broken(error)) throw error
+  }
+}
+
 /** One login, for as long as the caller keeps it. */
 async function connect(login: Login): Promise<Db & { close(): void }> {
   const client = await open({ ...login, applicationName: 'platform-ui' })
-  return { ...fromPg(client), close: () => void client.end().catch(() => undefined) }
+  const db = fromPg(client)
+  await inZone(client, db).catch(() => undefined)
+  return { ...db, close: () => void client.end().catch(() => undefined) }
 }
 
 /**
@@ -48,7 +72,9 @@ export function openSession(login: Login): Session {
     const client = await pool.connect()
     let spoiled = false
     try {
-      return await work(fromPg(client))
+      const db = fromPg(client)
+      await inZone(client, db)
+      return await work(db)
     } catch (error) {
       spoiled = broken(error)
       throw error

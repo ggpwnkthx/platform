@@ -17,6 +17,7 @@ import { startInPage } from 'virtual:platform-site'
 import { loadConfig, type RuntimeConfig } from '@platform/core/config'
 import { openSession, type Session } from './connect.ts'
 import { browser, forget, keep, remembered } from './kept.ts'
+import { settings } from './settings.ts'
 import { renewed, signedIn, signIn } from './signin.ts'
 
 /**
@@ -104,7 +105,11 @@ async function enter(role: string, token: string | null, refresh?: string, sayin
     ? await startInPage.open(role, saying)
     : openSession({ ...config!, role, token: token ?? '' })
   try {
-    signed = await read(db)
+    const entered = await read(db)
+    // What the reader chose for themself is read with who they are: the page they start on,
+    // and the scheme it is drawn in, are theirs from its first paint.
+    await settings.load(db, entered.identity.username)
+    signed = entered
   } catch (error) {
     void db.close()
     throw error
@@ -159,6 +164,8 @@ async function renew(tries = 3, given?: string) {
 }
 function leave(reason?: string) {
   clearTimeout(expiry)
+  // A choice that was not written yet is written before the session it is written on closes.
+  settings.clear()
   void signed?.db.close()
   signed = null
   // The sign-in that was kept is kept no longer: the reader has ended it.

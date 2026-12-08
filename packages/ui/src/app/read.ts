@@ -3,6 +3,7 @@ import { notifications } from '@mantine/notifications'
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { refused, session, type Signed, useSession } from '../session/session.ts'
+import { settings } from '../session/settings.ts'
 
 /**
  * Everything the pages read, through TanStack Query. Every key carries the age of the
@@ -41,3 +42,6 @@ export async function changed(model: boolean) {
 export const tell = (message: string) => notifications.show({ message, color: 'teal' })
 export const told = (error: unknown) =>
   notifications.show({ title: 'PostgreSQL refused', message: describe(error).title, color: 'red' })
+
+// A setting PostgreSQL would not keep is told as any refusal is: the choice stays for the visit.
+settings.onRefused(told)
