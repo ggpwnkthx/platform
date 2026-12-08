@@ -13,7 +13,9 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
-  workers: 1,
+  // Each test boots PostgreSQL inside its own page, which is most of what a test takes;
+  // two workers on the runner's four cores halve that, and each has a database of its own.
+  workers: process.env.CI ? 2 : 1,
   reporter: [['list']],
   use: {
     viewport: { width: 1400, height: 900 },
