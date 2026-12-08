@@ -1,4 +1,4 @@
-import { Group, Select, Switch, Text, TextInput } from '@mantine/core'
+import { Group, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
 import {
   Background,
   type Connection,
@@ -7,7 +7,6 @@ import {
   MarkerType,
   MiniMap,
   type NodeChangeset,
-  Panel,
   ReactFlow,
   ReactFlowProvider,
   useNodesInitialized,
@@ -19,8 +18,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { propose } from '../change/change.ts'
 import { AskName } from '../ui/AskName.tsx'
 import { control, DangerButton, ToolButton } from '../ui/controls.tsx'
-import { DiagramArea } from '../ui/Frame.tsx'
 import {
+  Board as BoardContext,
   dashOf,
   Focus,
   nodeTypes,
@@ -28,8 +27,8 @@ import {
   WorkflowLegend,
 } from '../ui/workflow/nodes.tsx'
 import { deleteLayoutStatements, saveLayoutStatements, updateLayoutStatements } from './actions.ts'
-import type { WorkflowLayout } from './layout.ts'
-import { neighboursOf, type WorkflowModel } from './model.ts'
+import type { Direction, WorkflowLayout } from './layout.ts'
+import { neighboursOf, type WorkflowModel, type WorkflowNode } from './model.ts'
 
 /**
  * How the view is fitted to the graph: the whole of it where a card can still be read, and
@@ -43,21 +42,27 @@ const margin = 24
 interface GraphProps {
   model: WorkflowModel
   layout: WorkflowLayout
+  /** Which way the cards run: across for the map, downward for a flow's steps. */
+  direction: Direction
   focus: string | null
+  /** The card whose details are open beside the board. */
+  selected: string | null
   onFocus: (id: string | null) => void
   onOpen: (id: string) => void
   onWire: (connection: Connection) => void
   onMoved: (positions: Record<string, { x: number; y: number }>) => void
+  /** Adds a step after a card; left out where nothing may be added. */
+  onAdd?: (node: WorkflowNode) => void
+  /** Whether anything may be added after a card at all. */
+  canAdd?: (node: WorkflowNode) => boolean
 }
 
 /** The graph itself: drawn by React Flow from where ELK, or a saved layout, put the nodes. */
 export function Graph(props: GraphProps) {
   return (
-    <DiagramArea beneath>
-      <ReactFlowProvider>
-        <Flow {...props} />
-      </ReactFlowProvider>
-    </DiagramArea>
+    <ReactFlowProvider>
+      <Flow {...props} />
+    </ReactFlowProvider>
   )
 }
 
@@ -93,11 +98,14 @@ function Flow(props: GraphProps) {
     setBoard(made)
   }, [made])
   // The view is fitted once to each thing drawn — a search, a layout chosen — when its cards
-  // are the ones on the board, and not again when one of them is moved.
-  const fitted = useRef<WorkflowFlowNode[] | null>(null)
+  // are the ones on the board, and not again when one of them is moved. It is fitted again
+  // when the board itself changes size, as it does when a step's details open beside it.
+  const fitted = useRef<{ made: WorkflowFlowNode[]; width: number; height: number } | null>(null)
   useEffect(() => {
-    if (!ready || board !== made || fitted.current === made) return
-    fitted.current = made
+    if (!ready || board !== made) return
+    const seen = fitted.current
+    if (seen?.made === made && seen.width === width && seen.height === height) return
+    fitted.current = { made, width, height }
     const whole = Math.min(
       width / (props.layout.width + 2 * margin),
       height / (props.layout.height + 2 * margin)
@@ -123,45 +131,58 @@ function Flow(props: GraphProps) {
       }),
     [props.model, near]
   )
+  const drawn = useMemo(
+    () => ({
+      vertical: props.direction === 'DOWN',
+      selected: props.selected,
+      onAdd: props.onAdd ?? null,
+      canAdd: props.canAdd ?? null,
+    }),
+    [props.direction, props.selected, props.onAdd, props.canAdd]
+  )
   return (
     <Focus.Provider value={{ focus, near }}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        minZoom={0.2}
-        onNodesChange={onNodesChange}
-        onNodeDragStop={() =>
-          props.onMoved(Object.fromEntries(nodes.map((one) => [one.id, one.position])))
-        }
-        onConnect={props.onWire}
-        onNodeClick={(_event, node) => props.onOpen(node.id)}
-        onNodeMouseEnter={(_event, node) => props.onFocus(node.id)}
-        onNodeMouseLeave={() => props.onFocus(null)}
-        proOptions={{ hideAttribution: true }}
-        aria-label="Workflow graph"
-      >
-        <Background />
-        <Panel position="top-right">
-          <WorkflowLegend />
-        </Panel>
-        <Controls showInteractive={false} />
-        <MiniMap pannable zoomable />
-      </ReactFlow>
+      <BoardContext.Provider value={drawn}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          minZoom={0.2}
+          onNodesChange={onNodesChange}
+          onNodeDragStop={() =>
+            props.onMoved(Object.fromEntries(nodes.map((one) => [one.id, one.position])))
+          }
+          onConnect={props.onWire}
+          onNodeClick={(_event, node) => props.onOpen(node.id)}
+          onNodeMouseEnter={(_event, node) => props.onFocus(node.id)}
+          onNodeMouseLeave={() => props.onFocus(null)}
+          proOptions={{ hideAttribution: true }}
+          aria-label="Workflow graph"
+        >
+          <Background />
+          <Controls showInteractive={false} />
+          <MiniMap pannable zoomable />
+        </ReactFlow>
+      </BoardContext.Provider>
     </Focus.Provider>
   )
 }
 
 /**
  * The bar over the graph: what is drawn of the workflow, and the layout it is drawn in. A
- * name draws what is named so and what it touches; the switch draws what touches nothing
- * too. The layouts are the ways the graph is drawn, saved under a name and shared.
+ * name draws what is named so and what it touches, a schema what is in it and what that
+ * touches; the switch draws what touches nothing too. The layouts are the ways the graph is
+ * drawn, saved under a name and shared. Under the bar, the legend: what the lines mean and
+ * what the pointer does, beside the map and not over its cards.
  */
 export function GraphBar(props: {
   query: string
   onQuery: (query: string) => void
   all: boolean
   onAll: (all: boolean) => void
+  schema: string | null
+  schemas: string[]
+  onSchema: (schema: string | null) => void
   /** How many nodes are drawn, of how many there are, and how many of those touch nothing. */
   shown: number
   total: number
@@ -174,79 +195,92 @@ export function GraphBar(props: {
   const saved = props.layouts.find((layout) => layout.id === props.chosen)
   const definition = { nodes: props.positions }
   return (
-    <Group gap="sm" mb="sm" justify="space-between">
-      <Group gap="sm">
-        <TextInput
-          aria-label="Find in the graph"
-          placeholder="Find a table, routine, trigger…"
-          {...control}
-          w={260}
-          value={props.query}
-          onChange={(event) => props.onQuery(event.currentTarget.value)}
-        />
-        {props.unwired > 0 && (
-          <Switch
+    <Stack gap="xs" mb="xs">
+      <Group gap="sm" justify="space-between">
+        <Group gap="sm">
+          <TextInput
+            aria-label="Find on the map"
+            placeholder="Find a table, function, trigger…"
             {...control}
-            label={`Show the ${props.unwired} that touch nothing`}
-            checked={props.all}
-            disabled={!!props.query.trim()}
-            onChange={(event) => props.onAll(event.currentTarget.checked)}
+            w={260}
+            value={props.query}
+            onChange={(event) => props.onQuery(event.currentTarget.value)}
           />
-        )}
-        <Text size="xs" c="dimmed" role="status">
-          {props.shown} of {props.total} shown
-        </Text>
-      </Group>
-      <Group gap="xs">
-        <Select
-          aria-label="Layout"
-          placeholder="Automatic layout"
-          clearable
-          {...control}
-          w={200}
-          value={props.chosen}
-          data={props.layouts.map((layout) => ({
-            value: layout.id,
-            label: layout.shared_with ? `${layout.name} · ${layout.shared_with}` : layout.name,
-          }))}
-          onChange={(id) => props.onChoose(id ?? null)}
-        />
-        {saved && (
-          <>
-            <ToolButton
-              onClick={() =>
-                propose({
-                  title: 'Save over the layout',
-                  statements: updateLayoutStatements(saved.id, saved.version, definition),
-                })
-              }
-            >
-              Update {saved.name}
-            </ToolButton>
-            <DangerButton
+          <Select
+            aria-label="Schema"
+            placeholder="All schemas"
+            clearable
+            {...control}
+            w={170}
+            value={props.schema}
+            data={props.schemas}
+            onChange={(name) => props.onSchema(name ?? null)}
+          />
+          {props.unwired > 0 && (
+            <Switch
               {...control}
-              onClick={() =>
-                propose({
-                  title: 'Take the layout away',
-                  statements: deleteLayoutStatements(saved.id, saved.version),
-                })
-              }
-            >
-              Drop {saved.name}
-            </DangerButton>
-          </>
-        )}
-        <AskName
-          label="Save layout as…"
-          field="Save this drawing as"
-          onName={(name) =>
-            propose({
-              title: 'Save the layout',
-              statements: saveLayoutStatements(name, null, definition),
-            })
-          }
-        />
+              label={`Show unconnected (${props.unwired})`}
+              checked={props.all}
+              disabled={!!props.query.trim()}
+              onChange={(event) => props.onAll(event.currentTarget.checked)}
+            />
+          )}
+          <Text size="xs" c="dimmed" role="status">
+            {props.shown} of {props.total} shown
+          </Text>
+        </Group>
+        <Group gap="xs">
+          <Select
+            aria-label="Layout"
+            placeholder="Automatic layout"
+            clearable
+            {...control}
+            w={200}
+            value={props.chosen}
+            data={props.layouts.map((layout) => ({
+              value: layout.id,
+              label: layout.shared_with ? `${layout.name} · ${layout.shared_with}` : layout.name,
+            }))}
+            onChange={(id) => props.onChoose(id ?? null)}
+          />
+          {saved && (
+            <>
+              <ToolButton
+                onClick={() =>
+                  propose({
+                    title: 'Update the layout',
+                    statements: updateLayoutStatements(saved.id, saved.version, definition),
+                  })
+                }
+              >
+                Update {saved.name}
+              </ToolButton>
+              <DangerButton
+                {...control}
+                onClick={() =>
+                  propose({
+                    title: 'Delete the layout',
+                    statements: deleteLayoutStatements(saved.id, saved.version),
+                  })
+                }
+              >
+                Delete {saved.name}
+              </DangerButton>
+            </>
+          )}
+          <AskName
+            label="Save layout as…"
+            field="Layout name"
+            onName={(name) =>
+              propose({
+                title: 'Save the layout',
+                statements: saveLayoutStatements(name, null, definition),
+              })
+            }
+          />
+        </Group>
       </Group>
-    </Group>
+      <WorkflowLegend />
+    </Stack>
   )
 }

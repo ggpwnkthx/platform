@@ -1,279 +1,228 @@
-import {
-  Anchor,
-  Badge,
-  Button,
-  Code,
-  Group,
-  ScrollArea,
-  Stack,
-  Table,
-  Text,
-  Title,
-} from '@mantine/core'
-import type { DeclaredEdge } from '@platform/core'
+import { Anchor, Badge, Button, Code, Group, ScrollArea, Stack, Table, Text } from '@mantine/core'
+import type { DeclaredEdge, JobRunInfo } from '@platform/core'
 import type { ReactNode } from 'react'
 import { propose } from '../change/change.ts'
-import { DangerButton } from '../ui/controls.tsx'
-import { Sheet } from '../ui/Overlay.tsx'
-import { knownBy, linksOf, type WorkflowModel, type WorkflowNode } from './model.ts'
-import { type BuildContext, type BuildRequest, buildOf } from './build.ts'
-import {
-  jobActiveStatements,
-  refreshStatements,
-  runNowStatements,
-  triggerStatements,
-  undeclareStatements,
-  unscheduleStatements,
-} from './actions.ts'
+import { DangerButton, ToolButton } from '../ui/controls.tsx'
+import { Detail, Part } from '../ui/workflow/board.tsx'
+import { actionsOf } from './acts.tsx'
+import { undeclareStatements } from './actions.ts'
+import type { BuildContext, BuildRequest } from './build.ts'
+import type { Gap } from './gaps.ts'
+import { knownBy, type Link, linksOf, type WorkflowModel, type WorkflowNode } from './model.ts'
 
-/** A part of the panel, under its own heading. */
-const Part = ({ title, children }: { title: string; children: ReactNode }) => (
-  <Stack gap="xs">
-    <Title order={2} size="h5">
-      {title}
-    </Title>
-    {children}
-  </Stack>
-)
+/** The things a node uses, or the things that use it: how, what, and how that is known. */
+function Links(props: { label: string; links: Link[]; onOpen: (id: string) => void }) {
+  return (
+    <Table withTableBorder aria-label={props.label}>
+      <Table.Tbody>
+        {props.links.map((link) => (
+          <Table.Tr key={link.edge.id}>
+            <Table.Td w={110}>{link.how}</Table.Td>
+            <Table.Td>
+              <Anchor component="button" size="sm" onClick={() => props.onOpen(link.other.id)}>
+                {link.other.detail} {link.other.title}
+              </Anchor>
+            </Table.Td>
+            <Table.Td>
+              <Text size="xs" c="dimmed">
+                {knownBy[link.edge.source]}
+              </Text>
+            </Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  )
+}
 
 /**
- * One node, beside the graph: what it is, what it touches and what touches it — each a way
- * to that node — what may be done to it, what may be made from it, and its definition.
- * Every button here shows its statement first, and runs it as the reader.
+ * The details of one step, beside the steps it is of: what it is, what may be done to it
+ * and made from it, what it uses and what uses it — each a way to that thing — what it is
+ * short of, its runs, and its definition. Every button here shows its statement first, and
+ * runs it as the reader.
  */
 export function NodePanel(props: {
   node: WorkflowNode | null
   model: WorkflowModel
   declared: DeclaredEdge[]
   context: BuildContext
+  /** What this node is short of, and the form that would finish it. */
+  gaps: Gap[]
+  /** The scheduler's runs, newest first: those of a job are its own. */
+  runs: JobRunInfo[]
   onOpen: (id: string) => void
+  /** Shows it on the map with what it is connected to; left out where it already is. */
+  onMap?: (id: string) => void
   onBuild: (request: BuildRequest) => void
   onClose: () => void
+  /** The actions are drawn at the head of the flow this node starts, and not again here. */
+  headActions?: boolean
 }) {
   const { node } = props
   if (!node) return null
   const links = linksOf(props.model, node.id)
+  const uses = links.filter((link) => link.out)
+  const usedBy = links.filter((link) => !link.out)
   const mine = props.declared.filter((edge) => edge.routine === node.name)
+  const gaps = props.gaps.filter((gap) => gap.node === node.id)
   const job = node.kind === 'job' ? Number(node.id.slice('job:'.length)) : null
-  const command =
-    node.kind === 'routine' && node.detail === 'procedure' ? `CALL ${node.name}` : null
-  const schedule = buildOf('job')
-  const doing: ReactNode[] = []
-  if (node.kind === 'job' && job !== null)
-    doing.push(
-      <Button
-        key="pause"
-        variant="default"
-        onClick={() =>
-          propose({
-            title: node.facts.includes('paused') ? 'Resume the job' : 'Pause the job',
-            statements: jobActiveStatements(job, node.facts.includes('paused')),
-          })
-        }
-      >
-        {node.facts.includes('paused') ? 'Resume' : 'Pause'}
-      </Button>,
-      <Button
-        key="run"
-        variant="default"
-        onClick={() =>
-          propose({ title: 'Run it now', statements: runNowStatements(node.definition ?? '') })
-        }
-      >
-        Run now
-      </Button>,
-      <DangerButton
-        key="unschedule"
-        onClick={() =>
-          propose({ title: 'Unschedule the job', statements: unscheduleStatements(job) })
-        }
-      >
-        Unschedule
-      </DangerButton>
+  const runs = job === null ? [] : props.runs.filter((run) => run.jobid === job).slice(0, 10)
+  const doing = props.headActions ? [] : actionsOf(node, props.context, props.onBuild)
+  const about: ReactNode[] = []
+  if (node.takes || node.gives)
+    about.push(
+      <Text key="takes" size="sm">
+        Takes{' '}
+        <Text span ff="monospace" size="sm">
+          {node.takes || 'nothing'}
+        </Text>
+        {node.gives ? (
+          <>
+            {' '}
+            and gives{' '}
+            <Text span ff="monospace" size="sm">
+              {node.gives}
+            </Text>
+          </>
+        ) : null}
+        .
+      </Text>
     )
-  if (command && node.can.run && schedule && schedule.may?.(props.context) !== false)
-    doing.push(
-      <Button
-        key="schedule"
-        variant="default"
-        onClick={() =>
-          props.onBuild({
-            build: schedule,
-            draft: { name: node.title, schedule: '17 3 * * *', command },
-          })
-        }
-      >
-        Run it on a schedule
-      </Button>
-    )
-  if (node.kind === 'trigger' && node.can.alter)
-    doing.push(
-      <Button
-        key="enable"
-        variant="default"
-        onClick={() =>
-          propose({
-            title: node.status === 'enabled' ? 'Disable the trigger' : 'Enable the trigger',
-            statements: triggerStatements(
-              node.schema ?? 'public',
-              node.facts[0]?.replace('on ', '') ?? '',
-              node.title,
-              node.status !== 'enabled'
-            ),
-          })
-        }
-      >
-        {node.status === 'enabled' ? 'Disable' : 'Enable'}
-      </Button>
-    )
-  if (node.kind === 'relation' && node.detail === 'materialized view' && node.can.alter)
-    doing.push(
-      <Button
-        key="refresh"
-        variant="default"
-        onClick={() =>
-          propose({
-            title: 'Refresh the materialized view',
-            statements: refreshStatements(node.schema ?? 'public', node.title),
-          })
-        }
-      >
-        Refresh
-      </Button>
-    )
-  if (node.kind === 'relation' && !node.system && node.can.alter)
-    doing.push(
-      <Button
-        key="trigger"
-        variant="default"
-        onClick={() => props.onBuild({ build: buildOf('trigger'), draft: { table: node.name } })}
-      >
-        Fire a trigger on it
-      </Button>,
-      <Button
-        key="publish"
-        variant="default"
-        onClick={() =>
-          props.onBuild({ build: buildOf('publication'), draft: { tables: [node.name] } })
-        }
-      >
-        Publish it
-      </Button>
-    )
-  if (node.kind === 'routine' && node.can.alter)
-    doing.push(
-      <Button
-        key="declare"
-        variant="default"
-        onClick={() =>
-          props.onBuild({ build: buildOf('declaration'), draft: { routine: node.name } })
-        }
-      >
-        Declare what it touches
-      </Button>
+  if (node.comment)
+    about.push(
+      <Text key="comment" size="sm">
+        {node.comment}
+      </Text>
     )
   return (
-    <Sheet
+    <Detail
       title={`${node.detail} ${node.name}`}
       description={node.owner ? `Owned by ${node.owner}.` : undefined}
       onClose={props.onClose}
-      size="lg"
-      zIndex={300}
     >
-      <Stack gap="lg">
-        {(node.status || node.facts.length > 0 || node.opaque) && (
+      {(node.status || node.facts.length > 0 || node.opaque) && (
+        <Group gap="xs">
+          {node.status && <Badge>{node.status}</Badge>}
+          {node.facts.map((fact) => (
+            <Badge key={fact} color="gray">
+              {fact}
+            </Badge>
+          ))}
+          {node.opaque && (
+            <Badge
+              color="gray"
+              title="It builds its SQL when it runs, so what it uses cannot be read from its code."
+            >
+              dynamic SQL
+            </Badge>
+          )}
+        </Group>
+      )}
+      {about.length > 0 && <Stack gap="xs">{about}</Stack>}
+      {(doing.length > 0 || props.onMap) && (
+        <Part title="Actions">
           <Group gap="xs">
-            {node.status && <Badge>{node.status}</Badge>}
-            {node.facts.map((fact) => (
-              <Badge key={fact} color="gray">
-                {fact}
-              </Badge>
-            ))}
-            {node.opaque && (
-              <Badge color="gray" title="Its body builds its statements at run time.">
-                opaque
-              </Badge>
+            {props.onMap && (
+              <Button variant="default" onClick={() => props.onMap?.(node.id)}>
+                Show on the map
+              </Button>
             )}
+            {doing}
           </Group>
-        )}
-        <Part title="What it touches, and what touches it">
-          {links.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              Nothing is known to touch it, and it is not known to touch anything.
-              {node.opaque && ' Its body builds its statements when it runs, so it cannot be read.'}
+          {doing.length > 0 && (
+            <Text size="xs" c="dimmed">
+              Nothing runs until you have seen its SQL.
             </Text>
-          ) : (
-            <Table withTableBorder aria-label="What it touches, and what touches it">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>It</Table.Th>
-                  <Table.Th>What</Table.Th>
-                  <Table.Th>Known because</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {links.map((link) => (
-                  <Table.Tr key={link.edge.id}>
-                    <Table.Td>{link.how}</Table.Td>
-                    <Table.Td>
-                      <Anchor
-                        component="button"
-                        size="sm"
-                        onClick={() => props.onOpen(link.other.id)}
-                      >
-                        {link.other.detail} {link.other.title}
-                      </Anchor>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {knownBy[link.edge.source]}
-                      </Text>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
           )}
         </Part>
-        {node.kind === 'routine' && mine.length > 0 && (
-          <Part title="Declared for this routine">
-            {mine.map((edge) => (
-              <Group key={edge.id} justify="space-between" gap="xs">
-                <Text>
-                  {edge.kind} {edge.target}
+      )}
+      {gaps.length > 0 && (
+        <Part title="Suggestions">
+          <Text size="sm" c="dimmed">
+            What looks unfinished here. Each opens a form that is already filled in.
+          </Text>
+          {gaps.map((gap) => (
+            <Group key={gap.id} justify="space-between" align="flex-start" gap="xs" wrap="nowrap">
+              <Stack gap={0}>
+                <Text size="sm">{gap.title}</Text>
+                <Text size="xs" c="dimmed">
+                  {gap.why}
                 </Text>
-                <DangerButton
-                  onClick={() =>
-                    propose({
-                      title: 'Take the declaration away',
-                      statements: undeclareStatements(edge.id, edge.version),
-                    })
-                  }
-                >
-                  Remove
-                </DangerButton>
-              </Group>
-            ))}
-          </Part>
-        )}
-        {doing.length > 0 && (
-          <Part title="What you can do">
-            <Group gap="xs">{doing}</Group>
-            <Text size="xs" c="dimmed">
-              Each shows the statement it runs before it runs.
-            </Text>
-          </Part>
-        )}
-        {node.definition && (
-          <Part title="Definition">
-            <ScrollArea.Autosize mah="40vh">
-              <Code block aria-label="Definition">
-                {node.definition}
-              </Code>
-            </ScrollArea.Autosize>
-          </Part>
-        )}
-      </Stack>
-    </Sheet>
+              </Stack>
+              <ToolButton onClick={() => props.onBuild(gap.request)}>Set up</ToolButton>
+            </Group>
+          ))}
+        </Part>
+      )}
+      {links.length === 0 && (
+        <Text size="sm" c="dimmed">
+          {node.opaque
+            ? 'It builds its SQL when it runs, so what it uses cannot be read from its code. Nothing else is known to use it.'
+            : 'It is not known to use anything, and nothing is known to use it.'}
+        </Text>
+      )}
+      {uses.length > 0 && (
+        <Part title="Uses">
+          <Links label="Uses" links={uses} onOpen={props.onOpen} />
+        </Part>
+      )}
+      {usedBy.length > 0 && (
+        <Part title="Used by">
+          <Links label="Used by" links={usedBy} onOpen={props.onOpen} />
+        </Part>
+      )}
+      {node.kind === 'routine' && mine.length > 0 && (
+        <Part title="Links added by hand">
+          {mine.map((edge) => (
+            <Group key={edge.id} justify="space-between" gap="xs">
+              <Text>
+                {edge.kind} {edge.target}
+              </Text>
+              <DangerButton
+                onClick={() =>
+                  propose({
+                    title: 'Remove the manual link',
+                    statements: undeclareStatements(edge.id, edge.version),
+                  })
+                }
+              >
+                Remove
+              </DangerButton>
+            </Group>
+          ))}
+        </Part>
+      )}
+      {runs.length > 0 && (
+        <Part title="Runs">
+          <Table withTableBorder aria-label="Runs">
+            <Table.Tbody>
+              {runs.map((run) => (
+                <Table.Tr key={run.runid}>
+                  <Table.Td>
+                    <Badge color={run.status === 'failed' ? 'red' : 'teal'}>{run.status}</Badge>
+                  </Table.Td>
+                  <Table.Td>{run.start_time}</Table.Td>
+                  <Table.Td>
+                    <Text size="xs" truncate maw={160} title={run.return_message ?? ''}>
+                      {run.return_message}
+                    </Text>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Part>
+      )}
+      {node.definition && (
+        <Part title="Definition">
+          {/* A long definition scrolls in its own place, and so may be reached by the keyboard. */}
+          <ScrollArea.Autosize mah="40vh" viewportProps={{ tabIndex: 0 }}>
+            <Code block aria-label="Definition">
+              {node.definition}
+            </Code>
+          </ScrollArea.Autosize>
+        </Part>
+      )}
+    </Detail>
   )
 }

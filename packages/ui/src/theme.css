@@ -441,6 +441,8 @@
   background: var(--mantine-color-body);
   box-shadow: var(--platform-shadow-card);
   cursor: pointer;
+  /* Room for the words inside the border, clear of the dots lines start and end at. */
+  padding: 2px var(--mantine-spacing-sm) 6px;
 }
 .workflow-card.system {
   border-style: dashed;
@@ -456,6 +458,14 @@
 }
 .workflow-card.away {
   opacity: 0.25;
+}
+/* The card whose details are open beside the board: it keeps the accent, whatever the
+   pointer is over. */
+.workflow-card.chosen {
+  border-color: var(--platform-key);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--platform-key) 30%, transparent),
+    var(--platform-shadow-card);
 }
 .workflow-card.failed {
   border-color: var(--platform-removed);
@@ -479,18 +489,49 @@
   background: var(--mantine-color-body);
   border-color: var(--platform-key);
 }
-/* The legend of the workflow graph: a line drawn as each kind of edge is, and what the
-   pointer does there. */
-.workflow-legend {
-  max-width: 15rem;
+/* The button under a card that adds what may follow it: it hangs below the card, where the
+   layer ELK leaves between steps is, and is drawn by hand so that it never drags the card. */
+.workflow-add {
+  position: absolute;
+  bottom: -26px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 1px solid var(--platform-border);
+  border-radius: var(--platform-radius-pill);
+  background: var(--mantine-color-body);
+  color: var(--platform-muted);
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1;
+  cursor: pointer;
 }
-.workflow-legend .diagram-legend-row:first-child {
+.workflow-add:hover,
+.workflow-add:focus-visible {
+  border-color: var(--platform-key);
+  background: var(--platform-key);
+  color: var(--mantine-color-white);
+}
+/* The legend of the workflow map: one row under its bar, a line drawn as each kind of edge
+   is, and what the pointer does. */
+.workflow-legend {
+  display: flex;
   flex-wrap: wrap;
-  column-gap: var(--mantine-spacing-xs);
+  align-items: center;
+  gap: 2px var(--mantine-spacing-md);
+  color: var(--platform-muted);
+  font-size: var(--mantine-font-size-xs);
+}
+.workflow-legend-rule {
+  align-self: stretch;
+  border-left: 1px solid var(--platform-border);
 }
 .workflow-legend-line {
-  flex: 0 0 auto;
+  display: inline-block;
   width: 22px;
+  margin-right: 4px;
+  vertical-align: middle;
   border-top: 2px solid var(--platform-muted);
 }
 .workflow-legend-line.declared {
@@ -500,11 +541,97 @@
   border-top-style: dashed;
 }
 .workflow-legend-hint {
-  margin-top: 4px;
-  padding-top: 6px;
-  border-top: 1px solid var(--platform-border);
+  flex-basis: 100%;
 }
-/* A diagram under a page's own heading, tabs and bar: as tall as what they leave. */
-.diagram.beneath {
+/* The board of the workflow page: the flows, the steps of one of them, and the details of a
+   step, side by side. It is as tall as the page has left under its own heading and tabs, or
+   under its bar where the map draws one. */
+.workflow-board {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr) auto;
+  gap: var(--mantine-spacing-sm);
   height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 12rem);
+  min-height: 24rem;
+}
+.workflow-board.bare {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.workflow-board.beneath {
+  height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 19rem);
+}
+.workflow-rail {
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--platform-border);
+  border-radius: var(--platform-radius-board);
+  background: var(--platform-surface);
+}
+.workflow-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+  min-height: 0;
+}
+.workflow-steps.plain {
+  overflow: auto;
+}
+.workflow-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--platform-border);
+  border-radius: var(--platform-radius-board);
+  background: var(--platform-board);
+}
+.workflow-detail {
+  display: flex;
+  flex-direction: column;
+  width: 25rem;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--platform-border);
+  border-radius: var(--platform-radius-board);
+  background: var(--mantine-color-body);
+}
+.workflow-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--platform-border-soft);
+}
+.workflow-detail-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workflow-detail-scroll {
+  flex: 1;
+  min-height: 0;
+}
+@media (max-width: 60em) {
+  /* Too narrow for three columns: the flows and the details are drawn over the steps. */
+  .workflow-board,
+  .workflow-board.bare {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .workflow-rail {
+    max-height: 14rem;
+  }
+  .workflow-canvas {
+    height: 24rem;
+  }
+  .workflow-detail {
+    width: auto;
+  }
+}
+/* A diagram under a page's own heading, tabs, bar and legend: as tall as what they leave. */
+.diagram.beneath {
+  height: calc(100dvh - var(--platform-header-height) - 2 * var(--mantine-spacing-lg) - 14rem);
+}
+/* The legend under the steps of a flow: one row, as it is under the map's bar. */
+.workflow-foot {
+  color: var(--platform-muted);
 }

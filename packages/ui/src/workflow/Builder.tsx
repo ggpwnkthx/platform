@@ -4,28 +4,48 @@ import { useState } from 'react'
 import { propose, type Statements } from '../change/change.ts'
 import { SchemaForm } from '../form/Form.tsx'
 import { DialogActions, Sheet } from '../ui/Overlay.tsx'
-import { type Build, type BuildContext, type BuildRequest, builds } from './build.ts'
+import {
+  type Build,
+  type BuildContext,
+  type BuildRequest,
+  builds,
+  buildsAfter,
+  type Offered,
+} from './build.ts'
 
 /**
  * The builder: what a workflow may be made of, the form that asks for one, and the
- * statements it comes to. It writes nothing itself: what it makes is a change like any
- * other, shown as statements and run as the reader.
+ * statements it comes to. Opened from a step of a flow it offers only what may follow that
+ * step, each with the form already filled in from it; opened from New it offers everything.
+ * It writes nothing itself: what it makes is a change like any other, shown as statements
+ * and run as the reader.
  */
 export function Builder(props: {
   request: BuildRequest
   context: BuildContext
   onClose: () => void
 }) {
-  const [chosen, setChosen] = useState<Build | null>(props.request.build ?? null)
-  const offered = builds.filter((one) => one.may?.(props.context) !== false)
-  const withheld = builds.filter((one) => one.may?.(props.context) === false)
+  const { after } = props.request
+  const [chosen, setChosen] = useState<Offered | null>(
+    props.request.build ? { build: props.request.build, draft: props.request.draft ?? {} } : null
+  )
+  // What is offered: what may follow this step, or everything the reader may make.
+  const offered: Offered[] = after
+    ? buildsAfter(after, props.context)
+    : builds
+        .filter((one) => one.may?.(props.context) !== false)
+        .map((one) => ({ build: one, draft: {} }))
+  const withheld = after ? [] : builds.filter((one) => one.may?.(props.context) === false)
+  const title = after ? `Add after ${after.title}` : 'Add to the workflow'
   return (
     <Sheet
-      title={chosen ? `Build ${chosen.noun}` : 'Build a workflow'}
+      title={chosen ? `New ${chosen.build.title.toLowerCase()}` : title}
       description={
         chosen
-          ? chosen.note
-          : 'What a workflow is made of, as far as this database lets you make it.'
+          ? chosen.build.note
+          : after
+            ? `What may follow ${after.detail} ${after.name}. You will see the SQL before anything runs.`
+            : 'Choose what to add. You will see the SQL before anything runs.'
       }
       onClose={props.onClose}
       size="lg"
@@ -33,8 +53,8 @@ export function Builder(props: {
     >
       {chosen ? (
         <BuildForm
-          build={chosen}
-          draft={props.request.draft}
+          build={chosen.build}
+          draft={chosen.draft}
           context={props.context}
           onBack={() => setChosen(null)}
           onClose={props.onClose}
@@ -42,19 +62,24 @@ export function Builder(props: {
       ) : (
         <Stack gap="md">
           {offered.map((one) => (
-            <Stack key={one.noun} gap={2}>
+            <Stack key={one.build.noun} gap={2}>
               <Button variant="default" onClick={() => setChosen(one)}>
-                {one.title}
+                {one.build.title}
               </Button>
               <Text size="sm" c="dimmed">
-                {one.note}
+                {one.build.note}
               </Text>
             </Stack>
           ))}
+          {offered.length === 0 && (
+            <Text size="sm" c="dimmed">
+              Nothing may be added after {after?.title}.
+            </Text>
+          )}
           {withheld.length > 0 && (
             <Text size="sm" c="dimmed">
-              Not offered here: {withheld.map((one) => one.noun).join(', ')}. PostgreSQL gives you
-              nothing to make one with.
+              Not available to you here: {withheld.map((one) => one.title.toLowerCase()).join(', ')}
+              .
             </Text>
           )}
         </Stack>
@@ -94,20 +119,20 @@ function BuildForm(props: {
       )}
       <DialogActions onClose={props.onClose}>
         <Button variant="subtle" onClick={props.onBack}>
-          Something else
+          Back
         </Button>
         <Button
           disabled={!!problem || !statements.length}
           onClick={() =>
             propose({
-              title: `Build ${build.noun}`,
+              title: `New ${build.title.toLowerCase()}`,
               statements,
               model: build.model,
               done: props.onClose,
             })
           }
         >
-          Review statements
+          Review SQL
         </Button>
       </DialogActions>
     </Stack>

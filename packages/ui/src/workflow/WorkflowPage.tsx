@@ -1,4 +1,4 @@
-import { Badge, Button, Table, Tabs, Text } from '@mantine/core'
+import { Button, Tabs } from '@mantine/core'
 import type { Connection } from '@xyflow/react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import {
@@ -14,26 +14,39 @@ import {
   type WorkflowLayoutRow,
 } from '@platform/core'
 import type { Scanned } from '@platform/core/workflow'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { tell, useRead } from '../app/read.ts'
 import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
 import { Empty, Loading, Page } from '../ui/Page.tsx'
-import { BuildTab } from './BuildTab.tsx'
+import { Board } from '../ui/workflow/board.tsx'
+import { WorkflowLegend } from '../ui/workflow/nodes.tsx'
+import { actionsOf } from './acts.tsx'
 import { Builder } from './Builder.tsx'
+import { type BuildContext, type BuildRequest, buildsAfter, wireOf } from './build.ts'
+import { FlowHead, FlowRail } from './Flows.tsx'
+import { gapsOf } from './gaps.ts'
 import { Graph, GraphBar } from './Graph.tsx'
+import { type Direction, layoutOf, type WorkflowLayout } from './layout.ts'
+import { Functions, History } from './Lists.tsx'
+import {
+  flowOf,
+  flowsOf,
+  type Flow,
+  schemasOf,
+  shownOf,
+  type WorkflowModel,
+  type WorkflowNode,
+  workflowOf,
+} from './model.ts'
 import { NodePanel } from './Panel.tsx'
-import { type BuildContext, type BuildRequest, wireOf } from './build.ts'
-import { layoutOf, type WorkflowLayout } from './layout.ts'
-import { linksOf, shownOf, workflowOf, type WorkflowModel } from './model.ts'
 
 /** The tabs of the page, and what each shows. */
 const tabs = [
-  { value: 'graph', label: 'Graph' },
-  { value: 'build', label: 'Build' },
-  { value: 'jobs', label: 'Jobs' },
-  { value: 'runs', label: 'Runs' },
-  { value: 'routines', label: 'Routines' },
+  { value: 'flows', label: 'Flows' },
+  { value: 'map', label: 'Map' },
+  { value: 'functions', label: 'Functions' },
+  { value: 'history', label: 'Run history' },
 ] as const
 
 /** What a saved layout holds: where each node sits. */
@@ -47,18 +60,28 @@ const drawingOf = (layout: WorkflowLayoutRow | undefined): SavedDrawing =>
 /** No body read yet: what the model is first made with, to find the bodies there are to read. */
 const unread = new Map<string, Scanned>()
 
+/** Nothing drawn: what a flow that has no steps is drawn as, and what an empty map is. */
+const nothing: WorkflowModel = { nodes: [], edges: [] }
+
 /**
- * The workflow: what runs, and what it touches. The nodes are what PostgreSQL holds; the
- * edges are what PostgreSQL records, what a person declared and what a body was read to say
- * — and the graph's legend says which is which. The graph draws what is wired, and the rest
- * when it is asked for by name or all at once. What may be done to a node is in its drawer,
- * what may be made is in the builder — from the Build tab, from a node, or by dragging from
- * one card to another — and every statement is shown before it runs.
+ * The workflow: what runs, and what it touches. The page starts with the flows — each
+ * thing that starts by itself, and the steps it leads to — drawn from the top down as the
+ * steps they are, with the details of a step beside them. A step's own button adds what may
+ * follow it, already filled in from it. The map draws the same things all at once, across,
+ * with what a name or a schema narrows it to; Functions and Run history are the same things
+ * as lists. The nodes are what PostgreSQL holds; the edges are what PostgreSQL records,
+ * what a person added by hand and what was read from a body, and the legend says which is
+ * which. Every statement is shown before it runs.
  */
 export function WorkflowPage() {
-  const search = useSearch({ from: '/workflow' }) as { tab?: string; node?: string; focus?: string }
+  const search = useSearch({ from: '/workflow' }) as {
+    tab?: string
+    flow?: string
+    node?: string
+    focus?: string
+  }
   const navigate = useNavigate()
-  const tab = tabs.some((one) => one.value === search.tab) ? (search.tab as string) : 'graph'
+  const tab = tabs.some((one) => one.value === search.tab) ? (search.tab as string) : 'flows'
   const read = useRead(['workflow'], async (signed) => ({
     recorded: await readRecorded(signed.db),
     declared: await readDeclared(signed.db),
@@ -76,6 +99,7 @@ export function WorkflowPage() {
   const [chosen, setChosen] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
+  const [schema, setSchema] = useState<string | null>(null)
   const [moved, setMoved] = useState<{
     of: WorkflowLayout | null
     nodes: Record<string, { x: number; y: number }>
@@ -110,19 +134,32 @@ export function WorkflowPage() {
     () => (data && scanned ? workflowOf({ ...data, catalog, scanned }) : null),
     [data, catalog, scanned]
   )
-  const shown = useMemo(() => (model ? shownOf(model, { query, all }) : null), [model, query, all])
+  const flows = useMemo(() => (model ? flowsOf(model) : []), [model])
+  // The flow that is open: the one the address names, or the first there is.
+  const flow = useMemo<Flow | null>(() => {
+    if (!model) return null
+    return (search.flow ? flowOf(model, search.flow) : null) ?? flows[0] ?? null
+  }, [model, flows, search.flow])
+  const narrowed = useMemo(
+    () => (model ? shownOf(model, { query, all, schema }) : null),
+    [model, query, all, schema]
+  )
+  // What is drawn, and which way: the steps of the open flow run downward; the map runs
+  // across, from what starts to what it touches.
+  const shown = tab === 'flows' ? (flow?.model ?? nothing) : (narrowed ?? nothing)
+  const direction: Direction = tab === 'flows' ? 'DOWN' : 'RIGHT'
   // The graph is laid out by ELK, once for each thing drawn; a saved layout may say where
   // the nodes sit instead.
   useEffect(() => {
     if (!shown) return
     let live = true
-    layoutOf(shown).then((laid) => {
+    layoutOf(shown, direction).then((laid) => {
       if (live) setDrawn(laid)
     })
     return () => {
       live = false
     }
-  }, [shown])
+  }, [shown, direction])
   const saved = data?.layouts.find((layout) => layout.id === chosen)
   // A node the saved layout knows nothing of — made since, or not drawn when it was saved —
   // sits where ELK puts it.
@@ -141,10 +178,15 @@ export function WorkflowPage() {
     () => ({ signed, scheduler: scheduler ?? none }),
     [signed, scheduler]
   )
-  const go = (next: { tab?: string; node?: string; focus?: string }) =>
+  const gaps = useMemo(() => (model ? gapsOf(context, model) : []), [context, model])
+  const canAdd = useCallback(
+    (node: WorkflowNode) => buildsAfter(node, context).length > 0,
+    [context]
+  )
+  const go = (next: { tab?: string; flow?: string; node?: string; focus?: string }) =>
     navigate({ to: '/workflow', search: { ...search, ...next }, replace: true })
   if (read.isPending || (data && !model)) return <Loading />
-  if (!model || !shown || !data) return <Page title="Workflow">Nothing was read.</Page>
+  if (!model || !narrowed || !data) return <Page title="Workflow">Nothing was read.</Page>
   const node = search.node ? (model.nodes.find((one) => one.id === search.node) ?? null) : null
   const unwired = model.nodes.length - shownOf(model, { query: '', all: false }).nodes.length
   /** Dragging from one card to another: what the pair would make, as a form or as statements. */
@@ -154,25 +196,66 @@ export function WorkflowPage() {
     if (!from || !to) return
     const made = wireOf(from, to)
     if (!made) {
-      tell(`Nothing is made by wiring a ${from.detail} to a ${to.detail}.`)
+      tell(`A ${from.detail} cannot be connected to a ${to.detail}.`)
       return
     }
     if (made.build) setBuilding({ build: made.build, draft: made.draft })
     else if (made.statements)
       propose({ title: made.title, statements: made.statements, model: made.model })
   }
+  /** A thing's details lead to the map, narrowed to it and what it is connected to. */
+  const onMap = (id: string) => {
+    const one = model.nodes.find((each) => each.id === id)
+    if (!one) return
+    setQuery(one.name)
+    setSchema(null)
+    go({ tab: 'map', node: undefined })
+  }
+  const isNarrowed = !!query.trim() || !!schema
+  const panel = node && (
+    <NodePanel
+      node={node}
+      model={model}
+      declared={data.declared}
+      context={context}
+      gaps={gaps}
+      runs={data.scheduler.runs}
+      onOpen={(id) => go({ node: id })}
+      onMap={tab === 'map' && query === node.name ? undefined : onMap}
+      onBuild={setBuilding}
+      onClose={() => go({ node: undefined })}
+      headActions={tab === 'flows' && flow?.root.id === node.id}
+    />
+  )
+  const canvas = layout ? (
+    <Graph
+      model={shown}
+      layout={layout}
+      direction={direction}
+      focus={search.focus ?? null}
+      selected={search.node ?? null}
+      onFocus={(id) => go({ focus: id ?? undefined })}
+      onOpen={(id) => go({ node: id })}
+      onWire={wire}
+      onMoved={(nodes) => setMoved({ of: layout, nodes })}
+      onAdd={tab === 'flows' ? (after) => setBuilding({ after }) : undefined}
+      canAdd={tab === 'flows' ? canAdd : undefined}
+    />
+  ) : (
+    <Loading />
+  )
   return (
     <Page
       title="Workflow"
-      description="What runs in this database, and what each thing reads, writes, calls and fires. Click a card to see it and change it."
+      description="What this database does by itself, and how its tables, views and functions depend on each other."
       actions={
         <Button variant="filled" onClick={() => setBuilding({})}>
-          Build
+          New
         </Button>
       }
       full
     >
-      <Tabs value={tab} onChange={(value) => go({ tab: value ?? 'graph' })}>
+      <Tabs value={tab} onChange={(value) => go({ tab: value ?? 'flows', node: undefined })}>
         <Tabs.List>
           {tabs.map((one) => (
             <Tabs.Tab key={one.value} value={one.value}>
@@ -180,13 +263,44 @@ export function WorkflowPage() {
             </Tabs.Tab>
           ))}
         </Tabs.List>
-        <Tabs.Panel value="graph" pt="sm">
+        <Tabs.Panel value="flows" pt="sm">
+          <Board
+            rail={
+              <FlowRail
+                flows={flows}
+                chosen={flow?.root.id ?? null}
+                gaps={gaps}
+                onChoose={(id) => go({ flow: id, node: id })}
+              />
+            }
+            head={
+              flow ? (
+                <FlowHead flow={flow} actions={actionsOf(flow.root, context, setBuilding)} />
+              ) : undefined
+            }
+            panel={panel}
+            foot={<WorkflowLegend add />}
+          >
+            {flow ? (
+              canvas
+            ) : (
+              <Empty>
+                Nothing runs by itself here yet. Use New to add a scheduled job, a trigger or a
+                function.
+              </Empty>
+            )}
+          </Board>
+        </Tabs.Panel>
+        <Tabs.Panel value="map" pt="sm">
           <GraphBar
             query={query}
             onQuery={setQuery}
             all={all}
             onAll={setAll}
-            shown={shown.nodes.length}
+            schema={schema}
+            schemas={schemasOf(model)}
+            onSchema={setSchema}
+            shown={narrowed.nodes.length}
             total={model.nodes.length}
             unwired={unwired}
             layouts={data.layouts}
@@ -194,53 +308,29 @@ export function WorkflowPage() {
             positions={positions}
             onChoose={setChosen}
           />
-          {shown.nodes.length === 0 ? (
+          {narrowed.nodes.length === 0 ? (
             <Empty>
-              {query.trim()
-                ? `Nothing here is named like “${query.trim()}”.`
-                : 'Nothing here touches anything else yet. Show what touches nothing to see every table and routine, or build something.'}
+              {isNarrowed
+                ? 'Nothing matches. Clear the search or choose all schemas.'
+                : 'Nothing is connected to anything else yet. Turn on “Show unconnected” to see every table and function, or use New to add something.'}
             </Empty>
-          ) : layout ? (
-            <Graph
-              model={shown}
-              layout={layout}
-              focus={search.focus ?? null}
-              onFocus={(id) => go({ focus: id ?? undefined })}
-              onOpen={(id) => go({ node: id })}
-              onWire={wire}
-              onMoved={(nodes) => setMoved({ of: layout, nodes })}
-            />
           ) : (
-            <Loading />
+            <Board beneath panel={panel}>
+              {canvas}
+            </Board>
           )}
         </Tabs.Panel>
-        <Tabs.Panel value="build" pt="sm">
-          <BuildTab context={context} model={model} onBuild={setBuilding} />
+        <Tabs.Panel value="functions" pt="md">
+          <Board plain panel={panel}>
+            <Functions model={model} onOpen={(id) => go({ node: id })} />
+          </Board>
         </Tabs.Panel>
-        <Tabs.Panel value="jobs" pt="sm">
-          <Jobs
-            model={model}
-            installed={data.scheduler.installed}
-            refused={data.scheduler.refused}
-            onOpen={(id) => go({ node: id })}
-          />
-        </Tabs.Panel>
-        <Tabs.Panel value="runs" pt="sm">
-          <Runs runs={data.scheduler.runs} model={model} onOpen={(id) => go({ node: id })} />
-        </Tabs.Panel>
-        <Tabs.Panel value="routines" pt="sm">
-          <Routines model={model} onOpen={(id) => go({ node: id })} />
+        <Tabs.Panel value="history" pt="md">
+          <Board plain panel={panel}>
+            <History scheduler={data.scheduler} model={model} onOpen={(id) => go({ node: id })} />
+          </Board>
         </Tabs.Panel>
       </Tabs>
-      <NodePanel
-        node={node}
-        model={model}
-        declared={data.declared}
-        context={context}
-        onOpen={(id) => go({ node: id })}
-        onBuild={setBuilding}
-        onClose={() => go({ node: undefined })}
-      />
       {building && (
         <Builder request={building} context={context} onClose={() => setBuilding(null)} />
       )}
@@ -250,157 +340,3 @@ export function WorkflowPage() {
 
 /** The scheduler of a page that has read nothing yet: none, and nothing to schedule. */
 const none: Scheduler = { installed: false, readable: false, refused: null, jobs: [], runs: [] }
-
-/** The jobs, as their owners may see them. */
-function Jobs(props: {
-  model: WorkflowModel
-  installed: boolean
-  refused: string | null
-  onOpen: (id: string) => void
-}) {
-  const jobs = props.model.nodes.filter((node) => node.kind === 'job')
-  if (!props.installed)
-    return (
-      <Text c="dimmed">
-        This server has no scheduler, so no job runs here. The image preloads pg_cron unless it is
-        started with PLATFORM_PG_CRON=0.
-      </Text>
-    )
-  if (props.refused)
-    return (
-      <Text c="dimmed">
-        The scheduler is installed, and its jobs are not yours to read: {props.refused}
-      </Text>
-    )
-  return (
-    <Table withTableBorder aria-label="Jobs">
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Job</Table.Th>
-          <Table.Th>Schedule</Table.Th>
-          <Table.Th>Owner</Table.Th>
-          <Table.Th>Last run</Table.Th>
-          <Table.Th>Command</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {jobs.map((job) => (
-          <Table.Tr key={job.id}>
-            <Table.Td>
-              <Button variant="subtle" onClick={() => props.onOpen(job.id)}>
-                {job.title}
-              </Button>
-            </Table.Td>
-            <Table.Td>{job.facts[0]}</Table.Td>
-            <Table.Td>{job.owner}</Table.Td>
-            <Table.Td>
-              <Badge color={job.status === 'failed' ? 'red' : 'gray'}>{job.status}</Badge>
-            </Table.Td>
-            <Table.Td>
-              <Text ff="monospace" truncate maw={420}>
-                {job.definition}
-              </Text>
-            </Table.Td>
-          </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
-  )
-}
-
-/** The runs of the jobs, newest first. */
-function Runs(props: {
-  runs: {
-    jobid: number
-    runid: number
-    status: string
-    start_time: string
-    end_time: string | null
-    return_message: string | null
-  }[]
-  model: WorkflowModel
-  onOpen: (id: string) => void
-}) {
-  if (props.runs.length === 0)
-    return <Text c="dimmed">No run has been recorded for a job you may see.</Text>
-  return (
-    <Table withTableBorder aria-label="Runs">
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Job</Table.Th>
-          <Table.Th>Status</Table.Th>
-          <Table.Th>Started</Table.Th>
-          <Table.Th>Ended</Table.Th>
-          <Table.Th>Said</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {props.runs.map((run) => {
-          const job = props.model.nodes.find((node) => node.id === `job:${run.jobid}`)
-          return (
-            <Table.Tr key={run.runid}>
-              <Table.Td>
-                {job ? (
-                  <Button variant="subtle" onClick={() => props.onOpen(job.id)}>
-                    {job.title}
-                  </Button>
-                ) : (
-                  run.jobid
-                )}
-              </Table.Td>
-              <Table.Td>
-                <Badge color={run.status === 'failed' ? 'red' : 'teal'}>{run.status}</Badge>
-              </Table.Td>
-              <Table.Td>{run.start_time}</Table.Td>
-              <Table.Td>{run.end_time}</Table.Td>
-              <Table.Td>
-                <Text truncate maw={420}>
-                  {run.return_message}
-                </Text>
-              </Table.Td>
-            </Table.Tr>
-          )
-        })}
-      </Table.Tbody>
-    </Table>
-  )
-}
-
-/** The routines: what calls them, and what they touch. */
-function Routines(props: { model: WorkflowModel; onOpen: (id: string) => void }) {
-  const routines = props.model.nodes.filter((node) => node.kind === 'routine')
-  const touches = (id: string) =>
-    linksOf(props.model, id)
-      .map((link) => `${link.how} ${link.other.detail} ${link.other.title}`)
-      .join(', ')
-  return (
-    <Table withTableBorder aria-label="Routines">
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Routine</Table.Th>
-          <Table.Th>Kind</Table.Th>
-          <Table.Th>Owner</Table.Th>
-          <Table.Th>Touches</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {routines.map((routine) => (
-          <Table.Tr key={routine.id}>
-            <Table.Td>
-              <Button variant="subtle" onClick={() => props.onOpen(routine.id)}>
-                {routine.name}
-              </Button>
-            </Table.Td>
-            <Table.Td>{routine.detail}</Table.Td>
-            <Table.Td>{routine.owner}</Table.Td>
-            <Table.Td>
-              <Text truncate maw={520}>
-                {touches(routine.id) || 'nothing known'}
-              </Text>
-            </Table.Td>
-          </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
-  )
-}
