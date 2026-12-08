@@ -48,57 +48,67 @@ part opens on its tables. The addresses from before it — `#/database`, `#/role
 ## The workflow
 
 **Workflow** is a module of its own beside Data. It says what the database does by itself,
-and how its tables, views and functions depend on each other. Its tabs are **Flows**,
-**Map**, **Functions** and **Run history**.
+and how its tables, views and functions depend on each other. It is one board of three
+columns: the flows there are to read, the steps of the one that is open, and the details of
+one step.
 
 A _flow_ is one thing that starts and everything it leads to. Nothing about it is kept by
-the platform: a flow is a reading of the objects PostgreSQL already holds, as the map is,
-and one object may belong to as many flows as lead to it.
+the platform: a flow is a reading of the objects PostgreSQL already holds, and one object
+may belong to as many flows as lead to it.
 
-**Flows** is where the page starts, and it is three columns. The first lists the flows:
-_Starts by itself_ holds each scheduled job, trigger, event trigger and subscription, said
-as the sentence it starts with — _before insert on audience_tags_ — with how many steps it
-leads to and its state when that is not simply working; _Nothing starts these_ holds the
-functions and procedures nothing is known to start, with how many things each is short of.
-The middle draws the open flow's steps from the top down, from what starts it to what it
-touches. The third is the details of one step, beside the steps it is of.
+The first column lists the flows, and a box above them narrows the list to what is named
+so. _Starts by itself_ holds each scheduled job, trigger, event trigger and subscription,
+said as the sentence it starts with — _before insert on audience_tags_ — with how many
+steps it leads to and its state when that is not simply working; _Nothing starts these_
+holds the functions and procedures nothing is known to start. Where the server schedules
+jobs and has run them, _Latest runs_ lists the last few, so that a run that failed is how a
+flow is found that needs attention. The middle draws the open flow's steps from the top
+down, from what starts it to what it touches. The third is the details of one step, beside
+the steps it is of.
 
 The head of a flow says what starts it, when, and how long it is, and does to it what may
-be done to it: a job paused, resumed or run once, a trigger switched off. Each is a
-statement shown before it runs, as the reader.
+be done to it: a job paused, resumed or run once, a trigger switched off. The first of
+these is a button and the rest are under More. Each is a statement shown before it runs, as
+the reader.
 
-A step's details say what it is — what a function takes and gives, what its owner said it
-is for — what may be done to it and made from it, what it _uses_ and what it is _used by_,
-each a way to that step, what it is short of, a job's runs, and its definition. **Show on
-the map** opens the map narrowed to that step and what it is connected to.
+A step's details have up to four parts, in the order they are wanted: what it is short of,
+what may be done to it, what it is connected to — _Uses_ and _Used by_, each a way to that
+step — and its definition, which is long and so is shown when it is asked for. A job's
+details list its runs. What a function takes and gives, and what its owner said it is for,
+are said above them.
 
-**Functions** lists the functions and procedures with what each uses and what uses it, and
-**Run history** the runs of the jobs; a name in either opens the same details.
-
-## The map
-
-The map draws the same things as cards, and what connects them as lines: the relations,
-routines, triggers, publications and jobs are the nodes, and the lines say how each
-connection is known. A solid line is known to PostgreSQL — what a view reads, what a trigger
-fires on and calls, what a publication carries. A dotted line was added by hand for a
-routine, in `platform.workflow_edges`. A dashed line was read from a routine's code or a
-job's command, which is a reading and not a fact: the code is read when the page opens, by a
-parser fetched with this page alone, and a routine that builds its SQL when it runs is
-marked _dynamic_ rather than guessed at. The legend — under the map's bar, and under a
-flow's steps — says all of this, and what the pointer does.
-
-A database holds much that is connected to nothing, so the map draws what is connected. The
-bar over it draws the rest: a name draws what is named so and what each of those touches, a
-schema draws what is in it and what that touches, and the switch draws the unconnected too.
-The view is fitted to what is drawn, and no further out than a card can be read at; a map
-too big for the page starts at its corner and is panned over, with the small map beside it.
+The cards are what PostgreSQL holds, and the lines say how each connection is known. A
+solid line is known to PostgreSQL — what a view reads, what a trigger fires on and calls,
+what a publication carries. A dotted line was added by hand for a routine, in
+`platform.workflow_edges`. A dashed line was read from a routine's code or a job's command,
+which is a reading and not a fact: the code is read when the page opens, by a parser fetched
+with this page alone, and a routine that builds its SQL when it runs is marked _dynamic_
+rather than guessed at. The legend under the steps says which is which, and only for what
+the drawing holds: a flow of triggers and functions joined by what PostgreSQL records has
+one line to explain and not three. In a step's details a connection that is not known to
+PostgreSQL says so beside its name, and a link added by hand may be taken away from there.
 
 A card under the pointer keeps what it is connected to in sight and puts the rest out of the
-way. Clicking a card opens its details beside the map.
+way. Clicking a card opens its details. The view is fitted to the flow; one too tall for the
+page starts at its top, at a size a card can be read at, and is given the controls to zoom
+and to fit it again — and a map of itself, where it holds more than a dozen cards. Cards
+are not moved and nothing is saved of where they sit: a flow is drawn as the database says
+it is.
 
-Cards may be moved, and where they are left is what a layout saves: a drawing may be saved
-under a name, updated, deleted and shared. A card a layout knows nothing of — made since, or
-not drawn when it was saved — sits where the map's own layout puts it.
+## Who may make or change a workflow
+
+The flows are the same for everyone, because they are what PostgreSQL holds. What may be
+made or changed is not. Whoever may create in a schema or alter a table (`mayAdjust`) is
+offered **New**, the **+** under a step, and what may be done to what starts a flow;
+whoever may neither reads the same board, and is offered nothing to do.
+
+## What a workflow is short of
+
+`workflow/gaps.ts` says what a step is short of: a procedure no job runs, a trigger function
+no trigger uses, a routine nothing is known to touch. A step's details offer each as a form
+already filled in. The whole list is **Admin** > **Workflow**, shown to whoever may make
+something of the workflow and to nobody else: the administrator's work list, each row a way
+to the step it is short of.
 
 ## Add to a workflow
 
@@ -109,15 +119,11 @@ what the catalog says the reader may name — the tables they may alter, the sch
 create in, the routines that return `trigger` — and each comes to statements that are shown
 before they run, as the reader. What the reader may not make is named, and not offered.
 
-The same forms open already filled in from three other places. The **+** under a step of a
+The same forms open already filled in from two other places. The **+** under a step of a
 flow offers only what may follow that step, and fills the form from it: a trigger on that
 table, a view over it, a publication of it, a job that calls that procedure, a manual link
 for that routine — and nothing after a step that starts a flow rather than being one. A
-suggestion in a step's details offers what that step is short of. And dragging from one
-card to another connects the two — a routine drawn to a relation or a routine is a manual
-link, a table drawn to a routine is a trigger that runs it, a table drawn to a publication
-is one `ALTER PUBLICATION`. A pair that cannot be connected — a job to anything, a relation
-to a relation — says so and makes nothing.
+suggestion in a step's details offers what that step is short of.
 
 ## Browse and edit rows
 
