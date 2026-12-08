@@ -1,6 +1,6 @@
 {
   "name": "@platform/auth",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "The OpenID Connect issuer PostgreSQL trusts: password accounts, upstream OIDC providers, and the sign-in pages.",

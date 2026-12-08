@@ -1,6 +1,6 @@
 {
   "name": "@platform/relay",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "The WebSocket in front of PostgreSQL's port: the protocol's own OAuth, and nothing else.",

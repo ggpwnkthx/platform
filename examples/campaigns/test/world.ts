@@ -28,6 +28,7 @@ export async function world() {
   for (const file of [
     new URL('../../../packages/core/migrations/0001_platform.sql', import.meta.url),
     new URL('../../../packages/core/migrations/0002_workflow.sql', import.meta.url),
+    new URL('../../../packages/core/migrations/0003_settings.sql', import.meta.url),
     ...[...site.sql, ...site.pglite.sql].map(inSite),
   ])
     await pg.exec(await Bun.file(file).text())

@@ -1,6 +1,6 @@
 {
   "name": "@platform/example-sql-terminal",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "A static site that signs in with the platform's issuer and runs SQL through its relay.",

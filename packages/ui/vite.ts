@@ -86,6 +86,7 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     const files = [
       join(repository, 'packages/core/migrations/0001_platform.sql'),
       join(repository, 'packages/core/migrations/0002_workflow.sql'),
+      join(repository, 'packages/core/migrations/0003_settings.sql'),
       ...(folder.sql ?? []),
       ...(folder.pglite?.sql ?? []),
     ]

@@ -52,6 +52,7 @@ const run: Run = {
   sql: [
     { file: join(repository, 'packages/core/migrations/0001_platform.sql') },
     { file: join(repository, 'packages/core/migrations/0002_workflow.sql') },
+    { file: join(repository, 'packages/core/migrations/0003_settings.sql') },
     ...(folder.sql ?? []).map((file) => ({ file: join(dir, file) })),
     { file: join(repository, 'deploy/sql/administrator.sql') },
   ],

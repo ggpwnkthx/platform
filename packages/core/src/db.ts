@@ -1,5 +1,5 @@
 /** Public package/database version. Keep aligned with package.json and the installation SQL. */
-export const VERSION = '0.6.0'
+export const VERSION = '0.7.0'
 
 /** What PostgreSQL said beside a statement that it ran: a WARNING, a NOTICE, an INFO. */
 export interface Notice {
