@@ -45,6 +45,12 @@ export interface WorkflowNode {
   facts: string[]
   /** Its definition, where the catalog has one: a body, a view, a trigger, a command. */
   definition: string | null
+  /** What its owner said it is for, where the catalog keeps a comment. */
+  comment: string | null
+  /** What a routine takes, as its arguments are written: null for anything else. */
+  takes: string | null
+  /** What a routine gives back: null for anything else, and for a procedure. */
+  gives: string | null
   /** It is the platform's own, not a site's: drawn apart, and not a thing to manage here. */
   system: boolean
   /** What it may be done to it here, as words. */
@@ -117,6 +123,9 @@ function relationNodes(data: WorkflowData): WorkflowNode[] {
         ...(view && view.kind === 'm' && !view.populated ? ['not populated'] : []),
       ],
       definition: view?.definition ?? null,
+      comment: table.comment,
+      takes: null,
+      gives: null,
       system: table.system,
       can: { alter: table.can_alter, run: table.can_select },
       opaque: false,
@@ -133,6 +142,9 @@ function relationNodes(data: WorkflowData): WorkflowNode[] {
     owner: table.owner,
     facts: [`server ${table.server}`],
     definition: null,
+    comment: null,
+    takes: null,
+    gives: null,
     system: false,
     can: { alter: false, run: false },
     opaque: false,
@@ -158,6 +170,9 @@ function objectNodes(data: WorkflowData): WorkflowNode[] {
       ...(routine.volatility && routine.volatility !== 'volatile' ? [routine.volatility] : []),
     ],
     definition: routine.body ?? null,
+    comment: routine.comment,
+    takes: routine.arguments || null,
+    gives: routine.returns,
     system: false,
     can: { alter: routine.can_alter, run: routine.can_execute },
     opaque: !routine.body,
@@ -173,6 +188,9 @@ function objectNodes(data: WorkflowData): WorkflowNode[] {
     owner: null,
     facts: [`on ${trigger.table}`],
     definition: trigger.definition,
+    comment: null,
+    takes: null,
+    gives: null,
     system: false,
     can: {
       alter: !!catalog.tables.find((t) => t.schema === trigger.schema && t.name === trigger.table)
@@ -197,6 +215,9 @@ function objectNodes(data: WorkflowData): WorkflowNode[] {
       ...(publication.pubdelete ? ['delete'] : []),
     ],
     definition: null,
+    comment: null,
+    takes: null,
+    gives: null,
     system: false,
     can: { alter: false, run: false },
     opaque: false,
@@ -212,6 +233,9 @@ function objectNodes(data: WorkflowData): WorkflowNode[] {
     owner: subscription.owner,
     facts: subscription.publications.map((name) => `of ${name}`),
     definition: null,
+    comment: null,
+    takes: null,
+    gives: null,
     system: false,
     can: { alter: false, run: false },
     opaque: false,
@@ -227,6 +251,9 @@ function objectNodes(data: WorkflowData): WorkflowNode[] {
     owner: trigger.owner,
     facts: [trigger.event],
     definition: null,
+    comment: null,
+    takes: null,
+    gives: null,
     system: false,
     can: { alter: false, run: false },
     opaque: false,
@@ -249,6 +276,9 @@ function jobNodes(data: WorkflowData): WorkflowNode[] {
     owner: job.username,
     facts: [job.schedule, ...(job.active ? [] : ['paused'])],
     definition: job.command,
+    comment: null,
+    takes: null,
+    gives: null,
     system: false,
     can: { alter: true, run: true },
     opaque: false,
@@ -304,24 +334,38 @@ function edgesOf(data: WorkflowData, nodes: Map<string, WorkflowNode>): Workflow
     const id = `${from}->${to}:${kind}:${source}`
     if (!edges.has(id)) edges.set(id, { id, from, to, kind, source })
   }
-  const triggerOf = (schema: string | null, name: string) =>
-    [...nodes.values()].find(
-      (node) => node.kind === 'trigger' && node.schema === schema && node.title === name
-    )
+  // A trigger is named within its table, so one name may be on two tables of a schema. An
+  // edge names the trigger and not its table: it is the edge of each trigger of that name
+  // whose own table or function it ends at.
+  const signatures = new Map(
+    [...nodes.values()]
+      .filter((node) => node.kind === 'routine')
+      .map((node) => [node.name, node.id])
+  )
+  const triggersOf = (schema: string | null, name: string, to: string | undefined) =>
+    data.catalog.triggers
+      .filter(
+        (trigger) =>
+          trigger.schema === schema &&
+          trigger.name === name &&
+          (to === relationId(trigger.schema, trigger.table) ||
+            to === signatures.get(trigger.function))
+      )
+      .map((trigger) => triggerId(trigger.schema, trigger.table, trigger.name))
   for (const edge of data.recorded) {
-    const from =
-      edge.from_kind === 'relation'
-        ? relationId(edge.from_schema as string, edge.from_name)
-        : edge.from_kind === 'trigger'
-          ? triggerOf(edge.from_schema, edge.from_name)?.id
-          : `${edge.from_kind}:${edge.from_name}`
     const to =
       edge.to_kind === 'relation'
         ? relationId(edge.to_schema as string, edge.to_name)
         : edge.to_kind === 'routine'
           ? routineId(edge.to_schema as string, edge.to_name)
           : `${edge.to_kind}:${edge.to_name}`
-    add(from, to, edge.kind, 'recorded')
+    const from =
+      edge.from_kind === 'relation'
+        ? [relationId(edge.from_schema as string, edge.from_name)]
+        : edge.from_kind === 'trigger'
+          ? triggersOf(edge.from_schema, edge.from_name, to)
+          : [`${edge.from_kind}:${edge.from_name}`]
+    for (const one of from) add(one, to, edge.kind, 'recorded')
   }
   for (const edge of data.declared) {
     const from = [...nodes.values()].find(
@@ -357,6 +401,88 @@ export function workflowOf(data: WorkflowData): WorkflowModel {
   return { nodes: [...nodes.values()], edges: edgesOf(data, nodes) }
 }
 
+/**
+ * A flow: one thing that starts, and everything it leads to. Nothing here is a thing the
+ * platform keeps — a flow is a reading of the graph, as the map is — and a node may belong
+ * to as many flows as lead to it. The flows that start by themselves are the ones a person
+ * made; the rest are routines nothing is known to start, which the page offers to set up.
+ */
+export interface Flow {
+  /** The node the flow starts at. */
+  root: WorkflowNode
+  /** The root, everything it leads to, and the edges between them. */
+  model: WorkflowModel
+  /** How many steps there are after the root. */
+  steps: number
+  /** Something starts it by itself: a job, a trigger, an event trigger, a subscription. */
+  started: boolean
+}
+
+/** The kinds of node that start something by themselves. */
+export const entryKinds: NodeKind[] = ['job', 'trigger', 'event trigger', 'subscription']
+
+/** A node, and every node that follows it: what a flow of that node is made of. */
+export function downstreamOf(model: WorkflowModel, id: string): Set<string> {
+  const near = new Set<string>([id])
+  const waiting = [id]
+  while (waiting.length > 0) {
+    const at = waiting.pop() as string
+    for (const edge of model.edges) {
+      if (edge.from !== at || near.has(edge.to)) continue
+      near.add(edge.to)
+      waiting.push(edge.to)
+    }
+  }
+  return near
+}
+
+/** The flow that starts at a node: that node and everything it leads to. */
+export function flowOf(model: WorkflowModel, id: string): Flow | null {
+  const root = model.nodes.find((node) => node.id === id)
+  if (!root) return null
+  const keep = downstreamOf(model, id)
+  return {
+    root,
+    model: {
+      nodes: model.nodes.filter((node) => keep.has(node.id)),
+      edges: model.edges.filter((edge) => keep.has(edge.from) && keep.has(edge.to)),
+    },
+    steps: keep.size - 1,
+    started: entryKinds.includes(root.kind),
+  }
+}
+
+/**
+ * Every flow there is to read: what starts by itself, and then each routine nothing
+ * starts. Each is named by its root, so that a list of them reads as a list of what runs.
+ */
+export function flowsOf(model: WorkflowModel): Flow[] {
+  const entries = model.nodes.filter((node) => entryKinds.includes(node.kind))
+  const reached = new Set<string>()
+  for (const entry of entries) for (const id of downstreamOf(model, entry.id)) reached.add(id)
+  const unstarted = model.nodes.filter((node) => node.kind === 'routine' && !reached.has(node.id))
+  const byTitle = (one: WorkflowNode, other: WorkflowNode) => one.title.localeCompare(other.title)
+  return [...[...entries].sort(byTitle), ...[...unstarted].sort(byTitle)].map(
+    (node) => flowOf(model, node.id) as Flow
+  )
+}
+
+/**
+ * When a flow starts, in words: a job at its times, a trigger when its table's rows change,
+ * an event trigger on its event, a subscription of its publications — and a routine nothing
+ * starts says so.
+ */
+export function startsOf(node: WorkflowNode): string {
+  if (node.kind === 'job') return `at ${node.facts[0] ?? 'no time'}`
+  if (node.kind === 'trigger') {
+    const when = whenOf(node.definition)
+    return `${when ? `${when} ` : ''}${node.facts[0] ?? ''}`.trim()
+  }
+  if (node.kind === 'event trigger') return `on ${node.facts[0] ?? 'an event'}`
+  if (node.kind === 'subscription') return node.facts.join(', ') || 'of nothing'
+  return 'nothing starts it'
+}
+
 /** The nodes a node touches, and the ones that touch it: what a focus keeps in sight. */
 export function neighboursOf(model: WorkflowModel, id: string): Set<string> {
   const near = new Set<string>([id])
@@ -369,9 +495,9 @@ export function neighboursOf(model: WorkflowModel, id: string): Set<string> {
 
 /** How an edge came to be known, in words a reader need not look up. */
 export const knownBy: Record<EdgeSource, string> = {
-  recorded: 'recorded by PostgreSQL',
-  declared: 'declared by a person',
-  parsed: 'read from a routine’s body',
+  recorded: 'known to PostgreSQL',
+  declared: 'added by hand',
+  parsed: 'read from its code',
 }
 
 /** An edge as its far end reads it: a table is read by a view, a function is called by a trigger. */
@@ -392,6 +518,8 @@ export interface Link {
   other: WorkflowNode
   /** "reads", "called by": the edge, said from this node's side. */
   how: string
+  /** The edge starts at this node: something it uses, not something that uses it. */
+  out: boolean
 }
 
 /** What a node touches and what touches it, said from its own side. */
@@ -406,31 +534,47 @@ export function linksOf(model: WorkflowModel, id: string): Link[] {
     const how = out
       ? (outward[edge.kind] ?? edge.kind)
       : (inward[edge.kind] ?? `${edge.kind}, from`)
-    links.push({ edge, other, how })
+    links.push({ edge, other, how, out })
   }
   return links
 }
 
 /**
+ * When a trigger fires, in words: "before insert or update". Read from its definition, as
+ * PostgreSQL writes it; a definition that is not written so says nothing.
+ */
+export function whenOf(definition: string | null): string {
+  const found = /\b(BEFORE|AFTER|INSTEAD OF)\s+(.+?)\s+ON\s/is.exec(definition ?? '')
+  return found ? `${found[1]} ${found[2]}`.replace(/\s+/g, ' ').toLowerCase() : ''
+}
+
+/** The schemas the nodes are in, by name: what the map may be narrowed to. */
+export const schemasOf = (model: WorkflowModel): string[] =>
+  [...new Set(model.nodes.flatMap((node) => (node.schema ? [node.schema] : [])))].sort()
+
+/**
  * The part of the workflow that is drawn. A database holds many things that touch nothing,
  * and a graph of all of them is a wall of cards: so what is drawn is what is wired, unless
  * the reader asks for everything, or for a name — which draws what is named so, and what
- * each of those touches.
+ * each of those touches. A schema narrows any of these to what is in it, and what each of
+ * those touches.
  */
 export function shownOf(
   model: WorkflowModel,
-  show: { query: string; all: boolean }
+  show: { query: string; all: boolean; schema?: string | null }
 ): WorkflowModel {
   const query = show.query.trim().toLowerCase()
-  if (!query && show.all) return model
+  if (!query && show.all && !show.schema) return model
+  const wired = new Set<string>()
+  for (const edge of model.edges) wired.add(edge.from).add(edge.to)
   const keep = new Set<string>()
-  if (query) {
-    for (const node of model.nodes) {
+  for (const node of model.nodes) {
+    if (show.schema && node.schema !== show.schema) continue
+    if (query) {
       const named = `${node.title} ${node.name} ${node.detail}`.toLowerCase()
-      if (named.includes(query)) for (const id of neighboursOf(model, node.id)) keep.add(id)
-    }
-  } else {
-    for (const edge of model.edges) keep.add(edge.from).add(edge.to)
+      if (!named.includes(query)) continue
+    } else if (!show.all && !wired.has(node.id)) continue
+    for (const id of neighboursOf(model, node.id)) keep.add(id)
   }
   return {
     nodes: model.nodes.filter((node) => keep.has(node.id)),

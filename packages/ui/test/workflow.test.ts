@@ -3,9 +3,19 @@ import type { Catalog, Identity, Scheduler } from '@platform/core'
 import { statementOf, type Statements } from '../src/change/run.ts'
 import type { Signed } from '../src/session/session.ts'
 import { addToPublicationStatements, publicationStatements } from '../src/workflow/actions.ts'
-import { type BuildContext, buildOf, builds, wireOf } from '../src/workflow/build.ts'
+import { type BuildContext, buildOf, builds, buildsAfter, wireOf } from '../src/workflow/build.ts'
 import { gapsOf } from '../src/workflow/gaps.ts'
-import { linksOf, shownOf, type WorkflowModel, type WorkflowNode } from '../src/workflow/model.ts'
+import {
+  flowOf,
+  flowsOf,
+  linksOf,
+  shownOf,
+  startsOf,
+  whenOf,
+  workflowOf,
+  type WorkflowModel,
+  type WorkflowNode,
+} from '../src/workflow/model.ts'
 
 /**
  * Building a workflow: what each build comes to as statements, what wiring two cards of
@@ -138,6 +148,9 @@ const node = (over: Partial<WorkflowNode> & Pick<WorkflowNode, 'id' | 'kind'>): 
   owner: 'ada',
   facts: [],
   definition: null,
+  comment: null,
+  takes: null,
+  gives: null,
   system: false,
   can: { alter: true, run: true },
   opaque: false,
@@ -355,6 +368,13 @@ describe('what a workflow is short of', () => {
       'declaration:app.refresh()',
       'declaration:app.touch()',
     ])
+    // Each says which node it is short of, so that it is offered where that node is.
+    expect(gaps.map((gap) => gap.node)).toEqual([
+      'routine:app.refresh',
+      'routine:app.touch',
+      'routine:app.refresh',
+      'routine:app.touch',
+    ])
     expect(gaps[0]?.request).toMatchObject({
       build: { noun: 'job' },
       draft: { name: 'refresh', command: 'CALL app.refresh()' },
@@ -407,6 +427,119 @@ describe('what a workflow is short of', () => {
   })
 })
 
+describe('what a flow is', () => {
+  const job = node({
+    id: 'job:1',
+    kind: 'job',
+    name: 'nightly',
+    schema: null,
+    facts: ['17 3 * * *'],
+  })
+  const trigger = node({
+    id: 'trigger:app.people:stamp',
+    kind: 'trigger',
+    name: 'app.people: stamp',
+    title: 'stamp',
+    definition: 'CREATE TRIGGER stamp BEFORE INSERT ON app.people FOR EACH ROW EXECUTE',
+    facts: ['on people'],
+  })
+  const touch = node({
+    id: 'routine:app.touch',
+    kind: 'routine',
+    name: 'app.touch()',
+    title: 'touch',
+    detail: 'function',
+    gives: 'trigger',
+  })
+  const alone = node({
+    id: 'routine:app.alone',
+    kind: 'routine',
+    name: 'app.alone()',
+    title: 'alone',
+  })
+  const model: WorkflowModel = {
+    nodes: [relation, procedure, job, trigger, touch, alone],
+    edges: [
+      { id: 'a', from: job.id, to: procedure.id, kind: 'calls', source: 'parsed' },
+      { id: 'b', from: trigger.id, to: relation.id, kind: 'fires', source: 'recorded' },
+      { id: 'c', from: trigger.id, to: touch.id, kind: 'calls', source: 'recorded' },
+      // A routine and a table that lead to each other: a flow of them has no end.
+      { id: 'd', from: procedure.id, to: relation.id, kind: 'writes', source: 'declared' },
+      { id: 'e', from: relation.id, to: procedure.id, kind: 'reads', source: 'parsed' },
+    ],
+  }
+  const ids = (flow: { model: WorkflowModel }) => flow.model.nodes.map((one) => one.id)
+
+  test('a flow is what starts it and everything that follows', () => {
+    const flow = flowOf(model, job.id)!
+    expect(ids(flow)).toEqual([relation.id, procedure.id, job.id])
+    expect(flow.steps).toBe(2)
+    expect(flow.started).toBe(true)
+    expect(flowOf(model, 'no such node')).toBeNull()
+  })
+
+  test('what starts by itself comes first, and then what nothing starts', () => {
+    const flows = flowsOf(model)
+    expect(flows.map((flow) => flow.root.id)).toEqual([job.id, trigger.id, alone.id])
+    expect(flows.map((flow) => flow.started)).toEqual([true, true, false])
+    // A routine a trigger fires is part of that flow, and is not a flow of its own.
+    expect(ids(flows[1]!)).toEqual([relation.id, procedure.id, trigger.id, touch.id])
+    expect(ids(flows[2]!)).toEqual([alone.id])
+  })
+
+  test('a flow says when it starts, in words', () => {
+    expect(startsOf(job)).toBe('at 17 3 * * *')
+    expect(startsOf(trigger)).toBe('before insert on people')
+    expect(startsOf(alone)).toBe('nothing starts it')
+  })
+})
+
+describe('what may follow a step of a flow', () => {
+  const procedureNode = node({
+    id: 'routine:app.refresh',
+    kind: 'routine',
+    name: 'app.refresh()',
+    title: 'refresh',
+    detail: 'procedure',
+  })
+  const tableNode = node({
+    id: 'relation:app.people',
+    kind: 'relation',
+    name: 'app.people',
+    title: 'people',
+    detail: 'table',
+  })
+  const jobNode = node({ id: 'job:1', kind: 'job', name: 'nightly', schema: null })
+  const nouns = (node: WorkflowNode, context = contextOf()) =>
+    buildsAfter(node, context).map((one) => one.build.noun)
+
+  test('a table may be fired on, read by a view, carried and used by a routine', () => {
+    expect(nouns(tableNode)).toEqual(['trigger', 'routine', 'view', 'publication'])
+    const view = buildsAfter(tableNode, contextOf()).find((one) => one.build.noun === 'view')
+    expect(view?.draft).toEqual({ query: 'SELECT * FROM app.people' })
+  })
+
+  test('a procedure may be scheduled, and a routine may be linked to what it uses', () => {
+    expect(nouns(procedureNode)).toEqual(['job', 'routine', 'declaration'])
+    expect(buildsAfter(procedureNode, contextOf())[0]?.draft).toEqual({
+      name: 'refresh',
+      command: 'CALL app.refresh()',
+    })
+  })
+
+  test('a job starts a flow, and nothing follows it', () => {
+    expect(nouns(jobNode)).toEqual([])
+  })
+
+  test('what the reader may not make is not offered, and neither is the platform’s own', () => {
+    const none: Scheduler = { installed: false, readable: false, refused: null, jobs: [], runs: [] }
+    expect(nouns(procedureNode, contextOf(none))).not.toContain('job')
+    expect(nouns({ ...tableNode, system: true })).toEqual([])
+    // A table the reader may not alter is not theirs to put a trigger or a publication on.
+    expect(nouns({ ...tableNode, can: { alter: false, run: true } })).toEqual(['routine', 'view'])
+  })
+})
+
 describe('what is drawn of a workflow', () => {
   const view = node({ id: 'relation:app.names', kind: 'relation', title: 'names', detail: 'view' })
   const alone = node({ id: 'relation:app.alone', kind: 'relation', title: 'alone' })
@@ -443,5 +576,86 @@ describe('what is drawn of a workflow', () => {
     ])
     expect(linksOf(model, fired.id).map((link) => link.how)).toEqual(['fires on'])
     expect(linksOf(model, alone.id)).toEqual([])
+  })
+  test('a link says which way it goes: what a thing uses, and what uses it', () => {
+    expect(linksOf(model, view.id).map((link) => link.out)).toEqual([true])
+    expect(linksOf(model, relation.id).map((link) => link.out)).toEqual([false, false])
+  })
+
+  test('a schema draws what is in it and what that touches', () => {
+    const far = node({ id: 'relation:far.copy', kind: 'relation', title: 'copy', schema: 'far' })
+    const lone = node({ id: 'relation:far.lone', kind: 'relation', title: 'lone', schema: 'far' })
+    const wider: WorkflowModel = {
+      nodes: [...model.nodes, far, lone],
+      edges: [
+        ...model.edges,
+        { id: 'c', from: far.id, to: relation.id, kind: 'reads', source: 'recorded' },
+      ],
+    }
+    // What is in the schema and wired, and the table of another schema it reads.
+    expect(ids(shownOf(wider, { query: '', all: false, schema: 'far' }))).toEqual([
+      relation.id,
+      far.id,
+    ])
+    // Everything of the schema when everything is asked for, and still nothing else.
+    expect(ids(shownOf(wider, { query: '', all: true, schema: 'far' }))).toEqual([
+      relation.id,
+      far.id,
+      lone.id,
+    ])
+    expect(ids(shownOf(wider, { query: 'lone', all: false, schema: 'far' }))).toEqual([lone.id])
+  })
+
+  test('when a trigger fires is read from its definition', () => {
+    expect(
+      whenOf('CREATE TRIGGER stamp BEFORE INSERT OR UPDATE ON app.people FOR EACH ROW EXECUTE')
+    ).toBe('before insert or update')
+    expect(whenOf('CREATE CONSTRAINT TRIGGER t AFTER DELETE ON app.people')).toBe('after delete')
+    expect(whenOf(null)).toBe('')
+  })
+
+  test('two triggers of one name, on two tables, each keep their own edges', () => {
+    const catalog = {
+      ...catalogOf(),
+      views: [],
+      triggers: ['people', 'secrets'].map((table) => ({
+        schema: 'app',
+        table,
+        name: 'stamp',
+        definition: '',
+        function: 'app.touch()',
+        enabled: true,
+      })),
+    } as unknown as Catalog
+    const edge = (to_kind: string, to_name: string, kind: string) => ({
+      from_kind: 'trigger',
+      from_schema: 'app',
+      from_name: 'stamp',
+      to_kind,
+      to_schema: 'app',
+      to_name,
+      kind,
+    })
+    const drawn = workflowOf({
+      catalog,
+      recorded: [
+        edge('relation', 'people', 'fires'),
+        edge('relation', 'secrets', 'fires'),
+        edge('routine', 'touch', 'calls'),
+      ] as never,
+      declared: [],
+      publications: [],
+      subscriptions: [],
+      eventTriggers: [],
+      foreignTables: [],
+      scheduler: schedulerOf(),
+      scanned: new Map(),
+    })
+    expect(drawn.edges.map((one) => `${one.from} ${one.kind} ${one.to}`).sort()).toEqual([
+      'trigger:app.people:stamp calls routine:app.touch',
+      'trigger:app.people:stamp fires relation:app.people',
+      'trigger:app.secrets:stamp calls routine:app.touch',
+      'trigger:app.secrets:stamp fires relation:app.secrets',
+    ])
   })
 })

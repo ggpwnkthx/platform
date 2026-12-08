@@ -12,6 +12,8 @@ import type { WorkflowModel } from './model.ts'
 /** One thing a workflow is short of, and the build that would make it. */
 export interface Gap {
   id: string
+  /** The node it is short of: where the page offers it. */
+  node: string
   /** What is missing, in words. */
   title: string
   /** Why it is offered: what the graph shows, and what it does not. */
@@ -44,8 +46,9 @@ export function gapsOf(context: BuildContext, model: WorkflowModel): Gap[] {
     )
       unscheduled.push({
         id: `job:${routine.signature}`,
+        node: id,
         title: `Schedule ${routine.name}`,
-        why: 'No job runs it.',
+        why: 'A procedure that no scheduled job runs.',
         request: {
           build: buildOf('job'),
           draft: {
@@ -58,15 +61,17 @@ export function gapsOf(context: BuildContext, model: WorkflowModel): Gap[] {
     if (routine.returns === 'trigger' && !fired.has(id))
       unfired.push({
         id: `trigger:${routine.signature}`,
-        title: `Fire ${routine.name} from a table`,
-        why: 'It returns trigger, and no trigger calls it.',
+        node: id,
+        title: `Attach ${routine.name} to a table`,
+        why: 'A trigger function that no trigger uses.',
         request: { build: buildOf('trigger'), draft: { function: routine.signature } },
       })
     if (!touched.has(id) && !model.nodes.find((node) => node.id === id)?.opaque)
       undeclared.push({
         id: `declaration:${routine.signature}`,
-        title: `Say what ${routine.name} touches`,
-        why: 'Nothing is known of what it reads, writes or calls.',
+        node: id,
+        title: `Link ${routine.name} to what it uses`,
+        why: 'Nothing is known about what it reads, writes or calls.',
         request: { build: buildOf('declaration'), draft: { routine: routine.signature } },
       })
   }

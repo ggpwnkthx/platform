@@ -51,6 +51,12 @@ export interface Build {
   statements(form: Record<string, unknown>, context: BuildContext): Statements
   /** Whether the reader may make one at all, as far as the catalog and the scheduler say. */
   may?(context: BuildContext): boolean
+  /**
+   * What one made from a step of a flow would be, as that step fills the form — or nothing,
+   * where none may follow it. This is what the button under a card offers, and what it
+   * fills the form with: a trigger on that table, a job that calls that procedure.
+   */
+  after?(node: WorkflowNode): Record<string, unknown> | null
   /** Whether making one changes the catalog the graph is drawn from. */
   model: boolean
 }
@@ -82,14 +88,14 @@ const tableNamed = (signed: Signed, name: string) =>
 /** A job: a command the server runs on a schedule, as the reader. */
 const job: Build = {
   noun: 'job',
-  title: 'A scheduled job',
-  note: 'A command the server runs on a schedule, as you. It needs the scheduler (pg_cron) and its schema.',
+  title: 'Scheduled job',
+  note: 'Runs a command on a schedule, as you. Needs the pg_cron scheduler.',
   form: () => ({
     schema: fields(
       {
         name: word('Name'),
-        schedule: word('When, as a cron schedule'),
-        command: word('The command it runs'),
+        schedule: word('Schedule (cron)'),
+        command: word('Command'),
       },
       ['name', 'schedule', 'command']
     ),
@@ -99,21 +105,25 @@ const job: Build = {
   statements: (form) =>
     scheduleStatements(text(form.name), text(form.schedule), text(form.command)),
   may: ({ scheduler }) => scheduler.installed && scheduler.readable,
+  after: (node) =>
+    node.kind === 'routine' && node.detail === 'procedure'
+      ? { name: node.title, command: `CALL ${node.name}` }
+      : null,
   model: false,
 }
 
 /** A trigger: what runs when a row of a table is written. */
 const trigger: Build = {
   noun: 'trigger',
-  title: 'A trigger',
-  note: 'What runs when a row of a table is written. PostgreSQL asks that you may alter the table, and that the function return trigger.',
+  title: 'Trigger',
+  note: 'Runs a function whenever rows of a table are inserted, updated or deleted. You must be able to alter the table, and the function must return trigger.',
   form: ({ signed }) => ({
     schema: fields(
       {
-        table: choice('On the table', alterable(signed).map(qualified)),
+        table: choice('Table', alterable(signed).map(qualified)),
         name: word('Name'),
-        timing: choice('When', triggerTimings),
-        events: words('On', triggerEvents),
+        timing: choice('Timing', triggerTimings),
+        events: words('Events', triggerEvents),
         row: flag('For each row'),
         function: choice(
           'Function',
@@ -121,7 +131,7 @@ const trigger: Build = {
             .filter((one) => one.returns === 'trigger')
             .map((one) => one.signature)
         ),
-        when: word('Only when, in SQL'),
+        when: word('Only when (SQL condition, optional)'),
       },
       ['table', 'name', 'timing', 'events', 'function']
     ),
@@ -144,22 +154,29 @@ const trigger: Build = {
     ]
   },
   may: ({ signed }) => alterable(signed).length > 0,
+  after: (node) => {
+    if (node.system) return null
+    // A table fires a trigger; a function that returns trigger is what one fires.
+    if (node.kind === 'relation' && node.can.alter) return { table: node.name }
+    if (node.kind === 'routine' && node.gives === 'trigger') return { function: node.name }
+    return null
+  },
   model: true,
 }
 
 /** A routine: a function or a procedure, in the reader's own SQL. */
 const routine: Build = {
   noun: 'routine',
-  title: 'A function or procedure',
-  note: 'A routine in a schema you may create in. Its body is your own SQL: PostgreSQL parses it, and is the judge of it.',
+  title: 'Function or procedure',
+  note: 'Reusable SQL under a name, in a schema you can create in.',
   form: ({ signed }) => ({
     schema: fields(
       {
-        schema: choice('In the schema', creatable(signed)),
+        schema: choice('Schema', creatable(signed)),
         name: word('Name'),
         kind: choice('Kind', routineKinds),
-        arguments: word('Arguments, as PostgreSQL writes them'),
-        returns: word("A function's result type"),
+        arguments: word('Arguments (optional)'),
+        returns: word('Returns (functions only)'),
         language: choice('Language', ['sql', 'plpgsql']),
         body: word('Body'),
         volatility: choice('Volatility', volatilities),
@@ -194,22 +211,24 @@ const routine: Build = {
     }),
   ],
   may: ({ signed }) => creatable(signed).length > 0,
+  after: (node) =>
+    !node.system && (node.kind === 'relation' || node.kind === 'routine') ? {} : null,
   model: true,
 }
 
 /** A view: a query kept under a name, which the graph draws as reading what it names. */
 const view: Build = {
   noun: 'view',
-  title: 'A view',
-  note: 'A query kept under a name. It reads as its caller unless you say otherwise, so a reader meets the grants and row policies of what it reads.',
+  title: 'View',
+  note: 'A saved query you can read like a table. Unless you turn it off, readers see only the rows their own access allows.',
   form: ({ signed }) => ({
     schema: fields(
       {
-        schema: choice('In the schema', creatable(signed)),
+        schema: choice('Schema', creatable(signed)),
         name: word('Name'),
         query: word('Query'),
-        materialized: flag('Keep its rows (materialized)'),
-        invoker: flag('Reads as its caller'),
+        materialized: flag('Store the result (materialized)'),
+        invoker: flag('Read with the reader’s own access'),
       },
       ['schema', 'name', 'query']
     ),
@@ -226,20 +245,22 @@ const view: Build = {
     }),
   ],
   may: ({ signed }) => creatable(signed).length > 0,
+  after: (node) =>
+    node.kind === 'relation' && !node.system ? { query: `SELECT * FROM ${node.name}` } : null,
   model: true,
 }
 
 /** A publication: the tables it carries, and the operations it carries. */
 const publication: Build = {
   noun: 'publication',
-  title: 'A publication',
-  note: 'What a subscription elsewhere may read: the tables you choose, and the operations on them. PostgreSQL asks that you own every table it carries.',
+  title: 'Publication',
+  note: 'Makes changes to the tables you choose available to subscribers in other databases. You must own every table in it.',
   form: ({ signed }) => ({
     schema: fields(
       {
         name: word('Name'),
         tables: words('Tables', alterable(signed).map(qualified)),
-        operations: words('Carries', ['insert', 'update', 'delete', 'truncate']),
+        operations: words('Changes to publish', ['insert', 'update', 'delete', 'truncate']),
       },
       ['name', 'tables']
     ),
@@ -256,27 +277,29 @@ const publication: Build = {
     )
   },
   may: ({ signed }) => alterable(signed).length > 0,
+  after: (node) =>
+    node.kind === 'relation' && node.can.alter && !node.system ? { tables: [node.name] } : null,
   model: true,
 }
 
 /** A declaration: what a routine touches, where its body cannot say. */
 const declaration: Build = {
   noun: 'declaration',
-  title: 'A declaration',
-  note: 'What a routine reads, writes or calls, said by you, where its body does not say: PostgreSQL keeps no dependency for a body. It is drawn as a dotted line, and stays until you take it away.',
+  title: 'Manual link',
+  note: 'Records that a function reads, writes or calls something, for when that cannot be worked out from its code. Drawn as a dotted line until you remove it.',
   form: ({ signed }) => ({
     schema: fields(
       {
         routine: choice(
-          'The routine',
+          'Function or procedure',
           runnable(signed).map((one) => one.signature)
         ),
-        target: choice('What it touches', [
+        target: choice('Uses', [
           ...signed.catalog.tables.filter((one) => one.can_select && !one.system).map(qualified),
           ...runnable(signed).map((one) => one.signature),
         ]),
         kind: choice('How', ['reads', 'writes', 'calls']),
-        note: word('A note, if you would'),
+        note: word('Note (optional)'),
       },
       ['routine', 'target', 'kind']
     ),
@@ -294,6 +317,7 @@ const declaration: Build = {
     )
   },
   may: ({ signed }) => runnable(signed).length > 0,
+  after: (node) => (node.kind === 'routine' ? { routine: node.name } : null),
   model: false,
 }
 
@@ -303,11 +327,29 @@ export const builds: Build[] = [job, trigger, routine, view, publication, declar
 /** One build, by its noun. */
 export const buildOf = (noun: string) => builds.find((one) => one.noun === noun)
 
+/** One thing that may be made from a step of a flow: what it is, and the form that step fills. */
+export interface Offered {
+  build: Build
+  draft: Record<string, unknown>
+}
+
+/**
+ * What may be made from a step of a flow, for the reader: the builds that may follow that
+ * step at all, and that the reader may make. A step nothing may follow — a job, which
+ * starts a flow rather than being one — offers nothing.
+ */
+export const buildsAfter = (node: WorkflowNode, context: BuildContext): Offered[] =>
+  builds
+    .filter((one) => one.may?.(context) !== false && one.after?.(node) != null)
+    .map((one) => ({ build: one, draft: one.after?.(node) ?? {} }))
+
 /** What a build asks for, before the reader writes in it. */
 export interface BuildRequest {
   build?: Build
   /** What the form is filled with, over the build's own draft. */
   draft?: Record<string, unknown>
+  /** The step of a flow it is made from: only what may follow that step is offered. */
+  after?: WorkflowNode
 }
 
 /** What wiring two cards of the graph makes: a form to fill, or the statements themselves. */
@@ -330,7 +372,7 @@ export function wireOf(from: WorkflowNode, to: WorkflowNode): Wire | null {
   if (from.system || to.system) return null
   if (from.kind === 'routine' && (to.kind === 'relation' || to.kind === 'routine')) {
     return {
-      title: `Declare what ${from.title} touches`,
+      title: `Link ${from.title} to ${to.title}`,
       build: declaration,
       draft: {
         routine: from.name,
@@ -342,7 +384,7 @@ export function wireOf(from: WorkflowNode, to: WorkflowNode): Wire | null {
   if (from.kind === 'relation' && to.kind === 'routine') {
     if (!from.can.alter) return null
     return {
-      title: `Fire ${to.title} from ${from.title}`,
+      title: `Run ${to.title} when ${from.title} changes`,
       build: trigger,
       draft: {
         table: from.name,
@@ -357,7 +399,7 @@ export function wireOf(from: WorkflowNode, to: WorkflowNode): Wire | null {
   if (from.kind === 'relation' && to.kind === 'publication') {
     if (!from.can.alter) return null
     return {
-      title: `Carry ${from.title} in ${to.title}`,
+      title: `Add ${from.title} to ${to.title}`,
       statements: addToPublicationStatements(to.title, from.schema ?? 'public', from.title),
       model: true,
     }
