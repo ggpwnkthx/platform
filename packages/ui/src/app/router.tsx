@@ -16,6 +16,7 @@ import { ExtensionsPage, OverviewPage, SessionsPage, StoragePage } from '../admi
 import { DiagramPage } from '../admin/DiagramPage.tsx'
 import { RolesPage } from '../admin/RolesPage.tsx'
 import { SchemaPage } from '../admin/SchemaPage.tsx'
+import { SetupPage } from '../admin/SetupPage.tsx'
 import { useSigned } from '../session/session.ts'
 import { useSetting } from '../session/settings.ts'
 import { NotFound, RouteFailed } from '../ui/Boundary.tsx'
@@ -169,6 +170,7 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => root, path: '/admin/storage', component: StoragePage }),
   createRoute({ getParentRoute: () => root, path: '/admin/extensions', component: ExtensionsPage }),
+  createRoute({ getParentRoute: () => root, path: '/admin/workflow', component: SetupPage }),
   // The addresses the model, the roles and the database had before the administration.
   createRoute({
     getParentRoute: () => root,

@@ -5,11 +5,13 @@ import { useRead } from '../app/read.ts'
 import { useSession } from '../session/session.ts'
 import { PaneLinkTo } from '../ui/links.tsx'
 import { Pane, paneLink, PaneSection } from '../ui/Pane.tsx'
+import { mayAdjust } from '../workflow/build.ts'
 import { partOf, type SchemaPart, schemaParts } from './schemaParts.tsx'
 
 /** The administration's sections: the server, who may reach it, and what it is made of. */
 export function AdminPane() {
-  const { catalog, presentations } = useSession()
+  const signed = useSession()
+  const { catalog, presentations } = signed
   const { schema } = useParams({ strict: false }) as { schema?: string }
   return (
     <Pane>
@@ -18,6 +20,11 @@ export function AdminPane() {
         <PaneLinkTo to="/admin/sessions" label="Sessions" activeOptions={paneLink.under} />
         <PaneLinkTo to="/admin/storage" label="Storage" activeOptions={paneLink.under} />
         <PaneLinkTo to="/admin/extensions" label="Extensions" activeOptions={paneLink.under} />
+        {/* What the workflow is short of is the administrator's work, and is listed for
+            whoever may make something of it. */}
+        {mayAdjust(signed) && (
+          <PaneLinkTo to="/admin/workflow" label="Workflow" activeOptions={paneLink.itself} />
+        )}
       </PaneSection>
       <PaneSection title="Access">
         <PaneLinkTo to="/admin/roles" label="Roles" activeOptions={paneLink.under} />
