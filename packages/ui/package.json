@@ -23,7 +23,7 @@
     "@mantine/core": "9.8.3",
     "@mantine/dates": "9.8.3",
     "@mantine/hooks": "9.8.3",
-    "@mantine/notifications": "9.8.3",
+    "@mantine/notifications": "9.9.0",
     "@mantine/spotlight": "9.8.3",
     "@neondatabase/serverless": "1.2.2",
     "@platform/auth": "workspace:*",
