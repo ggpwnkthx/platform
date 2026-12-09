@@ -123,6 +123,14 @@ and **Advertiser** **points at a row whose** **Title** **contains** `Quillon` ke
 objectives of the Quillon advertisers. Only the columns of those rows that you may read
 are offered.
 
+The column on the second line may itself point at a row or link to rows, and can be
+asked the same two kinds of question. Choose **points at a row whose** there and a third
+line appears: **Tenants** **has a row whose** **Parent** **points at a row whose**
+**Title** **is** `Northwind` keeps the contracts of the tenants under Northwind.
+
+> **Note:** A condition follows at most three relations, one under another. The last one
+> can only be asked about the rows themselves, so the lines stop there.
+
 ## Sort rows
 
 1. Click a column heading. The rows are sorted by that column, smallest or earliest

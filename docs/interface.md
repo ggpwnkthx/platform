@@ -130,8 +130,12 @@ suggestion in a step's details offers what that step is short of.
 The list address carries search, filters, sort order, grouping, view, and column
 preferences. Filters support groups with all or any conditions. A condition on a
 relation may be asked of the rows it reaches: of their keys, which a picker offers by
-name, or of their own columns — one hop, and only the columns the reader may read — with
-`has_any`, `has_none` or `has_all` saying how many of the rows reached answer it. The
+name, or of their own columns — only the columns the reader may read — with
+`has_any`, `has_none` or `has_all` saying how many of the rows reached answer it. A
+column of theirs may be a relation too, and is followed in turn: a condition's `where`
+may hold a `where` of its own, three relations deep (`maxHops`) and no deeper. Tables
+point at each other in rings, so the limit is what ends a condition: the address is read
+to that depth, the panel offers no relation past it, and the core refuses one. The
 filter panel writes a value with the input of what the column holds — a choice, a number,
 a day, a picker of rows — and a condition is in the address only once it holds a value.
 The grid reads 100 rows at a time. It supports in-place edits, paste, fill, and column arrangement.

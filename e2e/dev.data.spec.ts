@@ -234,6 +234,48 @@ test('a filter asks of the columns of the rows a relation reaches', async ({ pag
   await accessible(page)
 })
 
+test('a filter follows a relation of the rows it reaches, and stops where it must', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/contracts')
+  const grid = page.getByRole('grid', { name: 'Rows of contracts' })
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  const filter = page.getByRole('dialog', { name: /^Filter/ })
+  await filter.getByRole('combobox', { name: 'Column', exact: true }).click()
+  await page.getByRole('option', { name: 'Tenants', exact: true }).click()
+  await filter.getByRole('combobox', { name: 'Condition', exact: true }).click()
+  await page.getByRole('option', { name: 'has a row whose', exact: true }).click()
+  // The line under it asks of a tenant, and a tenant points at its parent — a tenant too.
+  const column = filter.getByRole('combobox', { name: 'Their column' })
+  const condition = filter.getByRole('combobox', { name: 'Their condition' })
+  await column.click()
+  await page.getByRole('option', { name: 'Parent', exact: true }).click()
+  await condition.click()
+  await page.getByRole('option', { name: 'points at a row whose', exact: true }).click()
+  await expect(column).toHaveCount(2)
+  await filter.getByLabel('Value').fill('Northwind')
+  await expect(grid.getByRole('row')).toHaveCount(2) // the header and the contract of Northwind West
+  await expect(grid).toContainText('NWW-2026-003 Hollis holiday run')
+  expect(decodeURIComponent(page.url())).toContain(
+    '"where":{"column":"parent_id","op":"has_any","value":null,"where":{"column":"title","op":"eq","value":"Northwind"}}'
+  )
+  // A parent has a parent, and it one: the ring has no end, so a condition follows three
+  // relations, and the third is asked of its own rows — which are picked — and no further.
+  await column.nth(1).click()
+  await page.getByRole('option', { name: 'Parent', exact: true }).click()
+  await condition.nth(1).click()
+  await page.getByRole('option', { name: 'points at a row whose', exact: true }).click()
+  await expect(column).toHaveCount(3)
+  await column.nth(2).click()
+  await page.getByRole('option', { name: 'Parent', exact: true }).click()
+  await condition.nth(2).click()
+  await expect(page.getByRole('option', { name: 'is', exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name: /whose$/ })).toHaveCount(0)
+  await page.getByRole('option', { name: 'is', exact: true }).click()
+  await expect(filter.getByRole('combobox', { name: 'Rows' })).toBeVisible()
+  await accessible(page)
+})
+
 test('a filter asks of the row a column points at', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
   const grid = page.getByRole('grid', { name: 'Rows of objectives' })
