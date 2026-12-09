@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, test, setDefaultTimeout } from 'bun:test'
 import {
   catalog,
   columnMetadata,
+  furtherReaches,
   indexPresentations,
   operatorsOf,
   presentations,
@@ -56,6 +57,7 @@ async function tableAs(person: string, name: string, schema = 'campaigns'): Prom
     table: name,
     columns,
     reaches: reachesOf(seen, columns),
+    further: furtherReaches(seen),
     label: 'name',
     mayInsert: info.can_insert,
     mayUpdate: info.can_update,

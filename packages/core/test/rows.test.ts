@@ -7,6 +7,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Db, Result } from '../src/db.ts'
 import { selectRows } from '../src/rows.ts'
+import type { Condition } from '../src/rows/query.ts'
 
 /** A database that answers nothing, and keeps the statements it was given. */
 function recorder(): Db & { said: string[] } {
@@ -197,6 +198,48 @@ describe('a table the platform reads', () => {
       expect(said).not.toContain('"ta"."gs"')
       expect(said).not.toContain('"na"."me"')
     }
+  })
+
+  test('is read under a name of its own each time a condition reaches it', async () => {
+    const db = recorder()
+    // A section points at its parent, a section: the same table, reached again and again.
+    const parent = {
+      kind: 'column',
+      schema: 'newsroom',
+      table: 'sections',
+      column: 'parent_id',
+      target_column: 'id',
+    } as const
+    const round = (times: number): Condition =>
+      times
+        ? { column: 'parent_id', op: 'has_any', value: null, where: round(times - 1) }
+        : { column: 'name', op: 'eq', value: 'x' }
+    const asked = (times: number, further = true) =>
+      selectRows(db, {
+        schema: 'newsroom',
+        table: 'sections',
+        columns: ['name'],
+        reaches: { parent_id: parent },
+        further: further ? () => ({ parent_id: parent }) : undefined,
+        filter: { groups: [{ any: false, conditions: [round(times)] }] },
+        limit: 10,
+        count: false,
+      })
+    await asked(3)
+    const [said] = db.said
+    // Each is found by the one before it, and the last is the one that is asked.
+    expect(said).toContain('"newsroom"."sections" as "t"')
+    expect(said).toContain('"t"."id" = "newsroom"."sections"."parent_id"')
+    expect(said).toContain('"newsroom"."sections" as "t2"')
+    expect(said).toContain('"t2"."id" = "t"."parent_id"')
+    expect(said).toContain('"newsroom"."sections" as "t3"')
+    expect(said).toContain('"t3"."id" = "t2"."parent_id"')
+    expect(said).toContain('"t3"."name" is not distinct from')
+    // A ring has no end of its own: the fourth relation is refused, whoever wrote it.
+    await expect(asked(4)).rejects.toThrow('A filter follows 3 relations and no further')
+    // And a table whose relations are not known is followed once: the second answers nothing.
+    await asked(2, false)
+    expect(db.said[1]).not.toContain('"t2"')
   })
 
   test('is one name where a condition asks of the row a column points at', async () => {

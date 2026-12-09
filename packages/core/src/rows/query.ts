@@ -35,11 +35,19 @@ export interface Condition {
    * A condition on the rows a relation reaches, asked instead of their keys: of the rows
    * of `column`, the ones whose own column answers it. It is read with a relation's own
    * conditions, which then say how many of them: `has_any` is one such row, `has_none` is
-   * no such row, `has_all` is every row the row reaches answering it. One hop: a condition
-   * inside it is a column of the other table, and a relation of that table is not followed.
+   * no such row, `has_all` is every row the row reaches answering it. The condition inside
+   * may be of a relation of the other table, and carry a `where` of its own: a relation is
+   * followed from one table to the next, `maxHops` of them and no further.
    */
   where?: Condition
 }
+
+/**
+ * How many relations a condition may follow, one after another. Tables point at each other
+ * in rings — a row at its parent, a contract at its tenants and they at their contracts —
+ * so there is no last relation to stop at: the limit is what ends it.
+ */
+export const maxHops = 3
 
 /**
  * A group of conditions: all of them are asked, or any one of them is. A group is asked

@@ -9,6 +9,7 @@ import {
   type Catalog,
   type Condition,
   countRows,
+  furtherReaches,
   type Db,
   insertWithLinksStatement,
   joinsOf,
@@ -47,6 +48,7 @@ const rowsOf = async (
     table,
     columns: columns.filter((c) => c.column?.can_select).map((c) => c.name),
     reaches: reachesOf(seen, columns),
+    further: furtherReaches(seen),
     limit: 100,
     ...extra,
   })
@@ -196,6 +198,57 @@ describe('the rows of a table', () => {
     // …and one of them has nothing else.
     const all = await reached('audiences', 'tags', 'has_all', among, 'audiences')
     expect(all.rows.map((r) => r.name)).toEqual(['Quillon Furnishings store visitors'])
+  })
+
+  test('a relation of the rows reached is followed in turn, and a table back to itself', async () => {
+    // A tenant points at its parent, a row of its own table: the two are told apart.
+    const underNorthwind: Condition = {
+      column: 'parent_id',
+      op: 'has_any',
+      value: null,
+      where: { column: 'title', op: 'eq', value: 'Northwind' },
+    }
+    const tenants = await reached('tenants', 'parent_id', 'has_any', underNorthwind.where!)
+    expect(tenants.rows.map((r) => r.title)).toEqual(['Northwind West'])
+    // Two relations: the contracts of a tenant whose parent is Northwind.
+    const contracts = await reached('contracts', 'tenants', 'has_any', underNorthwind)
+    expect(contracts.rows.map((r) => r.label)).toEqual(['NWW-2026-003 Hollis holiday run'])
+    // Three, the last of them the table the second reached: an objective's advertiser's
+    // tenant's parent.
+    const objectives = await reached('objectives', 'advertiser_id', 'has_any', {
+      column: 'tenant_id',
+      op: 'has_any',
+      value: null,
+      where: underNorthwind,
+    })
+    expect(objectives.rows.map((r) => r.name).sort()).toEqual([
+      'Hollis holiday appliance run',
+      'Summit Ridge Colorado clearance',
+      'Tumbleweed trade-in test',
+    ])
+    // Links inside links: the tenants with a contract that has a Quillon objective.
+    const linked = await reached('tenants', 'contracts', 'has_any', {
+      column: 'objectives',
+      op: 'has_any',
+      value: null,
+      where: { column: 'name', op: 'contains', value: 'Quillon' },
+    })
+    expect(linked.rows.map((r) => r.title)).toEqual(['Northwind'])
+  })
+
+  test('a condition follows three relations and no further, however it was written', async () => {
+    // Round the ring of a tenant and its parent a fourth time: there is no end to it but this.
+    const round = (times: number): Condition =>
+      times
+        ? { column: 'parent_id', op: 'has_any', value: null, where: round(times - 1) }
+        : { column: 'title', op: 'eq', value: 'Northwind' }
+    expect(
+      (await rowsOf('tenants', { filter: { groups: [{ any: false, conditions: [round(3)] }] } }))
+        .rows
+    ).toEqual([])
+    await expect(
+      rowsOf('tenants', { filter: { groups: [{ any: false, conditions: [round(4)] }] } })
+    ).rejects.toThrow('A filter follows 3 relations and no further')
   })
 
   test('a condition asks of the row a column points at', async () => {
