@@ -4,7 +4,7 @@ Tutorial is a site that teaches the interface: a small library in PostgreSQL, an
 tour over the pages that browse and change it. It is the example to open first — it is
 published to GitHub Pages beside the others, and it runs in the page alone.
 
-The tour is five chapters, thirty-two steps:
+The tour is five chapters, thirty-four steps:
 
 | Chapter                 | What it teaches                                                                           |
 | ----------------------- | ----------------------------------------------------------------------------------------- |

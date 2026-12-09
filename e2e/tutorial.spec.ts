@@ -227,7 +227,9 @@ test('the fifth chapter: the administration, the model, roles, SQL and the workf
       await page.getByRole('button', { name: /^Signed in as/ }).click()
       await page.getByRole('menuitem', { name: 'Admin' }).click()
     },
-    model: () => page.goto('/#/admin/schemas/library?table=loans&part=policies'),
+    schema: () => pane(page).getByRole('link', { name: 'Library' }).click(),
+    table: () => page.getByRole('main').getByRole('link', { name: 'loans', exact: true }).click(),
+    policies: () => page.getByRole('tab', { name: 'Row security' }).click(),
     diagram: async () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
       await pane(page).getByRole('link', { name: 'Diagram' }).click()
@@ -242,9 +244,20 @@ test('the fifth chapter: the administration, the model, roles, SQL and the workf
     settings: () => page.getByRole('button', { name: /mode$/ }).click(),
     end: () => coach(page).getByRole('button', { name: 'Next' }).click(),
   })
-  expect(seen).toEqual(['admin', 'model', 'diagram', 'roles', 'sql', 'workflow', 'settings', 'end'])
+  expect(seen).toEqual([
+    'admin',
+    'schema',
+    'table',
+    'policies',
+    'diagram',
+    'roles',
+    'sql',
+    'workflow',
+    'settings',
+    'end',
+  ])
   // The last step is read and left: the cover says what was done.
-  await expect(coach(page)).toContainText('You have done 8 of the 32 steps')
+  await expect(coach(page)).toContainText('You have done 10 of the 34 steps')
 })
 
 // The steps of the tour, by the chapter they are in: what the walks above expect to see.
@@ -255,7 +268,18 @@ const chapters = [
   ['What you can see', ['who', 'sign-out', 'sam', 'sam-loans', 'sam-tools', 'librarian']],
   [
     'The model behind it',
-    ['admin', 'model', 'diagram', 'roles', 'sql', 'workflow', 'settings', 'end'],
+    [
+      'admin',
+      'schema',
+      'table',
+      'policies',
+      'diagram',
+      'roles',
+      'sql',
+      'workflow',
+      'settings',
+      'end',
+    ],
   ],
 ] as const
 

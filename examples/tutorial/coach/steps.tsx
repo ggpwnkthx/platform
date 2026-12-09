@@ -43,6 +43,8 @@ const findButton: Aim = { role: 'button', name: /^Find/ }
 const palette: Aim = { role: 'textbox', name: 'Find' }
 const dialog: Aim = { role: 'dialog' }
 const sam: Aim = { role: 'button', name: /sam@example\.com/ }
+/** The tab a table's model is showing: the one the reader has chosen, of its parts. */
+const openTab = (name: string): Aim => ({ css: '[role="tab"][aria-selected="true"]', name })
 const librarian: Aim = { role: 'button', name: /librarian@example\.com/ }
 
 /** A row of a list, by something it says. */
@@ -497,28 +499,53 @@ const chapters: Chapter[] = [
         show: () => click(account),
       },
       {
-        id: 'model',
+        id: 'schema',
+        title: 'A schema, and what it holds',
+        body: (
+          <>
+            The last group in the pane is the model: each schema, with what it holds. Open{' '}
+            <b>Library</b>. The page lists its tables, and the pane counts its types, views,
+            routines, triggers and grants — each a part of its own.
+          </>
+        ),
+        aim: paneLink('Library'),
+        done: (now) => isAt(now, '/admin/schemas/library'),
+        show: () => go('/admin/schemas/library'),
+      },
+      {
+        id: 'table',
+        title: 'The model of one table',
+        body: (
+          <>
+            Press <b>loans</b> in the list. A table's model opens over it: its columns, constraints,
+            indexes, privileges, row security and triggers — all read from PostgreSQL, all
+            changeable here, each change shown as SQL before it runs.
+          </>
+        ),
+        aim: { role: 'link', name: 'loans', within: { role: 'main' } },
+        done: (now) => isAt(now, '/admin/schemas/library') && now.search.get('table') === 'loans',
+        show: () => go('/admin/schemas/library?table=loans'),
+      },
+      {
+        id: 'policies',
         title: 'Why Sam sees less',
         body: (
           <>
-            Open the <b>Row security</b> of the <b>Loans</b> table — <b>Show me</b> takes you there.
-            There is the policy that says a member sees the loans of their own row, and nothing
-            else. Beside it, the table's columns, keys, indexes, privileges and triggers — all read
-            from PostgreSQL, all changeable here, each change shown as SQL before it runs.
+            Press <b>Row security</b>. There is the policy that says a member sees the loans of
+            their own row, and nothing else — one rule, which PostgreSQL judges on every read. Above
+            it, two switches say whether row security is on at all, and whether the table's own
+            owner is held to it too.
           </>
         ),
-        aim: { role: 'navigation', name: 'Pane' },
+        aim: { role: 'tab', name: 'Row security' },
+        // The part a drawer shows is its own: pressing a tab does not write it into the address,
+        // so what says the step is done is the tab that is open.
         done: (now) =>
-          isAt(now, '/admin/schemas/library') &&
-          now.search.get('table') === 'loans' &&
-          now.search.get('part') === 'policies',
-        show: () => go('/admin/schemas/library?table=loans&part=policies'),
-        hint: (
-          <>
-            In the pane, under <b>Library</b>, press <b>Tables</b>. In the list, press <b>Loans</b>,
-            then <b>Row security</b> among its parts.
-          </>
-        ),
+          now.search.get('table') === 'loans' && now.find(openTab('Row security')) !== null,
+        show: () => {
+          go('/admin/schemas/library?table=loans')
+          then(() => click({ role: 'tab', name: 'Row security' }))
+        },
       },
       {
         id: 'diagram',
