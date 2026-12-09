@@ -144,4 +144,99 @@ describe('a table the platform reads', () => {
       expect(said).not.toContain('"sec"."tion"')
     }
   })
+
+  test('is one name where a condition asks of the rows a relation reaches', async () => {
+    const db = recorder()
+    await selectRows(db, {
+      schema: 'news.room',
+      table: 'a.b',
+      columns: ['title'],
+      reaches: {
+        tags: {
+          kind: 'rows',
+          schema: 'news.room',
+          table: 'link.x',
+          fk: 'ar.ticle',
+          target: 'ta.g',
+          target_schema: 'news.room',
+          target_table: 'ta.gs',
+        },
+      },
+      filter: {
+        groups: [
+          {
+            any: false,
+            conditions: [
+              {
+                column: 'tags',
+                op: 'has_any',
+                value: null,
+                where: { column: 'na.me', op: 'contains', value: 'x' },
+              },
+              // Every row it reaches answers it: the condition is held in parentheses, so
+              // that the `is not true` is not read as part of the `is not distinct from`.
+              {
+                column: 'tags',
+                op: 'has_all',
+                value: null,
+                where: { column: 'na.me', op: 'eq', value: 'x' },
+              },
+            ],
+          },
+        ],
+      },
+      limit: 10,
+    })
+    for (const said of db.said) {
+      // The rows the relation reaches are read under an alias of their own, and the
+      // condition is asked of that alias.
+      expect(said).toContain('"news.room"."ta.gs" as "t"')
+      expect(said).toContain('"rel"."ta.g"')
+      expect(said).toContain('cast("t"."na.me" as text)')
+      expect(said).toMatch(/\("t"\."na\.me" is not distinct from \$\d+\) is not true/)
+      expect(said).not.toContain('"ta"."gs"')
+      expect(said).not.toContain('"na"."me"')
+    }
+  })
+
+  test('is one name where a condition asks of the row a column points at', async () => {
+    const db = recorder()
+    await selectRows(db, {
+      schema: 'newsroom',
+      table: 'articles',
+      columns: ['title'],
+      reaches: {
+        section: {
+          kind: 'column',
+          schema: 'newsroom',
+          table: 'sec.tions',
+          column: 'sec.tion',
+          target_column: 'id',
+        },
+      },
+      filter: {
+        groups: [
+          {
+            any: false,
+            conditions: [
+              {
+                column: 'section',
+                op: 'has_none',
+                value: null,
+                where: { column: 'na.me', op: 'eq', value: 'x' },
+              },
+            ],
+          },
+        ],
+      },
+      limit: 10,
+    })
+    for (const said of db.said) {
+      expect(said).toContain('"newsroom"."sec.tions" as "t"')
+      expect(said).toContain('"newsroom"."articles"."sec.tion"')
+      expect(said).toContain('"t"."na.me" is not distinct from')
+      expect(said).not.toContain('"sec"."tions"')
+      expect(said).not.toContain('"na"."me"')
+    }
+  })
 })

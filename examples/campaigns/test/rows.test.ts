@@ -7,6 +7,7 @@ import {
   batches,
   catalog,
   type Catalog,
+  type Condition,
   countRows,
   type Db,
   insertWithLinksStatement,
@@ -50,6 +51,21 @@ const rowsOf = async (
     ...extra,
   })
 }
+/** The rows whose relation answers a condition of the rows it reaches, by their own columns. */
+const reached = (
+  table: string,
+  column: string,
+  op: 'has_any' | 'has_none' | 'has_all',
+  where: Condition,
+  schema = 'campaigns'
+) =>
+  rowsOf(
+    table,
+    {
+      filter: { groups: [{ any: false, conditions: [{ column, op, value: null, where }] }] },
+    },
+    schema
+  )
 
 describe('a table’s columns, as the interface meets them', () => {
   test('a join table is a link, its own column is what the link carries, and two to one table are told apart', () => {
@@ -135,6 +151,66 @@ describe('the rows of a table', () => {
     expect(found.rows.map((r) => r.label).sort()).toEqual([
       'NW-2026-014 Quillon spring',
       'NW-2026-021 Closets Portland',
+    ])
+  })
+
+  test('a condition asks of the rows a relation reaches, by their own columns', async () => {
+    const northwind = { column: 'title', op: 'eq' as const, value: 'Northwind' }
+    // One of the tenants it is linked to is Northwind, and none of them is.
+    const held = await reached('contracts', 'tenants', 'has_any', northwind)
+    expect(held.rows.map((r) => r.label).sort()).toEqual([
+      'NW-2026-014 Quillon spring',
+      'NW-2026-021 Closets Portland',
+    ])
+    const none = await reached('contracts', 'tenants', 'has_none', northwind)
+    expect(none.rows.map((r) => r.label)).toEqual(['NWW-2026-003 Hollis holiday run'])
+    // Every tenant it is linked to is Northwind: each of these contracts has one.
+    const all = await reached('contracts', 'tenants', 'has_all', northwind)
+    expect(all.rows.map((r) => r.label).sort()).toEqual([
+      'NW-2026-014 Quillon spring',
+      'NW-2026-021 Closets Portland',
+    ])
+    // The rows a relation reaches are the rows the reader may read of the other table: a
+    // reader of another tenant reaches none of these.
+    const bob = await w.as('bob@example.com')
+    alice = bob
+    expect((await reached('contracts', 'tenants', 'has_any', northwind)).rows).toEqual([])
+    expect(
+      (await reached('contracts', 'tenants', 'has_none', northwind)).rows.map((r) => r.label)
+    ).toEqual(['CT-2026-101 Mattress launch'])
+    alice = await w.as('alice@example.com')
+  })
+
+  test('every row it is linked to answers a condition, or none of them does', async () => {
+    const among = { column: 'title', op: 'in' as const, value: ['sofa', 'families', 'in-market'] }
+    // Every audience the reader may see has one of these three tags…
+    const any = await reached('audiences', 'tags', 'has_any', among, 'audiences')
+    expect(any.rows.map((r) => r.name).sort()).toEqual([
+      'Bell Road appliance shoppers',
+      'Colorado clearance shoppers',
+      'Phoenix new movers',
+      'Portland remodel households',
+      'Quillon Furnishings store visitors',
+      'Rent-to-own intenders',
+    ])
+    // …and one of them has nothing else.
+    const all = await reached('audiences', 'tags', 'has_all', among, 'audiences')
+    expect(all.rows.map((r) => r.name)).toEqual(['Quillon Furnishings store visitors'])
+  })
+
+  test('a condition asks of the row a column points at', async () => {
+    const quillon = { column: 'title', op: 'contains' as const, value: 'Quillon' }
+    const found = await reached('objectives', 'advertiser_id', 'has_any', quillon)
+    expect(found.rows.map((r) => r.name).sort()).toEqual([
+      'Quillon Furnishings Phoenix spring',
+      'Quillon Furnishings Portland trail',
+    ])
+    const none = await reached('objectives', 'advertiser_id', 'has_none', quillon)
+    expect(none.rows.map((r) => r.name).sort()).toEqual([
+      'Closets Portland remodel',
+      'Hollis holiday appliance run',
+      'Summit Ridge Colorado clearance',
+      'Tumbleweed trade-in test',
     ])
   })
 

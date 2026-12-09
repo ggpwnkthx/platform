@@ -3,6 +3,7 @@ import {
   asText,
   asTextOf,
   condition,
+  type Condition,
   type Eb,
   type Filter,
   groupText,
@@ -50,15 +51,18 @@ const one = sql.lit(1).as('one')
 
 /**
  * A condition on a relation: what a row is linked to. It is a question about other
- * rows, so it is asked with EXISTS over the table that holds the links.
+ * rows, so it is asked with EXISTS over the table that holds the links. A condition with
+ * a `where` is asked of those rows' own columns instead of their keys.
  */
 function relationCondition(
   eb: Eb,
   base: Base,
   reach: RelationReach,
   op: RelationOperator,
-  values: string[]
+  values: string[],
+  where?: Condition
 ): Expression<SqlBool> {
+  if (where) return reachedCondition(eb, base, reach, op, where)
   const wanted = values.filter((value) => value !== '')
   // No rows to be linked to: nothing is linked to any of them, and nothing is linked to
   // none of them either.
@@ -87,6 +91,49 @@ function relationCondition(
     )
   const linked = eb.exists(held.select(one))
   return op === 'has_any' ? linked : eb.not(linked)
+}
+
+/**
+ * A condition on the rows a relation reaches, asked of their own columns: of the rows a
+ * row reaches, the ones that answer `where`. The other table is read under an alias of its
+ * own, as it is where the names it reaches are searched by, so that neither table can be
+ * mistaken for the table being read.
+ *
+ * A row that reaches no row is held to nothing: it answers `has_none`, and `has_all` where
+ * the links are rows of their own. A column points at one row, so all of it is that one
+ * row answering.
+ */
+function reachedCondition(
+  eb: Eb,
+  base: Base,
+  reach: RelationReach,
+  op: RelationOperator,
+  where: Condition
+): Expression<SqlBool> {
+  const key = reach.target_column ?? 'id'
+  const answering = condition(eb, where, 't')
+  if (reach.kind === 'column') {
+    const held = eb
+      .selectFrom(sql.id(reach.schema, reach.table).as('t'))
+      .select(one)
+      .where(ofAlias('t', key), '=', ofBase(base, reach.column))
+      .where(answering)
+    return op === 'has_none' ? eb.not(eb.exists(held)) : eb.exists(held)
+  }
+  const reached = eb
+    .selectFrom(linkTable(reach))
+    .select(one)
+    .innerJoin(sql.id(reach.target_schema, reach.target_table).as('t'), (join) =>
+      join.on(ofAlias('t', key), '=', ofAlias('rel', reach.target))
+    )
+    .where(ofAlias('rel', reach.fk), '=', ofBase(base, 'id'))
+  // Every row it reaches answers it: none of them fails, and a condition that is unknown
+  // is not an answer. The condition is held in parentheses: it may be an `is not distinct
+  // from`, which the `is not true` beside it would otherwise be read as part of.
+  if (op === 'has_all')
+    return eb.not(eb.exists(reached.where(eb(eb.parens(answering), 'is not', true))))
+  const linked = eb.exists(reached.where(answering))
+  return op === 'has_none' ? eb.not(linked) : linked
 }
 
 /**
@@ -134,7 +181,7 @@ export const predicate = (asked: Asked) => (eb: Eb) => {
         if (!isRelationOperator(one.op)) return condition(eb, one)
         const reach = reaches[one.column]
         return reach
-          ? relationCondition(eb, base, reach, one.op, [one.value].flat().map(String))
+          ? relationCondition(eb, base, reach, one.op, [one.value].flat().map(String), one.where)
           : eb.lit(false)
       })
       if (!conditions.length) return []
