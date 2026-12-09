@@ -1,4 +1,6 @@
 import {
+  type Catalog,
+  labelColumn,
   type Operator,
   columnMetadata,
   operatorsOf,
@@ -77,11 +79,40 @@ export const searchableColumns = (columns: TableColumn[]) =>
     .map((c) => c.name)
 export const searchable = (t: Table) => searchableColumns(t.columns)
 
+/**
+ * The rows a relation reaches, where the reader may read them: what a picker offers them
+ * from, and the columns of theirs that may be asked of — the one they are named by first.
+ * Only the columns the reader may read are offered: naming one they may not would have
+ * PostgreSQL refuse the whole read. The rows are found by the key the relation points at,
+ * so a reader who may not read that key is offered the relation's own keys alone.
+ */
+const reached = (catalog: Catalog, reach: RelationReach): Field['reach'] => {
+  const schema = reach.kind === 'column' ? reach.schema : reach.target_schema
+  const table = reach.kind === 'column' ? reach.table : reach.target_table
+  const key = reach.target_column ?? 'id'
+  const columns = tableColumns(catalog, schema, table).filter((c) => c.column?.can_select)
+  if (!columns.some((c) => c.name === key)) return undefined
+  const named = labelColumn(catalog, schema, table)
+  return {
+    target: { schema, table, column: key },
+    many: reach.kind !== 'column',
+    fields: [
+      ...columns.filter((c) => c.name === named),
+      ...columns.filter((c) => c.name !== named),
+    ].map((c) => ({ name: c.name, label: c.label, operators: operatorsOf(c) })),
+  }
+}
+
 /** The columns a table's rows may be filtered by, and how. */
-export const filterFields = (t: Table): Field[] =>
+export const filterFields = (t: Table, catalog: Catalog): Field[] =>
   t.columns
     .filter((c) => (c.column?.can_select || c.link) && c.views.filter !== 'hide')
-    .map((c) => ({ name: c.name, label: c.label, operators: operatorsOf(c) }))
+    .map((c) => {
+      const field: Field = { name: c.name, label: c.label, operators: operatorsOf(c) }
+      const reach = t.reaches[c.name]
+      const rows = reach && reached(catalog, reach)
+      return rows ? { ...field, reach: rows } : field
+    })
 
 /** The columns a table's rows may be grouped by: few values each, as words. */
 export const groupFields = (t: Table): Field[] =>

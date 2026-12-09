@@ -1,4 +1,5 @@
 import type { Filter, Operator } from '@platform/core'
+import type { Target } from './targets.ts'
 import { wordsOf } from '../ui/words.ts'
 
 /**
@@ -12,6 +13,17 @@ export interface Field {
   name: string
   label: string
   operators: readonly Operator[]
+  /**
+   * The rows the column reaches, where it is a relation whose rows the reader may read:
+   * the table a picker offers them from, whether a row is linked to many of them or points
+   * at one, and the columns of those rows that may be asked of. A relation whose rows the
+   * reader may not read has none, and is asked of its keys alone.
+   */
+  reach?: {
+    target: Target
+    many: boolean
+    fields: Field[]
+  }
 }
 
 /** What a column holds, as far as asking about it goes. */

@@ -97,7 +97,16 @@ function Home() {
   return <Data />
 }
 
-const condition = v.object({ column: v.string(), op: v.picklist(operators), value: v.unknown() })
+const condition = v.object({
+  column: v.string(),
+  op: v.picklist(operators),
+  value: v.unknown(),
+  // A condition on the rows a relation reaches, asked of their own columns: one hop, so
+  // the address never carries a condition inside it.
+  where: v.optional(
+    v.object({ column: v.string(), op: v.picklist(operators), value: v.unknown() })
+  ),
+})
 const filter = v.object({
   groups: v.array(v.object({ any: v.boolean(), conditions: v.array(condition) })),
 })

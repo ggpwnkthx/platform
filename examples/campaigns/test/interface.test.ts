@@ -15,6 +15,7 @@ import {
   tableOf,
 } from '@platform/core'
 import {
+  filterFields,
   importCsv,
   readable,
   reads,
@@ -143,6 +144,46 @@ describe('a row’s form is drawn from its table’s columns and the reader’s 
       parameters: ['b', 'x', 4],
       changesARow: true,
     })
+  })
+})
+
+describe('a filter asks of the rows a relation reaches', () => {
+  test('the columns of those rows are offered, the one they are named by first', async () => {
+    const seen = await catalog(await w.as('alice@example.com'))
+    const contracts = filterFields(await tableAs('alice@example.com', 'contracts'), seen)
+    const tenants = contracts.find((one) => one.name === 'tenants')!
+    expect(tenants.reach?.target).toEqual({ schema: 'campaigns', table: 'tenants', column: 'id' })
+    expect(tenants.reach?.many).toBe(true)
+    expect(tenants.reach?.fields.map((one) => one.name).slice(0, 4)).toEqual([
+      'title',
+      'role',
+      'parent_id',
+      'notes',
+    ])
+    // A column that points at one row reaches one row.
+    const objectives = filterFields(await tableAs('alice@example.com', 'objectives'), seen)
+    const advertiser = objectives.find((one) => one.name === 'advertiser_id')!
+    expect(advertiser.reach?.target).toEqual({
+      schema: 'campaigns',
+      table: 'advertisers',
+      column: 'id',
+    })
+    expect(advertiser.reach?.many).toBe(false)
+    expect(advertiser.reach?.fields.map((one) => one.name).slice(0, 2)).toEqual([
+      'title',
+      'tenant_id',
+    ])
+  })
+
+  test('only the columns the reader may read are offered', async () => {
+    const seen = await catalog(await w.as('carol@example.com'))
+    const fields = filterFields(await tableAs('carol@example.com', 'contracts'), seen)
+    const objectives = fields.find((one) => one.name === 'objectives')!
+    // A viewer reads an objective, but not the commercial terms of one.
+    const offered = objectives.reach?.fields.map((one) => one.name) ?? []
+    expect(offered).toContain('name')
+    expect(offered).not.toContain('cpm')
+    expect(offered).not.toContain('budget')
   })
 })
 

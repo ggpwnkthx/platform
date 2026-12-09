@@ -131,6 +131,57 @@ test('a filter stays open while its condition is made', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: /^Filter/ })).toBeHidden()
 })
 
+test('a filter picks the rows a link reaches by their names', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/contracts')
+  const grid = page.getByRole('grid', { name: 'Rows of contracts' })
+  await expect(grid.getByRole('row')).toHaveCount(4) // the header and three contracts
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Tenants', exact: true }).click()
+  // The value is a list of the rows the reader may read, looked for by name: no key is typed.
+  const rows = page.getByRole('combobox', { name: 'Rows' })
+  await rows.click()
+  await rows.fill('North')
+  await page.getByRole('option', { name: 'Northwind', exact: true }).click()
+  await expect(grid.getByRole('row')).toHaveCount(3) // the header and Northwind's two contracts
+  await expect(grid).not.toContainText('NWW-2026-003 Hollis holiday run')
+})
+
+test('a filter asks of the columns of the rows a relation reaches', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/contracts')
+  const grid = page.getByRole('grid', { name: 'Rows of contracts' })
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Tenants › Title', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Rows' }).click()
+  await page.getByRole('option', { name: 'has no row whose', exact: true }).click()
+  await page.getByLabel('Value').fill('Northwind')
+  await expect(grid.getByRole('row')).toHaveCount(2) // the header and the contract of Northwind West
+  await expect(grid).toContainText('NWW-2026-003 Hollis holiday run')
+  // The address says what is asked of the rows the relation reaches, and of which of them.
+  expect(decodeURIComponent(page.url())).toContain(
+    '"where":{"column":"title","op":"eq","value":"Northwind"}'
+  )
+  await accessible(page)
+})
+
+test('a filter asks of the row a column points at', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
+  const grid = page.getByRole('grid', { name: 'Rows of objectives' })
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Advertiser › Title', exact: true }).click()
+  // A column points at one row, so it is that row or none: there is no need to say which.
+  await expect(page.getByRole('combobox', { name: 'Rows' })).toHaveValue('points at a row whose')
+  await page.getByRole('combobox', { name: 'Condition' }).click()
+  await page.getByRole('option', { name: 'contains', exact: true }).click()
+  await page.getByLabel('Value').fill('Quillon')
+  await expect(grid.getByRole('row')).toHaveCount(3) // the header and the two Quillon objectives
+})
+
 test('a column the site draws its own way is drawn by the site', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   const grid = page.getByRole('grid', { name: 'Rows of audiences' })
