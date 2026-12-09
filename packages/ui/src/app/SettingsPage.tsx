@@ -142,7 +142,17 @@ export function SettingsPage() {
         <Section title="Dates and times">
           <Select
             label="Time zone"
-            description="PostgreSQL writes every date with a time in this zone: in the rows, in a search of them, in a CSV and in the answers to SQL. A time you write without a zone is read in it."
+            description={
+              zones.isPending
+                ? 'Reading the time zones…'
+                : 'PostgreSQL writes every date with a time in this zone: in the rows, in a search of them, in a CSV and in the answers to SQL. A time you write without a zone is read in it.'
+            }
+            // The zones are read when the page opens, and until they are there the picker would
+            // hold one choice whose name is still to come. A searchable picker whose chosen
+            // option changes its name writes that name into the box, so what a reader had typed
+            // while the zones were coming would be lost: the picker is not offered until it has
+            // its zones.
+            disabled={zones.isPending}
             data={[
               {
                 value: servers,
