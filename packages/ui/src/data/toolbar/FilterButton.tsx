@@ -5,7 +5,14 @@ import type { Field } from '../records.ts'
 import { control, ToolButton } from '../../ui/controls.tsx'
 import { operatorWords } from '../table.ts'
 
-/** The conditions the rows in view are held to, in groups: every group is asked. */
+/**
+ * The conditions the rows in view are held to, in groups: every group is asked.
+ *
+ * A condition's two choices are drawn in the popover, and their lists of options are kept
+ * inside it (`withinPortal: false`): a list drawn in a portal of its own lies outside the
+ * popover, so choosing from it counts as a click outside, and the filter would close under
+ * the reader's hand before they could go on to the value.
+ */
 export function FilterButton({
   fields: columns,
   filter,
@@ -56,6 +63,7 @@ export function FilterButton({
                   <Group key={`${cond.column}-${n}`} gap={6} wrap="nowrap">
                     <Select
                       {...control}
+                      comboboxProps={{ withinPortal: false }}
                       aria-label="Column"
                       w={170}
                       data={columns.map((c) => ({ value: c.name, label: c.label }))}
@@ -71,6 +79,7 @@ export function FilterButton({
                     />
                     <Select
                       {...control}
+                      comboboxProps={{ withinPortal: false }}
                       aria-label="Condition"
                       w={140}
                       data={choices.map((o) => ({

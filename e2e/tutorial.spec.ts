@@ -97,9 +97,6 @@ test('the second chapter: search, filter, the address and the palette', async ({
       // A group alone does not finish the step: the condition is the reader's to make.
       await page.getByRole('combobox', { name: 'Column' }).click()
       await page.getByRole('option', { name: 'Category', exact: true }).click()
-      // Choosing the column closes the filter, which is opened again to write the value.
-      await expect(page.getByRole('dialog', { name: /^Filter/ })).toBeHidden()
-      await page.getByRole('button', { name: /^Filter/ }).click()
       await page.getByLabel('Value').fill('power')
     },
     address: async () => {

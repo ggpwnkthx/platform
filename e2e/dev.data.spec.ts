@@ -113,6 +113,24 @@ test('a filter, a search and a grouping are said in the address and read by Post
   await expect(page.getByRole('button', { name: /months/ })).toContainText('2')
 })
 
+test('a filter stays open while its condition is made', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/advertisers')
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
+  // Choosing a column is a choice made inside the filter: the filter is not dismissed by it,
+  // and the condition is made without opening it again.
+  await page.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Title', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: /^Filter/ })).toBeVisible()
+  await page.getByLabel('Value').fill('Quillon Home Furnishings')
+  await expect(
+    page.getByRole('grid', { name: 'Rows of advertisers' }).getByRole('row')
+  ).toHaveCount(2) // the header and the one advertiser
+  // And a click outside still closes it.
+  await page.getByRole('textbox', { name: 'Search' }).click()
+  await expect(page.getByRole('dialog', { name: /^Filter/ })).toBeHidden()
+})
+
 test('a column the site draws its own way is drawn by the site', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   const grid = page.getByRole('grid', { name: 'Rows of audiences' })
