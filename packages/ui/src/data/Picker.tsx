@@ -68,6 +68,10 @@ export function TargetPicker(
     readonly?: boolean
     /** What the input is called where no label is drawn beside it. */
     ariaLabel?: string
+    /** What the input says while it holds nothing. */
+    placeholder?: string
+    /** The size of the input, where it stands among smaller ones than a form's. */
+    size?: SelectProps['size']
     /**
      * Whether the list of rows is drawn in a portal of its own. Inside a popover it is not:
      * a list drawn outside the popover counts as a click outside, and the popover would
@@ -116,6 +120,8 @@ export function TargetPicker(
     | 'nothingFoundMessage'
     | 'comboboxProps'
     | 'aria-label'
+    | 'placeholder'
+    | 'size'
   > = {
     label: props.label,
     description: props.description,
@@ -131,6 +137,8 @@ export function TargetPicker(
     nothingFoundMessage: 'No such row',
     comboboxProps: { withinPortal: props.withinPortal ?? true },
     'aria-label': props.ariaLabel,
+    placeholder: props.value.length ? undefined : props.placeholder,
+    size: props.size,
   }
   return props.single ? (
     <Select

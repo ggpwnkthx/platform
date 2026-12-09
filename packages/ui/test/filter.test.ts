@@ -2,14 +2,19 @@ import { describe, expect, test } from 'bun:test'
 import type { Condition } from '@platform/core'
 import type { Field } from '../src/data/records.ts'
 import {
+  askedOf,
+  asking,
   begin,
-  chosen,
-  choices,
+  editorOf,
+  innerOf,
+  keyOf,
   listed,
+  made,
   quantifierWord,
   quantifiers,
-  typed,
-  written,
+  turned,
+  ways,
+  wayOf,
 } from '../src/data/toolbar/filter.ts'
 
 const name: Field = {
@@ -40,46 +45,110 @@ const section: Field = {
     fields: [{ name: 'name', label: 'Name', operators: ['eq', 'contains'] }],
   },
 }
-const fields = [name, tags, section]
-const offered = choices(fields)
+const unit: Field = {
+  name: 'unit',
+  label: 'Unit',
+  operators: ['eq', 'neq', 'is_null', 'not_null', 'in', 'not_in'],
+  choices: ['days', 'weeks', 'months'],
+}
+const visits: Field = {
+  name: 'visits',
+  label: 'Visits',
+  operators: ['eq', 'neq', 'is_null', 'not_null', 'gt', 'gte', 'lt', 'lte'],
+  input: 'number',
+}
+const way = (field: Field, value: string) => ways(field).find((one) => one.value === value)!
 
 describe('what a filter may ask of a relation', () => {
-  test('a relation is offered, and then the columns of the rows it reaches', () => {
-    expect(offered.map((one) => [one.field.name, one.inner?.name ?? null])).toEqual([
-      ['name', null],
-      ['tags', null],
-      ['tags', 'title'],
-      ['tags', 'position'],
-      ['section_id', null],
-      ['section_id', 'name'],
+  test('a column is asked by its own operators, and a relation of the rows it reaches too', () => {
+    expect(ways(name).map((one) => one.value)).toEqual([
+      'eq',
+      'neq',
+      'is_null',
+      'not_null',
+      'contains',
     ])
+    expect(ways(tags).map((one) => one.value)).toEqual([
+      'has_any',
+      'has_none',
+      'has_all',
+      'whose:has_any',
+      'whose:has_none',
+      'whose:has_all',
+    ])
+    // A column points at one row: it is that row or none.
+    expect(ways(section).map((one) => one.value)).toEqual([
+      'eq',
+      'neq',
+      'is_null',
+      'not_null',
+      'whose:has_any',
+      'whose:has_none',
+    ])
+    // A relation whose rows hold nothing the reader may ask of is asked of its keys alone.
+    const bare: Field = { ...tags, reach: { ...tags.reach!, fields: [] } }
+    expect(ways(bare).some((one) => one.reached)).toBe(false)
   })
 
-  test('a condition asks of the column it names, or of the column of the rows it reaches', () => {
+  test('a condition says which way it asks', () => {
     const keys: Condition = { column: 'tags', op: 'has_any', value: ['x'] }
-    expect(chosen(offered, keys)?.inner).toBeUndefined()
+    expect(wayOf(keys)).toBe('has_any')
     const own: Condition = {
       column: 'tags',
       op: 'has_any',
       value: null,
       where: { column: 'title', op: 'contains', value: 'sofa' },
     }
-    expect(chosen(offered, own)?.inner?.name).toBe('title')
-    // A column of the rows it reaches that is not offered leaves the condition as it is:
-    // it is shown as the relation itself until it is changed.
+    expect(wayOf(own)).toBe('whose:has_any')
+    expect(innerOf(tags, own)?.name).toBe('title')
+    // A column of the rows it reaches that is not offered is not made up: the condition
+    // is left as it is until it is changed.
     const gone: Condition = { ...own, where: { column: 'colour', op: 'eq', value: 'red' } }
-    expect(chosen(offered, gone)?.inner).toBeUndefined()
-    expect(chosen(offered, { column: 'nothing', op: 'eq', value: 'x' })).toBeUndefined()
+    expect(innerOf(tags, gone)).toBeUndefined()
+    expect(innerOf(name, own)).toBeUndefined()
   })
 
   test('a new condition asks the first of what may be asked, and holds no value yet', () => {
-    expect(begin({ field: name })).toEqual({ column: 'name', op: 'eq', value: '' })
-    expect(begin({ field: tags, inner: tags.reach!.fields[1]! })).toEqual({
+    expect(begin(name)).toEqual({ column: 'name', op: 'eq', value: '' })
+    expect(begin(tags)).toEqual({ column: 'tags', op: 'has_any', value: [] })
+  })
+
+  test('a relation turned to what its rows hold asks of the column they are named by', () => {
+    const keys: Condition = { column: 'tags', op: 'has_any', value: ['x'] }
+    const own = turned(tags, keys, way(tags, 'whose:has_none'))
+    expect(own).toEqual({
+      column: 'tags',
+      op: 'has_none',
+      value: null,
+      where: { column: 'title', op: 'eq', value: '' },
+    })
+    // How many of them answer changes, and what is asked of them stays.
+    const said = { ...own, where: { column: 'title', op: 'contains', value: 'sofa' } as Condition }
+    expect(turned(tags, said, way(tags, 'whose:has_all'))).toEqual({ ...said, op: 'has_all' })
+    // Another column of theirs is asked from the start.
+    expect(asking(said, tags.reach!.fields[1]!).where).toEqual({
+      column: 'position',
+      op: 'eq',
+      value: '',
+    })
+    // And back to the rows themselves, nothing of the other question is left.
+    expect(turned(tags, said, way(tags, 'has_any'))).toEqual({
       column: 'tags',
       op: 'has_any',
-      value: null,
-      where: { column: 'position', op: 'eq', value: '' },
+      value: [],
     })
+  })
+
+  test('a value is kept where the new way reads it as the old one did', () => {
+    const said: Condition = { column: 'name', op: 'eq', value: 'sofa' }
+    expect(turned(name, said, way(name, 'contains')).value).toBe('sofa')
+    expect(turned(name, said, way(name, 'is_null')).value).toBe('')
+    expect(
+      turned(unit, { column: 'unit', op: 'eq', value: 'days' }, way(unit, 'in')).value
+    ).toEqual([])
+    expect(
+      turned(unit, { column: 'unit', op: 'in', value: ['days'] }, way(unit, 'not_in')).value
+    ).toEqual(['days'])
   })
 
   test('a row linked to many is held to one, none or only those rows; one row to it or none', () => {
@@ -93,16 +162,62 @@ describe('what a filter may ask of a relation', () => {
   })
 })
 
-describe('what a value box holds', () => {
-  test('a condition of several values is written with commas between them', () => {
+describe('what a value is written with', () => {
+  test('the input is of what is asked', () => {
     expect(listed('has_any')).toBe(true)
     expect(listed('in')).toBe(true)
-    expect(listed('not_in')).toBe(true)
     expect(listed('eq')).toBe(false)
-    expect(typed('in', 'sofa, families ,')).toEqual(['sofa', 'families', ''])
-    expect(typed('contains', 'sofa, families')).toBe('sofa, families')
-    expect(written(['sofa', 'families'])).toBe('sofa, families')
-    expect(written('sofa')).toBe('sofa')
-    expect(written(null)).toBe('')
+    expect(editorOf(name, 'eq')).toBe('text')
+    expect(editorOf(name, 'is_null')).toBeNull()
+    expect(editorOf(visits, 'gt')).toBe('number')
+    expect(editorOf({ ...visits, input: 'boolean' }, 'eq')).toBe('boolean')
+    expect(editorOf({ ...visits, input: 'date' }, 'lte')).toBe('date')
+    // The rows a relation reaches are picked, one or many.
+    expect(editorOf(tags, 'has_any')).toBe('rows')
+    expect(editorOf(section, 'neq')).toBe('rows')
+    // A key whose rows the reader may not read is written as it is.
+    expect(editorOf({ ...section, reach: undefined }, 'eq')).toBe('text')
+    // A column held to a few values is chosen among them, one or several.
+    expect(editorOf(unit, 'eq')).toBe('choice')
+    expect(editorOf(unit, 'not_in')).toBe('choices')
+    expect(editorOf({ ...name, operators: ['in'] }, 'in')).toBe('list')
+    // A part of a value is words, whatever the column holds.
+    expect(editorOf(unit, 'contains')).toBe('text')
+    expect(editorOf(undefined, 'eq')).toBe('text')
+  })
+})
+
+describe('the filter that is asked', () => {
+  test('a condition asks nothing until it holds a value', () => {
+    expect(made(begin(name))).toBe(false)
+    expect(made({ column: 'name', op: 'eq', value: 'sofa' })).toBe(true)
+    expect(made({ column: 'name', op: 'is_null', value: '' })).toBe(true)
+    expect(made({ column: 'visits', op: 'eq', value: 0 })).toBe(true)
+    expect(made({ column: 'active', op: 'eq', value: false })).toBe(true)
+    expect(made(begin(tags))).toBe(false)
+    expect(made({ column: 'tags', op: 'has_any', value: ['', 'x'] })).toBe(true)
+    // A condition on the rows a relation reaches is made when what it asks of them is.
+    const own = turned(tags, begin(tags), way(tags, 'whose:has_any'))
+    expect(made(own)).toBe(false)
+    expect(made({ ...own, where: { ...own.where!, value: 'sofa' } })).toBe(true)
+  })
+
+  test('what is still being made is left out, and a group of nothing with it', () => {
+    const said: Condition = { column: 'name', op: 'eq', value: 'sofa' }
+    expect(
+      askedOf({
+        groups: [
+          { any: true, conditions: [said, begin(name)] },
+          { any: false, conditions: [begin(tags)] },
+        ],
+      })
+    ).toEqual({ groups: [{ any: true, conditions: [said] }] })
+  })
+
+  test('two filters that ask the same are the same, whatever order they were written in', () => {
+    const one = { groups: [{ any: false, conditions: [{ column: 'a', op: 'eq', value: 1 }] }] }
+    const other = { groups: [{ conditions: [{ value: 1, op: 'eq', column: 'a' }], any: false }] }
+    expect(keyOf(one as never)).toBe(keyOf(other as never))
+    expect(keyOf(one as never)).not.toBe(keyOf({ groups: [] }))
   })
 })
