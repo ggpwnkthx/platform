@@ -62,7 +62,10 @@ To add a filter:
 
    _A new group starts with one condition on the first column._
 
-3. In the first box, choose the column, for example **Unit**.
+3. In the first box, choose the column, for example **Unit**. A column that points at a row
+   of another table, or that links a row to rows of another table, also offers the columns
+   of those rows: **Advertiser › Title** asks about the advertiser's title rather than its
+   key. See [filter by the rows a column reaches](#filter-by-the-rows-a-column-reaches).
 4. In the second box, choose how to compare. The choices depend on the column: for
    **Unit** they are **is**, **is not**, **is empty**, **is not empty**, **is one of** and
    **is none of**; a text column such as **Name** also has **contains**, and a number
@@ -78,9 +81,9 @@ To add a filter:
    group, click **Group of conditions** again.
 7. Click outside the panel, or press **Escape**, to close it.
 
-> **Note:** The filter applies as soon as you change it. When you pick a column or a way
-> to compare from its list with the mouse, the panel closes; click **Filter** again to
-> go on. Typing a value doesn't close it.
+> **Note:** The filter applies as soon as you change it. Choosing a column, a way to
+> compare or a row from a list leaves the panel open, so you can go on to the value;
+> clicking outside it closes it.
 
 While a filter is on, the button shows how many conditions it has, for example
 **Filter (1)**.
@@ -91,6 +94,26 @@ _With the filter on, one audience is left and the shaded button reads **Filter (
 
 To remove a condition, click the **×** at the end of its line. To remove a whole group,
 click the **×** at its top right. To remove the whole filter, click **Clear**.
+
+### Filter by the rows a column reaches
+
+A column that points at a row of another table — a key — or that links a row to rows of
+another table can be filtered in two ways.
+
+- **By the rows themselves.** Leave the column as it is, for example **Advertiser** or
+  **Tags**, and choose the rows in the last box: it is a list of the rows you may read,
+  searched by name as you type. A key takes one row; a link takes several.
+- **By what those rows hold.** Choose a column of the related rows in the first box, for
+  example **Tags › Title**. The second box then says how many of the rows must answer the
+  condition: **has a row whose**, **has no row whose** or **has only rows whose** for a
+  link, and **points at a row whose** or **points at no row whose** for a key. The third
+  box says how to compare that column (**is**, **contains**, and so on) and the fourth
+  holds the value.
+
+So **Tags › Title** **has a row whose** **is** `sofa` keeps the audiences tagged `sofa`,
+and **Advertiser › Title** **points at a row whose** **contains** `Quillon` keeps the
+objectives of the Quillon advertisers. Only the columns of those rows that you may read
+are offered.
 
 ## Sort rows
 
