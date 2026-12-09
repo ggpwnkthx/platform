@@ -3,8 +3,11 @@
 
 import { beforeAll, describe, expect, test, setDefaultTimeout } from 'bun:test'
 import {
+  answers,
+  batches,
   catalog,
   type Catalog,
+  countRows,
   type Db,
   insertWithLinksStatement,
   joinsOf,
@@ -12,6 +15,8 @@ import {
   pointingRows,
   readGroups,
   reachesOf,
+  type Result,
+  rowsStatement,
   selectRows,
   tableColumns,
   transaction,
@@ -139,11 +144,14 @@ describe('the rows of a table', () => {
       table: 'audiences',
       column: 'ttl_unit',
     })
-    expect(mine).toEqual([
-      { key: 'days', count: 1 },
-      { key: 'months', count: 4 },
-      { key: 'weeks', count: 1 },
-    ])
+    expect(mine).toEqual({
+      groups: [
+        { key: 'days', count: 1 },
+        { key: 'months', count: 4 },
+        { key: 'weeks', count: 1 },
+      ],
+      more: false,
+    })
     const bob = await w.as('bob@example.com')
     expect(
       await readGroups(bob, {
@@ -151,11 +159,93 @@ describe('the rows of a table', () => {
         table: 'audiences',
         column: 'ttl_unit',
       })
-    ).toEqual([
-      { key: 'months', count: 2 },
-      { key: 'weeks', count: 1 },
-    ])
+    ).toEqual({
+      groups: [
+        { key: 'months', count: 2 },
+        { key: 'weeks', count: 1 },
+      ],
+      more: false,
+    })
+    // The groups are read as far as asked, in the order of their keys, and say there are more.
+    expect(
+      await readGroups(bob, { schema: 'audiences', table: 'audiences', column: 'ttl_unit' }, 1)
+    ).toEqual({ groups: [{ key: 'months', count: 2 }], more: true })
     alice = await w.as('alice@example.com')
+  })
+})
+
+describe('a long read, held to what a page holds', () => {
+  const audiences = { schema: 'audiences', table: 'audiences' }
+
+  test('the rows are counted as far as asked, and no further', async () => {
+    const all = (await rowsOf('audiences', {}, 'audiences')).total
+    expect(all).toBeGreaterThan(2)
+    expect(await countRows(alice, audiences, 1000)).toEqual({ total: all, more: false })
+    expect(await countRows(alice, audiences, all)).toEqual({ total: all, more: false })
+    expect(await countRows(alice, audiences, 2)).toEqual({ total: 2, more: true })
+    // The count is the filter's, as the rows are.
+    const months = {
+      groups: [
+        { any: false, conditions: [{ column: 'ttl_unit', op: 'eq' as const, value: 'months' }] },
+      ],
+    }
+    expect(await countRows(alice, { ...audiences, filter: months }, 1000)).toEqual({
+      total: 4,
+      more: false,
+    })
+  })
+
+  test('every row of a read comes through a cursor, a batch at a time and in its order', async () => {
+    const page = await rowsOf('audiences', { columns: ['name'], sort: ['name'] }, 'audiences')
+    const statement = rowsStatement({ ...audiences, columns: ['name'], sort: ['name'] })
+    expect(statement.sql).not.toMatch(/limit|offset/i)
+    const sizes: number[] = []
+    const names: unknown[] = []
+    await transaction(alice, async () => {
+      for await (const batch of batches(alice, statement.sql, statement.parameters, 2)) {
+        sizes.push(batch.rows.length)
+        names.push(...batch.rows.map((row) => row.name))
+      }
+    })
+    expect(names).toEqual(page.rows.map((row) => row.name))
+    expect(Math.max(...sizes)).toBe(2)
+    // The cursor is closed after its rows: another is opened in the same transaction.
+    await transaction(alice, async () => {
+      for await (const _ of batches(alice, statement.sql, statement.parameters, 2)) break
+      for await (const _ of batches(alice, statement.sql, statement.parameters, 2)) break
+    })
+  })
+
+  test('the reader’s statement is answered with its first rows, and says there are more', async () => {
+    const text = 'SELECT name FROM audiences.audiences ORDER BY name;'
+    const undone = (read: Result[]) => read.some((result) => result.more)
+    const [first] = await transaction(alice, () => answers(alice, text, 2), undone)
+    expect(first!.rows).toHaveLength(2)
+    expect(first!.more).toBe(true)
+    expect(first!.fields.map((f) => f.name)).toEqual(['name'])
+    const [whole] = await transaction(alice, () => answers(alice, text, 1000), undone)
+    expect(whole!.more).toBe(false)
+    expect(whole!.rows.slice(0, 2)).toEqual(first!.rows)
+    // As many rows as the bound is not more than the bound.
+    const [exact] = await transaction(alice, () => answers(alice, text, whole!.rows.length), undone)
+    expect(exact!.more).toBe(false)
+  })
+
+  test('what a cursor does not read is run as it is written', async () => {
+    const two = await transaction(alice, () => answers(alice, 'SELECT 1 AS a; SELECT 2 AS b', 10))
+    expect(two.map((result) => result.rows)).toEqual([[{ a: 1 }], [{ b: 2 }]])
+    // A statement that is wrong is refused as the reader wrote it, and the transaction with it.
+    await expect(transaction(alice, () => answers(alice, 'SELEC 1', 10))).rejects.toMatchObject({
+      code: '42601',
+    })
+    expect((await alice.query('SELECT 1 AS still')).rows).toEqual([{ still: 1 }])
+  })
+
+  test('a read that fails among its rows is refused, not run again', async () => {
+    const text = 'SELECT 1 / (3 - n) AS x FROM generate_series(1, 5) AS n'
+    await expect(transaction(alice, () => answers(alice, text, 10))).rejects.toMatchObject({
+      code: '22012',
+    })
   })
 })
 

@@ -22,7 +22,12 @@ at the bottom._
 - An empty value shows as a dash (—).
 - The line under the grid says how many rows there are, for example **6 rows**, or how
   many Platform has read out of how many there are, for example **100 of 240 rows**.
-  Platform reads 100 rows at a time and reads more as you scroll down.
+  Platform reads 100 rows at a time and reads more as you scroll down. A table is counted
+  up to 10,000 rows; past that the line says **more than 10,000 rows**.
+- A list holds 5,000 rows at most. When a table has more, a note under the grid says so:
+  narrow the search or the filter to reach the others, or export them all (see
+  [CSV](csv.md)). You can change the number in
+  [your settings](getting-started.md#your-settings).
 
 The toolbar above the grid holds everything this chapter describes, from **Search…** to
 **Save layout**. **Export CSV**, at its end, saves the rows to a file; see
