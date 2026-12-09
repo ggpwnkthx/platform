@@ -1,3 +1,5 @@
+import { decodeJwt } from 'jose/jwt/decode'
+
 /** Public package/database version. Keep aligned with package.json and the installation SQL. */
 export const VERSION = '0.7.0'
 
@@ -142,12 +144,14 @@ export function broken(error: unknown): boolean {
   return /^(25P02|25001|08...|28...|57P0[123])$/.test(code)
 }
 
-/** What a token says, unverified: PostgreSQL verifies it. Read only to name the role to ask for. */
+/**
+ * What a token says, unverified: PostgreSQL verifies it. Read only to name the role to ask
+ * for. The claims are decoded by `jose`, as the issuer's own are, so that one library says
+ * what a token is; what is not a compact JWS, or holds no claims set, says nothing here.
+ */
 export function claims(token: string): Record<string, unknown> {
   try {
-    const payload = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/')
-    const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0))
-    return JSON.parse(new TextDecoder().decode(bytes)) ?? {}
+    return decodeJwt(token)
   } catch {
     return {}
   }
