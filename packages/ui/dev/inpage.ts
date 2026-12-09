@@ -147,7 +147,8 @@ export function inPage(files: string[], extensions: Extensions = {}): InPage {
                   code: '42501',
                 }
               )
-            if (!how.undo) await pg.query('COMMIT')
+            const undone = typeof how.undo === 'function' ? how.undo(result) : how.undo
+            if (!undone) await pg.query('COMMIT')
             return result
           } finally {
             await pg.query('ROLLBACK')

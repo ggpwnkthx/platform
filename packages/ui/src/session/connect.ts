@@ -1,5 +1,5 @@
 import { Pool } from '@neondatabase/serverless'
-import { broken, type Db, transaction } from '@platform/core'
+import { broken, type Db, TooMany, transaction } from '@platform/core'
 import { fromPg } from '@platform/core/token-client'
 import { open, settings, timeouts, TokenClient, type Login } from '@platform/relay/client'
 
@@ -15,13 +15,14 @@ export interface Session extends Db {
    * The reader's own statements, on a login of their own that is closed afterwards: in one
    * transaction where `atomic`, and rolled back at the end where `undo` (EXPLAIN ANALYZE).
    */
-  own<T>(work: (db: Db) => Promise<T>, how?: Own): Promise<T>
+  own<T>(work: (db: Db) => Promise<T>, how?: Own<T>): Promise<T>
   close(): Promise<void>
 }
 
-export interface Own {
+export interface Own<T = unknown> {
   atomic?: boolean
-  undo?: boolean
+  /** Whether the work is undone at its end: always, or as what it answered with says. */
+  undo?: boolean | ((result: T) => boolean)
 }
 
 /** The time zone each login was last told, so that it is told again only when it changes. */
@@ -76,7 +77,8 @@ export function openSession(login: Login): Session {
       await inZone(client, db)
       return await work(db)
     } catch (error) {
-      spoiled = broken(error)
+      // A statement that answered with too much is still answering: its login is thrown away.
+      spoiled = broken(error) || error instanceof TooMany
       throw error
     } finally {
       client.release(spoiled)
