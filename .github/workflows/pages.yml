@@ -20,7 +20,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       # The examples with PostgreSQL inside the page, under the path the site's own
       # repository is served at.
       - run: bun run build:pages
