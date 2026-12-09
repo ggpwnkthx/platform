@@ -363,7 +363,20 @@ const seats = [
 const margin = 16
 
 /**
- * Keeps the card off the thing it points at, and inside the page rather than over the pane
+ * What the card is kept off: the thing the step points at, and whatever dialog is open — the
+ * coach is drawn over the interface's dialogs, so that it is never hidden by one, and it
+ * must not hide one either.
+ */
+function inTheWay(aim: Aim | undefined): DOMRect[] {
+  const aimed = aim ? find(aim)?.getBoundingClientRect() : undefined
+  const dialogs = [...document.querySelectorAll('[role="dialog"]')]
+    .filter((el) => !el.closest('[data-coach]'))
+    .map((el) => el.getBoundingClientRect())
+  return [...(aimed ? [aimed] : []), ...dialogs].filter((box) => box.width + box.height > 0)
+}
+
+/**
+ * Keeps the card off what is in its way, and inside the page rather than over the pane
  * beside it. A step may point at a control in the corner the card would sit in — the bar
  * under a list, say — and the reader has to be able to press it; and the pane's own links
  * are how they move about, so the card is never drawn over them. It sits at the side of the
@@ -382,7 +395,7 @@ function useSeat(card: RefObject<HTMLDivElement | null>, aim?: Aim) {
       const node = card.current
       if (node && time - asked > 200) {
         asked = time
-        const there = wanted.current ? find(wanted.current)?.getBoundingClientRect() : undefined
+        const there = inTheWay(wanted.current)
         const box = node.getBoundingClientRect()
         const page = document.querySelector('main')?.getBoundingClientRect()
         const area =
@@ -397,17 +410,21 @@ function useSeat(card: RefObject<HTMLDivElement | null>, aim?: Aim) {
               ? area.top + margin
               : area.top + (area.bottom - area.top - box.height) / 2,
         })
-        const free = (place: (typeof seats)[number]) => {
-          if (!there || there.width + there.height === 0) return true
+        // How much of what is in the way a seat would cover: none where it is free, and a
+        // measure by which to choose where nothing is.
+        const covered = (place: (typeof seats)[number]) => {
           const { x, y } = at(place)
-          return (
-            there.right < x ||
-            there.left > x + box.width ||
-            there.bottom < y ||
-            there.top > y + box.height
-          )
+          return there.reduce((sum, one) => {
+            const across = Math.min(one.right, x + box.width) - Math.max(one.left, x)
+            const down = Math.min(one.bottom, y + box.height) - Math.max(one.top, y)
+            return sum + (across > 0 && down > 0 ? across * down : 0)
+          }, 0)
         }
-        chosen = chosen && free(chosen) ? chosen : (seats.find(free) ?? seats[0])
+        const free = (place: (typeof seats)[number]) => covered(place) === 0
+        const least =
+          seats.find(free) ??
+          seats.reduce((best, place) => (covered(place) < covered(best) ? place : best))
+        chosen = chosen && free(chosen) ? chosen : least
         const { x, y } = at(chosen)
         node.style.left = `${Math.max(0, x)}px`
         node.style.top = `${Math.max(0, y)}px`

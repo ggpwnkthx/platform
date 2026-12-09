@@ -83,7 +83,7 @@ has done from the page and the address.
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [`index.tsx`](coach/index.tsx)     | What `platform.json` names (`extensions`): it registers the coach.                                                                                                 |
 | [`steps.tsx`](coach/steps.tsx)     | The tour: its chapters and steps. A step says what to do, what to ring, how it is known to be done, what **Show me** does, and what to say when it does not apply. |
-| [`Coach.tsx`](coach/Coach.tsx)     | The panel: the step, the chapters, the way on, and where the panel sits so that it is never over what the step points at.                                          |
+| [`Coach.tsx`](coach/Coach.tsx)     | The panel: the step, the chapters, the way on, and where the panel sits so that it is never over what the step points at, nor over a dialog that is open.          |
 | [`Ring.tsx`](coach/Ring.tsx)       | The ring around what a step points at. It lets the pointer through, and follows the thing as the page moves.                                                       |
 | [`find.ts`](coach/find.ts)         | Finding a thing by the role and the name a person would use for it. It knows no class or id of the interface's own.                                                |
 | [`watch.ts`](coach/watch.ts)       | What the page is like now, and what has happened since the step began: the address, who is signed in, the dialog that shows statements, notifications.             |

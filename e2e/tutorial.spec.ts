@@ -97,7 +97,19 @@ test('the second chapter: search, filter, the address and the palette', async ({
       await page.keyboard.press('Escape')
       await coach(page).getByRole('button', { name: 'Next' }).click()
     },
-    palette: () => page.getByRole('button', { name: /^Find/ }).click(),
+    palette: async () => {
+      await page.getByRole('button', { name: /^Find/ }).click()
+      // The palette's blurred ground is the highest layer Mantine draws: the coach is drawn
+      // over it, so that the step about the palette is not hidden behind it, or taken from.
+      const hidden = await page.evaluate(() => {
+        const card = document.querySelector('aside[aria-label="Tutorial"]')!
+        const box = card.getBoundingClientRect()
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + 12)
+        return !card.contains(top)
+      })
+      expect(hidden).toBe(false)
+      await coach(page).click({ trial: true, position: { x: 12, y: 12 } })
+    },
     'palette-go': async () => {
       await page.getByRole('textbox', { name: 'Find' }).fill('members')
       await page.getByRole('dialog').getByText('Rows of library.members').click()
