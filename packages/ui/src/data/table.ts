@@ -14,7 +14,7 @@ import {
 import { labelOf, listedAsView } from '../app/names.ts'
 import { useRead } from '../app/read.ts'
 import type { Signed } from '../session/session.ts'
-import type { Field } from './records.ts'
+import type { Field, Input } from './records.ts'
 
 export type Row = Record<string, unknown>
 
@@ -79,6 +79,28 @@ export const searchableColumns = (columns: TableColumn[]) =>
     .map((c) => c.name)
 export const searchable = (t: Table) => searchableColumns(t.columns)
 
+const inputs: Partial<Record<TableColumn['kind'], Input>> = {
+  integer: 'number',
+  number: 'number',
+  boolean: 'boolean',
+  date: 'date',
+  moment: 'moment',
+  time: 'time',
+}
+
+/**
+ * A column as a filter asks of it: what may be asked, and what a value is written with —
+ * the choices it is held to, or the input of what it holds. A key is written as words where
+ * its rows are not picked.
+ */
+const fieldOf = (c: TableColumn): Field => ({
+  name: c.name,
+  label: c.label,
+  operators: operatorsOf(c),
+  ...(c.choices ? { choices: c.choices } : {}),
+  ...(!c.relation && !c.link && inputs[c.kind] ? { input: inputs[c.kind] } : {}),
+})
+
 /**
  * The rows a relation reaches, where the reader may read them: what a picker offers them
  * from, and the columns of theirs that may be asked of — the one they are named by first.
@@ -99,7 +121,7 @@ const reached = (catalog: Catalog, reach: RelationReach): Field['reach'] => {
     fields: [
       ...columns.filter((c) => c.name === named),
       ...columns.filter((c) => c.name !== named),
-    ].map((c) => ({ name: c.name, label: c.label, operators: operatorsOf(c) })),
+    ].map(fieldOf),
   }
 }
 
@@ -108,7 +130,7 @@ export const filterFields = (t: Table, catalog: Catalog): Field[] =>
   t.columns
     .filter((c) => (c.column?.can_select || c.link) && c.views.filter !== 'hide')
     .map((c) => {
-      const field: Field = { name: c.name, label: c.label, operators: operatorsOf(c) }
+      const field = fieldOf(c)
       const reach = t.reaches[c.name]
       const rows = reach && reached(catalog, reach)
       return rows ? { ...field, reach: rows } : field
