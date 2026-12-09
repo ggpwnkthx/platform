@@ -47,43 +47,45 @@ _Searching for "Quillon" leaves the two Quillon Home Furnishings audiences._
 
 ## Filter rows
 
-A filter keeps only the rows that meet your conditions. Conditions are kept in _groups_:
-
-- Within a group, a row must meet **all** the conditions, or, if you switch on **Any one
-  condition is enough**, at least one of them.
-- A row must pass **every** group.
+A filter keeps only the rows that meet your conditions. A condition is a column, what is
+asked of it, and a value.
 
 To add a filter:
 
-1. Click **Filter**.
-2. Click **Group of conditions**. A group appears with one condition in it.
+1. Click **Filter**. The panel opens on a condition ready to be made.
 
-   ![The filter panel with a new group: Name, is, and an empty value.](images/browsing-data/03-filter-new-group.png)
+   ![The filter panel with a new condition: Name, is, and an empty value.](images/browsing-data/03-filter-new-group.png)
 
-   _A new group starts with one condition on the first column._
+   _A new condition starts on the first column, and asks nothing until it has a value._
 
-3. In the first box, choose the column, for example **Unit**. A column that points at a row
-   of another table, or that links a row to rows of another table, also offers the columns
-   of those rows: **Advertiser › Title** asks about the advertiser's title rather than its
-   key. See [filter by the rows a column reaches](#filter-by-the-rows-a-column-reaches).
-4. In the second box, choose how to compare. The choices depend on the column: for
+2. In the first box, choose the column, for example **Unit**. Type in the box to find a
+   column by name.
+3. In the second box, choose how to compare. The choices depend on the column: for
    **Unit** they are **is**, **is not**, **is empty**, **is not empty**, **is one of** and
    **is none of**; a text column such as **Name** also has **contains**, and a number
    column **is more than**.
-5. In the third box, type the value, for example `weeks`. For **is one of** and **is none
-   of**, separate the values with commas.
+4. In the third box, give the value. The box is made for what the column holds:
+
+   | The column holds                          | The value is                                               |
+   | ----------------------------------------- | ---------------------------------------------------------- |
+   | One of a few set values, such as **Unit** | Chosen from a list; several for **is one of**              |
+   | A number                                  | Typed as a number                                          |
+   | Yes or no                                 | Chosen: **Yes** or **No**                                  |
+   | A day, or a day and a time                | Picked from a calendar, or typed as `2026-12-01 09:30`     |
+   | A row of another table                    | Picked from a list of those rows, found by name            |
+   | Text                                      | Typed; for **is one of**, press **Enter** after each value |
 
    ![The filter panel with one condition: Unit is weeks.](images/browsing-data/04-filter-menu.png)
 
    _One condition: **Unit** **is** `weeks`._
 
-6. To add another condition to the same group, click **Condition**. To add a second
-   group, click **Group of conditions** again.
-7. Click outside the panel, or press **Escape**, to close it.
+5. To add another condition, click **Condition**. With two or more, choose whether a row
+   must meet **all of these** or **any of these**.
+6. Click outside the panel, or press **Escape**, to close it.
 
-> **Note:** The filter applies as soon as you change it. Choosing a column, a way to
-> compare or a row from a list leaves the panel open, so you can go on to the value;
-> clicking outside it closes it.
+> **Note:** A condition applies as soon as it has a value, and not before: the rows stay
+> as they are while you choose the column and how to compare. A condition that is still
+> without a value when you close the panel is dropped.
 
 While a filter is on, the button shows how many conditions it has, for example
 **Filter (1)**.
@@ -92,26 +94,32 @@ While a filter is on, the button shows how many conditions it has, for example
 
 _With the filter on, one audience is left and the shaded button reads **Filter (1)**._
 
-To remove a condition, click the **×** at the end of its line. To remove a whole group,
-click the **×** at its top right. To remove the whole filter, click **Clear**.
+To remove a condition, click the **×** at the end of its line. To remove the whole filter,
+click **Clear**.
+
+### Groups of conditions
+
+Most filters need one group. Use a second when some conditions are **all of these** and
+others **any of these**: click **Group of conditions**. Each group has its own choice of
+**all** or **any**, and a row must pass **every** group. To remove a group, click the
+**×** at its top right.
 
 ### Filter by the rows a column reaches
 
 A column that points at a row of another table — a key — or that links a row to rows of
-another table can be filtered in two ways.
+another table is chosen in the first box like any other column. The second box then
+offers two kinds of question.
 
-- **By the rows themselves.** Leave the column as it is, for example **Advertiser** or
-  **Tags**, and choose the rows in the last box: it is a list of the rows you may read,
-  searched by name as you type. A key takes one row; a link takes several.
-- **By what those rows hold.** Choose a column of the related rows in the first box, for
-  example **Tags › Title**. The second box then says how many of the rows must answer the
-  condition: **has a row whose**, **has no row whose** or **has only rows whose** for a
-  link, and **points at a row whose** or **points at no row whose** for a key. The third
-  box says how to compare that column (**is**, **contains**, and so on) and the fourth
-  holds the value.
+- **The rows themselves.** Choose **is** or **is not** for a key, or **has any of**,
+  **has none of** or **has all of** for a link, and pick the rows in the third box: it is
+  a list of the rows you may read, searched by name as you type.
+- **What the rows hold.** Choose **has a row whose**, **has no row whose** or **has only
+  rows whose** for a link, or **points at a row whose** or **points at no row whose** for a
+  key. A second line appears under the condition, with a column of the related rows, how
+  to compare it, and the value. It starts on the column those rows are named by.
 
-So **Tags › Title** **has a row whose** **is** `sofa` keeps the audiences tagged `sofa`,
-and **Advertiser › Title** **points at a row whose** **contains** `Quillon` keeps the
+So **Tags** **has a row whose** **Title** **is** `sofa` keeps the audiences tagged `sofa`,
+and **Advertiser** **points at a row whose** **Title** **contains** `Quillon` keeps the
 objectives of the Quillon advertisers. Only the columns of those rows that you may read
 are offered.
 

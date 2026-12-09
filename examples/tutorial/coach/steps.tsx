@@ -197,9 +197,9 @@ const chapters: Chapter[] = [
         body: (
           <>
             A filter holds the rows to conditions: a column, what is asked of it, and a value. Press{' '}
-            <b>Filter</b>, then <b>Group of conditions</b>, and make one — <b>Category</b> is{' '}
-            <b>power</b>. Every group is asked; within a group, all of its conditions are, or any
-            one of them.
+            <b>Filter</b> and make one — <b>Category</b> is <b>power</b>. A condition narrows
+            nothing until it holds a value. Every group is asked; within a group, all of its
+            conditions are, or any one of them.
           </>
         ),
         at: '/data/library/tools',
@@ -208,12 +208,11 @@ const chapters: Chapter[] = [
         show: () => {
           go('/data/library/tools')
           then(() => click({ role: 'button', name: /^Filter/ }))
-          then(() => click({ role: 'button', name: 'Group of conditions' }), 600)
         },
         hint: (
           <>
-            Press <b>Filter</b>, then <b>Group of conditions</b>. Choose <b>Category</b> in the
-            first box, leave the second on <b>is</b>, and write <b>power</b> in the third.
+            Press <b>Filter</b>. Choose <b>Category</b> in the first box, leave the second on{' '}
+            <b>is</b>, and choose <b>power</b> in the third.
           </>
         ),
       },

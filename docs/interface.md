@@ -132,8 +132,9 @@ preferences. Filters support groups with all or any conditions. A condition on a
 relation may be asked of the rows it reaches: of their keys, which a picker offers by
 name, or of their own columns — one hop, and only the columns the reader may read — with
 `has_any`, `has_none` or `has_all` saying how many of the rows reached answer it. The
-grid reads 100
-rows at a time. It supports in-place edits, paste, fill, and column arrangement.
+filter panel writes a value with the input of what the column holds — a choice, a number,
+a day, a picker of rows — and a condition is in the address only once it holds a value.
+The grid reads 100 rows at a time. It supports in-place edits, paste, fill, and column arrangement.
 Edits are staged until the reader reviews and runs the SQL. The gallery shows cards.
 The kanban groups them by a column and proposes an update when a card moves.
 
