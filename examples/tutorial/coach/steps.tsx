@@ -64,19 +64,34 @@ const isRowOf = (now: Moment, table: string) =>
   new RegExp(`^/data/library/${table}/.+`).test(now.path)
 
 /** How many conditions the address's filter holds. */
-function conditions(now: Moment): number {
+/**
+ * Whether the address's filter holds the condition a step asks for: one on that column, with
+ * that value. A group of conditions is made with the first column and nothing in it, so a step
+ * that asks for a condition of the reader's own is done by this, and not by the group alone.
+ */
+function holds(now: Moment, column: string, value: string): boolean {
   const said = now.search.get('filter')
-  if (!said) return 0
+  if (!said) return false
   try {
-    const filter = JSON.parse(said) as { groups?: { conditions?: unknown[] }[] }
-    return (filter.groups ?? []).reduce(
-      (count, group) => count + (group.conditions?.length ?? 0),
-      0
+    const filter = JSON.parse(said) as {
+      groups?: { conditions?: { column?: string; value?: unknown }[] }[]
+    }
+    return (filter.groups ?? []).some((group) =>
+      (group.conditions ?? []).some(
+        (one) =>
+          one.column === column &&
+          String(one.value ?? '')
+            .trim()
+            .toLowerCase() === value.toLowerCase()
+      )
     )
   } catch {
-    return 0
+    return false
   }
 }
+
+/** The words the list is searched for, as the address holds them. */
+const searched = (now: Moment) => (now.search.get('search') ?? '').trim().toLowerCase()
 
 /** Why a step about Sam is not to be done here: Sam is one of the page's own people. */
 const needsSam = (now: Moment) =>
@@ -161,9 +176,20 @@ const chapters: Chapter[] = [
             read. Try <b>drill</b>.
           </>
         ),
+        at: '/data/library/tools',
         aim: { role: 'textbox', name: 'Search' },
-        done: (now) => (now.search.get('search') ?? '') !== '',
-        show: () => type({ role: 'textbox', name: 'Search' }, 'drill'),
+        // The word itself, and not its first letter: the step is done by the search it asks for.
+        done: (now) => isAt(now, '/data/library/tools') && searched(now) === 'drill',
+        show: () => {
+          go('/data/library/tools')
+          then(() => type({ role: 'textbox', name: 'Search' }, 'drill'))
+        },
+        hint: (
+          <>
+            Write <b>drill</b> in the box beside <b>Filter</b>. The step is done when the list is
+            searched for that word; if it is searched for another, clear the box and write that.
+          </>
+        ),
       },
       {
         id: 'filter',
@@ -172,20 +198,23 @@ const chapters: Chapter[] = [
           <>
             A filter holds the rows to conditions: a column, what is asked of it, and a value. Press{' '}
             <b>Filter</b>, then <b>Group of conditions</b>, and make one — <b>Category</b> is{' '}
-            <b>power</b>. Every group is asked; within a group, all of its conditions are, or any
-            one of them.
+            <b>power</b>. Choosing the column closes the filter: press <b>Filter</b> again to go on.
+            Every group is asked; within a group, all of its conditions are, or any one of them.
           </>
         ),
+        at: '/data/library/tools',
         aim: { role: 'button', name: /^Filter/ },
-        done: (now) => conditions(now) > 0,
+        done: (now) => isAt(now, '/data/library/tools') && holds(now, 'category', 'power'),
         show: () => {
-          click({ role: 'button', name: /^Filter/ })
-          then(() => click({ role: 'button', name: 'Group of conditions' }))
+          go('/data/library/tools')
+          then(() => click({ role: 'button', name: /^Filter/ }))
+          then(() => click({ role: 'button', name: 'Group of conditions' }), 600)
         },
         hint: (
           <>
             Press <b>Filter</b>, then <b>Group of conditions</b>. Choose <b>Category</b> in the
-            first box, leave the second on <b>is</b>, and write <b>power</b> in the third.
+            first box: the filter closes when you do, so press <b>Filter</b> again. Leave the second
+            box on <b>is</b>, and write <b>power</b> in the third.
           </>
         ),
       },

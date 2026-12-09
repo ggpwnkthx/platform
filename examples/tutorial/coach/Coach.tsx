@@ -230,6 +230,9 @@ function StepCard({ step, now, done }: { step: Step; now: Moment; done: string[]
   useSeat(card, step.aim)
   const aside = step.aside?.(now) ?? null
   const found = !step.aim || now.find(step.aim) !== null
+  // A step is about a page as well as a thing: a reader who has come to it another way — by
+  // the chapters, or by wandering — is told so, and Show me takes them there.
+  const elsewhere = !!step.at && now.path !== step.at
   // What was already so when the step was shown is not something the reader has just done.
   const finished = !!step.done && !isDone && !aside && now.since > settle && step.done(now)
 
@@ -293,6 +296,11 @@ function StepCard({ step, now, done }: { step: Step; now: Moment; done: string[]
         {step.show && !found && (
           <Text size="xs" c="dimmed">
             That is not on this page: press <b>Show me</b> to be taken to it.
+          </Text>
+        )}
+        {step.show && found && elsewhere && (
+          <Text size="xs" c="dimmed">
+            This step is about another page: press <b>Show me</b> to be taken there.
           </Text>
         )}
         {step.hint && (

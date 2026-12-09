@@ -87,11 +87,20 @@ test('the first chapter: signing in, the frame, the pane and the rows', async ({
 
 test('the second chapter: search, filter, the address and the palette', async ({ page }) => {
   await begin(page, 'Finding rows')
+  // The chapter before leaves the reader on the tools; this chapter works on the same list.
+  await page.goto('/#/data/library/tools')
   const seen = await walk(page, {
     search: () => page.getByRole('textbox', { name: 'Search' }).fill('drill'),
     filter: async () => {
       await page.getByRole('button', { name: /^Filter/ }).click()
       await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
+      // A group alone does not finish the step: the condition is the reader's to make.
+      await page.getByRole('combobox', { name: 'Column' }).click()
+      await page.getByRole('option', { name: 'Category', exact: true }).click()
+      // Choosing the column closes the filter, which is opened again to write the value.
+      await expect(page.getByRole('dialog', { name: /^Filter/ })).toBeHidden()
+      await page.getByRole('button', { name: /^Filter/ }).click()
+      await page.getByLabel('Value').fill('power')
     },
     address: async () => {
       await page.keyboard.press('Escape')
