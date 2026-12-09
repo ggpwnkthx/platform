@@ -203,8 +203,8 @@ const chapters: Chapter[] = [
         title: 'Find anything',
         body: (
           <>
-            Press <b>Find…</b>, or Ctrl+K, and type: a table, a row of the model, a role, a page. It
-            opens the palette.
+            Press <b>Find…</b>, or Ctrl+K. The palette opens over the page: type to find a table, a
+            row of the model, a role, a page.
           </>
         ),
         aim: findButton,
@@ -216,15 +216,22 @@ const chapters: Chapter[] = [
         title: 'Jump straight to a table',
         body: (
           <>
-            Type <b>members</b> and choose <b>Members</b>. The palette offers only what you may
-            read, so a table that is not there is one you have no right to.
+            Type <b>tools</b> and choose <b>Tools</b> — the one that says{' '}
+            <b>Rows of library.tools</b>. The palette offers only what you may read, so a table that
+            is not there is one you have no right to.
           </>
         ),
-        done: (now) => isAt(now, '/data/library/members') && now.find(palette) === null,
+        done: (now) => isAt(now, '/data/library/tools') && now.find(palette) === null,
         show: () => {
           click(findButton)
-          then(() => type(palette, 'members'))
+          then(() => type(palette, 'tools'))
         },
+        hint: (
+          <>
+            The palette lists a table's rows and its model under names alike: choose the entry whose
+            description is <b>Rows of library.tools</b>.
+          </>
+        ),
       },
     ],
   },
@@ -289,7 +296,7 @@ const chapters: Chapter[] = [
         body: (
           <>
             A row has a page of its own: press the button at the start of the <b>stud finder</b>{' '}
-            row. <b>Show me</b> first takes you back to the plain list of tools.
+            row.
           </>
         ),
         at: '/data/library/tools',
@@ -330,9 +337,9 @@ const chapters: Chapter[] = [
         title: 'A row with a rule in it',
         body: (
           <>
-            Open the loan of the <b>cordless drill</b>. A loan may not be returned before the day it
-            was lent. That is a rule of the database, not of this page, and no page can switch it
-            off.
+            Go to the loans — <b>Show me</b> takes you there — and open the loan of the{' '}
+            <b>cordless drill</b>. A loan may not be returned before the day it was lent: that is a
+            rule of the database, not of this page, and no page can switch it off.
           </>
         ),
         at: '/data/library/loans',
@@ -494,9 +501,10 @@ const chapters: Chapter[] = [
         title: 'Why Sam sees less',
         body: (
           <>
-            Here is the policy that says a member sees the loans of their own row, and nothing else.
-            Beside it, the table's columns, keys, indexes, privileges and triggers — all read from
-            PostgreSQL, all changeable here, each change shown as SQL before it runs.
+            Open the <b>Row security</b> of the <b>Loans</b> table — <b>Show me</b> takes you there.
+            There is the policy that says a member sees the loans of their own row, and nothing
+            else. Beside it, the table's columns, keys, indexes, privileges and triggers — all read
+            from PostgreSQL, all changeable here, each change shown as SQL before it runs.
           </>
         ),
         aim: { role: 'navigation', name: 'Pane' },
@@ -560,9 +568,10 @@ const chapters: Chapter[] = [
         title: 'What the database does by itself',
         body: (
           <>
-            The library has one flow that starts by itself: <b>before insert on loans</b> — the
-            trigger that gives a new loan its date due. The middle column draws what it leads to;
-            the third says what one step is, and what may be done to it.
+            Open <b>Workflow</b>. The library has one flow that starts by itself:{' '}
+            <b>before insert on loans</b> — the trigger that gives a new loan its date due. The
+            middle column draws what it leads to; the third says what one step is, and what may be
+            done to it.
           </>
         ),
         aim: { role: 'navigation', name: 'Flows' },

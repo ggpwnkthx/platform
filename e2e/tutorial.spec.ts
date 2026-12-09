@@ -111,12 +111,13 @@ test('the second chapter: search, filter, the address and the palette', async ({
       await coach(page).click({ trial: true, position: { x: 12, y: 12 } })
     },
     'palette-go': async () => {
-      await page.getByRole('textbox', { name: 'Find' }).fill('members')
-      await page.getByRole('dialog').getByText('Rows of library.members').click()
+      await page.getByRole('textbox', { name: 'Find' }).fill('tools')
+      await page.getByRole('dialog').getByText('Rows of library.tools').click()
     },
   })
   expect(seen).toEqual(['search', 'filter', 'address', 'palette', 'palette-go'])
-  await expect(page).toHaveURL(/#\/data\/library\/members$/)
+  // The palette brings the reader back to the plain list of tools, which the next chapter works on.
+  await expect(page).toHaveURL(/#\/data\/library\/tools$/)
 })
 
 test('the third chapter: a staged edit, its statements, a refusal and a mend', async ({ page }) => {
