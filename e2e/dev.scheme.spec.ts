@@ -61,8 +61,7 @@ test('the grounds a page paints itself are of the scheme the page is in', async 
   await page.keyboard.press('Enter')
   await expect(page.getByRole('status').filter({ hasText: 'One row is changed' })).toBeVisible()
   await page.getByRole('button', { name: /^Filter/ }).click()
-  await page.getByRole('button', { name: 'Group of conditions' }).click()
-  const label = page.getByText('Any one condition is enough').first()
+  const label = page.getByRole('button', { name: 'Condition', exact: true })
   await expect(label).toBeVisible()
   const bar = page.getByRole('status').filter({ hasText: 'One row is changed' })
   const grounds = async () => [lightness(await groundOver(bar)), lightness(await groundOver(label))]
@@ -73,5 +72,7 @@ test('the grounds a page paints itself are of the scheme the page is in', async 
   // grounds follow the scheme and not the page they were drawn in.
   await page.getByRole('button', { name: 'Light mode' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light')
+  // The press outside the filter closed it: it is opened again, on a group as before.
+  await page.getByRole('button', { name: /^Filter/ }).click()
   for (const ground of await grounds()) expect(ground).toBeGreaterThan(128)
 })

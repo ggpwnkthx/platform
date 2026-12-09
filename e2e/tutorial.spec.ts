@@ -93,11 +93,12 @@ test('the second chapter: search, filter, the address and the palette', async ({
     search: () => page.getByRole('textbox', { name: 'Search' }).fill('drill'),
     filter: async () => {
       await page.getByRole('button', { name: /^Filter/ }).click()
-      await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
-      // A group alone does not finish the step: the condition is the reader's to make.
+      // Opening the filter does not finish the step: the condition is the reader's to make.
       await page.getByRole('combobox', { name: 'Column' }).click()
       await page.getByRole('option', { name: 'Category', exact: true }).click()
-      await page.getByLabel('Value').fill('power')
+      // Category is held to four words: the value is chosen among them.
+      await page.getByRole('combobox', { name: 'Value' }).click()
+      await page.getByRole('option', { name: 'power', exact: true }).click()
     },
     address: async () => {
       await page.keyboard.press('Escape')

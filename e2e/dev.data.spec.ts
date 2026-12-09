@@ -116,7 +116,6 @@ test('a filter, a search and a grouping are said in the address and read by Post
 test('a filter stays open while its condition is made', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/advertisers')
   await page.getByRole('button', { name: /^Filter/ }).click()
-  await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
   // Choosing a column is a choice made inside the filter: the filter is not dismissed by it,
   // and the condition is made without opening it again.
   await page.getByRole('combobox', { name: 'Column' }).click()
@@ -131,12 +130,78 @@ test('a filter stays open while its condition is made', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: /^Filter/ })).toBeHidden()
 })
 
+test('a condition narrows nothing until it holds a value', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/audiences/audiences')
+  const grid = page.getByRole('grid', { name: 'Rows of audiences' })
+  await expect(grid.getByRole('row')).toHaveCount(7)
+  // The panel opens on a condition ready to be made: it is not in the address, and no row goes.
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  await expect(page.getByRole('combobox', { name: 'Column' })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Unit', exact: true }).click()
+  await expect(grid.getByRole('row')).toHaveCount(7)
+  expect(page.url()).not.toContain('filter=')
+  // A column held to a few values is chosen among them, not written.
+  await page.getByRole('combobox', { name: 'Value' }).click()
+  await page.getByRole('option', { name: 'weeks', exact: true }).click()
+  await expect(grid.getByRole('row')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Filter (1)' })).toBeVisible()
+  // Several of them are a list of them.
+  await page.getByRole('combobox', { name: 'Condition', exact: true }).click()
+  await page.getByRole('option', { name: 'is one of', exact: true }).click()
+  await expect(grid.getByRole('row')).toHaveCount(7)
+  await page.getByRole('combobox', { name: 'Value' }).click()
+  await page.getByRole('option', { name: 'weeks', exact: true }).click()
+  await page.getByRole('option', { name: 'months', exact: true }).click()
+  await expect(grid.getByRole('row')).toHaveCount(6) // all but the one audience kept for days
+  // A condition left half made is gone when the panel closes, and the one that was made stays.
+  await page.getByRole('button', { name: 'Condition', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Column' })).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Filter (1)' }).click()
+  await expect(page.getByRole('combobox', { name: 'Column' })).toHaveCount(1)
+  await accessible(page)
+})
+
+test('a number is asked as a number, and a moment is picked from a calendar', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
+  const grid = page.getByRole('grid', { name: 'Rows of objectives' })
+  await expect(grid.getByRole('row')).toHaveCount(7)
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  const filter = page.getByRole('dialog', { name: /^Filter/ })
+  await filter.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Impressions owed', exact: true }).click()
+  await filter.getByRole('combobox', { name: 'Condition', exact: true }).click()
+  await page.getByRole('option', { name: 'is more than', exact: true }).click()
+  // The input takes a number and nothing else: the letters are not written.
+  await filter.getByRole('textbox', { name: 'Value' }).pressSequentially('25x00000')
+  await expect(filter.getByRole('textbox', { name: 'Value' })).toHaveValue('2500000')
+  await expect(grid.getByRole('row')).toHaveCount(2)
+  await expect(grid).toContainText('Quillon Furnishings Phoenix spring')
+  expect(decodeURIComponent(page.url())).toContain('"op":"gt","value":2500000')
+  // A moment is a day of the calendar and a time. The rows were all made a moment ago, so
+  // none of them was made before the first of this month, and the filter is still open.
+  await filter.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Created at', exact: true }).click()
+  await filter.getByRole('combobox', { name: 'Condition', exact: true }).click()
+  await page.getByRole('option', { name: 'is less than', exact: true }).click()
+  await expect(grid.getByRole('row')).toHaveCount(7)
+  await filter.getByRole('textbox', { name: 'Value' }).click()
+  await filter.getByRole('button', { name: /^1 / }).first().click()
+  await expect(filter.getByRole('textbox', { name: 'Value' })).toHaveValue(/-01 00:00$/)
+  await expect(grid.getByRole('row')).toHaveCount(1)
+  await expect(filter).toBeVisible()
+  await filter.getByRole('combobox', { name: 'Condition', exact: true }).click()
+  await page.getByRole('option', { name: 'is at least', exact: true }).click()
+  await expect(grid.getByRole('row')).toHaveCount(7)
+  await accessible(page)
+})
+
 test('a filter picks the rows a link reaches by their names', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/contracts')
   const grid = page.getByRole('grid', { name: 'Rows of contracts' })
   await expect(grid.getByRole('row')).toHaveCount(4) // the header and three contracts
   await page.getByRole('button', { name: /^Filter/ }).click()
-  await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
   await page.getByRole('combobox', { name: 'Column' }).click()
   await page.getByRole('option', { name: 'Tenants', exact: true }).click()
   // The value is a list of the rows the reader may read, looked for by name: no key is typed.
@@ -152,11 +217,13 @@ test('a filter asks of the columns of the rows a relation reaches', async ({ pag
   await signIn(page, 'alice@example.com', '/data/campaigns/contracts')
   const grid = page.getByRole('grid', { name: 'Rows of contracts' })
   await page.getByRole('button', { name: /^Filter/ }).click()
-  await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
   await page.getByRole('combobox', { name: 'Column' }).click()
-  await page.getByRole('option', { name: 'Tenants › Title', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Rows' }).click()
+  await page.getByRole('option', { name: 'Tenants', exact: true }).click()
+  // The relation says what is asked of it: of the rows themselves, or of what they hold. What
+  // they hold is asked on a line of its own, of the column they are named by to begin with.
+  await page.getByRole('combobox', { name: 'Condition', exact: true }).click()
   await page.getByRole('option', { name: 'has no row whose', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Their column' })).toHaveValue('Title')
   await page.getByLabel('Value').fill('Northwind')
   await expect(grid.getByRole('row')).toHaveCount(2) // the header and the contract of Northwind West
   await expect(grid).toContainText('NWW-2026-003 Hollis holiday run')
@@ -171,12 +238,13 @@ test('a filter asks of the row a column points at', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/campaigns/objectives')
   const grid = page.getByRole('grid', { name: 'Rows of objectives' })
   await page.getByRole('button', { name: /^Filter/ }).click()
-  await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
   await page.getByRole('combobox', { name: 'Column' }).click()
-  await page.getByRole('option', { name: 'Advertiser › Title', exact: true }).click()
-  // A column points at one row, so it is that row or none: there is no need to say which.
-  await expect(page.getByRole('combobox', { name: 'Rows' })).toHaveValue('points at a row whose')
-  await page.getByRole('combobox', { name: 'Condition' }).click()
+  await page.getByRole('option', { name: 'Advertiser', exact: true }).click()
+  // A column points at one row, so it is that row or none: only those two are offered.
+  await page.getByRole('combobox', { name: 'Condition', exact: true }).click()
+  await expect(page.getByRole('option', { name: 'has only rows whose' })).toHaveCount(0)
+  await page.getByRole('option', { name: 'points at a row whose', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Their condition' }).click()
   await page.getByRole('option', { name: 'contains', exact: true }).click()
   await page.getByLabel('Value').fill('Quillon')
   await expect(grid.getByRole('row')).toHaveCount(3) // the header and the two Quillon objectives
