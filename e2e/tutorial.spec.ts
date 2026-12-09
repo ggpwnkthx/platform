@@ -259,6 +259,30 @@ const chapters = [
   ],
 ] as const
 
+test('the coach is not left over a page it has moved away from', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /librarian@example\.com/ }).click()
+  await expect(page.getByRole('button', { name: /^Signed in as/ })).toBeVisible()
+
+  // A role's drawer is a dialog, and the coach sits clear of it.
+  await page.goto('/#/admin/roles?role=members')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  // With the dialog gone it is back at the side of the page, and not over the flows.
+  await page.goto('/#/workflow')
+  await expect(page.getByRole('navigation', { name: 'Flows' })).toBeVisible()
+  const over = await page.evaluate(() => {
+    const card = document.querySelector('.coach-card')!.getBoundingClientRect()
+    const rail = document.querySelector('nav[aria-label="Flows"]')!.getBoundingClientRect()
+    return !(
+      rail.right < card.left ||
+      rail.left > card.right ||
+      rail.bottom < card.top ||
+      rail.top > card.bottom
+    )
+  })
+  expect(over).toBe(false)
+})
+
 test('the cover lists the five chapters, each with the count of its steps', async ({ page }) => {
   await page.goto('/')
   for (const [title, steps] of chapters) {
