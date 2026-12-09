@@ -23,6 +23,7 @@ export const rowQuery = (t: Table, asked: Asked) => ({
   searchable: searchable(t),
   filter: asked.filter,
   reaches: t.reaches,
+  further: t.further,
   search: asked.search,
   sort: asked.sort,
   group: asked.group,
@@ -120,4 +121,5 @@ export const groupsOf = (signed: Signed, t: Table, column: string, asked: Asked)
     search: asked.search,
     searchable: searchable(t),
     reaches: t.reaches,
+    further: t.further,
   })

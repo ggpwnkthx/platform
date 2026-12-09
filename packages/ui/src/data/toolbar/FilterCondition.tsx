@@ -3,7 +3,7 @@ import type { Condition } from '@platform/core'
 import type { Field } from '../records.ts'
 import { operatorWords } from '../table.ts'
 import { control } from '../../ui/controls.tsx'
-import { asking, begin, innerOf, quantifierWord, turned, ways, wayOf } from './filter.ts'
+import { asking, begin, mayFollow, quantifierWord, turned, ways, wayOf } from './filter.ts'
 import { FilterValue } from './FilterValue.tsx'
 
 /**
@@ -19,8 +19,9 @@ const inside = { withinPortal: false }
  *
  * The first list holds the table's own columns and no more. A relation says in the second
  * what is asked of it: of the rows themselves, which are then picked by name, or of what
- * those rows hold — and then a second line asks of a column of theirs, as the first line
- * asks of a column of the table.
+ * those rows hold — and then a line under it asks of a column of theirs, as this line asks
+ * of a column of the table. That column may be a relation too, and so the lines go on, one
+ * under another, as far as a condition may follow.
  */
 export function FilterCondition({
   fields,
@@ -31,27 +32,59 @@ export function FilterCondition({
   condition: Condition
   onChange: (next: Condition | null) => void
 }) {
+  return (
+    <Group gap={6} wrap="nowrap" align="flex-start">
+      <Box flex={1} miw={0}>
+        <Line fields={fields} condition={condition} followed={0} onChange={onChange} />
+      </Box>
+      <CloseButton mt={2} aria-label="Remove the condition" onClick={() => onChange(null)} />
+    </Group>
+  )
+}
+
+/**
+ * A line of a condition: a column of the table it asks of, and what is asked. `followed`
+ * is how many relations led to that table: none for the table in view. A line that asks of
+ * what a relation's rows hold draws the line that asks it under itself.
+ */
+function Line({
+  fields,
+  condition,
+  followed,
+  onChange,
+}: {
+  fields: Field[]
+  condition: Condition
+  followed: number
+  onChange: (next: Condition) => void
+}) {
   const field = fields.find((one) => one.name === condition.column)
-  const offered = field ? ways(field) : []
-  const inner = innerOf(field, condition)
-  const where = condition.where
+  // The last relation a condition may follow is asked of its rows, and not of theirs.
+  const offered = field ? ways(field, mayFollow(followed)) : []
   const word = (way: (typeof offered)[number]) => ({
     value: way.value,
     label: way.reached ? quantifierWord(field!, way.op) : (operatorWords[way.op] ?? way.op),
   })
   const own = offered.filter((way) => !way.reached).map(word)
   const reached = offered.filter((way) => way.reached).map(word)
+  const many = field?.reach?.many
+  const their = followed > 0
+  // A condition that asks what is not offered — a column that was taken away, a relation
+  // followed further than one may be — is shown as it is until it is changed.
+  const asked = wayOf(condition)
+  const known = offered.some((way) => way.value === asked)
+  const where = condition.where
   return (
     <Stack gap={6}>
       <Group gap={6} wrap="nowrap">
         <Select
           {...control}
           comboboxProps={inside}
-          aria-label="Column"
-          placeholder="Column"
+          aria-label={their ? 'Their column' : 'Column'}
+          placeholder={their ? 'Their column' : 'Column'}
           searchable
           openOnFocus={false}
-          w={200}
+          w={200 - 16 * followed}
           data={fields.map((one) => ({ value: one.name, label: one.label }))}
           value={field?.name ?? null}
           onChange={(name) => {
@@ -62,23 +95,18 @@ export function FilterCondition({
         <Select
           {...control}
           comboboxProps={inside}
-          aria-label="Condition"
-          w={reached.length ? 200 : 150}
-          data={
-            reached.length
+          aria-label={their ? 'Their condition' : 'Condition'}
+          w={reached.length || where ? 200 : 150}
+          data={[
+            ...(reached.length
               ? [
-                  {
-                    group: field!.reach!.many ? 'The rows themselves' : 'The row itself',
-                    items: own,
-                  },
-                  {
-                    group: field!.reach!.many ? 'What the rows hold' : 'What the row holds',
-                    items: reached,
-                  },
+                  { group: many ? 'The rows themselves' : 'The row itself', items: own },
+                  { group: many ? 'What the rows hold' : 'What the row holds', items: reached },
                 ]
-              : own
-          }
-          value={wayOf(condition)}
+              : own),
+            ...(known ? [] : [{ value: asked, label: operatorWords[condition.op] ?? asked }]),
+          ]}
+          value={asked}
           onChange={(value) => {
             const way = offered.find((one) => one.value === value)
             if (field && way) onChange(turned(field, condition, way))
@@ -94,54 +122,16 @@ export function FilterCondition({
             onChange={(value) => onChange({ ...condition, value })}
           />
         )}
-        <CloseButton aria-label="Remove the condition" onClick={() => onChange(null)} />
       </Group>
       {where && (
-        <Group gap={6} wrap="nowrap" pl="md" pr={34}>
-          <Select
-            {...control}
-            comboboxProps={inside}
-            aria-label="Their column"
-            placeholder="Their column"
-            searchable
-            openOnFocus={false}
-            w={184}
-            data={(field?.reach?.fields ?? []).map((one) => ({
-              value: one.name,
-              label: one.label,
-            }))}
-            value={inner?.name ?? null}
-            onChange={(name) => {
-              const next = field?.reach?.fields.find((one) => one.name === name)
-              if (next && next !== inner) onChange(asking(condition, next))
-            }}
+        <Box pl="md">
+          <Line
+            fields={field?.reach?.fields ?? []}
+            condition={where}
+            followed={followed + 1}
+            onChange={(next) => onChange(asking(condition, next))}
           />
-          <Select
-            {...control}
-            comboboxProps={inside}
-            aria-label="Their condition"
-            w={150}
-            data={(inner?.operators ?? [where.op]).map((one) => ({
-              value: one,
-              label: operatorWords[one] ?? one,
-            }))}
-            value={where.op}
-            onChange={(value) => {
-              const op = inner?.operators.find((one) => one === value)
-              if (inner && op)
-                onChange({
-                  ...condition,
-                  where: turned(inner, where, { value: op, op, reached: false }),
-                })
-            }}
-          />
-          <FilterValue
-            field={inner}
-            op={where.op}
-            value={where.value}
-            onChange={(value) => onChange({ ...condition, where: { ...where, value } })}
-          />
-        </Group>
+        </Box>
       )}
     </Stack>
   )

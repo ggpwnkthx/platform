@@ -2,6 +2,7 @@ import {
   type Condition,
   type Filter,
   isRelationOperator,
+  maxHops,
   type Operator,
   type RelationOperator,
   relationOperators,
@@ -50,16 +51,21 @@ export interface Way {
 /**
  * Every way a column may be asked: its own operators, and then, for a relation, the
  * conditions on the rows it reaches. A relation with no column to ask of is asked of its
- * keys alone.
+ * keys alone, and so is one that may be followed no further (`further` is false): the
+ * rows it reaches may reach others, and they others, round and back again, so a condition
+ * follows `maxHops` of them and the last is asked of its own rows.
  */
-export const ways = (field: Field): Way[] => [
+export const ways = (field: Field, further = true): Way[] => [
   ...field.operators.map((op) => ({ value: op, op, reached: false })),
-  ...(field.reach?.fields.length ? quantifiers(field) : []).map((op) => ({
+  ...(further && field.reach?.fields.length ? quantifiers(field) : []).map((op) => ({
     value: `whose:${op}`,
     op,
     reached: true,
   })),
 ]
+
+/** Whether a condition that has followed that many relations may follow one more. */
+export const mayFollow = (followed: number): boolean => followed < maxHops
 
 /** The way a condition asks, as `ways` tells them apart. */
 export const wayOf = (cond: Condition): string => (cond.where ? `whose:${cond.op}` : cond.op)
@@ -98,15 +104,11 @@ export const turned = (field: Field, cond: Condition, way: Way): Condition => {
   return { column: field.name, op: way.op, value: kept ? cond.value : blank(way.op) }
 }
 
-/** The column of the rows a relation reaches that a condition asks of, where it is offered. */
-export const innerOf = (field: Field | undefined, cond: Condition): Field | undefined =>
-  field?.reach?.fields.find((one) => one.name === cond.where?.column)
-
-/** A condition of the rows a relation reaches, asked of another of their columns. */
-export const asking = (cond: Condition, inner: Field): Condition => ({
+/** A condition of the rows a relation reaches, asking something else of them. */
+export const asking = (cond: Condition, where: Condition): Condition => ({
   ...cond,
   value: null,
-  where: begin(inner),
+  where,
 })
 
 /** What a condition's value is written with. */

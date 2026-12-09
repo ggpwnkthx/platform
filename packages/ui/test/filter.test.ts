@@ -6,7 +6,7 @@ import {
   asking,
   begin,
   editorOf,
-  innerOf,
+  mayFollow,
   keyOf,
   listed,
   made,
@@ -100,12 +100,6 @@ describe('what a filter may ask of a relation', () => {
       where: { column: 'title', op: 'contains', value: 'sofa' },
     }
     expect(wayOf(own)).toBe('whose:has_any')
-    expect(innerOf(tags, own)?.name).toBe('title')
-    // A column of the rows it reaches that is not offered is not made up: the condition
-    // is left as it is until it is changed.
-    const gone: Condition = { ...own, where: { column: 'colour', op: 'eq', value: 'red' } }
-    expect(innerOf(tags, gone)).toBeUndefined()
-    expect(innerOf(name, own)).toBeUndefined()
   })
 
   test('a new condition asks the first of what may be asked, and holds no value yet', () => {
@@ -126,7 +120,7 @@ describe('what a filter may ask of a relation', () => {
     const said = { ...own, where: { column: 'title', op: 'contains', value: 'sofa' } as Condition }
     expect(turned(tags, said, way(tags, 'whose:has_all'))).toEqual({ ...said, op: 'has_all' })
     // Another column of theirs is asked from the start.
-    expect(asking(said, tags.reach!.fields[1]!).where).toEqual({
+    expect(asking(said, begin(tags.reach!.fields[1]!)).where).toEqual({
       column: 'position',
       op: 'eq',
       value: '',
@@ -159,6 +153,59 @@ describe('what a filter may ask of a relation', () => {
     expect(quantifierWord(tags, 'has_all')).toBe('has only rows whose')
     expect(quantifierWord(section, 'has_any')).toBe('points at a row whose')
     expect(quantifierWord(section, 'has_none')).toBe('points at no row whose')
+  })
+})
+
+describe('a relation followed from one table to the next', () => {
+  // Tables point at each other in rings: a section at its parent, which is a section.
+  const sections: Field[] = [{ name: 'name', label: 'Name', operators: ['eq', 'contains'] }]
+  const parent: Field = {
+    name: 'parent_id',
+    label: 'Parent',
+    operators: ['eq', 'neq', 'is_null', 'not_null'],
+    reach: { target: { schema: 'newsroom', table: 'sections' }, many: false, fields: sections },
+  }
+  sections.push(parent)
+
+  test('the columns of a ring are the same columns, however far round it is gone', () => {
+    expect(parent.reach!.fields[1]!.reach!.fields[1]).toBe(parent)
+  })
+
+  test('a relation of the rows reached is followed in turn', () => {
+    const one = turned(parent, begin(parent), way(parent, 'whose:has_any'))
+    // The line under it asks of a column of theirs: their own parent, and what it holds.
+    const two = asking(one, turned(parent, begin(parent), way(parent, 'whose:has_any')))
+    expect(two).toEqual({
+      column: 'parent_id',
+      op: 'has_any',
+      value: null,
+      where: {
+        column: 'parent_id',
+        op: 'has_any',
+        value: null,
+        where: { column: 'name', op: 'eq', value: '' },
+      },
+    })
+    // It is made when the last of them holds a value, and not before.
+    expect(made(two)).toBe(false)
+    const said = asking(two, asking(two.where!, { column: 'name', op: 'eq', value: 'News' }))
+    expect(made(said)).toBe(true)
+    expect(
+      askedOf({ groups: [{ any: false, conditions: [two, said] }] }).groups[0]!.conditions
+    ).toEqual([said])
+  })
+
+  test('a condition follows so many relations and no more: the last is asked of its rows', () => {
+    expect(mayFollow(0)).toBe(true)
+    expect(mayFollow(2)).toBe(true)
+    expect(mayFollow(3)).toBe(false)
+    expect(ways(parent, mayFollow(2)).some((one) => one.reached)).toBe(true)
+    expect(ways(parent, mayFollow(3)).map((one) => one.value)).toEqual([
+      'eq',
+      'neq',
+      'is_null',
+      'not_null',
+    ])
   })
 })
 
