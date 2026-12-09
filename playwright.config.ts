@@ -3,9 +3,11 @@ import { defineConfig } from '@playwright/test'
 /**
  * The browser checks: the example site built twice — the dev mode, with PostgreSQL in the
  * page, and the published site — each served with the headers its `_headers` file names.
+ * The tutorial example's own site, in its dev mode, is served beside them.
  * `PLATFORM_CHROME` names a Chrome to drive where Playwright's own is not installed.
  */
 const site = 'examples/campaigns'
+const tutorial = 'examples/tutorial'
 const build = (mode: string, dist: string) =>
   `PLATFORM_DIST=${dist} bun --bun x vite build --mode ${mode} --logLevel error`
 export default defineConfig({
@@ -37,6 +39,12 @@ export default defineConfig({
       timeout: 180_000,
       reuseExistingServer: !process.env.CI,
     },
+    {
+      command: `cd ${tutorial} && ${build('development', '.dist-dev')} && bun ../../deploy/cdn/serve.ts .dist-dev 4175`,
+      url: 'http://localhost:4175/config.json',
+      timeout: 180_000,
+      reuseExistingServer: !process.env.CI,
+    },
   ],
   projects: [
     { name: 'dev', testMatch: /dev\..*\.spec\.ts/, use: { baseURL: 'http://localhost:4173' } },
@@ -44,6 +52,11 @@ export default defineConfig({
       name: 'published',
       testMatch: /published\.spec\.ts/,
       use: { baseURL: 'http://localhost:4174' },
+    },
+    {
+      name: 'tutorial',
+      testMatch: /tutorial\.spec\.ts/,
+      use: { baseURL: 'http://localhost:4175' },
     },
   ],
 })
