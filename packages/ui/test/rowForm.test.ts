@@ -46,6 +46,7 @@ const table: Table = {
   mayDelete: true,
   keepsVersions: false,
   mayLink: {},
+  further: () => ({}),
 }
 
 /** The type a field says, if it says one: a field of a form must have a type. */

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  claims,
   describe as said,
   expiresAt,
   grantChangeStatements,
@@ -24,6 +25,24 @@ describe('names and values', () => {
     expect(roleOf(token({ email: 'x'.repeat(64) }), 'email')).toBeNull()
     expect(roleOf('not a token', 'email')).toBeNull()
     expect(expiresAt(token({ exp: 10 }))).toBe(10000)
+  })
+  test('a token that is not a compact JWS says nothing of itself', () => {
+    expect(claims(token({ email: 'alice@example.com' }))).toEqual({ email: 'alice@example.com' })
+    for (const not of [
+      '',
+      'not a token',
+      'one.two',
+      'a.b.c.d',
+      'a.b.c.d.e',
+      'e30..sig',
+      'e30.not base64!.sig',
+      `e30.${Buffer.from('"a string"').toString('base64url')}.sig`,
+      `e30.${Buffer.from('null').toString('base64url')}.sig`,
+    ]) {
+      expect(claims(not)).toEqual({})
+      expect(roleOf(not, 'email')).toBeNull()
+      expect(expiresAt(not)).toBeNull()
+    }
   })
   test('an installation of another version is told apart', () => {
     expect(versionMismatch('2.3.0', '2.3.0')).toBeNull()

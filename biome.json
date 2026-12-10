@@ -60,6 +60,10 @@
                   {
                     "group": ["**/dev/**", "**/test/**", "@electric-sql/pglite/**"],
                     "message": "src/ is what is published: dev and test code may import it, never the other way round."
+                  },
+                  {
+                    "group": ["@platform/ui", "@platform/ui/**"],
+                    "message": "The functional layer may not import the interface: core, auth and relay are what another project uses without a UI. A page belongs in @platform/ui; a helper all of them need belongs in @platform/core."
                   }
                 ]
               }
@@ -89,6 +93,10 @@
                   {
                     "group": ["./*.ts", "node:*"],
                     "message": "client.ts is the browser's half of the relay: it is bundled for the browser, so it may import neither the relay's own modules nor Node's. A helper both halves need belongs in @platform/core, or this rule is amended on purpose."
+                  },
+                  {
+                    "group": ["@platform/ui", "@platform/ui/**"],
+                    "message": "The functional layer may not import the interface: core, auth and relay are what another project uses without a UI. A page belongs in @platform/ui; a helper all of them need belongs in @platform/core."
                   }
                 ]
               }
@@ -131,6 +139,35 @@
                   {
                     "group": ["**/dev/**", "**/test/**", "@electric-sql/pglite/**"],
                     "message": "src/ is what is published: dev and test code may import it, never the other way round."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/core/**",
+        "packages/auth/**",
+        "packages/relay/**",
+        "!packages/*/src/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-dom": "Nothing is mounted by hand outside main.tsx.",
+                  "react-dom/client": "Nothing is mounted by hand outside main.tsx."
+                },
+                "patterns": [
+                  {
+                    "group": ["@platform/ui", "@platform/ui/**"],
+                    "message": "The functional layer may not import the interface: core, auth and relay are what another project uses without a UI. A page belongs in @platform/ui; a helper all of them need belongs in @platform/core."
                   }
                 ]
               }

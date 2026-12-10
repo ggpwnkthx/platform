@@ -102,7 +102,14 @@ export function Grid(props: {
     [props.onOpen]
   )
   const rows = useMemo(
-    () => props.rows.map((row) => ({ ...row, ...(staged.get(String(row.id))?.values ?? {}) })),
+    () =>
+      // Only a row with a staged value is drawn as another: the rest are the rows as read.
+      staged.size === 0
+        ? props.rows
+        : props.rows.map((row) => {
+            const values = staged.get(String(row.id))?.values
+            return values ? { ...row, ...values } : row
+          }),
     [props.rows, staged]
   )
   const original = useMemo(

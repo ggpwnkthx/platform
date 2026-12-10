@@ -21,8 +21,11 @@ import {
 } from './values.ts'
 
 /** The top-level keys the issuer knows. */
-const known =
-  'issuer storage web frontend oauth2 expiry staticClients connectors enablePasswordDB staticPasswords'
+const known = new Set(
+  'issuer storage web frontend oauth2 expiry staticClients connectors enablePasswordDB staticPasswords'.split(
+    ' '
+  )
+)
 
 export async function loadConfig(file: string): Promise<Config> {
   const path = resolve(file)
@@ -39,8 +42,7 @@ export async function loadConfig(file: string): Promise<Config> {
 export function parseConfig(raw: unknown, warn = (m: string) => console.warn(m)): Config {
   const root = object(raw, 'the configuration')
   for (const key of Object.keys(root))
-    if (!known.split(' ').includes(key))
-      warn(`auth ignores the configuration's ${key}: it is not supported.`)
+    if (!known.has(key)) warn(`auth ignores the configuration's ${key}: it is not supported.`)
 
   const issuer = string(root.issuer, 'issuer').replace(/\/+$/, '')
   const url = new URL(issuer)
