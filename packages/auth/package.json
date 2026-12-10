@@ -16,7 +16,7 @@
     "./pages": "./src/pages/index.ts"
   },
   "dependencies": {
-    "jose": "6.2.18",
+    "jose": "6.3.1",
     "openid-client": "6.9.1"
   }
 }

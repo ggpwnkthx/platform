@@ -21,8 +21,29 @@ Your browser downloads a file named after the table, for example
 - every column you may read, including hidden ones, with the columns' database names
   (such as `advertiser_id`) as headings.
 
-A file holds at most 10,000 rows. If more rows match, nothing is downloaded and the page
-says so: narrow the search or filter, or export the whole table with `psql`'s `\copy`.
+The file holds every matching row, however many there are, not only the rows the list has
+read. Platform reads the rows from the database in batches and writes each batch to the
+file, so a long export takes a while. A notice shows how many rows have been read and has
+a **Stop** button.
+
+In Chrome and Edge you choose where to save the file first, and the rows are written
+straight to it. Other browsers hold the whole file in memory until it is complete, so a
+very long export may fail there.
+
+An export that can't finish writes nothing to the file, so you never get a file that looks
+complete and isn't. The notice says what ended it and how many rows had been read:
+
+- **The statement ran too long.** Each batch has the site's time limit for one statement.
+  On a large table, sorting or filtering by a column with no index can exceed it. Sort by
+  an indexed column or narrow the filter.
+- **The session ended.** A session lasts a set time (15 minutes unless your site says
+  otherwise) and ends when your sign-in does. An export that needs longer can't finish in
+  the browser. Narrow the filter to export fewer rows at a time, or use `psql`'s `\copy`.
+- **The session waited too long between batches.** This happens when the browser puts the
+  tab to sleep. Keep the tab in front and start again.
+- **The rows are too wide.** One batch was larger than the page can hold. Export fewer
+  columns, or use `psql`'s `\copy`.
+- **The disk is full, or the browser ran out of memory.**
 
 Columns that point at other rows, like a market's advertiser, hold that row's ID in the
 file, not its name.

@@ -17,10 +17,9 @@ test('browsing data', async ({ page }) => {
   await search.fill('')
   await expect(grid.getByRole('row')).toHaveCount(7)
 
-  // A filter: one group, one condition. Picking a column from its list with the mouse closes
-  // the panel, so the condition is put in the address, and the panel opened on it.
+  // A filter: the panel opens on a condition ready to be made. The one that is shown made is
+  // put in the address, and the panel opened on it.
   await page.getByRole('button', { name: 'Filter' }).click()
-  await page.getByRole('button', { name: 'Group of conditions' }).click()
   await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Column' })).toBeVisible()
   await shot(page, '03-filter-new-group', { of: page.getByRole('dialog') })
   await page.keyboard.press('Escape')
@@ -31,9 +30,9 @@ test('browsing data', async ({ page }) => {
   await expect(grid.getByRole('row')).toHaveCount(2)
   await page.getByRole('button', { name: 'Filter (1)' }).click()
   const filter = page.getByRole('dialog')
-  const value = filter.getByRole('textbox', { name: 'Value' })
+  const value = filter.getByRole('combobox', { name: 'Value' })
   await expect(value).toHaveValue('weeks')
-  // The panel opens with the switch focused; the value is what this picture is about.
+  // The panel opens with the column focused; the value is what this picture is about.
   await value.focus()
   await shot(page, '04-filter-menu', { of: filter })
   await page.keyboard.press('Escape')

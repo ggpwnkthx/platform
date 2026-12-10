@@ -1,5 +1,5 @@
 import { valueParsers } from './parsers.ts'
-import type { Db, Notice, Result } from './db.ts'
+import { type Db, type Most, most, type Notice, type Result, TooMany } from './db.ts'
 
 /**
  * Token logins for node-postgres and the drivers built on it (`pg` in the CLI, Neon's
@@ -67,24 +67,54 @@ type PgClient = {
   on?(event: 'notice', heard: Heard): unknown
   off?(event: 'notice', heard: Heard): unknown
 }
-type QueryClass = new (config: {
-  text: string
-  values: unknown[]
-}) => { requiresPreparation(): boolean }
+/** The driver's own Query, as far as it is told anything here. */
+interface Sent {
+  requiresPreparation(): boolean
+  /** One row of the answer, as it comes off the wire: `length` is its size there. */
+  handleDataRow(message: { length: number }): void
+}
+type QueryClass = new (config: { text: string; values?: unknown[] }) => Sent
+
+/**
+ * Holds a statement to what a page holds from one. The rows are counted as they come, with
+ * the bytes PostgreSQL sent for them; past the bound they are dropped unread, and the caller
+ * is told at once — the statement goes on answering until its session is thrown away.
+ */
+function bounded(query: Sent, limit: Most, over: (error: TooMany) => void): Sent {
+  const read = query.handleDataRow.bind(query)
+  let rows = 0
+  let bytes = 0
+  let stopped = false
+  query.handleDataRow = (message) => {
+    if (stopped) return
+    rows += 1
+    bytes += message.length
+    if (rows <= limit.rows && bytes <= limit.bytes) return read(message)
+    stopped = true
+    over(new TooMany(limit, rows > limit.rows ? 'rows' : 'bytes'))
+  }
+  return query
+}
+
 /**
  * A node-postgres client as the platform's `Db`: one statement per query, always. A query
  * with no parameters would otherwise go through the simple protocol, which runs every
  * statement in the text; the driver's own Query is told to prepare it like any other.
+ *
+ * No statement answers with more than `limit`: one that would is refused as `TooMany`, and
+ * the login it ran on is to be closed by whoever holds it.
  */
-export function fromPg(client: PgClient): Db {
+export function fromPg(client: PgClient, limit: Most = most): Db {
   const Query = (client.constructor as unknown as { Query: QueryClass }).Query
+  if (typeof Query?.prototype?.handleDataRow !== 'function')
+    throw new Error('The PostgreSQL driver no longer has handleDataRow: the bound needs porting')
   /** A statement sent, with what PostgreSQL says while it runs: a session runs one at a time. */
-  const sent = <T>(query: () => object | string, answer: (result: unknown, said: Notice[]) => T) =>
+  const sent = <T>(query: () => Sent, answer: (result: unknown, said: Notice[]) => T) =>
     new Promise<T>((resolve, reject) => {
       const notices: Notice[] = []
       const heard: Heard = (said) => notices.push(said)
       client.on?.('notice', heard)
-      client.query(query(), (error, result) => {
+      client.query(bounded(query(), limit, reject), (error, result) => {
         client.off?.('notice', heard)
         if (error) reject(error)
         else resolve(answer(result, notices))
@@ -100,7 +130,7 @@ export function fromPg(client: PgClient): Db {
     // The reader's own script: the simple protocol, so PostgreSQL splits it and answers each.
     exec: (text) =>
       sent(
-        () => text,
+        () => new Query({ text }),
         (result, notices) => {
           const all = [result].flat() as Result[]
           return all.map((one, at) => ({ ...one, notices: at === all.length - 1 ? notices : [] }))

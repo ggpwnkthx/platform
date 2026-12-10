@@ -1,8 +1,21 @@
-import { Button, Group, Paper, Radio, Select, Stack, Text, Title } from '@mantine/core'
+import {
+  Alert,
+  Button,
+  Group,
+  NumberInput,
+  Paper,
+  Radio,
+  Select,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { useSession } from '../session/session.ts'
 import {
+  HELD,
   type Known,
+  rowsHeld,
   settings,
   type Start,
   useSetting,
@@ -66,6 +79,7 @@ export function SettingsPage() {
   const { choice, choose } = useColorScheme()
   const zone = useSetting('timeZone')
   const start = useSetting('start')
+  const held = rowsHeld(useSetting('rowsHeld'))
   const all = useSettings()
   const zones = useRead(['time zones'], async ({ db }) => ({
     names: (
@@ -128,7 +142,17 @@ export function SettingsPage() {
         <Section title="Dates and times">
           <Select
             label="Time zone"
-            description="PostgreSQL writes every date with a time in this zone: in the rows, in a search of them, in a CSV and in the answers to SQL. A time you write without a zone is read in it."
+            description={
+              zones.isPending
+                ? 'Reading the time zones…'
+                : 'PostgreSQL writes every date with a time in this zone: in the rows, in a search of them, in a CSV and in the answers to SQL. A time you write without a zone is read in it.'
+            }
+            // The zones are read when the page opens, and until they are there the picker would
+            // hold one choice whose name is still to come. A searchable picker whose chosen
+            // option changes its name writes that name into the box, so what a reader had typed
+            // while the zones were coming would be lost: the picker is not offered until it has
+            // its zones.
+            disabled={zones.isPending}
             data={[
               {
                 value: servers,
@@ -160,6 +184,33 @@ export function SettingsPage() {
           />
         </Section>
         <Section title="Lists">
+          <NumberInput
+            label="Rows a list holds"
+            description={`The most rows the list of a table, or the answer to a statement, holds at once: ${HELD.usual.toLocaleString('en-US')} unless you say otherwise. A table with more is read as far as this, and the rest is reached by its filter, its search, or an export.`}
+            value={held}
+            min={HELD.fewest}
+            max={HELD.most}
+            step={1000}
+            allowDecimal={false}
+            allowNegative={false}
+            thousandSeparator=","
+            clampBehavior="blur"
+            onChange={(next) => {
+              if (typeof next !== 'number') return
+              const chosen = rowsHeld(next)
+              settings.set('rowsHeld', chosen === HELD.usual ? undefined : chosen)
+            }}
+          />
+          {held > HELD.heavy && (
+            <Alert color="orange" title="This many rows may be more than the browser holds">
+              Every row a list holds is kept in the browser’s memory, and is searched, sorted and
+              drawn there. With {held.toLocaleString('en-US')} rows a list may take a long time to
+              answer, the page may stop answering while it works, and the browser may close the tab
+              when it runs out of memory — taking with it whatever you had written and not yet
+              saved. Wide rows cost more than narrow ones. If that happens, sign in again and set
+              this lower.
+            </Alert>
+          )}
           <Group justify="space-between" wrap="nowrap">
             <Text size="sm">
               {arranged.length === 0

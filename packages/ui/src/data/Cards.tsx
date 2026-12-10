@@ -111,7 +111,8 @@ export function Gallery({
   asked: Asked
   onOpen: (row: Row) => void
 }) {
-  const rows = useRows(t, asked)
+  // The cards are the first window of the rows: a card is drawn for each, and no more are read.
+  const rows = useRows(t, asked, 100)
   const all = rows.data?.pages.flatMap((p) => p.rows as Row[]) ?? []
   const names = Object.assign({}, ...(rows.data?.pages.map((p) => p.names) ?? []))
   if (rows.isPending) return <Loading />
@@ -139,12 +140,12 @@ export function Kanban({
   onOpen: (row: Row) => void
 }) {
   const groups = useRead(['groups', t.schema, t.table, column, asked], (s) =>
-    column ? groupsOf(s, t, column, asked) : Promise.resolve([])
+    column ? groupsOf(s, t, column, asked) : Promise.resolve({ groups: [], more: false })
   )
   if (!column) return <Empty>Choose a column to group by: each of its values is a stack.</Empty>
   return (
     <Loaded query={groups}>
-      {(list) => (
+      {({ groups: list }) => (
         <ScrollArea type="auto">
           <Group gap="md" align="flex-start" wrap="nowrap">
             {list.map((g) => (
@@ -180,7 +181,8 @@ function Pile({
   onOpen: (row: Row) => void
   moves: { column: string; keys: string[] }
 }) {
-  const rows = useRows(t, asked)
+  // The cards are the first window of the rows: a card is drawn for each, and no more are read.
+  const rows = useRows(t, asked, 100)
   const names = Object.assign({}, ...(rows.data?.pages.map((p) => p.names) ?? []))
   if (rows.isPending) return <Loading />
   if (rows.isError) return <Refusal error={rows.error} />
