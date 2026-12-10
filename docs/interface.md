@@ -128,8 +128,17 @@ suggestion in a step's details offers what that step is short of.
 ## Browse and edit rows
 
 The list address carries search, filters, sort order, grouping, view, and column
-preferences. Filters support groups with all or any conditions. The grid reads 100
-rows at a time. It supports in-place edits, paste, fill, and column arrangement.
+preferences. Filters support groups with all or any conditions. A condition on a
+relation may be asked of the rows it reaches: of their keys, which a picker offers by
+name, or of their own columns — only the columns the reader may read — with
+`has_any`, `has_none` or `has_all` saying how many of the rows reached answer it. A
+column of theirs may be a relation too, and is followed in turn: a condition's `where`
+may hold a `where` of its own, three relations deep (`maxHops`) and no deeper. Tables
+point at each other in rings, so the limit is what ends a condition: the address is read
+to that depth, the panel offers no relation past it, and the core refuses one. The
+filter panel writes a value with the input of what the column holds — a choice, a number,
+a day, a picker of rows — and a condition is in the address only once it holds a value.
+The grid reads 100 rows at a time. It supports in-place edits, paste, fill, and column arrangement.
 Edits are staged until the reader reviews and runs the SQL. The gallery shows cards.
 The kanban groups them by a column and proposes an update when a card moves.
 
@@ -139,8 +148,9 @@ take them, as those of `deploy/auth/manage.sql` are: it takes new rows, and is l
 with the tables rather than the views.
 
 Saved layouts can be private or shared according to [database policies](access.md).
-CSV export uses the current query and holds at most 10,000 rows: a longer read is refused
-rather than cut. CSV import matches writable column names and previews one insert per row,
+CSV export uses the current query and holds every row it answers with: the rows are read
+through a cursor, a batch at a time, and written to the file as they are read. An export
+that cannot finish writes nothing rather than a part, and says what ended it. CSV import matches writable column names and previews one insert per row,
 up to 1,000 rows.
 
 Row forms are generated from catalog metadata. A foreign key can offer a searchable

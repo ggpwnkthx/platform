@@ -5,7 +5,7 @@ import type { Held } from './held.ts'
 import { MAX_MESSAGE } from './limits.ts'
 import { logger } from './log.ts'
 import { RelayMetrics } from './metrics.ts'
-import { Session, type SessionData } from './session.ts'
+import { RelaySession, type SessionData } from './session.ts'
 import { settings, type Settings } from './settings.ts'
 
 export { settings, type Settings } from './settings.ts'
@@ -47,7 +47,7 @@ export function startRelay(cfg: Settings): Relay {
       // The session's own lifetime ends the session, not an idle timer.
       idleTimeout: 0,
       open: (ws) => {
-        ws.data.session = new Session(relay, ws)
+        ws.data.session = new RelaySession(relay, ws)
       },
       message: (ws, message) => ws.data.session?.receive(message),
       close: (ws) => ws.data.session?.close('client_closed'),

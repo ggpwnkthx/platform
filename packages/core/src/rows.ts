@@ -35,21 +35,68 @@ const selection = (columns: string[], read: Reads = {}): any[] =>
       : sql.id(column)
   })
 
-/** A page of rows and the count of rows the same predicate allows under row security. */
-export async function selectRows(db: Db, q: RowQuery) {
-  const from = k.selectFrom(tableOf(q.schema, q.table)).where(predicate(q))
-  let page = from.select(selection(q.columns, q.read))
+/** What a read of rows asks, whatever is done with them: the columns, the rows, the order. */
+export type Reading = Omit<RowQuery, 'limit' | 'offset' | 'count'>
+
+/** The rows a read asks for, in its order: every one of them, until a window is asked of it. */
+const ordered = (q: Reading) => {
+  let rows = k
+    .selectFrom(tableOf(q.schema, q.table))
+    .where(predicate(q))
+    .select(selection(q.columns, q.read))
   for (const name of q.sort ?? [])
-    page = page.orderBy(sql.id(name.replace(/^-/, '')), (o) =>
+    rows = rows.orderBy(sql.id(name.replace(/^-/, '')), (o) =>
       (name.startsWith('-') ? o.desc() : o.asc()).nullsLast()
     )
-  const rows = await run(db, page.limit(q.limit).offset(q.offset ?? 0))
+  return rows
+}
+
+/**
+ * The statement that reads every row a read asks for, with no window: what a cursor is
+ * opened on, so that the rows are read a batch at a time and never all at once.
+ */
+export function rowsStatement(q: Reading): Statement {
+  const { sql: text, parameters } = ordered(q).compile()
+  return { sql: text, parameters }
+}
+
+/**
+ * How many rows the predicate allows under row security, counted as far as `upTo` and one
+ * more: a count past that is `more`, and is not counted further. A table is never counted
+ * to its end — on a large one that is a read of every row — so the count costs what the
+ * bound costs, and says "more than" where there are more.
+ */
+export async function countRows(db: Db, q: Asked, upTo: number) {
+  const some = k
+    .selectFrom(tableOf(q.schema, q.table))
+    .where(predicate(q))
+    .select(sql.lit(1).as('one'))
+    .limit(upTo + 1)
+  const counted = await run<{ total: number }>(
+    db,
+    k.selectFrom(some.as('some')).select(sql<number>`count(*)::int`.as('total'))
+  )
+  const total = counted.rows[0]?.total ?? 0
+  return { total: Math.min(total, upTo), more: total > upTo }
+}
+
+/** A page of rows and the count of rows the same predicate allows under row security. */
+export async function selectRows(db: Db, q: RowQuery) {
+  const rows = await run(
+    db,
+    ordered(q)
+      .limit(q.limit)
+      .offset(q.offset ?? 0)
+  )
   // Counting is a second pass over every row the predicate allows, so a read that asks for no
   // count is given the rows it read as the total: it asked for one page and nothing more.
   if (q.count === false) return { rows: rows.rows, total: rows.rows.length }
   const counted = await run<{ total: number }>(
     db,
-    from.select(sql<number>`count(*)::int`.as('total'))
+    k
+      .selectFrom(tableOf(q.schema, q.table))
+      .where(predicate(q))
+      .select(sql<number>`count(*)::int`.as('total'))
   )
   return { rows: rows.rows, total: counted.rows[0]?.total ?? 0 }
 }

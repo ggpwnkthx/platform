@@ -9,7 +9,10 @@
 .coach {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  /* Over everything the interface draws. Mantine's highest layer is the palette's ground, at
+     --mantine-z-index-max: its blur would otherwise hide the coach and take its clicks while
+     the palette is open, which is just when a step about the palette is being read. */
+  z-index: calc(var(--mantine-z-index-max, 9999) + 1);
   /* The coach is over the page and not in the way of it: only the card takes the pointer. */
   pointer-events: none;
 }
@@ -30,7 +33,7 @@
   /* Seated from the page's own corner, as the card is. */
   left: var(--mantine-spacing-md);
   bottom: var(--mantine-spacing-md);
-  z-index: 1200;
+  z-index: calc(var(--mantine-z-index-max, 9999) + 1);
 }
 
 .coach-chapter {

@@ -14,8 +14,11 @@
  */
 import type { ConnectorConfig } from './types.ts'
 
-const KNOWN =
-  'issuer clientID clientSecret redirectURI scopes insecureSkipEmailVerified insecureAllowHttp userNameKey claimMapping'
+const KNOWN = new Set(
+  'issuer clientID clientSecret redirectURI scopes insecureSkipEmailVerified insecureAllowHttp userNameKey claimMapping'.split(
+    ' '
+  )
+)
 const MAPPED = ['email', 'preferred_username']
 
 /** A connector's settings, as they are read. */
@@ -37,7 +40,7 @@ export function settings(connector: ConnectorConfig, issuer: string): Settings {
   const c = connector.config
   const problem = (message: string) => new Error(`connector ${connector.id}: ${message}`)
   for (const key of Object.keys(c))
-    if (!KNOWN.split(' ').includes(key)) throw problem(`config.${key} is not supported.`)
+    if (!KNOWN.has(key)) throw problem(`config.${key} is not supported.`)
   const text = (key: string, required = true) => {
     const value = c[key]
     if (typeof value === 'string' && (value || !required)) return value

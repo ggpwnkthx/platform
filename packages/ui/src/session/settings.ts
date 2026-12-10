@@ -18,7 +18,22 @@ export interface Known {
   timeZone: string
   /** The page a sign-in opens on. */
   start: Start
+  /** The most rows a list holds at once: the rows of a table, or a statement's answer. */
+  rowsHeld: number
 }
+
+/**
+ * How many rows a list holds: what it holds when the reader has chosen no number, the fewest
+ * and the most they may choose, and the number past which the page says what it may cost.
+ * Every row a list holds is in the browser's memory, and is searched, sorted and drawn there.
+ */
+export const HELD = { usual: 5000, fewest: 100, most: 1_000_000, heavy: 50_000 } as const
+
+/** The rows a list holds, from what was kept: a whole number within the bounds, or the usual. */
+export const rowsHeld = (kept: unknown): number =>
+  typeof kept === 'number' && Number.isFinite(kept)
+    ? Math.min(HELD.most, Math.max(HELD.fewest, Math.round(kept)))
+    : HELD.usual
 
 /** Where a sign-in starts: a page of the interface, or the rows of one table. */
 export type Start =
@@ -173,6 +188,8 @@ const browserShelf = (): Shelf | null => {
 /** A setting, as it is now. */
 export const useSetting = <Name extends string>(name: Name) =>
   useSyncExternalStore(settings.subscribe, () => settings.get(name))
+/** The most rows a list holds, as the reader has it now. */
+export const useRowsHeld = () => rowsHeld(useSetting('rowsHeld'))
 /** Every setting, as they are now. */
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.all)
 /** How many times the settings were read. */

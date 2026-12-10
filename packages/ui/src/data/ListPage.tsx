@@ -63,6 +63,8 @@ function List({ t }: { t: Table }) {
       .map((c) => ({ column: c.name, hidden: c.views.list === 'hide' || c.system }))
     return [...said.filter((a) => readableNames.includes(a.column)), ...rest]
   }, [search.view, t])
+  // What the rows may be filtered by: the columns of the table, and of the rows they reach.
+  const fields = useMemo(() => filterFields(t, signed.catalog), [t, signed.catalog])
   const stamped = readable(t).some((c) => c.name === 'created_at')
   const asked: Asked = {
     filter: search.filter ?? { groups: [] },
@@ -95,7 +97,7 @@ function List({ t }: { t: Table }) {
         search={asked.search}
         onSearch={(v) => set({ search: v || undefined })}
         filter={asked.filter}
-        filterFields={filterFields(t)}
+        filterFields={fields}
         onFilter={(filter) => set({ filter: filter.groups.length ? filter : undefined })}
         arranged={arranged}
         columns={readable(t).map((c) => ({ name: c.name, label: c.label, operators: [] }))}
