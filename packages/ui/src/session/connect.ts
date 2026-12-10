@@ -1,7 +1,7 @@
 import { Pool } from '@neondatabase/serverless'
 import { broken, type Db, TooMany, transaction } from '@platform/core'
 import { fromPg } from '@platform/core/token-client'
-import { open, settings, timeouts, TokenClient, type Login } from '@platform/relay/client'
+import { driverSettings, open, timeouts, TokenClient, type Login } from '@platform/relay/client'
 
 import { zone, zoneStatement } from './settings.ts'
 
@@ -59,7 +59,7 @@ async function connect(login: Login): Promise<Db & { close(): void }> {
  */
 export function openSession(login: Login): Session {
   const pool = new Pool({
-    ...settings({ ...login, applicationName: 'platform-ui' }),
+    ...driverSettings({ ...login, applicationName: 'platform-ui' }),
     max: 2,
     idleTimeoutMillis: 60000,
   })
