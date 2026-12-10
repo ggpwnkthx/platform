@@ -20,7 +20,7 @@
       "dependencies": {
         "@fontsource-variable/figtree": "5.3.0",
         "@fontsource-variable/roboto": "5.3.0",
-        "@mantine/core": "9.8.3",
+        "@mantine/core": "9.9.1",
         "@platform/ui": "workspace:*",
         "react": "19.3.1",
       },
@@ -49,7 +49,7 @@
       "name": "@platform/example-tutorial",
       "version": "0.7.0",
       "dependencies": {
-        "@mantine/core": "9.8.3",
+        "@mantine/core": "9.9.1",
         "@platform/ui": "workspace:*",
         "lucide-react": "1.85.0",
         "react": "19.3.1",
@@ -99,11 +99,11 @@
         "@fontsource-variable/inter": "5.3.0",
         "@fontsource/jetbrains-mono": "5.3.0",
         "@lezer/highlight": "1.2.5",
-        "@mantine/core": "9.8.3",
-        "@mantine/dates": "9.8.3",
-        "@mantine/hooks": "9.8.3",
-        "@mantine/notifications": "9.8.3",
-        "@mantine/spotlight": "9.8.3",
+        "@mantine/core": "9.9.1",
+        "@mantine/dates": "9.9.1",
+        "@mantine/hooks": "9.9.1",
+        "@mantine/notifications": "9.9.1",
+        "@mantine/spotlight": "9.9.1",
         "@neondatabase/serverless": "1.2.2",
         "@platform/auth": "workspace:*",
         "@platform/core": "workspace:*",
@@ -205,17 +205,17 @@
 
     "@lezer/lr": ["@lezer/lr@1.4.13", "", { "dependencies": { "@lezer/common": "^1.0.0" } }, "sha512-Ez6qF9rXdnR/7hTcA6kHq1uTcPV+17hyUFjiHBVYNi0a81TgbkC0SwiNvxcuUMkvX7phuhTHo+QAXh9L2kjGdg=="],
 
-    "@mantine/core": ["@mantine/core@9.8.3", "", { "dependencies": { "@floating-ui/react": "^0.27.20", "clsx": "^2.1.1", "react-number-format": "^5.4.5", "react-remove-scroll": "^2.7.2", "type-fest": "^5.10.0" }, "peerDependencies": { "@mantine/hooks": "9.8.3", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-Ec+PLOh7tk+CRAAgCpgy8Ut31keF4+IIVsZxd4DeP7xJ7PYmI7l+Ct757RkuM+lcmigT3Q0QHSc1Wwsfqz7rxA=="],
+    "@mantine/core": ["@mantine/core@9.9.1", "", { "dependencies": { "@floating-ui/react": "^0.27.20", "clsx": "^2.1.1", "react-number-format": "^5.4.5", "react-remove-scroll": "^2.7.2", "type-fest": "^5.10.0" }, "peerDependencies": { "@mantine/hooks": "9.9.1", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-lYIznzrcdky/bdUKU4ThX7ixaMioqwNIVkSr11SAQZF6OSbHJO2N3IFttT4b+7RI4tAFAKF4AAQFt9rnvl35bw=="],
 
-    "@mantine/dates": ["@mantine/dates@9.8.3", "", { "dependencies": { "clsx": "^2.1.1" }, "peerDependencies": { "@mantine/core": "9.8.3", "@mantine/hooks": "9.8.3", "dayjs": ">=1.0.0", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-i7xi8mhanAGnb0PZp0Ax2n9ce7f/EpiaOB+LBjA9+khjDTO9uRaPKwMMnlTnC4u80PdAC54O3CqvrwtOopg+Ow=="],
+    "@mantine/dates": ["@mantine/dates@9.9.1", "", { "dependencies": { "clsx": "^2.1.1" }, "peerDependencies": { "@mantine/core": "9.9.1", "@mantine/hooks": "9.9.1", "dayjs": ">=1.0.0", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-mMBpIS+8xA8A2EycAR/JBpvCnOC25Lm91nd28oHTm//x9nFh0d09o08Qg3+do9W2n/Rk/CtRqTyum7RDXFZeTQ=="],
 
-    "@mantine/hooks": ["@mantine/hooks@9.8.3", "", { "peerDependencies": { "react": "^19.2.0" } }, "sha512-TZR/muFZvFXBp7H0DKUfYTKitDuiCHdkafuOdO5foor9na6y80ENl426Ow2Dy/sMVwAmCUVWUmcr3gVBaLpUjQ=="],
+    "@mantine/hooks": ["@mantine/hooks@9.9.1", "", { "peerDependencies": { "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-kugNec0Gd0Q5o0sRAQjPRHX+ItbYf42KkjaWS4b8WzQB9BCznpWaZvBjenOF6eTgwjnId0rjiI8GmSVE04yMMw=="],
 
-    "@mantine/notifications": ["@mantine/notifications@9.8.3", "", { "dependencies": { "@mantine/store": "9.8.3", "react-transition-group": "4.4.5" }, "peerDependencies": { "@mantine/core": "9.8.3", "@mantine/hooks": "9.8.3", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-cabK6mieshOUke7d0PVLyRuMwaTRe3flGs9RtKxjK0uy/umZPHLUcmx/9eMOKz0B4QBJLMWlQGevNsi7vt74zg=="],
+    "@mantine/notifications": ["@mantine/notifications@9.9.1", "", { "dependencies": { "@mantine/store": "9.9.1", "react-transition-group": "4.4.5" }, "peerDependencies": { "@mantine/core": "9.9.1", "@mantine/hooks": "9.9.1", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-nEzq7fzAeqhiwQ38bfZe2jt83FKeUoshbhX/3e3ic5lzrmunmkDyGB64lPe1I5Gll2Qy7Vw1bSsz9ncPeMzCCQ=="],
 
-    "@mantine/spotlight": ["@mantine/spotlight@9.8.3", "", { "dependencies": { "@mantine/store": "9.8.3" }, "peerDependencies": { "@mantine/core": "9.8.3", "@mantine/hooks": "9.8.3", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-q7iDncg1yC4aFMlrRe3HpbzNaA/KXiBhjYE49mqLpUBWhv7nE6nupcy8+EJXTmAo7AtJxCKTkipkf/xpwBrLIw=="],
+    "@mantine/spotlight": ["@mantine/spotlight@9.9.1", "", { "dependencies": { "@mantine/store": "9.9.1" }, "peerDependencies": { "@mantine/core": "9.9.1", "@mantine/hooks": "9.9.1", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-0P3eqk0v3CxnhsCkrapeBiD4z/bG+YgFpzsv5910N2xvz5JtWNB4yKVhgKuU/0XXM80oaR/+Hc5vcvtu1oyAcA=="],
 
-    "@mantine/store": ["@mantine/store@9.8.3", "", { "peerDependencies": { "react": "^19.2.0" } }, "sha512-taADlYjOQ2B+dEWB2HxJMomAn+SIDJJN+w/D5evWhz3KynYw9Xi5ehzj1BUcLuiLjNYR1PxITiKxR7NUMfP5Gw=="],
+    "@mantine/store": ["@mantine/store@9.9.1", "", { "peerDependencies": { "react": "^19.2.0" } }, "sha512-noGmLp+t7TGoYGsOBYgdmpf319OnQSZoAmTVGIn2cFZICQwlmBujO7J3xsuKa6k+9nsI0tiFQwF/YecqF4ISow=="],
 
     "@marijn/find-cluster-break": ["@marijn/find-cluster-break@1.0.4", "", {}, "sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ=="],
 
