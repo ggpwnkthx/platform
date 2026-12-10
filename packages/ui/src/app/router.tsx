@@ -8,7 +8,7 @@ import {
   useParams,
   useSearch,
 } from '@tanstack/react-router'
-import { operators } from '@platform/core'
+import { type Condition, maxHops, operators } from '@platform/core'
 import * as v from 'valibot'
 import { ListPage } from '../data/ListPage.tsx'
 import { RowPage } from '../data/RowPage.tsx'
@@ -97,7 +97,19 @@ function Home() {
   return <Data />
 }
 
-const condition = v.object({ column: v.string(), op: v.picklist(operators), value: v.unknown() })
+/**
+ * A condition, and the conditions inside it: one for each relation it follows, `maxHops` of
+ * them. The address is written by anyone, so it is read to that depth and no deeper —
+ * what lies below is left out, and a condition never nests without end.
+ */
+const conditionOf = (hops: number): v.GenericSchema<Condition> =>
+  v.object({
+    column: v.string(),
+    op: v.picklist(operators),
+    value: v.unknown(),
+    ...(hops > 0 ? { where: v.optional(conditionOf(hops - 1)) } : {}),
+  }) as v.GenericSchema<Condition>
+const condition = conditionOf(maxHops)
 const filter = v.object({
   groups: v.array(v.object({ any: v.boolean(), conditions: v.array(condition) })),
 })

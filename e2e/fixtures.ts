@@ -63,8 +63,25 @@ export async function run(page: Page, expected: RegExp) {
   await dialog.getByRole('button', { name: 'Run', exact: true }).click()
 }
 
-/** axe over the page: no serious or critical violation. */
+/**
+ * axe over the page: no serious or critical violation.
+ *
+ * A panel that is still fading in is read half drawn: axe takes the text of a panel on its
+ * way to full opacity for text of that colour, and finds the contrast short. So the page
+ * is left to settle — two frames for a transition to start, and then for the transitions
+ * that are running to end — before it is read.
+ */
 export async function accessible(page: Page) {
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  )
+  await page
+    .waitForFunction(
+      () => !document.getAnimations().some((one) => one instanceof CSSTransition),
+      null,
+      { timeout: 2_000 }
+    )
+    .catch(() => {})
   const found = await new AxeBuilder({ page }).analyze()
   const serious = found.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
   expect(

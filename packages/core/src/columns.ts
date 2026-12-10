@@ -176,6 +176,21 @@ export function reachesOf(catalog: Catalog, columns: TableColumn[]): Record<stri
   return out
 }
 
+const furthers = new WeakMap<Catalog, Map<string, Record<string, RelationReach>>>()
+
+/**
+ * How the relations of any table of a catalog reach other rows: what a condition asks for
+ * when it follows a relation of a table it has reached. A table is read once.
+ */
+export const furtherReaches = (catalog: Catalog) => (schema: string, table: string) => {
+  const read = furthers.get(catalog) ?? new Map<string, Record<string, RelationReach>>()
+  furthers.set(catalog, read)
+  const key = JSON.stringify([schema, table])
+  const known = read.get(key) ?? reachesOf(catalog, tableColumns(catalog, schema, table))
+  read.set(key, known)
+  return known
+}
+
 /** The operators a column offers in a filter. */
 export function operatorsOf(column: TableColumn): readonly Operator[] {
   if (column.link) return relationOperators

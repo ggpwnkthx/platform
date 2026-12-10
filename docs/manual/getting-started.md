@@ -237,6 +237,11 @@ _The **Settings** page: what you have chosen for yourself, kept under your own n
   choose one it is the server's.
 - **Start page**: where you are taken when you sign in: the first table you may read, the
   workflow, SQL, or a table you pick.
+- **Rows a list holds**: the most rows the list of a table, or the answer to a statement,
+  holds at once: 5,000 until you choose another number, from 100 to 1,000,000. Every row a
+  list holds is kept in your browser's memory. Above 50,000 the page warns you: a list may
+  be slow to answer, the page may stop answering while it works, and the browser may close
+  the tab when it runs out of memory, losing anything you had not saved.
 - **Lists**: the lists under **Admin** keep their columns as you arrange them. **Forget
   them** puts every list back as it was.
 

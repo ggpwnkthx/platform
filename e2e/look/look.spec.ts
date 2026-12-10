@@ -64,8 +64,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot(page, `staged-${scheme}`)
     await page.getByRole('button', { name: 'Forget the changes' }).click()
     await page.getByRole('button', { name: /^Filter/ }).click()
-    await page.getByRole('button', { name: 'Group of conditions' }).click()
-    await expect(page.getByText('Any one condition is enough').first()).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Column' })).toBeVisible()
     await shot(page, `filter-${scheme}`)
     await page.keyboard.press('Escape')
 

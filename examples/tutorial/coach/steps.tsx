@@ -43,6 +43,8 @@ const findButton: Aim = { role: 'button', name: /^Find/ }
 const palette: Aim = { role: 'textbox', name: 'Find' }
 const dialog: Aim = { role: 'dialog' }
 const sam: Aim = { role: 'button', name: /sam@example\.com/ }
+/** The tab a table's model is showing: the one the reader has chosen, of its parts. */
+const openTab = (name: string): Aim => ({ css: '[role="tab"][aria-selected="true"]', name })
 const librarian: Aim = { role: 'button', name: /librarian@example\.com/ }
 
 /** A row of a list, by something it says. */
@@ -62,19 +64,34 @@ const isRowOf = (now: Moment, table: string) =>
   new RegExp(`^/data/library/${table}/.+`).test(now.path)
 
 /** How many conditions the address's filter holds. */
-function conditions(now: Moment): number {
+/**
+ * Whether the address's filter holds the condition a step asks for: one on that column, with
+ * that value. A group of conditions is made with the first column and nothing in it, so a step
+ * that asks for a condition of the reader's own is done by this, and not by the group alone.
+ */
+function holds(now: Moment, column: string, value: string): boolean {
   const said = now.search.get('filter')
-  if (!said) return 0
+  if (!said) return false
   try {
-    const filter = JSON.parse(said) as { groups?: { conditions?: unknown[] }[] }
-    return (filter.groups ?? []).reduce(
-      (count, group) => count + (group.conditions?.length ?? 0),
-      0
+    const filter = JSON.parse(said) as {
+      groups?: { conditions?: { column?: string; value?: unknown }[] }[]
+    }
+    return (filter.groups ?? []).some((group) =>
+      (group.conditions ?? []).some(
+        (one) =>
+          one.column === column &&
+          String(one.value ?? '')
+            .trim()
+            .toLowerCase() === value.toLowerCase()
+      )
     )
   } catch {
-    return 0
+    return false
   }
 }
+
+/** The words the list is searched for, as the address holds them. */
+const searched = (now: Moment) => (now.search.get('search') ?? '').trim().toLowerCase()
 
 /** Why a step about Sam is not to be done here: Sam is one of the page's own people. */
 const needsSam = (now: Moment) =>
@@ -159,9 +176,20 @@ const chapters: Chapter[] = [
             read. Try <b>drill</b>.
           </>
         ),
+        at: '/data/library/tools',
         aim: { role: 'textbox', name: 'Search' },
-        done: (now) => (now.search.get('search') ?? '') !== '',
-        show: () => type({ role: 'textbox', name: 'Search' }, 'drill'),
+        // The word itself, and not its first letter: the step is done by the search it asks for.
+        done: (now) => isAt(now, '/data/library/tools') && searched(now) === 'drill',
+        show: () => {
+          go('/data/library/tools')
+          then(() => type({ role: 'textbox', name: 'Search' }, 'drill'))
+        },
+        hint: (
+          <>
+            Write <b>drill</b> in the box beside <b>Filter</b>. The step is done when the list is
+            searched for that word; if it is searched for another, clear the box and write that.
+          </>
+        ),
       },
       {
         id: 'filter',
@@ -169,21 +197,22 @@ const chapters: Chapter[] = [
         body: (
           <>
             A filter holds the rows to conditions: a column, what is asked of it, and a value. Press{' '}
-            <b>Filter</b>, then <b>Group of conditions</b>, and make one — <b>Category</b> is{' '}
-            <b>power</b>. Every group is asked; within a group, all of its conditions are, or any
-            one of them.
+            <b>Filter</b> and make one — <b>Category</b> is <b>power</b>. A condition narrows
+            nothing until it holds a value. Every group is asked; within a group, all of its
+            conditions are, or any one of them.
           </>
         ),
+        at: '/data/library/tools',
         aim: { role: 'button', name: /^Filter/ },
-        done: (now) => conditions(now) > 0,
+        done: (now) => isAt(now, '/data/library/tools') && holds(now, 'category', 'power'),
         show: () => {
-          click({ role: 'button', name: /^Filter/ })
-          then(() => click({ role: 'button', name: 'Group of conditions' }))
+          go('/data/library/tools')
+          then(() => click({ role: 'button', name: /^Filter/ }))
         },
         hint: (
           <>
-            Press <b>Filter</b>, then <b>Group of conditions</b>. Choose <b>Category</b> in the
-            first box, leave the second on <b>is</b>, and write <b>power</b> in the third.
+            Press <b>Filter</b>. Choose <b>Category</b> in the first box, leave the second on{' '}
+            <b>is</b>, and choose <b>power</b> in the third.
           </>
         ),
       },
@@ -203,8 +232,8 @@ const chapters: Chapter[] = [
         title: 'Find anything',
         body: (
           <>
-            Press <b>Find…</b>, or Ctrl+K, and type: a table, a row of the model, a role, a page. It
-            opens the palette.
+            Press <b>Find…</b>, or Ctrl+K. The palette opens over the page: type to find a table, a
+            row of the model, a role, a page.
           </>
         ),
         aim: findButton,
@@ -216,15 +245,22 @@ const chapters: Chapter[] = [
         title: 'Jump straight to a table',
         body: (
           <>
-            Type <b>members</b> and choose <b>Members</b>. The palette offers only what you may
-            read, so a table that is not there is one you have no right to.
+            Type <b>tools</b> and choose <b>Tools</b> — the one that says{' '}
+            <b>Rows of library.tools</b>. The palette offers only what you may read, so a table that
+            is not there is one you have no right to.
           </>
         ),
-        done: (now) => isAt(now, '/data/library/members') && now.find(palette) === null,
+        done: (now) => isAt(now, '/data/library/tools') && now.find(palette) === null,
         show: () => {
           click(findButton)
-          then(() => type(palette, 'members'))
+          then(() => type(palette, 'tools'))
         },
+        hint: (
+          <>
+            The palette lists a table's rows and its model under names alike: choose the entry whose
+            description is <b>Rows of library.tools</b>.
+          </>
+        ),
       },
     ],
   },
@@ -289,7 +325,7 @@ const chapters: Chapter[] = [
         body: (
           <>
             A row has a page of its own: press the button at the start of the <b>stud finder</b>{' '}
-            row. <b>Show me</b> first takes you back to the plain list of tools.
+            row.
           </>
         ),
         at: '/data/library/tools',
@@ -330,9 +366,9 @@ const chapters: Chapter[] = [
         title: 'A row with a rule in it',
         body: (
           <>
-            Open the loan of the <b>cordless drill</b>. A loan may not be returned before the day it
-            was lent. That is a rule of the database, not of this page, and no page can switch it
-            off.
+            Go to the loans — <b>Show me</b> takes you there — and open the loan of the{' '}
+            <b>cordless drill</b>. A loan may not be returned before the day it was lent: that is a
+            rule of the database, not of this page, and no page can switch it off.
           </>
         ),
         at: '/data/library/loans',
@@ -490,27 +526,53 @@ const chapters: Chapter[] = [
         show: () => click(account),
       },
       {
-        id: 'model',
+        id: 'schema',
+        title: 'A schema, and what it holds',
+        body: (
+          <>
+            The last group in the pane is the model: each schema, with what it holds. Open{' '}
+            <b>Library</b>. The page lists its tables, and the pane counts its types, views,
+            routines, triggers and grants — each a part of its own.
+          </>
+        ),
+        aim: paneLink('Library'),
+        done: (now) => isAt(now, '/admin/schemas/library'),
+        show: () => go('/admin/schemas/library'),
+      },
+      {
+        id: 'table',
+        title: 'The model of one table',
+        body: (
+          <>
+            Press <b>loans</b> in the list. A table's model opens over it: its columns, constraints,
+            indexes, privileges, row security and triggers — all read from PostgreSQL, all
+            changeable here, each change shown as SQL before it runs.
+          </>
+        ),
+        aim: { role: 'link', name: 'loans', within: { role: 'main' } },
+        done: (now) => isAt(now, '/admin/schemas/library') && now.search.get('table') === 'loans',
+        show: () => go('/admin/schemas/library?table=loans'),
+      },
+      {
+        id: 'policies',
         title: 'Why Sam sees less',
         body: (
           <>
-            Here is the policy that says a member sees the loans of their own row, and nothing else.
-            Beside it, the table's columns, keys, indexes, privileges and triggers — all read from
-            PostgreSQL, all changeable here, each change shown as SQL before it runs.
+            Press <b>Row security</b>. There is the policy that says a member sees the loans of
+            their own row, and nothing else — one rule, which PostgreSQL judges on every read. Above
+            it, two switches say whether row security is on at all, and whether the table's own
+            owner is held to it too.
           </>
         ),
-        aim: { role: 'navigation', name: 'Pane' },
+        aim: { role: 'tab', name: 'Row security' },
+        // The part a drawer shows is its own: pressing a tab does not write it into the address,
+        // so what says the step is done is the tab that is open.
         done: (now) =>
-          isAt(now, '/admin/schemas/library') &&
-          now.search.get('table') === 'loans' &&
-          now.search.get('part') === 'policies',
-        show: () => go('/admin/schemas/library?table=loans&part=policies'),
-        hint: (
-          <>
-            In the pane, under <b>Library</b>, press <b>Tables</b>. In the list, press <b>Loans</b>,
-            then <b>Row security</b> among its parts.
-          </>
-        ),
+          now.search.get('table') === 'loans' && now.find(openTab('Row security')) !== null,
+        show: () => {
+          go('/admin/schemas/library?table=loans')
+          then(() => click({ role: 'tab', name: 'Row security' }))
+        },
       },
       {
         id: 'diagram',
@@ -560,9 +622,10 @@ const chapters: Chapter[] = [
         title: 'What the database does by itself',
         body: (
           <>
-            The library has one flow that starts by itself: <b>before insert on loans</b> — the
-            trigger that gives a new loan its date due. The middle column draws what it leads to;
-            the third says what one step is, and what may be done to it.
+            Open <b>Workflow</b>. The library has one flow that starts by itself:{' '}
+            <b>before insert on loans</b> — the trigger that gives a new loan its date due. The
+            middle column draws what it leads to; the third says what one step is, and what may be
+            done to it.
           </>
         ),
         aim: { role: 'navigation', name: 'Flows' },

@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-react'
 import { type RefObject, useEffect, useRef, useState } from 'react'
-import { find, type Aim } from './find.ts'
+import { type Aim, find, findAll } from './find.ts'
 import { progress, useProgress } from './progress.ts'
 import { Ring } from './Ring.tsx'
 import { chapters, type Step } from './steps.tsx'
@@ -230,6 +230,9 @@ function StepCard({ step, now, done }: { step: Step; now: Moment; done: string[]
   useSeat(card, step.aim)
   const aside = step.aside?.(now) ?? null
   const found = !step.aim || now.find(step.aim) !== null
+  // A step is about a page as well as a thing: a reader who has come to it another way — by
+  // the chapters, or by wandering — is told so, and Show me takes them there.
+  const elsewhere = !!step.at && now.path !== step.at
   // What was already so when the step was shown is not something the reader has just done.
   const finished = !!step.done && !isDone && !aside && now.since > settle && step.done(now)
 
@@ -293,6 +296,11 @@ function StepCard({ step, now, done }: { step: Step; now: Moment; done: string[]
         {step.show && !found && (
           <Text size="xs" c="dimmed">
             That is not on this page: press <b>Show me</b> to be taken to it.
+          </Text>
+        )}
+        {step.show && found && elsewhere && (
+          <Text size="xs" c="dimmed">
+            This step is about another page: press <b>Show me</b> to be taken there.
           </Text>
         )}
         {step.hint && (
@@ -363,13 +371,24 @@ const seats = [
 const margin = 16
 
 /**
- * Keeps the card off the thing it points at, and inside the page rather than over the pane
+ * What the card is kept off: the thing the step points at, and whatever dialog is open — the
+ * coach is drawn over the interface's dialogs, so that it is never hidden by one, and it
+ * must not hide one either.
+ */
+function inTheWay(aim: Aim | undefined): DOMRect[] {
+  const aimed = aim ? find(aim)?.getBoundingClientRect() : undefined
+  // A dialog that is closing, or was never shown, is not in the way: only one that is drawn.
+  const dialogs = findAll({ role: 'dialog' }).map((el) => el.getBoundingClientRect())
+  return [...(aimed ? [aimed] : []), ...dialogs].filter((box) => box.width + box.height > 0)
+}
+
+/**
+ * Keeps the card off what is in its way, and inside the page rather than over the pane
  * beside it. A step may point at a control in the corner the card would sit in — the bar
  * under a list, say — and the reader has to be able to press it; and the pane's own links
  * are how they move about, so the card is never drawn over them. It sits at the side of the
  * page by default, where a page's own buttons — at its foot, under its form — are not, and
- * it stays where it is while that place is free: a card that moves as the reader works is
- * in the way.
+ * it goes back there as soon as nothing is in its way.
  */
 function useSeat(card: RefObject<HTMLDivElement | null>, aim?: Aim) {
   const wanted = useRef(aim)
@@ -377,12 +396,11 @@ function useSeat(card: RefObject<HTMLDivElement | null>, aim?: Aim) {
   useEffect(() => {
     let frame = 0
     let asked = 0
-    let chosen: (typeof seats)[number] | null = null
     const seat = (time: number) => {
       const node = card.current
       if (node && time - asked > 200) {
         asked = time
-        const there = wanted.current ? find(wanted.current)?.getBoundingClientRect() : undefined
+        const there = inTheWay(wanted.current)
         const box = node.getBoundingClientRect()
         const page = document.querySelector('main')?.getBoundingClientRect()
         const area =
@@ -397,18 +415,25 @@ function useSeat(card: RefObject<HTMLDivElement | null>, aim?: Aim) {
               ? area.top + margin
               : area.top + (area.bottom - area.top - box.height) / 2,
         })
-        const free = (place: (typeof seats)[number]) => {
-          if (!there || there.width + there.height === 0) return true
+        // How much of what is in the way a seat would cover: none where it is free, and a
+        // measure by which to choose where nothing is.
+        const covered = (place: (typeof seats)[number]) => {
           const { x, y } = at(place)
-          return (
-            there.right < x ||
-            there.left > x + box.width ||
-            there.bottom < y ||
-            there.top > y + box.height
-          )
+          return there.reduce((sum, one) => {
+            const across = Math.min(one.right, x + box.width) - Math.max(one.left, x)
+            const down = Math.min(one.bottom, y + box.height) - Math.max(one.top, y)
+            return sum + (across > 0 && down > 0 ? across * down : 0)
+          }, 0)
         }
-        chosen = chosen && free(chosen) ? chosen : (seats.find(free) ?? seats[0])
-        const { x, y } = at(chosen)
+        const free = (place: (typeof seats)[number]) => covered(place) === 0
+        // The seat the card would rather have, of those free; where none is, the one that covers
+        // least. It is chosen afresh on every look: a seat it was pushed to when something was in
+        // its way is given up as soon as that is gone, and it does not linger over a page it has
+        // moved away from.
+        const place =
+          seats.find(free) ??
+          seats.reduce((best, one) => (covered(one) < covered(best) ? one : best))
+        const { x, y } = at(place)
         node.style.left = `${Math.max(0, x)}px`
         node.style.top = `${Math.max(0, y)}px`
         // The stylesheet seats the card from the bottom edge, for its first frame alone.

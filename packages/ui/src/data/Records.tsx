@@ -8,7 +8,15 @@ import { arrangementOf, settings } from '../session/settings.ts'
 import { RecordGrid, type RecordColumn } from '../ui/RecordGrid.tsx'
 import { wordsOf } from '../ui/words.ts'
 import { RowCount } from './ListStatus.tsx'
-import { asked, type Field, grouped, operatorsFor, type Reading, senseOf } from './records.ts'
+import {
+  asked,
+  type Field,
+  grouped,
+  inputFor,
+  operatorsFor,
+  type Reading,
+  senseOf,
+} from './records.ts'
 import { Toolbar } from './toolbar/Toolbar.tsx'
 
 /** The reader's arrangement of a list, kept with their settings: theirs wherever they sign in. */
@@ -86,11 +94,15 @@ export function Records<Row>(props: {
   )
   const fields = useMemo<Field[]>(
     () =>
-      columns.map((c, i) => ({
-        name: c.key,
-        label: c.title,
-        operators: operatorsFor(senseOf(rows.slice(0, 200).map(readings[i]!.value))),
-      })),
+      columns.map((c, i) => {
+        const sense = senseOf(rows.slice(0, 200).map(readings[i]!.value))
+        return {
+          name: c.key,
+          label: c.title,
+          operators: operatorsFor(sense),
+          input: inputFor(sense),
+        }
+      }),
     [columns, rows, readings]
   )
   // A column groups the rows where some of them share a value: one of a row each is no group.
