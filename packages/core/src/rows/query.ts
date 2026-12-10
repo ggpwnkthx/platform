@@ -31,7 +31,23 @@ export interface Condition {
   column: string
   op: Operator
   value: unknown
+  /**
+   * A condition on the rows a relation reaches, asked instead of their keys: of the rows
+   * of `column`, the ones whose own column answers it. It is read with a relation's own
+   * conditions, which then say how many of them: `has_any` is one such row, `has_none` is
+   * no such row, `has_all` is every row the row reaches answering it. The condition inside
+   * may be of a relation of the other table, and carry a `where` of its own: a relation is
+   * followed from one table to the next, `maxHops` of them and no further.
+   */
+  where?: Condition
 }
+
+/**
+ * How many relations a condition may follow, one after another. Tables point at each other
+ * in rings — a row at its parent, a contract at its tenants and they at their contracts —
+ * so there is no last relation to stop at: the limit is what ends it.
+ */
+export const maxHops = 3
 
 /**
  * A group of conditions: all of them are asked, or any one of them is. A group is asked
@@ -125,25 +141,32 @@ const comparisons = { gt: '>', gte: '>=', lt: '<', lte: '<=' } as const
 
 /**
  * A condition on a column. The column is named as the catalog names it, and the platform's own
- * kit holds it to one name: a name the reader chose is not read as two.
+ * kit holds it to one name: a name the reader chose is not read as two. `of` names the table
+ * in the statement the column belongs to, where it is not the table being read: the other
+ * table of a condition that crosses a relation, under the alias it is read by.
  */
-export function condition(eb: Eb, { column, op, value }: Condition): Expression<SqlBool> {
-  const name = sql.id(column)
+export function condition(
+  eb: Eb,
+  { column, op, value }: Condition,
+  of?: string
+): Expression<SqlBool> {
+  const name = of ? sql.id(of, column) : sql.id(column)
+  const text = of ? asTextOf(of, column) : asText(column)
   switch (op) {
     case 'eq':
       return eb(name, 'is not distinct from', value)
     case 'neq':
       return eb(name, 'is distinct from', value)
     case 'contains':
-      return eb(asText(column), 'ilike', pattern(value))
+      return eb(text, 'ilike', pattern(value))
     case 'starts_with':
-      return eb(asText(column), 'ilike', pattern(value, ''))
+      return eb(text, 'ilike', pattern(value, ''))
     case 'ends_with':
-      return eb(asText(column), 'ilike', pattern(value, '%', ''))
+      return eb(text, 'ilike', pattern(value, '%', ''))
     // Full-text search: the words of the text, in any form PostgreSQL's parser reduces them to,
     // against what the reader typed as a web search would read it ("a phrase", -not, or).
     case 'matches':
-      return sql<SqlBool>`to_tsvector('simple', ${asText(column)}) @@ websearch_to_tsquery('simple', ${String(value ?? '')})`
+      return sql<SqlBool>`to_tsvector('simple', ${text}) @@ websearch_to_tsquery('simple', ${String(value ?? '')})`
     case 'in':
     case 'not_in': {
       const values = [value].flat()

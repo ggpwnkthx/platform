@@ -1,4 +1,5 @@
 import type { Filter, Operator } from '@platform/core'
+import type { Target } from './targets.ts'
 import { wordsOf } from '../ui/words.ts'
 
 /**
@@ -7,11 +8,29 @@ import { wordsOf } from '../ui/words.ts'
  * the filter are the same, so the controls are the same.
  */
 
+/** What a column's values are written with, where they are not plain words. */
+export type Input = 'number' | 'boolean' | 'date' | 'moment' | 'time'
+
 /** A column the controls offer: its name, what it is called, and what may be asked of it. */
 export interface Field {
   name: string
   label: string
   operators: readonly Operator[]
+  /** What a value asked of it is written with: words, unless it says otherwise. */
+  input?: Input
+  /** The values the column is held to, where it is: a value asked of it is chosen among them. */
+  choices?: readonly string[]
+  /**
+   * The rows the column reaches, where it is a relation whose rows the reader may read:
+   * the table a picker offers them from, whether a row is linked to many of them or points
+   * at one, and the columns of those rows that may be asked of. A relation whose rows the
+   * reader may not read has none, and is asked of its keys alone.
+   */
+  reach?: {
+    target: Target
+    many: boolean
+    fields: Field[]
+  }
 }
 
 /** What a column holds, as far as asking about it goes. */
@@ -31,6 +50,9 @@ export const operatorsFor = (sense: Sense): readonly Operator[] =>
     : sense === 'number' || sense === 'date'
       ? [...base, 'gt', 'gte', 'lt', 'lte']
       : [...base, 'contains', 'starts_with', 'ends_with', 'matches', 'in', 'not_in']
+
+/** What a value asked of a column of that sense is written with. */
+export const inputFor = (sense: Sense): Input | undefined => (sense === 'text' ? undefined : sense)
 
 const moment = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?([+-]\d{2}(:?\d{2})?|Z)?)?$/
 

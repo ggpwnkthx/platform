@@ -1,12 +1,15 @@
-import { Accordion, Badge, Group, Stack, Text } from '@mantine/core'
+import { Accordion, Anchor, Badge, Group, Stack, Text } from '@mantine/core'
+import { Link } from '@tanstack/react-router'
+import { useMemo } from 'react'
 import { useRead } from '../app/read.ts'
 import type { ListSearch } from '../app/router.tsx'
 import { Fill } from '../ui/Frame.tsx'
+import { useRowsHeld } from '../session/settings.ts'
 import { Loaded, Loading, Refusal } from '../ui/Page.tsx'
 import type { Arranged } from '../ui/arrange.ts'
 import { Grid } from './Grid.tsx'
 import { RowCount } from './ListStatus.tsx'
-import { type Asked, groupsOf, useRows } from './rows.ts'
+import { type Asked, groupsOf, useCount, useRows } from './rows.ts'
 import type { Row, Table } from './table.ts'
 
 /** The rows of a table, in a grid that reads more as the reader comes to its end. */
@@ -20,12 +23,20 @@ export function Rows(props: {
   onSelect: (selected: Set<string>) => void
   onOpen: (row: Row) => void
 }) {
-  const rows = useRows(props.t, props.asked)
+  const held = useRowsHeld()
+  const rows = useRows(props.t, props.asked, held)
+  const count = useCount(props.t, props.asked)
+  const pages = rows.data?.pages
+  // The rows read so far, as one list: made again when a window is read, and not at every draw.
+  const all = useMemo(() => (pages ?? []).flatMap((p) => p.rows as Row[]), [pages])
+  const names = useMemo(
+    () => Object.assign({}, ...(pages ?? []).map((p) => p.names)) as Record<string, string>,
+    [pages]
+  )
   if (rows.isPending) return <Loading />
   if (rows.isError) return <Refusal error={rows.error} />
-  const pages = rows.data.pages
-  const all = pages.flatMap((p) => p.rows as Row[])
-  const names = Object.assign({}, ...pages.map((p) => p.names)) as Record<string, string>
+  // The list is full, and its last window came back full: the table has rows it does not hold.
+  const cut = all.length >= held && !!pages?.at(-1)?.full
   return (
     <Stack gap={4} flex={1} mih={320}>
       <Fill label="Rows">
@@ -46,7 +57,18 @@ export function Rows(props: {
           fill
         />
       </Fill>
-      <RowCount read={all.length} of={pages[0]?.total ?? 0} />
+      <RowCount read={all.length} of={count.data?.total} more={count.data?.more} />
+      {cut && (
+        <Text size="xs" c="dimmed" role="status">
+          This list holds its first {held.toLocaleString('en-US')} rows, and the table has more.
+          Narrow the filter or the search to reach the others, or export them all as a CSV. The
+          number a list holds is one of{' '}
+          <Anchor component={Link} to="/settings" size="xs">
+            your settings
+          </Anchor>
+          .
+        </Text>
+      )}
     </Stack>
   )
 }
@@ -66,30 +88,41 @@ export function Grouped(props: {
   )
   return (
     <Loaded query={groups}>
-      {(list) => (
-        <Accordion
-          value={props.open ?? null}
-          onChange={(v) => props.onOpenGroup(v ?? undefined)}
-          variant="separated"
-        >
-          {list.map((g) => (
-            <Accordion.Item key={g.key} value={g.key}>
-              <Accordion.Control>
-                <Group gap="xs">
-                  <Text size="sm">{g.key}</Text>
-                  <Badge size="xs">{g.count}</Badge>
-                </Group>
-              </Accordion.Control>
-              <Accordion.Panel>
-                {props.open === g.key && (
-                  <Stack h={420}>
-                    {props.render({ ...props.asked, group: { column: props.column, key: g.key } })}
-                  </Stack>
-                )}
-              </Accordion.Panel>
-            </Accordion.Item>
-          ))}
-        </Accordion>
+      {({ groups: list, more }) => (
+        <Stack gap="xs">
+          <Accordion
+            value={props.open ?? null}
+            onChange={(v) => props.onOpenGroup(v ?? undefined)}
+            variant="separated"
+          >
+            {list.map((g) => (
+              <Accordion.Item key={g.key} value={g.key}>
+                <Accordion.Control>
+                  <Group gap="xs">
+                    <Text size="sm">{g.key}</Text>
+                    <Badge size="xs">{g.count}</Badge>
+                  </Group>
+                </Accordion.Control>
+                <Accordion.Panel>
+                  {props.open === g.key && (
+                    <Stack h={420}>
+                      {props.render({
+                        ...props.asked,
+                        group: { column: props.column, key: g.key },
+                      })}
+                    </Stack>
+                  )}
+                </Accordion.Panel>
+              </Accordion.Item>
+            ))}
+          </Accordion>
+          {more && (
+            <Text size="xs" c="dimmed" role="status">
+              These are the first {list.length} groups, in the order of their names, and there are
+              more. Narrow the filter to reach the others.
+            </Text>
+          )}
+        </Stack>
       )}
     </Loaded>
   )

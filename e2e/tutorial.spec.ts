@@ -87,24 +87,44 @@ test('the first chapter: signing in, the frame, the pane and the rows', async ({
 
 test('the second chapter: search, filter, the address and the palette', async ({ page }) => {
   await begin(page, 'Finding rows')
+  // The chapter before leaves the reader on the tools; this chapter works on the same list.
+  await page.goto('/#/data/library/tools')
   const seen = await walk(page, {
     search: () => page.getByRole('textbox', { name: 'Search' }).fill('drill'),
     filter: async () => {
       await page.getByRole('button', { name: /^Filter/ }).click()
-      await page.getByRole('button', { name: 'Group of conditions', exact: true }).click()
+      // Opening the filter does not finish the step: the condition is the reader's to make.
+      await page.getByRole('combobox', { name: 'Column' }).click()
+      await page.getByRole('option', { name: 'Category', exact: true }).click()
+      // Category is held to four words: the value is chosen among them.
+      await page.getByRole('combobox', { name: 'Value' }).click()
+      await page.getByRole('option', { name: 'power', exact: true }).click()
     },
     address: async () => {
       await page.keyboard.press('Escape')
       await coach(page).getByRole('button', { name: 'Next' }).click()
     },
-    palette: () => page.getByRole('button', { name: /^Find/ }).click(),
+    palette: async () => {
+      await page.getByRole('button', { name: /^Find/ }).click()
+      // The palette's blurred ground is the highest layer Mantine draws: the coach is drawn
+      // over it, so that the step about the palette is not hidden behind it, or taken from.
+      const hidden = await page.evaluate(() => {
+        const card = document.querySelector('aside[aria-label="Tutorial"]')!
+        const box = card.getBoundingClientRect()
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + 12)
+        return !card.contains(top)
+      })
+      expect(hidden).toBe(false)
+      await coach(page).click({ trial: true, position: { x: 12, y: 12 } })
+    },
     'palette-go': async () => {
-      await page.getByRole('textbox', { name: 'Find' }).fill('members')
-      await page.getByRole('dialog').getByText('Rows of library.members').click()
+      await page.getByRole('textbox', { name: 'Find' }).fill('tools')
+      await page.getByRole('dialog').getByText('Rows of library.tools').click()
     },
   })
   expect(seen).toEqual(['search', 'filter', 'address', 'palette', 'palette-go'])
-  await expect(page).toHaveURL(/#\/data\/library\/members$/)
+  // The palette brings the reader back to the plain list of tools, which the next chapter works on.
+  await expect(page).toHaveURL(/#\/data\/library\/tools$/)
 })
 
 test('the third chapter: a staged edit, its statements, a refusal and a mend', async ({ page }) => {
@@ -214,7 +234,9 @@ test('the fifth chapter: the administration, the model, roles, SQL and the workf
       await page.getByRole('button', { name: /^Signed in as/ }).click()
       await page.getByRole('menuitem', { name: 'Admin' }).click()
     },
-    model: () => page.goto('/#/admin/schemas/library?table=loans&part=policies'),
+    schema: () => pane(page).getByRole('link', { name: 'Library' }).click(),
+    table: () => page.getByRole('main').getByRole('link', { name: 'loans', exact: true }).click(),
+    policies: () => page.getByRole('tab', { name: 'Row security' }).click(),
     diagram: async () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
       await pane(page).getByRole('link', { name: 'Diagram' }).click()
@@ -229,9 +251,20 @@ test('the fifth chapter: the administration, the model, roles, SQL and the workf
     settings: () => page.getByRole('button', { name: /mode$/ }).click(),
     end: () => coach(page).getByRole('button', { name: 'Next' }).click(),
   })
-  expect(seen).toEqual(['admin', 'model', 'diagram', 'roles', 'sql', 'workflow', 'settings', 'end'])
+  expect(seen).toEqual([
+    'admin',
+    'schema',
+    'table',
+    'policies',
+    'diagram',
+    'roles',
+    'sql',
+    'workflow',
+    'settings',
+    'end',
+  ])
   // The last step is read and left: the cover says what was done.
-  await expect(coach(page)).toContainText('You have done 8 of the 32 steps')
+  await expect(coach(page)).toContainText('You have done 10 of the 34 steps')
 })
 
 // The steps of the tour, by the chapter they are in: what the walks above expect to see.
@@ -242,9 +275,44 @@ const chapters = [
   ['What you can see', ['who', 'sign-out', 'sam', 'sam-loans', 'sam-tools', 'librarian']],
   [
     'The model behind it',
-    ['admin', 'model', 'diagram', 'roles', 'sql', 'workflow', 'settings', 'end'],
+    [
+      'admin',
+      'schema',
+      'table',
+      'policies',
+      'diagram',
+      'roles',
+      'sql',
+      'workflow',
+      'settings',
+      'end',
+    ],
   ],
 ] as const
+
+test('the coach is not left over a page it has moved away from', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /librarian@example\.com/ }).click()
+  await expect(page.getByRole('button', { name: /^Signed in as/ })).toBeVisible()
+
+  // A role's drawer is a dialog, and the coach sits clear of it.
+  await page.goto('/#/admin/roles?role=members')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  // With the dialog gone it is back at the side of the page, and not over the flows.
+  await page.goto('/#/workflow')
+  await expect(page.getByRole('navigation', { name: 'Flows' })).toBeVisible()
+  const over = await page.evaluate(() => {
+    const card = document.querySelector('.coach-card')!.getBoundingClientRect()
+    const rail = document.querySelector('nav[aria-label="Flows"]')!.getBoundingClientRect()
+    return !(
+      rail.right < card.left ||
+      rail.left > card.right ||
+      rail.bottom < card.top ||
+      rail.top > card.bottom
+    )
+  })
+  expect(over).toBe(false)
+})
 
 test('the cover lists the five chapters, each with the count of its steps', async ({ page }) => {
   await page.goto('/')

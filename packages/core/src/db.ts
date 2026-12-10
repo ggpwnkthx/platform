@@ -1,3 +1,5 @@
+import { decodeJwt } from 'jose/jwt/decode'
+
 /** Public package/database version. Keep aligned with package.json and the installation SQL. */
 export const VERSION = '0.7.0'
 
@@ -14,6 +16,41 @@ export interface Result<Row = Record<string, unknown>> {
   rowCount: number | null
   /** What PostgreSQL said while the statement ran. */
   notices?: Notice[]
+  /** Whether rows were left unread: the answer holds the first of them, and there are more. */
+  more?: boolean
+}
+
+/** The most one statement may answer with: the rows, and the bytes PostgreSQL sent for them. */
+export interface Most {
+  rows: number
+  bytes: number
+}
+/**
+ * What a page holds from one statement, at most. A read of a table asks for a window of it,
+ * and a long answer is read through a cursor (`cursor.ts`), so nothing the platform asks comes
+ * near this: it is what stands between a statement nobody bounded and the browser's memory.
+ */
+export const most: Most = { rows: 100_000, bytes: 64 * 1024 * 1024 }
+
+/**
+ * A statement that answered with more than the page holds from one. The rows past the bound
+ * were dropped as they came, and the statement is still answering: the session it ran on is
+ * to be thrown away, which is what stops it, and undoes what it wrote.
+ */
+export class TooMany extends Error {
+  constructor(
+    readonly most: Most,
+    readonly of: keyof Most
+  ) {
+    const bound =
+      of === 'rows'
+        ? `${most.rows.toLocaleString('en-US')} rows`
+        : `${Math.round(most.bytes / (1024 * 1024))} MB of rows`
+    super(
+      `The statement answered with more than ${bound}, which is more than this page holds from one statement. It was stopped, and nothing it wrote was kept. Ask for fewer rows — a LIMIT, or a narrower WHERE — or export the rows to a file.`
+    )
+    this.name = 'TooMany'
+  }
 }
 /**
  * A GRANT or REVOKE that changed nothing — the caller holds no GRANT OPTION, or another role
@@ -47,14 +84,22 @@ export const read = async <Row>(db: Db, text: string, params?: unknown[]) =>
  * one: without it, the read and the write that follow each other are two transactions, and
  * another writer may come between them.
  */
-export async function transaction<T>(db: Db, work: () => Promise<T>, dryRun = false): Promise<T> {
+export async function transaction<T>(
+  db: Db,
+  work: () => Promise<T>,
+  /** Whether the work is undone at its end: always, or as what it answered with says. */
+  dryRun: boolean | ((result: T) => boolean) = false
+): Promise<T> {
   await db.query('BEGIN')
   try {
     const result = await work()
-    await db.query(dryRun ? 'ROLLBACK' : 'COMMIT')
+    const undone = typeof dryRun === 'function' ? dryRun(result) : dryRun
+    await db.query(undone ? 'ROLLBACK' : 'COMMIT')
     return result
   } catch (error) {
-    await db.query('ROLLBACK').catch(() => undefined)
+    // A statement that answered with too much is still answering: a ROLLBACK would wait
+    // behind it. Its session is thrown away by whoever holds it, and that undoes the work.
+    if (!(error instanceof TooMany)) await db.query('ROLLBACK').catch(() => undefined)
     throw error
   }
 }
@@ -67,12 +112,24 @@ type PgError = Error & { code?: string; detail?: string; hint?: string }
 export const sqlState = (error: unknown): string | undefined =>
   typeof (error as PgError)?.code === 'string' ? (error as PgError).code : undefined
 
+/**
+ * What is said of a statement PostgreSQL stopped for the time it took: the site lets a
+ * statement run so long and no longer, and on a large table a read that sorts, searches or
+ * counts by a column with no index is the one that runs out of it.
+ */
+const slow = (e: PgError, code: string) =>
+  code === '57014' && /statement timeout/i.test(e.message)
+    ? 'The statement ran for longer than this site lets one run, so PostgreSQL stopped it. On a large table, narrow the filter, or sort and search by columns that have an index.'
+    : code === '25P03'
+      ? 'The session waited inside a transaction for longer than this site lets one wait, so PostgreSQL ended it.'
+      : undefined
+
 /** An error as the interface and the CLI say it: PostgreSQL's message with its SQLSTATE. */
 export function describe(error: unknown): { title: string; detail?: string } {
   const e = error as PgError
   const code = sqlState(error)
   if (code && /^[0-9A-Z]{5}$/.test(code)) {
-    const detail = [e.detail, e.hint && `Hint: ${e.hint}`].filter(Boolean).join(' ')
+    const detail = [e.detail, e.hint && `Hint: ${e.hint}`, slow(e, code)].filter(Boolean).join(' ')
     // An error already described carries its SQLSTATE in its message: it is said once.
     const title = e.message.endsWith(`(${code})`) ? e.message : `${e.message} (${code})`
     return { title, detail: detail || undefined }
@@ -87,12 +144,14 @@ export function broken(error: unknown): boolean {
   return /^(25P02|25001|08...|28...|57P0[123])$/.test(code)
 }
 
-/** What a token says, unverified: PostgreSQL verifies it. Read only to name the role to ask for. */
+/**
+ * What a token says, unverified: PostgreSQL verifies it. Read only to name the role to ask
+ * for. The claims are decoded by `jose`, as the issuer's own are, so that one library says
+ * what a token is; what is not a compact JWS, or holds no claims set, says nothing here.
+ */
 export function claims(token: string): Record<string, unknown> {
   try {
-    const payload = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/')
-    const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0))
-    return JSON.parse(new TextDecoder().decode(bytes)) ?? {}
+    return decodeJwt(token)
   } catch {
     return {}
   }

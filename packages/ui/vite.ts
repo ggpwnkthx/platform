@@ -1,4 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { build, type Plugin, type ServerOptions, type UserConfig } from 'vite'
@@ -25,6 +26,14 @@ import { platformName, themeCss } from './src/theme.ts'
  */
 const root = import.meta.dirname
 const repository = join(root, '../..')
+/**
+ * One of the platform's migrations, by the name `@platform/core` gives it. The dev mode reads
+ * them through the package, so it holds wherever the interface is installed; a migration that
+ * is not there stops the build rather than building a page without it. A migration added to
+ * core is named here too.
+ */
+const migration = (name: string) =>
+  createRequire(join(root, 'package.json')).resolve(`@platform/core/migrations/${name}`)
 
 interface SiteFolder {
   sql?: string[]
@@ -84,9 +93,9 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     const lines = folder.extensions ? [`import ${from(folder.extensions)}`] : []
     if (!inPage) return [...lines, 'export const startInPage = null'].join('\n')
     const files = [
-      join(repository, 'packages/core/migrations/0001_platform.sql'),
-      join(repository, 'packages/core/migrations/0002_workflow.sql'),
-      join(repository, 'packages/core/migrations/0003_settings.sql'),
+      migration('0001_platform.sql'),
+      migration('0002_workflow.sql'),
+      migration('0003_settings.sql'),
       ...(folder.sql ?? []),
       ...(folder.pglite?.sql ?? []),
     ]

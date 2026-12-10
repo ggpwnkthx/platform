@@ -68,6 +68,23 @@ test('the start page is where the site’s own address takes the reader, and Dat
   await expect(page).toHaveURL(/#\/data\/campaigns\/objectives/)
 })
 
+test('the time zone picker is not offered until its zones are read', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/data/campaigns/advertisers')
+  // The page is slowed, and the settings drawn afresh, so that the zones are still being read
+  // when it is drawn: the picker is not offered until they are there, so that nothing typed
+  // into it can be lost.
+  const slow = await page.context().newCDPSession(page)
+  await slow.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  await page.goto('/#/settings')
+  const zone = page.getByRole('combobox', { name: 'Time zone' })
+  await expect(zone).toBeDisabled()
+  await expect(zone).toBeEnabled()
+  await zone.click()
+  await zone.fill('Asia/Tok')
+  await page.getByRole('option', { name: 'Asia/Tokyo' }).click()
+  await expect(zone).toHaveValue('Asia/Tokyo')
+})
+
 test('PostgreSQL writes a moment in the time zone the reader chose', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/settings')
   const zone = page.getByRole('combobox', { name: 'Time zone' })

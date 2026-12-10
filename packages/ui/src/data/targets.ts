@@ -86,6 +86,8 @@ export function useTargetRows(
         // its rows as a list of names.
         sort: t.data?.label ? [t.data.label] : [],
         limit,
+        // A picker offers names: the table behind it is not counted for each word typed.
+        count: false,
       }),
     enabled: !!t.data && columns.length > 0,
   })
@@ -102,7 +104,6 @@ export function useTargetRows(
   }, [kept.data, browsed.data, key])
   return {
     rows,
-    total: browsed.data?.total ?? 0,
     pending: browsed.isPending,
     /** The target as the interface sees it: its columns, its label, and what it reaches. */
     table: t.data as Table | undefined,

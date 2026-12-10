@@ -8,13 +8,23 @@ import { removeStatement } from './rowForm.ts'
 import { staging } from './staging.ts'
 import type { Table } from './table.ts'
 
+const n = (count: number) => count.toLocaleString('en-US')
+
 /**
  * How many rows are in view, of how many there are: what a list of a table has read so far,
- * and what a list of rows already read shows. Every list says it the same way.
+ * and what a list of rows already read shows. Every list says it the same way. A table is
+ * counted so far and no further, so `more` says there are more than `of`; a list that is not
+ * counted yet, or could not be in the time a statement is given, says what it has read.
  */
-export const RowCount = ({ read, of }: { read: number; of: number }) => (
+export const RowCount = ({ read, of, more }: { read: number; of?: number; more?: boolean }) => (
   <Text size="xs" c="dimmed">
-    {read === of ? `${of} ${of === 1 ? 'row' : 'rows'}` : `${read} of ${of} rows`}
+    {of === undefined
+      ? `${n(read)} ${read === 1 ? 'row' : 'rows'} read`
+      : more
+        ? `${n(read)} of more than ${n(Math.max(of, read))} rows`
+        : read >= of
+          ? `${n(read)} ${read === 1 ? 'row' : 'rows'}`
+          : `${n(read)} of ${n(of)} rows`}
   </Text>
 )
 
