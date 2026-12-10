@@ -1,38 +1,17 @@
-import { insertStatement, selectRows } from '@platform/core'
+import { insertStatement, type Reading, rowsStatement } from '@platform/core'
 import Papa from 'papaparse'
 import type { Statement } from '../change/change.ts'
 import type { Signed } from '../session/session.ts'
-import { download } from '../ui/download.ts'
+import { exportRows } from './export.tsx'
 import type { Row, Table } from './table.ts'
 
-/** The most rows a file holds: one more is read, so that a longer one is refused, not cut. */
-const MOST = 10_000
-
-/** The rows in view as a CSV file: the columns the reader may read, under the filter shown. */
-export async function exportCsv(signed: Signed, t: Table, query: Parameters<typeof selectRows>[1]) {
-  const { rows } = await selectRows(signed.db, {
-    ...query,
-    limit: MOST + 1,
-    offset: 0,
-    count: false,
-  })
-  // A file that held the first ten thousand rows of a longer read would look like all of them.
-  if (rows.length > MOST)
-    throw new Error(
-      `More than ${MOST.toLocaleString('en-US')} rows: narrow the filter, or export with psql's \\copy.`
-    )
-  const columns = query.columns
-  const text = Papa.unparse({
-    fields: columns,
-    data: rows.map((row) =>
-      columns.map((c) => {
-        const v = (row as Row)[c]
-        return v !== null && typeof v === 'object' ? JSON.stringify(v) : v
-      })
-    ),
-  })
-  download(`${t.schema}.${t.table}.csv`, text, 'text/csv')
-}
+/**
+ * The rows in view as a CSV file: the columns the reader may read, under the filter shown and
+ * in the order shown — every row of them, read a batch at a time and written as it is read
+ * (`export.tsx`), so that a long table is exported as a short one is.
+ */
+export const exportCsv = (signed: Signed, t: Table, query: Reading) =>
+  exportRows(signed, `${t.schema}.${t.table}.csv`, rowsStatement(query), query.columns)
 
 /**
  * A CSV file as INSERTs, one for each row, matched to the columns the reader may write by

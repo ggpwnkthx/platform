@@ -1,13 +1,24 @@
-import { CloseButton, Group, Popover, Select, Stack, Switch, Text, TextInput } from '@mantine/core'
-import { type Filter, valueless } from '@platform/core'
+import { Box, CloseButton, Group, Popover, SegmentedControl, Stack, Text } from '@mantine/core'
+import type { Filter } from '@platform/core'
 import { Filter as FilterIcon, Plus } from 'lucide-react'
+import { useRef, useState } from 'react'
 import type { Field } from '../records.ts'
 import { control, ToolButton } from '../../ui/controls.tsx'
-import { operatorWords } from '../table.ts'
+import { askedOf, begin, keyOf } from './filter.ts'
+import { FilterCondition } from './FilterCondition.tsx'
 
-/** The conditions the rows in view are held to, in groups: every group is asked. */
+type FilterGroup = Filter['groups'][number]
+
+/**
+ * The conditions the rows in view are held to, in groups: every group is asked.
+ *
+ * The panel holds the filter as it is being made, and gives on the filter that is asked:
+ * a condition without its value is drawn, and narrows nothing until it has one. So the
+ * panel opens on a condition ready to be made, and a condition left half made is gone when
+ * it closes.
+ */
 export function FilterButton({
-  fields: columns,
+  fields,
   filter,
   onChange,
 }: {
@@ -15,15 +26,55 @@ export function FilterButton({
   filter: Filter
   onChange: (filter: Filter) => void
 }) {
-  const count = filter.groups.reduce((n, g) => n + g.conditions.length, 0)
-  const setGroup = (at: number, group: Filter['groups'][number] | null) =>
-    onChange({
-      groups: filter.groups.flatMap((g, i) =>
+  const [opened, setOpened] = useState(false)
+  const [working, setWorking] = useState(filter)
+  // The filter that is asked may change elsewhere — a layout, the address — and comes back
+  // from here as well, a moment after it was given on. What was given on is not taken for
+  // a change: it would undo the condition the reader has gone on making since.
+  const [seen, setSeen] = useState(() => keyOf(filter))
+  const given = useRef(new Set<string>())
+  const now = keyOf(filter)
+  if (now !== seen) {
+    setSeen(now)
+    if (!opened || !given.current.has(now)) {
+      given.current.clear()
+      setWorking(filter)
+    }
+  }
+  const first = fields[0]
+  const fresh = (): FilterGroup => ({ any: false, conditions: first ? [begin(first)] : [] })
+  // The panel is never left with nothing to make a condition of.
+  const change = (wanted: Filter) => {
+    const next = wanted.groups.length || !first ? wanted : { groups: [fresh()] }
+    const asked = askedOf(next)
+    const key = keyOf(asked)
+    setWorking(next)
+    if (key === keyOf(askedOf(working))) return
+    given.current.add(key)
+    onChange(asked)
+  }
+  const setGroup = (at: number, group: FilterGroup | null) =>
+    change({
+      groups: working.groups.flatMap((g, i) =>
         i === at ? (group?.conditions.length ? [group] : []) : [g]
       ),
     })
+  const count = filter.groups.reduce((n, g) => n + g.conditions.length, 0)
+  const several = working.groups.length > 1
   return (
-    <Popover position="bottom-start" width={560} trapFocus>
+    <Popover
+      position="bottom-start"
+      width={720}
+      trapFocus
+      onOpen={() => {
+        setOpened(true)
+        if (!working.groups.length && first) setWorking({ groups: [fresh()] })
+      }}
+      onClose={() => {
+        setOpened(false)
+        setWorking(askedOf(working))
+      }}
+    >
       <Popover.Target>
         <ToolButton variant={count ? 'light' : 'default'} leftSection={<FilterIcon size={14} />}>
           Filter{count ? ` (${count})` : ''}
@@ -31,100 +82,56 @@ export function FilterButton({
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="sm">
-          {filter.groups.map((group, at) => (
+          {working.groups.map((group, at) => (
             <Stack key={`group-${at}`} gap={6} p="xs" bg="var(--platform-surface)">
-              <Group justify="space-between">
-                <Switch
-                  {...control}
-                  label="Any one condition is enough"
-                  checked={group.any}
-                  onChange={(e) => setGroup(at, { ...group, any: e.currentTarget.checked })}
-                />
-                <CloseButton aria-label="Remove the group" onClick={() => setGroup(at, null)} />
-              </Group>
-              {group.conditions.map((cond, n) => {
-                const column = columns.find((c) => c.name === cond.column)
-                const choices = column?.operators ?? []
-                const set = (next: Partial<typeof cond> | null) =>
-                  setGroup(at, {
-                    ...group,
-                    conditions: group.conditions.flatMap((c, i) =>
-                      i === n ? (next ? [{ ...c, ...next }] : []) : [c]
-                    ),
-                  })
-                return (
-                  <Group key={`${cond.column}-${n}`} gap={6} wrap="nowrap">
-                    <Select
-                      {...control}
-                      aria-label="Column"
-                      w={170}
-                      data={columns.map((c) => ({ value: c.name, label: c.label }))}
-                      value={cond.column}
-                      onChange={(v) =>
-                        v &&
-                        set({
-                          column: v,
-                          op: columns.find((c) => c.name === v)!.operators[0]!,
-                          value: '',
-                        })
-                      }
-                    />
-                    <Select
-                      {...control}
-                      aria-label="Condition"
-                      w={140}
-                      data={choices.map((o) => ({
-                        value: o,
-                        label: operatorWords[o] ?? o,
-                      }))}
-                      value={cond.op}
-                      onChange={(v) => {
-                        const op = choices.find((choice) => choice === v)
-                        if (op) set({ op })
-                      }}
-                    />
-                    {!valueless.includes(cond.op) && (
-                      <TextInput
+              {(several || group.conditions.length > 1) && (
+                <Group justify="space-between" mih={26}>
+                  {group.conditions.length > 1 ? (
+                    <Group gap={6}>
+                      <Text size="xs" c="dimmed">
+                        A row meets
+                      </Text>
+                      <SegmentedControl
                         {...control}
-                        aria-label="Value"
-                        flex={1}
-                        value={String(cond.value ?? '')}
-                        placeholder={
-                          cond.op.startsWith('has_') || cond.op.endsWith('in')
-                            ? 'ids or values, comma between'
-                            : ''
-                        }
-                        onChange={(e) => {
-                          const raw = e.currentTarget.value
-                          set({
-                            value:
-                              cond.op.startsWith('has_') || cond.op.endsWith('in')
-                                ? raw.split(',').map((x) => x.trim())
-                                : raw,
-                          })
-                        }}
+                        aria-label="How many of the conditions a row meets"
+                        data={[
+                          { value: 'all', label: 'all of these' },
+                          { value: 'any', label: 'any of these' },
+                        ]}
+                        value={group.any ? 'any' : 'all'}
+                        onChange={(value) => setGroup(at, { ...group, any: value === 'any' })}
                       />
-                    )}
-                    <CloseButton aria-label="Remove the condition" onClick={() => set(null)} />
-                  </Group>
-                )
-              })}
+                    </Group>
+                  ) : (
+                    <Box />
+                  )}
+                  {several && (
+                    <CloseButton aria-label="Remove the group" onClick={() => setGroup(at, null)} />
+                  )}
+                </Group>
+              )}
+              {group.conditions.map((cond, n) => (
+                <FilterCondition
+                  key={`condition-${n}`}
+                  fields={fields}
+                  condition={cond}
+                  onChange={(next) =>
+                    setGroup(at, {
+                      ...group,
+                      conditions: group.conditions.flatMap((c, i) =>
+                        i === n ? (next ? [next] : []) : [c]
+                      ),
+                    })
+                  }
+                />
+              ))}
               <ToolButton
                 variant="subtle"
                 leftSection={<Plus size={12} />}
                 w="fit-content"
+                disabled={!first}
                 onClick={() =>
-                  setGroup(at, {
-                    ...group,
-                    conditions: [
-                      ...group.conditions,
-                      {
-                        column: columns[0]!.name,
-                        op: columns[0]!.operators[0]!,
-                        value: '',
-                      },
-                    ],
-                  })
+                  setGroup(at, { ...group, conditions: [...group.conditions, begin(first!)] })
                 }
               >
                 Condition
@@ -134,35 +141,22 @@ export function FilterButton({
           <Group justify="space-between">
             <ToolButton
               leftSection={<Plus size={12} />}
-              onClick={() =>
-                onChange({
-                  groups: [
-                    ...filter.groups,
-                    {
-                      any: false,
-                      conditions: [
-                        {
-                          column: columns[0]!.name,
-                          op: columns[0]!.operators[0]!,
-                          value: '',
-                        },
-                      ],
-                    },
-                  ],
-                })
-              }
+              disabled={!first}
+              onClick={() => change({ groups: [...working.groups, fresh()] })}
             >
               Group of conditions
             </ToolButton>
-            {count > 0 && (
-              <ToolButton variant="subtle" onClick={() => onChange({ groups: [] })}>
+            {askedOf(working).groups.length > 0 && (
+              <ToolButton variant="subtle" onClick={() => change({ groups: [] })}>
                 Clear
               </ToolButton>
             )}
           </Group>
-          <Text size="xs" c="dimmed">
-            Every group is asked; within one, all its conditions are, or any one of them.
-          </Text>
+          {several && (
+            <Text size="xs" c="dimmed">
+              A row is kept when it meets every group.
+            </Text>
+          )}
         </Stack>
       </Popover.Dropdown>
     </Popover>

@@ -12,7 +12,7 @@ import { secure, upstream } from './upstream.ts'
 export interface SessionData {
   ip: string
   login: LoginSlot
-  session?: Session
+  session?: RelaySession
 }
 
 /**
@@ -22,7 +22,7 @@ export interface SessionData {
  * lives. Everything the browser sends after that is carried, not read. What the session holds —
  * its slots, its backend key and its upstream — it gives back when it ends.
  */
-export class Session {
+export class RelaySession {
   readonly #startedAt = Date.now()
   readonly #client = new Peer((bytes) => this.#toClient(bytes))
   readonly #db = new Peer((bytes) => this.#toDatabase(bytes))

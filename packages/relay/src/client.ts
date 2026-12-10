@@ -34,12 +34,13 @@ export const TokenClient = withToken(Client)
 
 /**
  * The driver's own settings, with the token beside them. The driver's types do not know
- * `token`, so the login is not written inside the call.
+ * `token`, so the login is not written inside the call. They are the driver's, and not the
+ * relay's own `settings`: a site that uses both halves is not left with two of the name.
  *
  * It points the driver at the relay as well: the WebSocket is the driver's own setting,
  * and it is global, so every session of the page speaks over the same one.
  */
-export function settings(login: Login) {
+export function driverSettings(login: Login) {
   const relay = new URL(login.relay)
   // The driver speaks PostgreSQL's protocol over a WebSocket, and adds the scheme itself.
   neonConfig.wsProxy = () => `${relay.host}${relay.pathname}${relay.search}`
@@ -74,7 +75,7 @@ export const timeouts = async (client: { query(text: string): Promise<unknown> }
 
 /** One PostgreSQL session through the relay, as the role the token names. */
 export async function open(login: Login): Promise<Session> {
-  const client = new TokenClient(settings(login))
+  const client = new TokenClient(driverSettings(login))
   // A login the server closes later must not be an unhandled error: the next query says so.
   client.on('error', () => undefined)
   await client.connect()

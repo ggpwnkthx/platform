@@ -35,6 +35,12 @@ grid as table rows, with **Search…**, **Filter**, **Columns**, **Group by…**
 **Export CSV**. These controls work on the rows already returned; they don't run the
 query again.
 
+A result holds 5,000 rows at most, or the number in
+[your settings](getting-started.md#your-settings). When a query returns more, Platform
+shows the first rows and says so, and the controls work on those rows alone. The statement
+was not read to the end, so it is undone and nothing it changed is kept. To get every row,
+click **Export every row as CSV**, or add a `LIMIT` or a narrower `WHERE`.
+
 ![Two results as bob: three advertiser titles, and a count of 1 tenant.](images/sql/03-results.png)
 
 _Bob's script has two statements, so there are two results. The row policies apply here

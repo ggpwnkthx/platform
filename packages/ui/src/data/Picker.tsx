@@ -66,6 +66,18 @@ export function TargetPicker(
     required?: boolean
     disabled?: boolean
     readonly?: boolean
+    /** What the input is called where no label is drawn beside it. */
+    ariaLabel?: string
+    /** What the input says while it holds nothing. */
+    placeholder?: string
+    /** The size of the input, where it stands among smaller ones than a form's. */
+    size?: SelectProps['size']
+    /**
+     * Whether the list of rows is drawn in a portal of its own. Inside a popover it is not:
+     * a list drawn outside the popover counts as a click outside, and the popover would
+     * close under the reader's hand.
+     */
+    withinPortal?: boolean
   } & PickerConfig
 ) {
   const [words, setWords] = useState('')
@@ -87,6 +99,13 @@ export function TargetPicker(
         : []
       : (props.columns ?? [])
   const data = optionsOf(rows, key, nameOf, beside)
+  // A row that is chosen and was not read — one the reader may not see — is offered as its
+  // key: a picker that cannot show what is chosen cannot show what is to be unchosen.
+  const shown = new Set(data.map((one) => one.value))
+  const options = [
+    ...data,
+    ...props.value.filter((id) => !shown.has(id)).map((id) => ({ value: id, label: id })),
+  ]
   // What one row and many rows are chosen with alike: only the value and its writing differ.
   const input: Pick<
     SelectProps,
@@ -99,6 +118,10 @@ export function TargetPicker(
     | 'data'
     | 'onSearchChange'
     | 'nothingFoundMessage'
+    | 'comboboxProps'
+    | 'aria-label'
+    | 'placeholder'
+    | 'size'
   > = {
     label: props.label,
     description: props.description,
@@ -109,9 +132,13 @@ export function TargetPicker(
     // the picker does not search them again over the label, which would hide a row found
     // by a column other than its name.
     filter: ({ options }) => options,
-    data,
+    data: options,
     onSearchChange: setWords,
     nothingFoundMessage: 'No such row',
+    comboboxProps: { withinPortal: props.withinPortal ?? true },
+    'aria-label': props.ariaLabel,
+    placeholder: props.value.length ? undefined : props.placeholder,
+    size: props.size,
   }
   return props.single ? (
     <Select
