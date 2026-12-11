@@ -5,15 +5,15 @@
   "type": "module",
   "description": "An advertising operation, written as PostgreSQL: the platform's example site.",
   "dependencies": {
-    "@fontsource-variable/figtree": "5.3.0",
-    "@fontsource-variable/roboto": "5.3.0",
+    "@fontsource-variable/figtree": "5.3.1",
+    "@fontsource-variable/roboto": "5.3.1",
     "@mantine/core": "9.9.1",
     "@platform/ui": "workspace:*",
     "react": "19.3.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.1",
-    "@electric-sql/pglite-postgis": "0.3.1",
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-postgis": "0.3.3",
     "@platform/core": "workspace:*"
   }
 }
