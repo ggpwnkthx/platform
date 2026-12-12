@@ -89,6 +89,18 @@ export function insertStatement(schema: string, table: string, values: object): 
 }
 
 /**
+ * The statement that makes a row and answers with it: what a row made at once is undone
+ * by, for taking it back is a DELETE of the row it made, and the key is only known to the
+ * row itself. Every column of the new row is answered with, so that a relation that takes
+ * rows without an `id` of its own is still made.
+ */
+export function insertReturningStatement(schema: string, table: string, values: object): Statement {
+  return sql`WITH new_row AS (${rowInsert(schema, table, values)} RETURNING *) SELECT * FROM new_row`.compile(
+    k
+  )
+}
+
+/**
  * The statement that makes a row with its links, as one statement: the new row's id never
  * leaves it, and the links to it are written in the same breath. The links are rows of the
  * join table, and the pair is unique, so a link written twice is one link.
