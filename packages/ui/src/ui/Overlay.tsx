@@ -102,14 +102,17 @@ export function Dialog(props: {
 /** The buttons at the foot of a dialog: the way out of it, and what is done in it. */
 export const DialogActions = ({
   onClose,
+  close,
   children,
 }: {
   onClose: () => void
+  /** What the way out says, where it leads nowhere: a dialog that shows what has run. */
+  close?: string
   children: ReactNode
 }) => (
   <Group justify="flex-end">
     <Button variant="default" onClick={onClose}>
-      Cancel
+      {close ?? 'Cancel'}
     </Button>
     {children}
   </Group>
