@@ -35,6 +35,17 @@ export function useLayer(opened: boolean) {
 }
 
 /**
+ * Escape closes a popover that is open, wherever the focus is. A popover hears Escape only
+ * from inside itself, and what it holds may take the focus away — a button that is no
+ * longer drawn leaves it nowhere — so that Escape would otherwise do nothing.
+ */
+export function useEscapePopover(opened: boolean, onClose: () => void) {
+  useWindowEvent('keydown', (event) => {
+    if (opened && event.key === 'Escape' && !event.isComposing) onClose()
+  })
+}
+
+/**
  * Escape closes this dialog, and only when it is on top: a form or a statement opened from
  * a drawer closes alone, and the drawer under it stays. Every dialog of the interface asks
  * it and turns Mantine's own Escape off, so that none closes by a rule of its own. It is
