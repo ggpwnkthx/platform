@@ -11,3 +11,19 @@ export const wordsOf = (value: unknown): string =>
       : typeof value === 'object'
         ? JSON.stringify(value)
         : String(value)
+
+/**
+ * A number as it is read: the digits it holds, with its thousands gathered. Nothing of the
+ * number is changed — what it has after the point it keeps — and a number too long to be
+ * read exactly as one is left as it is.
+ */
+export function grouped(value: unknown): string {
+  const text = wordsOf(value)
+  const parts = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text)
+  if (!parts || parts[2]!.length > 15) return text
+  const decimals = parts[3]?.length ?? 0
+  return Number(text).toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })
+}
