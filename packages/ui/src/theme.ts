@@ -105,6 +105,7 @@ const platformTokens = {
     '--platform-code-type': 'var(--mantine-color-cyan-9)',
     '--platform-staged': 'var(--mantine-color-yellow-1)',
     '--platform-removed': 'var(--mantine-color-red-0)',
+    '--platform-refused': 'var(--mantine-color-red-6)',
     '--platform-chosen': 'var(--mantine-primary-color-1)',
     // The ground the diagram is drawn on, and the frame of a card on it: a card is lifted
     // from the ground, and the frame is what says where the card ends.
@@ -133,6 +134,7 @@ const platformTokens = {
       'color-mix(in srgb, var(--mantine-color-yellow-filled) 22%, var(--mantine-color-body))',
     '--platform-removed':
       'color-mix(in srgb, var(--mantine-color-red-filled) 22%, var(--mantine-color-body))',
+    '--platform-refused': 'var(--mantine-color-red-5)',
     '--platform-chosen':
       'color-mix(in srgb, var(--mantine-primary-color-filled) 22%, var(--mantine-color-body))',
     '--platform-board': 'var(--mantine-color-dark-8)',

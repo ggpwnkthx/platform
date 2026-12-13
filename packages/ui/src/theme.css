@@ -174,8 +174,58 @@
   --xy-minimap-node-color-default: var(--mantine-color-text);
   --xy-minimap-node-stroke-color-default: var(--platform-border);
 }
+/* A grid of rows and the bar under it that says what is chosen of them. What a cell holds
+   is chosen with shift, as a range of cells, and not as the text of them: the words of a
+   cell are copied with the cell. An editor in a cell is text, and may be chosen as text. */
+.rdg {
+  user-select: none;
+}
+.rdg-editor-container,
+.rdg-editor-container * {
+  user-select: text;
+}
+/* A grid of rows and the bar under it that says what is chosen of them. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.rows.fill {
+  height: 100%;
+}
+.rows > .rdg {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.grid-status {
+  flex: none;
+  padding: 2px var(--mantine-spacing-xs);
+  border: 1px solid var(--platform-border);
+  border-top: 0;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+/* The empty row a new row is written in: set apart from the rows read, as a place of its own. */
+.rdg-row.blank > .rdg-cell {
+  border-block-start: 1px dashed var(--platform-border);
+}
+/* The cells chosen, as a spreadsheet chooses them: a ground over the cell, under its words.
+   It is see-through, so that a cell changed and not yet written keeps its own ground. */
+.cell-range {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--mantine-primary-color-filled) 14%, transparent);
+}
 .rdg-cell[aria-readonly="true"] {
   color: var(--mantine-color-dimmed);
+}
+.rdg-cell.right {
+  text-align: right;
+}
+/* A cell whose write PostgreSQL refused, while it is still in the grid. */
+.rdg-cell.refused {
+  box-shadow: inset 0 0 0 2px var(--platform-refused);
 }
 .rdg-cell.staged {
   background: var(--platform-staged);
