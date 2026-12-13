@@ -4,6 +4,7 @@ import { Filter as FilterIcon, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Field } from '../records.ts'
 import { control, ToolButton } from '../../ui/controls.tsx'
+import { useEscapePopover } from '../../ui/layers.ts'
 import { askedOf, begin, keyOf } from './filter.ts'
 import { FilterCondition } from './FilterCondition.tsx'
 
@@ -21,12 +22,23 @@ export function FilterButton({
   fields,
   filter,
   onChange,
+  opened: held,
+  onOpenedChange,
 }: {
   fields: Field[]
   filter: Filter
   onChange: (filter: Filter) => void
+  /** Whether the panel is open, where the list opens it from a column's menu too. */
+  opened?: boolean
+  onOpenedChange?: (opened: boolean) => void
 }) {
-  const [opened, setOpened] = useState(false)
+  const [own, setOwn] = useState(false)
+  const opened = held ?? own
+  const setOpened = (next: boolean) => {
+    setOwn(next)
+    onOpenedChange?.(next)
+  }
+  useEscapePopover(opened, () => setOpened(false))
   const [working, setWorking] = useState(filter)
   // The filter that is asked may change elsewhere — a layout, the address — and comes back
   // from here as well, a moment after it was given on. What was given on is not taken for
@@ -66,17 +78,20 @@ export function FilterButton({
       position="bottom-start"
       width={720}
       trapFocus
+      opened={opened}
+      onChange={setOpened}
       onOpen={() => {
-        setOpened(true)
         if (!working.groups.length && first) setWorking({ groups: [fresh()] })
       }}
-      onClose={() => {
-        setOpened(false)
-        setWorking(askedOf(working))
-      }}
+      onClose={() => setWorking(askedOf(working))}
     >
       <Popover.Target>
-        <ToolButton variant={count ? 'light' : 'default'} leftSection={<FilterIcon size={14} />}>
+        <ToolButton
+          variant={count ? 'light' : 'default'}
+          leftSection={<FilterIcon size={14} />}
+          // A popover that is told whether it is open is not opened by its target: it is.
+          onClick={() => setOpened(!opened)}
+        >
           Filter{count ? ` (${count})` : ''}
         </ToolButton>
       </Popover.Target>

@@ -1,13 +1,18 @@
-import { Group, Menu, Text } from '@mantine/core'
+import { Button, Menu, Stack, Text, TextInput } from '@mantine/core'
 import { DangerIcon, ToolButton } from '../../ui/controls.tsx'
 import { ident, type LayoutRow, layoutRemoveStatement, layoutStatement } from '@platform/core'
-import { Trash2 } from 'lucide-react'
+import { BookmarkPlus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import type { ListSearch } from '../../app/router.tsx'
 import { propose } from '../../change/change.ts'
-import { AskName } from '../../ui/AskName.tsx'
+import { Dialog, DialogActions } from '../../ui/Overlay.tsx'
 import type { Table } from '../table.ts'
 
-/** A table's saved layouts: each a row of platform.layouts, saved and removed as shown statements. */
+/**
+ * A table's saved layouts: each a row of platform.layouts, saved and removed as shown
+ * statements. The list as it is now — its columns, filter, sort and grouping — is saved
+ * under a name the reader gives it, from the same menu.
+ */
 export function LayoutsMenu(props: {
   t: Table
   layouts: LayoutRow[]
@@ -15,6 +20,8 @@ export function LayoutsMenu(props: {
   onApply: (layout: LayoutRow) => void
   me: string
 }) {
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
   const relation = ident(props.t.schema, props.t.table)
   const definition = {
     columns: props.search.view?.columns ?? [],
@@ -22,8 +29,22 @@ export function LayoutsMenu(props: {
     sort: props.search.sort ?? [],
     ...(props.search.group ? { group: { column: props.search.group } } : {}),
   }
+  const save = () => {
+    setNaming(false)
+    propose({
+      title: `Save layout ${name.trim()}`,
+      statements: [
+        layoutStatement(relation, {
+          name: name.trim(),
+          kind: props.search.kind ?? 'grid',
+          definition,
+        }),
+      ],
+    })
+    setName('')
+  }
   return (
-    <Group gap={4}>
+    <>
       <Menu position="bottom-start">
         <Menu.Target>
           <ToolButton>Layouts{props.layouts.length ? ` (${props.layouts.length})` : ''}</ToolButton>
@@ -58,20 +79,36 @@ export function LayoutsMenu(props: {
               </Text>
             </Menu.Item>
           ))}
+          <Menu.Divider />
+          <Menu.Item leftSection={<BookmarkPlus size={14} />} onClick={() => setNaming(true)}>
+            Save this layout…
+          </Menu.Item>
         </Menu.Dropdown>
       </Menu>
-      <AskName
-        label="Save layout"
-        field="Layout name"
-        onName={(name) =>
-          propose({
-            title: `Save layout ${name}`,
-            statements: [
-              layoutStatement(relation, { name, kind: props.search.kind ?? 'grid', definition }),
-            ],
-          })
-        }
-      />
-    </Group>
+      {naming && (
+        <Dialog title="Save this layout" onClose={() => setNaming(false)}>
+          <Stack gap="sm">
+            <Text size="sm" c="dimmed">
+              The columns, the filter, the order and the grouping of this list are saved under the
+              name you give, as a layout you can come back to.
+            </Text>
+            <TextInput
+              label="Layout name"
+              value={name}
+              onChange={(event) => setName(event.currentTarget.value)}
+              data-autofocus
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && name.trim()) save()
+              }}
+            />
+            <DialogActions onClose={() => setNaming(false)}>
+              <Button disabled={!name.trim()} onClick={save}>
+                Save
+              </Button>
+            </DialogActions>
+          </Stack>
+        </Dialog>
+      )}
+    </>
   )
 }

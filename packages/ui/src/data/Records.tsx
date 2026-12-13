@@ -59,7 +59,7 @@ export function Records<Row>(props: {
   const [filter, setFilter] = useState<Filter>({ groups: [] })
   const [sort, setSort] = useState<string[]>([])
   const [group, setGroup] = useState<string>()
-  const [openGroup, setOpenGroup] = useState<string | null>(null)
+  const [openGroups, setOpenGroups] = useState<string[]>([])
   const [arranged, setArrangedState] = useState<Arranged[]>(() => remembered(props.remember))
   const setArranged = (next: Arranged[]) => {
     setArrangedState(next)
@@ -154,13 +154,16 @@ export function Records<Row>(props: {
         groupFields={groupable}
         onGroup={(next) => {
           setGroup(next)
-          setOpenGroup(null)
+          setOpenGroups([])
         }}
+        sort={sort}
+        onSort={setSort}
+        searchHint="all columns"
         onExport={exportCsv}
         tools={props.tools}
       />
       {byGroup ? (
-        <Accordion value={openGroup} onChange={setOpenGroup} variant="separated">
+        <Accordion multiple value={openGroups} onChange={setOpenGroups} variant="separated">
           {grouped(shown, byGroup).map((g) => (
             <Accordion.Item key={g.key} value={g.key}>
               <Accordion.Control>
@@ -169,7 +172,7 @@ export function Records<Row>(props: {
                   <Badge size="xs">{g.rows.length}</Badge>
                 </Group>
               </Accordion.Control>
-              <Accordion.Panel>{openGroup === g.key && grid(g.rows)}</Accordion.Panel>
+              <Accordion.Panel>{openGroups.includes(g.key) && grid(g.rows)}</Accordion.Panel>
             </Accordion.Item>
           ))}
         </Accordion>
