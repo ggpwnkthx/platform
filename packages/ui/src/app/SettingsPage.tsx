@@ -80,6 +80,7 @@ export function SettingsPage() {
   const zone = useSetting('timeZone')
   const start = useSetting('start')
   const held = rowsHeld(useSetting('rowsHeld'))
+  const saving = useSetting('saving') ?? 'review'
   const all = useSettings()
   const zones = useRead(['time zones'], async ({ db }) => ({
     names: (
@@ -171,6 +172,36 @@ export function SettingsPage() {
               void queries.invalidateQueries()
             }}
           />
+        </Section>
+        <Section title="Changing rows">
+          <Radio.Group
+            label="Saving"
+            description="What happens when you finish writing in a cell of a grid. Either way the same statements run, as you, and PostgreSQL checks them."
+            value={saving}
+            onChange={(next) =>
+              settings.set('saving', next === 'immediate' ? 'immediate' : undefined)
+            }
+          >
+            <Group mt="xs">
+              <Radio
+                value="review"
+                label="Show me first"
+                description="What will change is said in words, with the SQL a click away, and runs when you say so."
+              />
+              <Radio
+                value="immediate"
+                label="Save as I go"
+                description="Each change is written as you make it, as a spreadsheet writes, and may be taken back."
+              />
+            </Group>
+          </Radio.Group>
+          {saving === 'immediate' && (
+            <Alert color="orange" title="Changes are written as you make them">
+              A change is written to the database as soon as you finish the cell, and is kept for a
+              while so that you can take it back. Removing rows still shows you the statements
+              first.
+            </Alert>
+          )}
         </Section>
         <Section title="Starting">
           <Select

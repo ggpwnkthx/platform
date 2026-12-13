@@ -20,6 +20,11 @@ export interface Known {
   start: Start
   /** The most rows a list holds at once: the rows of a table, or a statement's answer. */
   rowsHeld: number
+  /**
+   * How a change made in a grid is written: shown as statements and run when the reader
+   * says so, or written as it is made, as a spreadsheet writes, and taken back on request.
+   */
+  saving: 'review' | 'immediate'
 }
 
 /**
@@ -190,6 +195,8 @@ export const useSetting = <Name extends string>(name: Name) =>
   useSyncExternalStore(settings.subscribe, () => settings.get(name))
 /** The most rows a list holds, as the reader has it now. */
 export const useRowsHeld = () => rowsHeld(useSetting('rowsHeld'))
+/** Whether a change made in a grid is written as it is made, without being shown first. */
+export const useSaving = () => useSetting('saving') === 'immediate'
 /** Every setting, as they are now. */
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.all)
 /** How many times the settings were read. */
