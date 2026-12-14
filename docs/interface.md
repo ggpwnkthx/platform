@@ -138,19 +138,61 @@ point at each other in rings, so the limit is what ends a condition: the address
 to that depth, the panel offers no relation past it, and the core refuses one. The
 filter panel writes a value with the input of what the column holds — a choice, a number,
 a day, a picker of rows — and a condition is in the address only once it holds a value.
-The grid reads 100 rows at a time. It supports in-place edits, paste, fill, and column arrangement.
-Edits are staged until the reader reviews and runs the SQL. The gallery shows cards.
-The kanban groups them by a column and proposes an update when a card moves.
+The grid reads 100 rows at a time, and works as a spreadsheet does.
+
+**Cells.** A click writes in a cell where the reader may write it: the grid asks the catalog
+for each column and row, so a cell the reader may not write is only chosen. Enter finishes
+a cell, Escape leaves it, and a double-click or Enter on a cell that may not be written
+opens the row's page. A cell is written with the input of what the column holds: words, a
+number, a choice, the row a key points at (looked for by name), a JSON document, a list of
+words. A column that is not written in the grid — computed, kept by the platform, made
+read-only by its owner, a link table's rows, or one the reader may not change — is marked
+with a lock in its heading, which says why. The heading also carries a mark of what the
+column holds. Numbers and moments are drawn as they are read; what a cell holds is in its
+own words, which is what a copy, a search and a CSV hold, and what the cell's tooltip shows.
+
+**Rows.** There is always an empty row at the end, set apart from the rows read, in which a
+new row is written; a table the reader may not add to has none. Rows are numbered down the
+side, and a row's **Open** button leads to its page.
+
+**Blocks.** What is copied from a spreadsheet pastes over the rows and columns it covers,
+from the cell it is pasted on; past the last row it makes rows. Shift-click, or shift and
+the arrow keys, chooses a range of cells: the bar under the grid says how many are chosen
+and what the numbers among them come to, Ctrl+C copies the block, and Delete empties the
+cells of it that may be written. The fill handle fills a column down.
+
+**Changes.** An edit is staged: nothing is written until the reader reviews and runs the
+SQL. A staged cell is marked, and the bar under the grid says what was changed, in words —
+the row, the column, what was there and what is there — and each change may be put back on
+its own. Ctrl+Z takes the last change back and Ctrl+Y makes it again. The changes of a
+table wait with that table: another table may be opened and the changes are still there,
+marked in the pane beside the table's name. The row form, the gallery and the kanban write
+through the same review.
+
+**Headings and what a list is held to.** A column's heading sorts by it, and its menu sorts
+it either way and holds values out: the values of the column among the rows in view, each
+with how many rows hold it, are ticked, and what is unticked is one condition of the same
+filter the panel beside the search box builds. **Filter this column…** opens that panel. The
+search box says which columns it looks in. Under the controls, what the list is held to is
+said in words and taken off with a click: each condition, the search, and the order — which
+for a table includes the order it opens in.
+
+The gallery shows cards. The kanban groups them by a column and proposes an update when a
+card moves.
 
 A view's rows may be changed and removed where the reader holds the privilege. New rows
 are added to tables. A view with an enabled `INSTEAD OF INSERT` trigger was written to
 take them, as those of `deploy/auth/manage.sql` are: it takes new rows, and is listed
 with the tables rather than the views.
 
-Saved layouts can be private or shared according to [database policies](access.md).
-CSV export uses the current query and holds every row it answers with: the rows are read
-through a cursor, a batch at a time, and written to the file as they are read. An export
-that cannot finish writes nothing rather than a part, and says what ended it. CSV import matches writable column names and previews one insert per row,
+Saved layouts can be private or shared according to [database policies](access.md). **Save
+this layout…** is in the Layouts menu.
+
+CSV export uses the current query and holds every row it answers with, in the columns in
+view and the order shown: the rows are read through a cursor, a batch at a time, and written
+to the file as they are read. An export that cannot finish writes nothing rather than a
+part, and says what ended it. CSV import matches writable column names, and shows what it
+matched, what it left out and why, and the first rows, before one insert per row is run —
 up to 1,000 rows.
 
 Row forms are generated from catalog metadata. A foreign key can offer a searchable
@@ -159,6 +201,19 @@ editor, and the document is kept as it is. Read-only fields remain visible
 where the caller may read them. On a versioned row, edits use the version the reader
 saw. Loading an earlier version fills the writable form fields. Saving it is an
 ordinary reviewed update.
+
+## What a write shows
+
+Every write passes through one dialog. Where the interface can say what the change does in
+words — a row's cells changed, a row made or removed, rows added from a file — it says that
+first, and the statements and their bound values stand one click away, under **Show the
+SQL**. A change it cannot say in words, such as a change to the model or to permissions,
+shows its statements at once. Either way the statements run in one transaction under the
+caller's login, and PostgreSQL's answer is shown; what runs is what was shown, and a
+statement that is refused says which of them it was, and that nothing was written.
+
+**Help**, in the header, says what a click, a paste and a key do in a grid, and where a
+change waits.
 
 ## Draw a column the site's own way
 
@@ -270,8 +325,10 @@ The module is part of the development site alone; the published site never carri
 The lists under Admin and the rows a statement returns on the SQL page are drawn in the
 same grid as table rows, under the same controls: search, filter groups, columns (shown,
 hidden, pinned, resized, reordered), sort by the headings, group by a column whose values
-repeat, and CSV export of the rows in view. These rows are already read, so the controls
-work on them in the browser rather than asking PostgreSQL again. Each Admin list keeps its
+repeat, and CSV export of the rows in view. Nothing in them is written in a cell, so a
+click on a cell opens the row it is of, where the row has a page or a drawer. These rows
+are already read, so the controls work on them in the browser rather than asking PostgreSQL
+again. Each Admin list keeps its
 column arrangement with the reader's [settings](#settings), so it is the same in the next
 browser they sign in with; search, filter, sort, and grouping last for the visit. Saved layouts, gallery, and kanban stay with table rows.
 
@@ -296,9 +353,8 @@ with a ground under them, so that a key is read apart from what it runs over.
 ## Change the model or permissions
 
 Model and access pages use shared tables and JSON Schema forms. Creating or changing a
-column, grant, or policy opens a common review dialog. The dialog shows SQL and bound
-values, runs the statements in one transaction under the caller's login, and shows
-PostgreSQL's response. PostgreSQL validates the submitted change.
+column, grant, or policy opens the common review dialog, which shows the SQL and bound
+values. PostgreSQL validates the submitted change.
 
 ## Run SQL
 
@@ -327,12 +383,13 @@ login that wrote them and to nobody else ([privileges](access.md)), so they are 
 wherever the reader signs in. A write PostgreSQL refuses is told, and the choice stays for
 the visit.
 
-| Setting       | What it does                                                                                                                                                                                                                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Colour scheme | Light, dark, or the system's. The header's button writes the same setting. A choice made in a browser before the settings were kept is brought along the first time its maker signs in.                                                                                                                    |
-| Time zone     | The zone of the reader's PostgreSQL sessions (`TimeZone`), from the server's own list. PostgreSQL writes every `timestamptz` in it, so the rows, a search of them, a CSV and the answers to SQL say a moment the same way, and a time written without a zone is read in it. Unset, it is the server's own. |
-| Start page    | Where `#/` leads: the first table the reader may read, the workflow, SQL, or a table of their choosing. A table they may no longer read falls back to the first they may.                                                                                                                                  |
-| Lists         | How many of the administration's lists keep an arrangement of their columns, and a button that forgets them. Arrangements a browser kept before are brought along once.                                                                                                                                    |
+| Setting       | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colour scheme | Light, dark, or the system's. The header's button writes the same setting. A choice made in a browser before the settings were kept is brought along the first time its maker signs in.                                                                                                                                                                                                                                                           |
+| Time zone     | The zone of the reader's PostgreSQL sessions (`TimeZone`), from the server's own list. PostgreSQL writes every `timestamptz` in it, so the rows, a search of them, a CSV and the answers to SQL say a moment the same way, and a time written without a zone is read in it. Unset, it is the server's own.                                                                                                                                        |
+| Start page    | Where `#/` leads: the first table the reader may read, the workflow, SQL, or a table of their choosing. A table they may no longer read falls back to the first they may.                                                                                                                                                                                                                                                                         |
+| Saving        | How a change made in a grid is written. **Show me first**: the change is staged, and is said in words and as SQL before it runs when the reader says so. **Save as I go**: a change is written as it is made, as a spreadsheet writes, and a notification offers **Take back** and **Show the SQL**; Ctrl+Z takes the last change back. Removing rows is shown first either way. A write PostgreSQL refuses is told, and the change stays staged. |
+| Lists         | How many of the administration's lists keep an arrangement of their columns, and a button that forgets them. Arrangements a browser kept before are brought along once.                                                                                                                                                                                                                                                                           |
 
 A zone the server does not know is refused by PostgreSQL and the session keeps the
 server's: a setting never stands between a reader and their rows. Nothing among the

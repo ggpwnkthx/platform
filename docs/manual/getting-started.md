@@ -177,7 +177,8 @@ stays at the top of the list while you scroll through it.
 
 1. Click a view under **Views** in the pane to open it.
 
-A view looks like a table, but it has no **New row** or **Import CSV** button.
+A view looks like a table, but it has no **New row** button, no empty row at the end of
+the grid, and nothing to import under **CSV**.
 
 ![The Tenant paths view open, listed under Views in the pane with an eye before its name, and the rows sorted by Path.](images/getting-started/05-views.png)
 

@@ -30,8 +30,10 @@ at the bottom._
   [your settings](getting-started.md#your-settings).
 
 The toolbar above the grid holds everything this chapter describes, from **Search…** to
-**Save layout**. **Export CSV**, at its end, saves the rows to a file; see
-[Importing and exporting CSV](csv.md).
+**CSV**, which saves the rows in view to a file; see [Importing and exporting
+CSV](csv.md). Under the toolbar, what the list is held to is said in words: each
+condition of the filter, the words searched for, and the order the rows are in. A cross
+beside one takes it off.
 
 ## Search
 
@@ -214,12 +216,12 @@ A _layout_ saves your columns, filter, sort, grouping and view under a name, so 
 come back to it.
 
 1. Arrange the table the way you want it.
-2. Click **Save layout**.
-3. In **Layout name**, type a name and click **Next**.
+2. Click **Layouts**, then **Save this layout…**.
+3. In **Layout name**, type a name and click **Save**.
 
-   ![The Save layout box with Layout name "Audiences by name" and the Next button.](images/browsing-data/11-save-layout.png)
+   ![The Save this layout dialog with Layout name "Audiences by name" and the Save button.](images/browsing-data/11-save-layout.png)
 
-   _Name the layout, then click **Next**._
+   _Name the layout, then click **Save**._
 
 4. Platform shows the statement that saves the layout. Click **Run**.
 

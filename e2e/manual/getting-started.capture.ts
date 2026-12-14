@@ -1,4 +1,4 @@
-import { expect, signIn } from '../fixtures.ts'
+import { expect, rowsRead, signIn } from '../fixtures.ts'
 import { chapter, test } from './shoot.ts'
 
 const shot = chapter('getting-started')
@@ -20,9 +20,7 @@ test('getting started', async ({ page }) => {
 
   // The first page after signing in: the first table alice may read, of the first schema.
   await page.getByRole('button', { name: /alice@example\.com/ }).click()
-  await expect(
-    page.getByRole('grid', { name: 'Rows of audience_types' }).getByRole('row')
-  ).toHaveCount(4)
+  await expect(rowsRead(page.getByRole('grid', { name: 'Rows of audience_types' }))).toHaveCount(3)
   await shot(page, '02-layout')
 
   // The schema picker in the pane: another schema opens on the first table of its own.
@@ -31,9 +29,7 @@ test('getting started', async ({ page }) => {
   await expect(choices.getByRole('option', { name: 'Places' })).toBeVisible()
   await shot(page, '03-schema-picker', { clip: pane })
   await choices.getByRole('option', { name: 'Campaigns' }).click()
-  await expect(
-    page.getByRole('grid', { name: 'Rows of advertisers' }).getByRole('row')
-  ).toHaveCount(6)
+  await expect(rowsRead(page.getByRole('grid', { name: 'Rows of advertisers' }))).toHaveCount(5)
 
   // The link tables, folded away under the tables.
   const nav = page.getByRole('navigation', { name: 'Pane' })
@@ -46,9 +42,7 @@ test('getting started', async ({ page }) => {
   // A view keeps no order of its own: it is sorted by its path, so the image is the same each time.
   await nav.getByRole('link', { name: 'Tenant paths' }).click()
   await page.goto('/#/data/campaigns/tenant_paths?sort=%5B%22path%22%5D')
-  await expect(
-    page.getByRole('grid', { name: 'Rows of tenant_paths' }).getByRole('row')
-  ).toHaveCount(3)
+  await expect(rowsRead(page.getByRole('grid', { name: 'Rows of tenant_paths' }))).toHaveCount(2)
   await shot(page, '05-views')
 
   // The command palette.

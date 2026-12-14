@@ -26,7 +26,7 @@ You can also press **Ctrl+K** and type the table's database name, such as
 A panel opens over the schema page with the table's owner and six tabs: **Columns**,
 **Constraints**, **Indexes**, **Privileges**, **Row security** and **Triggers**. The
 **Rows** button at the top right opens the table's rows. Each tab's list has the same
-search box, **Filter**, **Columns**, **Group by…** and **Export CSV** as a table's rows.
+search box, **Filter**, **Columns**, **Group by…** and **CSV** as a table's rows.
 
 ![The Markets table open over the Places schema, on its Columns tab.](images/changing-tables/01-table-drawer.png)
 

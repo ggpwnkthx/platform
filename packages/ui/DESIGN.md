@@ -66,8 +66,10 @@ A read that fails is never dimmed text: it is a refusal, wherever it happens.
 
 Every list — a table's rows, an answer to SQL, the objects of a schema — is drawn by the
 same three parts: `Toolbar` (search, filter, columns, group by, CSV, then what this list
-has besides, then its tools at the end), `RowGrid` (the arrangement, the sort, the copy,
-the empty grid) and `RowCount` ("9 rows", "3 of 40 rows").
+has besides, then its tools at the end, and under them what the list is held to in words),
+`RowGrid` (the arrangement, the sort, the heading's menu, the range of cells chosen and
+what is copied of it, the bar that sums them, the empty grid) and `RowCount` ("9 rows",
+"3 of 40 rows").
 
 ## What removes, and what is current
 

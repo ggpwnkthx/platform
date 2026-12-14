@@ -33,9 +33,9 @@ site's look; see [About the screenshots](#about-the-screenshots).
    light and dark looks of the page, and what you have chosen for yourself.
 2. [Browsing data](browsing-data.md): grid, gallery and kanban views, search, filters,
    sorting, grouping, columns, saved layouts, and sharing a view by its address.
-3. [Editing data](editing-data.md): changing cells, paste and fill, **Review statements**
-   and **Run**, the row form, new rows, pickers for related rows, JSON fields, removing
-   rows, and what a refused change looks like.
+3. [Editing data](editing-data.md): changing cells, paste, copy and fill, **Save
+   changes…** and **Save**, the row form, new rows, pickers for related rows, JSON fields,
+   removing rows, and what a refused change looks like.
 4. [Row history](row-history.md): seeing earlier versions of a row and putting one back.
 5. [Importing and exporting CSV](csv.md)
 6. [What you can see, and why](what-you-can-see.md)
@@ -83,7 +83,7 @@ between them. Row counts are for the demo data as it is installed.
 | **Markets** rows                                                                             | 10                                                             | 7                                      | 3                                      | 4                                           |
 | **Geoframes** rows (places are shared)                                                       | 66                                                             | 66                                     | 66                                     | 66                                          |
 | **Matchbacks** rows                                                                          | 3                                                              | 1                                      | 2                                      | 0                                           |
-| **New row** and **Import CSV** on advertisers, contracts, objectives, markets and matchbacks | Yes                                                            | Yes                                    | Yes                                    | No                                          |
+| **New row** and importing rows on advertisers, contracts, objectives, markets and matchbacks | Yes                                                            | Yes                                    | Yes                                    | No                                          |
 | **New row** on tenants and audiences                                                         | Yes                                                            | No                                     | No                                     | No                                          |
 | Changing cells in the grid                                                                   | Yes                                                            | Yes, on the tables planners may change | Yes, on the tables planners may change | No                                          |
 | **Admin** overview: roles counted                                                            | 33 (5 people, 28 groups)                                       | 4 (1 person, 3 groups)                 | 4 (1 person, 3 groups)                 | 4 (1 person, 3 groups)                      |

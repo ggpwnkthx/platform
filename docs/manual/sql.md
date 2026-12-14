@@ -32,7 +32,7 @@ changes are kept.
 Each statement's result appears underneath, with the kind of statement (such as
 **SELECT**) and how many rows it returned or changed. Rows appear in the same kind of
 grid as table rows, with **Search…**, **Filter**, **Columns**, **Group by…** and
-**Export CSV**. These controls work on the rows already returned; they don't run the
+**CSV**. These controls work on the rows already returned; they don't run the
 query again.
 
 A result holds 5,000 rows at most, or the number in

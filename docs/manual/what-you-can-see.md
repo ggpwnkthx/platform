@@ -19,8 +19,9 @@ things:
    Campaigns demo, you see the rows of the tenants you belong to, and of their child
    tenants: a Northwind planner also sees Northwind West, but not Contoso.
 
-The same rules decide what you may change. That's why some people see **New row**,
-**Import CSV** or editable cells on a table, and others don't.
+The same rules decide what you may change. That's why some people see **New row**, an
+empty row to write a new one in, cells that open for editing, or **Import rows from a
+file…** under **CSV** on a table, and others don't.
 
 ## The same table, different rows
 
@@ -45,14 +46,15 @@ terms.
 
 ![The Objectives table as alice, with the CPM column and six objectives.](images/what-you-can-see/03-objectives-alice.png)
 
-_Alice sees six objectives, with their **CPM**, and can add rows (**New row**,
-**Import CSV**)._
+_Alice sees six objectives, with their **CPM**, and can add rows (**New row**, and the
+empty row at the end of the grid)._
 
-![The Objectives table as carol: three objectives, no CPM column, Columns (9 of 15), and Export CSV but no New row or Import CSV.](images/what-you-can-see/04-objectives-carol.png)
+![The Objectives table as carol: three objectives, no CPM column, Columns (9 of 15), and no empty row at the end.](images/what-you-can-see/04-objectives-carol.png)
 
 _Carol sees the three Northwind West objectives. There is no **CPM** column, the column
-count says **Columns (9 of 15)** where alice's says **Columns (11 of 17)**, and there is
-no **New row** or **Import CSV** button: only **Export CSV**._
+count says **Columns (9 of 15)** where alice's says **Columns (11 of 17)**, there is no
+**New row** button and no empty row at the end of the grid, and under **CSV** there is
+only **Export the rows in view**._
 
 When carol opens an objective, its form has no **CPM** or **Budget** field, and every
 field is greyed out, because she may read but not change it. Its **Versions** list

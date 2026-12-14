@@ -1,4 +1,4 @@
-import { expect, run, signIn } from '../fixtures.ts'
+import { expect, rowsRead, run, signIn } from '../fixtures.ts'
 import { chapter, review, test } from './shoot.ts'
 
 const shot = chapter('browsing-data')
@@ -6,16 +6,16 @@ const shot = chapter('browsing-data')
 test('browsing data', async ({ page }) => {
   await signIn(page, 'alice@example.com', '/data/audiences/audiences')
   const grid = page.getByRole('grid', { name: 'Rows of audiences' })
-  await expect(grid.getByRole('row')).toHaveCount(7)
+  await expect(rowsRead(grid)).toHaveCount(6)
   await shot(page, '01-grid-overview')
 
   // Search: every column that can be searched, as you type.
   const search = page.getByRole('textbox', { name: 'Search' })
   await search.fill('Quillon')
-  await expect(grid.getByRole('row')).toHaveCount(3)
+  await expect(rowsRead(grid)).toHaveCount(2)
   await shot(page, '02-search')
   await search.fill('')
-  await expect(grid.getByRole('row')).toHaveCount(7)
+  await expect(rowsRead(grid)).toHaveCount(6)
 
   // A filter: the panel opens on a condition ready to be made. The one that is shown made is
   // put in the address, and the panel opened on it.
@@ -27,7 +27,7 @@ test('browsing data', async ({ page }) => {
     groups: [{ any: false, conditions: [{ column: 'ttl_unit', op: 'eq', value: 'weeks' }] }],
   }
   await page.goto(`/#/data/audiences/audiences?filter=${encodeURIComponent(JSON.stringify(weeks))}`)
-  await expect(grid.getByRole('row')).toHaveCount(2)
+  await expect(rowsRead(grid)).toHaveCount(1)
   await page.getByRole('button', { name: 'Filter (1)' }).click()
   const filter = page.getByRole('dialog')
   const value = filter.getByRole('combobox', { name: 'Value' })
@@ -43,7 +43,7 @@ test('browsing data', async ({ page }) => {
   await page.getByRole('button', { name: 'Filter (1)' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear' }).click()
   await page.keyboard.press('Escape')
-  await expect(grid.getByRole('row')).toHaveCount(7)
+  await expect(rowsRead(grid)).toHaveCount(6)
 
   // Sort by a column: its heading.
   await grid.getByRole('columnheader', { name: 'Name' }).click()
@@ -85,10 +85,11 @@ test('browsing data', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Group by' }).click()
   await page.getByRole('option', { name: 'Unit', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Group by' })).toHaveValue('')
-  await page.getByRole('button', { name: 'Save layout' }).click()
+  await page.getByRole('button', { name: 'Layouts' }).click()
+  await page.getByRole('menuitem', { name: 'Save this layout…' }).click()
   await page.getByLabel('Layout name').fill('Audiences by name')
   await shot(page, '11-save-layout', { of: page.getByRole('dialog') })
-  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   await expect(review(page)).toHaveAccessibleName('Save layout Audiences by name')
   await shot(page, '12-save-layout-review', { of: review(page) })
   await run(page, /INSERT INTO platform\.layouts/)

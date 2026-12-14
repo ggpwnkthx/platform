@@ -5,21 +5,21 @@ spreadsheet program, and how to add rows to a table from a CSV file.
 
 The examples use alice and the **Markets** table in the **Places** schema.
 
-![The toolbar of the Markets table, with the Export CSV and Import CSV buttons.](images/csv/01-csv-buttons.png)
+![The toolbar of the Markets table, with its controls and the CSV button.](images/csv/01-csv-buttons.png)
 
-_The **Export CSV** and **Import CSV** buttons are in the toolbar above the rows._
+_Exporting and importing are in the **CSV** menu of the toolbar above the rows._
 
 ## Export rows
 
 1. Open the table, and search, filter and sort it until it shows the rows you want.
-2. Click **Export CSV**.
+2. Click **CSV**, then **Export the rows in view**.
 
 Your browser downloads a file named after the table, for example
 `places.markets.csv`. It holds:
 
 - the rows that match your current search and filter, in the current order;
-- every column you may read, including hidden ones, with the columns' database names
-  (such as `advertiser_id`) as headings.
+- the columns the list shows, in the order it shows them, with the columns' database
+  names (such as `advertiser_id`) as headings.
 
 The file holds every matching row, however many there are, not only the rows the list has
 read. Platform reads the rows from the database in batches and writes each batch to the
@@ -50,8 +50,8 @@ file, not its name.
 
 ## Import rows
 
-**Import CSV** adds one new row for each line of the file. It doesn't change existing
-rows. You only see the button if you may add rows to the table.
+**Import rows from a file…** adds one new row for each line of the file. It doesn't
+change existing rows. You only see it if you may add rows to the table.
 
 Prepare the file first:
 
@@ -65,16 +65,17 @@ Prepare the file first:
 
 To import:
 
-1. Click **Import CSV** and choose the file.
-2. Platform shows one `INSERT` statement for each line. The dialog's title says how many
-   rows it adds, the file's name, and any headings it left out.
+1. Click **CSV**, then **Import rows from a file…**, and choose the file.
+2. Platform shows what the file holds before anything is written: which of its columns
+   are written to which columns of the table, which are left out and why, and the first
+   rows as they will be written. The file of this example names a `region` column that
+   the table doesn't have, so that column is marked **left out**.
+3. Click **Add the rows**. Platform shows one `INSERT` statement for each line. The
+   dialog's title says how many rows it adds and the file's name.
 
-   ![The Add 1 rows from markets-to-add.csv (left out: region) dialog, with one INSERT of the title Quillon Home Furnishings - Tucson.](images/csv/02-import-review.png)
+   ![The Add 1 rows from markets-to-add.csv dialog, with one INSERT of the title Quillon Home Furnishings - Tucson.](images/csv/02-import-review.png)
 
-   _The file named a `region` column that the table doesn't have, so the title says
-   **(left out: region)**._
-
-3. Click **Run**.
+4. Click **Add the rows** to run them.
 
 All the rows are added together, or none are. If the database refuses one row, it refuses
 the whole file. In this example, the file gave no advertiser, so the new market would

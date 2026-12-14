@@ -56,7 +56,7 @@ whether you may end someone else's session.
 > exist and the page says "No session here".
 
 The list has the same **Search…**, **Filter**, **Columns**, **Group by…** and
-**Export CSV** controls as a table's grid.
+**CSV** controls as a table's grid.
 
 ## Look up roles
 

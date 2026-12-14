@@ -52,9 +52,9 @@ into the form, and you save them as a new change.
    25,000 in the form. Nothing is saved yet._
 
 2. Check the form. You can still change any field.
-3. Click **Review the changes** at the bottom of the form. The **Save this row** dialog
-   shows a statement that sets every column whose value in the form differs from the row
-   as it is now.
+3. Click **Save this row…** at the bottom of the form. The **Save this row** dialog says
+   what will change; **Show the SQL** opens the statement that sets every column whose
+   value in the form differs from the row as it is now.
 
    ![The Save this row dialog with an UPDATE that sets cpm, impressions_owed, budget and notes.](images/row-history/04-put-back-review.png)
 
