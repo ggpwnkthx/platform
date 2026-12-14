@@ -85,6 +85,7 @@ export function RecordGrid<Row>(props: {
       sort={props.sort}
       onSort={props.onSort}
       onOpen={props.onOpen}
+      openOnClick
       fill={props.fill}
     />
   )

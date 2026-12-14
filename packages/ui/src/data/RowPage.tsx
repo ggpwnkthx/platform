@@ -12,7 +12,15 @@ import { momentOf } from '../session/settings.ts'
 import { DangerButton } from '../ui/controls.tsx'
 import { AnchorTo } from '../ui/links.tsx'
 import { Empty, Loaded, Page } from '../ui/Page.tsx'
-import { putBack, removeStatement, rowForm, rowStatements, toForm } from './rowForm.ts'
+import {
+  putBack,
+  removeStatement,
+  rowForm,
+  rowName,
+  rowSaid,
+  rowStatements,
+  toForm,
+} from './rowForm.ts'
 import { readable, readTable, reads, type Row, type Table } from './table.ts'
 
 async function readRow(signed: Signed, t: Table, id: string): Promise<Row | null> {
@@ -82,6 +90,7 @@ function RowForm({ t, row, id }: { t: Table; row: Row; id: string | null }) {
   useEffect(() => setValue(row), [row])
   const form = rowForm(t, id === null, value)
   const statements = rowStatements(t, row, value, id)
+  const said = rowSaid(t, row, value, id, rowName(t, row, id))
   const dirty = id === null || statements.length > 0
   const back = () =>
     void navigate({ to: '/data/$schema/$table', params: { schema: t.schema, table: t.table } })
@@ -101,6 +110,8 @@ function RowForm({ t, row, id }: { t: Table; row: Row; id: string | null }) {
                 propose({
                   title: 'Remove this row',
                   statements: [removeStatement(t, row)],
+                  said: [`Remove ${rowName(t, row, id)}`],
+                  verb: 'Remove the row',
                   done: back,
                 })
               }
@@ -116,11 +127,13 @@ function RowForm({ t, row, id }: { t: Table; row: Row; id: string | null }) {
               propose({
                 title: id === null ? 'Make this row' : 'Save this row',
                 statements,
+                said,
+                verb: id === null ? 'Make the row' : undefined,
                 done: id === null ? back : undefined,
               })
             }
           >
-            {id === null ? 'Review the INSERT' : 'Review the changes'}
+            {id === null ? 'Make this row…' : 'Save this row…'}
           </Button>
         </Group>
       </Stack>

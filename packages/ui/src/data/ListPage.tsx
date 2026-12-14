@@ -6,18 +6,28 @@ import { useEffect, useMemo, useState } from 'react'
 import { nameOf } from '../app/names.ts'
 import { told, useRead } from '../app/read.ts'
 import type { ListSearch } from '../app/router.tsx'
-import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
 import { ToolButton } from '../ui/controls.tsx'
 import { Loaded, Page } from '../ui/Page.tsx'
 import type { Arranged } from '../ui/arrange.ts'
+import type { ColumnHead } from '../ui/RowGrid.tsx'
 import { Gallery, Kanban } from './Cards.tsx'
-import { exportCsv, importCsv } from './csv.ts'
+import { exportCsv } from './csv.ts'
+import { ImportCsv } from './ImportCsv.tsx'
 import { Grouped, Rows } from './ListRows.tsx'
 import { Chosen, Staged } from './ListStatus.tsx'
 import { type Asked, rowQuery } from './rows.ts'
-import { staging, useStaged } from './staging.ts'
-import { filterFields, groupFields, readable, type Row, type Table, useTable } from './table.ts'
+import { useStaged } from './staging.ts'
+import {
+  filterFields,
+  groupFields,
+  readable,
+  type Row,
+  searchable,
+  type Table,
+  useTable,
+} from './table.ts'
+import { ColumnMenu } from './toolbar/ColumnMenu.tsx'
 import { KindSwitch } from './toolbar/KindSwitch.tsx'
 import { LayoutsMenu } from './toolbar/LayoutsMenu.tsx'
 import { Toolbar } from './toolbar/Toolbar.tsx'
@@ -49,9 +59,12 @@ function List({ t }: { t: Table }) {
       to: '/data/$schema/$table/$id',
       params: { schema: t.schema, table: t.table, id: String(row.id) },
     })
-  staging.of(t.schema, t.table)
-  const staged = useStaged()
+  const staged = useStaged(t.schema, t.table)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  // The filter's panel opens from its own button and from a column's menu alike.
+  const [filterOpen, setFilterOpen] = useState(false)
+  // A file chosen to add rows from is read, and shown, before anything is written.
+  const [importing, setImporting] = useState<File | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: another table forgets the rows chosen in this one
   useEffect(() => setSelected(new Set()), [t])
   // What is in view: the address's arrangement, then every column the reader may read.
@@ -65,6 +78,15 @@ function List({ t }: { t: Table }) {
   }, [search.view, t])
   // What the rows may be filtered by: the columns of the table, and of the rows they reach.
   const fields = useMemo(() => filterFields(t, signed.catalog), [t, signed.catalog])
+  // The columns as the controls name them: what may be asked of each, where it may be asked of.
+  const columns = useMemo(
+    () =>
+      readable(t).map(
+        (c) =>
+          fields.find((f) => f.name === c.name) ?? { name: c.name, label: c.label, operators: [] }
+      ),
+    [t, fields]
+  )
   const stamped = readable(t).some((c) => c.name === 'created_at')
   const asked: Asked = {
     filter: search.filter ?? { groups: [] },
@@ -90,35 +112,48 @@ function List({ t }: { t: Table }) {
     })
   }
   const chosen = [...selected]
-  const statements = staging.statements(t.schema, t.table)
+  // What a CSV holds is what is seen: the columns in view, in the order they are drawn.
+  const inView = arranged.filter((a) => !a.hidden).map((a) => a.column)
+  const searched = searchable(t)
+    .map((name) => t.columns.find((c) => c.name === name)?.label ?? name)
+    .slice(0, 2)
+  const searchHint = searched.length
+    ? `${searched.join(', ')}${searchable(t).length > 2 ? '…' : ''}`
+    : undefined
+  const menu = (column: ColumnHead) => (
+    <ColumnMenu
+      t={t}
+      column={column}
+      asked={asked}
+      sort={asked.sort}
+      onSort={(sort) => set({ sort: sort.length ? sort : undefined })}
+      filter={asked.filter}
+      onFilter={(filter) => set({ filter: filter.groups.length ? filter : undefined })}
+      onOpenFilter={() => setFilterOpen(true)}
+    />
+  )
   return (
     <Stack gap="sm" flex={1} mih={0}>
       <Toolbar
         search={asked.search}
         onSearch={(v) => set({ search: v || undefined })}
+        searchHint={searchHint}
         filter={asked.filter}
         filterFields={fields}
         onFilter={(filter) => set({ filter: filter.groups.length ? filter : undefined })}
+        filterOpened={filterOpen}
+        onFilterOpen={setFilterOpen}
+        sort={asked.sort}
+        onSort={(sort) => set({ sort: sort.length ? sort : undefined })}
         arranged={arranged}
-        columns={readable(t).map((c) => ({ name: c.name, label: c.label, operators: [] }))}
+        columns={columns}
         onArrange={(columns) => set({ view: { columns } })}
         group={search.group}
         groupFields={groupFields(t)}
         onGroup={(group) => set({ group, open: undefined })}
-        onExport={() => void exportCsv(signed, t, rowQuery(t, asked)).catch(told)}
+        onExport={() => void exportCsv(signed, t, rowQuery(t, asked, inView)).catch(told)}
         mayImport={t.mayInsert}
-        onImport={(file) =>
-          void file
-            .text()
-            .then((text) => {
-              const { statements: inserts, skipped } = importCsv(t, text)
-              propose({
-                title: `Add ${inserts.length} rows from ${file.name}${skipped.length ? ` (left out: ${skipped.join(', ')})` : ''}`,
-                statements: inserts,
-              })
-            })
-            .catch(told)
-        }
+        onImport={setImporting}
         tools={
           t.mayInsert && (
             <ToolButton
@@ -154,8 +189,8 @@ function List({ t }: { t: Table }) {
           t={t}
           asked={asked}
           column={search.group}
-          open={search.open}
-          onOpenGroup={(key) => set({ open: key })}
+          open={search.open === undefined ? [] : [search.open].flat()}
+          onOpenGroup={(keys) => set({ open: keys.length ? keys : undefined })}
           render={(groupAsked) => (
             <Rows
               t={t}
@@ -166,6 +201,7 @@ function List({ t }: { t: Table }) {
               selected={selected}
               onSelect={setSelected}
               onOpen={open}
+              menu={menu}
             />
           )}
         />
@@ -179,9 +215,11 @@ function List({ t }: { t: Table }) {
           selected={selected}
           onSelect={setSelected}
           onOpen={open}
+          menu={menu}
         />
       )}
-      {staged.size > 0 && <Staged count={staged.size} statements={statements} />}
+      {staged.size > 0 && <Staged t={t} />}
+      {importing && <ImportCsv t={t} file={importing} onClose={() => setImporting(null)} />}
       {chosen.length > 0 && <Chosen t={t} ids={chosen} done={() => setSelected(new Set())} />}
     </Stack>
   )

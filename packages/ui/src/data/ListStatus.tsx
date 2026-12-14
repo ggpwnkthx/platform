@@ -1,12 +1,14 @@
-import { Group, Paper, Text } from '@mantine/core'
-import { rowsById } from '@platform/core'
+import { CloseButton, Group, Paper, ScrollArea, Stack, Text } from '@mantine/core'
+import { describe, rowsById } from '@platform/core'
 import { told } from '../app/read.ts'
 import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
 import { DangerButton, ToolButton } from '../ui/controls.tsx'
+import { wordsOf } from '../ui/words.ts'
 import { removeStatement } from './rowForm.ts'
-import { staging } from './staging.ts'
+import { staging, useStaged } from './staging.ts'
 import type { Table } from './table.ts'
+import { written } from './written.ts'
 
 const n = (count: number) => count.toLocaleString('en-US')
 
@@ -28,32 +30,85 @@ export const RowCount = ({ read, of, more }: { read: number; of?: number; more?:
   </Text>
 )
 
-/** The rows changed in the grid and not yet written: they are written as shown statements. */
-export function Staged({
-  count,
-  statements,
-}: {
-  count: number
-  statements: ReturnType<typeof staging.statements>
-}) {
+/**
+ * The rows changed in the grid and not yet written. Each change is said in words — the row,
+ * the column, what was there and what is there — and may be put back on its own; what is
+ * left is written as shown statements, in one transaction.
+ */
+export function Staged({ t }: { t: Table }) {
+  // Drawn again whenever the changes are: what is said of them is read as they are now.
+  const staged = useStaged(t.schema, t.table)
+  const label = (column: string) => t.columns.find((c) => c.name === column)?.label ?? column
+  const name = (key: string, row: Record<string, unknown> | null) =>
+    row ? (t.label ? wordsOf(row[t.label]) : '') || key : 'New row'
+  const said = staging.said(t.schema, t.table, name, label)
+  const rows = new Set(said.map((one) => one.key)).size
+  if (!said.length) return null
+  // What PostgreSQL refused, by the row it refused: said beside that row's changes.
+  const refusals = [...new Set(said.map((one) => one.key))].flatMap((key) => {
+    const refused = staged.get(key)?.refused
+    return refused ? [{ key, refused }] : []
+  })
+  const statements = staging.statements(t.schema, t.table, (column, value) =>
+    written(
+      t.columns.find((c) => c.name === column),
+      value
+    )
+  )
   return (
     <Paper withBorder p="xs" bg="var(--platform-staged)" role="status">
-      <Group justify="space-between">
-        <Text size="sm">
-          {count === 1 ? 'One row is changed' : `${count} rows are changed`} and not yet written.
-        </Text>
-        <Group gap="xs">
-          <ToolButton onClick={staging.forget}>Forget the changes</ToolButton>
-          <ToolButton
-            variant="filled"
-            onClick={() =>
-              propose({ title: 'Write the changed rows', statements, done: staging.forget })
-            }
-          >
-            Review statements
-          </ToolButton>
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <Text size="sm">
+            {rows === 1 ? 'One row is changed' : `${rows} rows are changed`} and not yet written.
+          </Text>
+          <Group gap="xs">
+            <ToolButton onClick={() => staging.forget(t.schema, t.table)}>
+              Discard the changes
+            </ToolButton>
+            <ToolButton
+              variant="filled"
+              onClick={() =>
+                propose({
+                  title: 'Write the changed rows',
+                  statements,
+                  said: said.map((one) => one.line),
+                  refused: (at, error) => {
+                    const key = at === undefined ? undefined : staging.keys(t.schema, t.table)[at]
+                    if (key) staging.refuse(t.schema, t.table, key, describe(error).title)
+                  },
+                  done: () => staging.forget(t.schema, t.table),
+                })
+              }
+            >
+              Save changes…
+            </ToolButton>
+          </Group>
         </Group>
-      </Group>
+        <ScrollArea.Autosize mah={132}>
+          <Stack gap={2}>
+            {said.map((one) => (
+              <Group
+                key={`${one.key}:${one.column}`}
+                justify="space-between"
+                wrap="nowrap"
+                gap="xs"
+              >
+                <Text size="xs">{one.line}</Text>
+                <CloseButton
+                  aria-label={`Put ${label(one.column)} back`}
+                  onClick={() => staging.revert(t.schema, t.table, one.key, one.column)}
+                />
+              </Group>
+            ))}
+            {refusals.map((one) => (
+              <Text key={one.key} size="xs" c="red" role="alert">
+                {name(one.key, staged.get(one.key)?.row ?? null)}: {one.refused}
+              </Text>
+            ))}
+          </Stack>
+        </ScrollArea.Autosize>
+      </Stack>
     </Paper>
   )
 }
@@ -61,6 +116,8 @@ export function Staged({
 /** The rows chosen in the list: they are forgotten, or removed as shown statements. */
 export function Chosen({ t, ids, done }: { t: Table; ids: string[]; done: () => void }) {
   const signed = useSession()
+  const name = (key: string, row: Record<string, unknown> | null) =>
+    row ? (t.label ? wordsOf(row[t.label]) : '') || key : 'New row'
   return (
     <Paper withBorder p="xs" role="status">
       <Group justify="space-between">
@@ -85,6 +142,8 @@ export function Chosen({ t, ids, done }: { t: Table; ids: string[]; done: () => 
                 propose({
                   title: `Remove ${rows.length} rows`,
                   statements: rows.map((row) => removeStatement(t, row)),
+                  said: rows.map((row) => `Remove ${name(String(row.id), row)}`),
+                  verb: `Remove ${rows.length === 1 ? 'the row' : 'the rows'}`,
                   done,
                 })
               }}

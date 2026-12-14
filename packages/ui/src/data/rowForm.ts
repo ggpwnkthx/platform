@@ -7,7 +7,9 @@ import {
 } from '@platform/core'
 import type { Statement } from '../change/change.ts'
 import type { Schema, UiSchema } from '../form/Form.tsx'
+import { wordsOf } from '../ui/words.ts'
 import { rendererOf } from './renderers.ts'
+import { word } from './staging.ts'
 import type { Row, Table } from './table.ts'
 
 /**
@@ -182,6 +184,33 @@ export function rowStatements(t: Table, before: Row, after: Row, id: string | nu
   }
   return out
 }
+
+/**
+ * What a row's form writes, in words: each column it changes, what it was and what it is.
+ * The links a row is given or loses are rows of their own, and are left to the statements.
+ */
+export function rowSaid(
+  t: Table,
+  before: Row,
+  after: Row,
+  id: string | null,
+  name: string
+): string[] {
+  const label = (column: string) => t.columns.find((c) => c.name === column)?.label ?? column
+  const values = changes(t, before, after, id === null)
+  const cells = Object.entries(values).map(([column, now]) =>
+    id === null
+      ? `${label(column)} ${word(now)}`
+      : `${label(column)}: ${word(before[column])} → ${word(now)}`
+  )
+  if (id === null)
+    return [`Make ${name}${cells.length ? `: ${cells.join(', ')}` : ' with the defaults'}`]
+  return cells.length ? [`${name} — ${cells.join('; ')}`] : []
+}
+
+/** What a row is called in words: what the table knows it by, or its key. */
+export const rowName = (t: Table, row: Row, id: string | null) =>
+  id === null ? `a new row of ${t.table}` : (t.label ? wordsOf(row[t.label]) : '') || id
 
 export const removeStatement = (t: Table, row: Row): Statement => ({
   ...deleteStatement(t.schema, t.table, String(row.id), row.version as number),

@@ -130,7 +130,8 @@ const listSearch = v.object({
   sort: v.optional(v.array(v.string())),
   search: v.optional(v.string()),
   group: v.optional(v.string()),
-  open: v.optional(v.string()),
+  // The groups of a grouped list that are open: one, as an address written by hand, or several.
+  open: v.optional(v.union([v.string(), v.array(v.string())])),
   kind: v.optional(v.picklist(['grid', 'gallery', 'kanban'])),
   view: v.optional(arrangement),
   layout: v.optional(v.string()),

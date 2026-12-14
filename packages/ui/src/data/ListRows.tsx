@@ -1,12 +1,14 @@
 import { Accordion, Anchor, Badge, Group, Stack, Text } from '@mantine/core'
 import { Link } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { useRead } from '../app/read.ts'
 import type { ListSearch } from '../app/router.tsx'
 import { Fill } from '../ui/Frame.tsx'
 import { useRowsHeld } from '../session/settings.ts'
+import { ToolButton } from '../ui/controls.tsx'
 import { Loaded, Loading, Refusal } from '../ui/Page.tsx'
 import type { Arranged } from '../ui/arrange.ts'
+import type { ColumnHead } from '../ui/RowGrid.tsx'
 import { Grid } from './Grid.tsx'
 import { RowCount } from './ListStatus.tsx'
 import { type Asked, groupsOf, useCount, useRows } from './rows.ts'
@@ -22,6 +24,8 @@ export function Rows(props: {
   selected: ReadonlySet<string>
   onSelect: (selected: Set<string>) => void
   onOpen: (row: Row) => void
+  /** What may be done to a column, from its heading. */
+  menu?: (column: ColumnHead) => ReactNode
 }) {
   const held = useRowsHeld()
   const rows = useRows(props.t, props.asked, held)
@@ -35,6 +39,20 @@ export function Rows(props: {
   )
   if (rows.isPending) return <Loading />
   if (rows.isError) return <Refusal error={rows.error} />
+  // A list with no rows says why: nothing is held to it, or nothing answers what is.
+  const narrowed = !!props.asked.search || props.asked.filter.groups.length > 0
+  const empty = narrowed ? (
+    <Group gap="xs" justify="center">
+      <Text size="sm" c="dimmed">
+        No rows answer the search or the filter.
+      </Text>
+      <ToolButton onClick={() => props.set({ search: undefined, filter: undefined })}>
+        Clear them
+      </ToolButton>
+    </Group>
+  ) : (
+    'No rows here'
+  )
   // The list is full, and its last window came back full: the table has rows it does not hold.
   const cut = all.length >= held && !!pages?.at(-1)?.full
   return (
@@ -51,6 +69,8 @@ export function Rows(props: {
           selected={props.selected}
           onSelect={props.onSelect}
           onOpen={props.onOpen}
+          menu={props.menu}
+          empty={empty}
           onEnd={() => {
             if (rows.hasNextPage && !rows.isFetchingNextPage) void rows.fetchNextPage()
           }}
@@ -78,8 +98,8 @@ export function Grouped(props: {
   t: Table
   asked: Asked
   column: string
-  open?: string
-  onOpenGroup: (key: string | undefined) => void
+  open: string[]
+  onOpenGroup: (keys: string[]) => void
   render: (asked: Asked) => React.ReactNode
 }) {
   const groups = useRead(
@@ -90,11 +110,7 @@ export function Grouped(props: {
     <Loaded query={groups}>
       {({ groups: list, more }) => (
         <Stack gap="xs">
-          <Accordion
-            value={props.open ?? null}
-            onChange={(v) => props.onOpenGroup(v ?? undefined)}
-            variant="separated"
-          >
+          <Accordion multiple value={props.open} onChange={props.onOpenGroup} variant="separated">
             {list.map((g) => (
               <Accordion.Item key={g.key} value={g.key}>
                 <Accordion.Control>
@@ -104,7 +120,7 @@ export function Grouped(props: {
                   </Group>
                 </Accordion.Control>
                 <Accordion.Panel>
-                  {props.open === g.key && (
+                  {props.open.includes(g.key) && (
                     <Stack h={420}>
                       {props.render({
                         ...props.asked,
