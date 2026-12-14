@@ -10,6 +10,13 @@ import { change, destructive, refusedAt, statementOf, usePending } from './chang
 /** A value as the statement's own words: nothing is a SQL NULL, not an empty cell. */
 const shown = (value: unknown) => (value === null || value === undefined ? 'NULL' : wordsOf(value))
 
+/**
+ * How many statements a change shows before the rest are asked for: enough to see what runs,
+ * and few enough to read. A file of a thousand rows comes to a thousand statements, and the
+ * reader who wants to read one of them is not made to scroll past all the others.
+ */
+const SHOWN = 5
+
 /** The one dialog every write passes through: what it does in words, the statements, and the answer. */
 export function StatementDialog() {
   const pending = usePending()
@@ -20,14 +27,18 @@ export function StatementDialog() {
 function Change({ pending }: { pending: ReturnType<typeof usePending> }) {
   const statements = (pending?.statements ?? []).map(statementOf)
   const said = pending?.said ?? []
-  // The SQL is open where nothing is said of the change in words; where something is, it
-  // is one click away, and stays as the reader last chose it while this dialog is open.
-  const [open, setOpen] = useState(false)
+  // The SQL is open where nothing is said of the change in words, and where the change takes
+  // something away; elsewhere it is one click away, and stays as the reader last chose it
+  // while this dialog is open.
+  const [open, setOpen] = useState(pending?.showSql ?? false)
+  // The rest of a long list of statements, when the reader asks for them.
+  const [all, setAll] = useState(false)
   const refused = refusedAt(pending?.error)
+  const named = refused === undefined ? undefined : pending?.name?.(refused)
   const sql = (
     <ScrollArea.Autosize mah="50vh">
       <Stack gap="xs">
-        {statements.map((one, at) => (
+        {(all ? statements : statements.slice(0, SHOWN)).map((one, at) => (
           <Stack gap={4} key={`${at}:${one.sql}`}>
             <Code block aria-label="Statement">
               {one.sql}
@@ -46,6 +57,11 @@ function Change({ pending }: { pending: ReturnType<typeof usePending> }) {
             )}
           </Stack>
         ))}
+        {statements.length > SHOWN && !all && (
+          <ToolButton onClick={() => setAll(true)}>
+            Show all {statements.length.toLocaleString('en-US')} statements
+          </ToolButton>
+        )}
       </Stack>
     </ScrollArea.Autosize>
   )
@@ -60,7 +76,7 @@ function Change({ pending }: { pending: ReturnType<typeof usePending> }) {
           {refused !== undefined &&
             ` The ${refused + 1}${
               statements.length > 1 ? ` of ${statements.length}` : ''
-            } was refused, and nothing was written.`}
+            } was refused${named ? ` (${named})` : ''}, and nothing was written.`}
         </Text>
         {said.length > 0 && (
           <List size="sm" spacing="xs" aria-label="What the change does">
@@ -69,7 +85,7 @@ function Change({ pending }: { pending: ReturnType<typeof usePending> }) {
             ))}
           </List>
         )}
-        {said.length > 0 ? (
+        {said.length > 0 && !pending?.showSql ? (
           <>
             <Group>
               <ToolButton
@@ -94,7 +110,7 @@ function Change({ pending }: { pending: ReturnType<typeof usePending> }) {
               loading={pending?.running}
               onClick={() => void change.run()}
             >
-              {pending?.verb ?? (said.length ? 'Save' : 'Run')}
+              {pending?.verb ?? (said.length && !pending?.showSql ? 'Save' : 'Run')}
             </Button>
           )}
         </DialogActions>

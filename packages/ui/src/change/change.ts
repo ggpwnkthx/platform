@@ -29,6 +29,13 @@ interface Change {
   said?: readonly string[]
   /** What the button that runs it says, where neither "Run" nor "Save" says it. */
   verb?: string
+  /** What a statement is of, in words, where PostgreSQL refuses that one: "row 12 of the file". */
+  name?: (at: number) => string | undefined
+  /**
+   * The statements are shown at once, though the change is said in words. What takes
+   * something away is not kept a click away.
+   */
+  showSql?: boolean
   /** What follows a change PostgreSQL refused: which of its statements it was, and what it said. */
   refused?: (at: number | undefined, error: unknown) => void
 }
