@@ -1,4 +1,4 @@
-import { Group, Menu, Select, Text, UnstyledButton } from '@mantine/core'
+import { Badge, Group, Menu, Select, Text, UnstyledButton } from '@mantine/core'
 import { Spotlight, spotlight } from '@mantine/spotlight'
 import { useLocation, useNavigate, useParams } from '@tanstack/react-router'
 import { ChevronDown, Search } from 'lucide-react'
@@ -13,6 +13,8 @@ import { Frame } from '../ui/Frame.tsx'
 import { BrandMark } from '../ui/ThemeProvider.tsx'
 import { Pane, PaneFold, paneLink, PaneSection, TableMark, ViewMark } from '../ui/Pane.tsx'
 import { MenuItemTo, PaneLinkTo, ToolButtonTo } from '../ui/links.tsx'
+import { useStagedTables } from '../data/staging.ts'
+import { Help } from './Help.tsx'
 import { nameOf, schemasOf, tablesOf, viewsOf } from './names.ts'
 import { usePalette } from './palette.ts'
 import { useKeptScheme } from './SettingsPage.tsx'
@@ -58,6 +60,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </Text>
         </ToolButton>
         <ColorSchemeToggle />
+        <Help />
         <Menu position="bottom-end">
           <Menu.Target>
             <UnstyledButton aria-label={`Signed in as ${signed.identity.username}`}>
@@ -126,6 +129,9 @@ function DataPane({ schema, table }: { schema: string; table?: string }) {
   const signed = useSession()
   const navigate = useNavigate()
   const { catalog, presentations } = signed
+  // The tables whose changes are not written yet: each is marked in the pane, so that a
+  // reader who went to look at another table finds their changes again.
+  const unsaved = useStagedTables()
   const readableOnly = (list: Catalog['tables']) => list.filter((t) => t.can_select)
   const shown = (t: Catalog['tables'][number]) => nameOf(presentations, schema, t.name)
   const inSchema = (s: string) => {
@@ -172,6 +178,11 @@ function DataPane({ schema, table }: { schema: string; table?: string }) {
       label={nameOf(presentations, schema, t.name)}
       activeOptions={paneLink.under}
       leftSection={mark}
+      rightSection={
+        unsaved.includes(`${schema}.${t.name}`) ? (
+          <Badge variant="dot" aria-label="Changes not yet written" />
+        ) : undefined
+      }
     />
   )
   return (
