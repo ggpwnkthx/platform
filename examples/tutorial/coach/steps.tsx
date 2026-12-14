@@ -151,8 +151,9 @@ const chapters: Chapter[] = [
         title: 'Rows, as a grid',
         body: (
           <>
-            One row a line, one column a field. Press a column's name to sort by it, and again to
-            turn the order round; drag its edge to make it wider, its head to move it. Under the
+            One row a line, one column a field, numbered down the side. Press a column's name to
+            sort by it, and again to turn the order round; the arrow at its end holds a menu of what
+            else may be done to it; drag its edge to make it wider, its head to move it. Under the
             grid, how many rows there are. Sort the tools by <b>Name</b>.
           </>
         ),
@@ -274,9 +275,9 @@ const chapters: Chapter[] = [
         title: 'Change a cell',
         body: (
           <>
-            Double-click the <b>Shelf</b> of the cordless drill, write <b>A9</b> over it and press
-            Enter. The cell changes colour: the change is staged. Nothing has been written to the
-            database yet.
+            Click the <b>Shelf</b> of the cordless drill, write <b>A9</b> over it and press Enter.
+            The cell changes colour: the change is staged. Nothing has been written to the database
+            yet.
           </>
         ),
         at: '/data/library/tools',
@@ -285,9 +286,9 @@ const chapters: Chapter[] = [
         show: () => go('/data/library/tools'),
         hint: (
           <>
-            Find the cell that says <b>A1</b> in the <b>Shelf</b> column, double-click it, type{' '}
-            <b>A9</b> and press Enter. If the list is narrowed by a search or a filter, press{' '}
-            <b>Show me</b> first.
+            Find the cell that says <b>A1</b> in the <b>Shelf</b> column, click it, type <b>A9</b>{' '}
+            and press Enter. If the list is narrowed by a search or a filter, press <b>Show me</b>{' '}
+            first.
           </>
         ),
       },
@@ -296,28 +297,28 @@ const chapters: Chapter[] = [
         title: 'Read what will run',
         body: (
           <>
-            Press <b>Review statements</b>. The dialog shows the SQL that is about to run, the
-            values it will be given, and says that it runs as you, in one transaction. What is shown
-            is what runs.
+            Press <b>Save changes…</b>. The dialog says in words what will change, and that it runs
+            as you, in one transaction. <b>Show the SQL</b> opens the statements that will run, and
+            the values they will be given. What is shown is what runs.
           </>
         ),
-        aim: { role: 'button', name: 'Review statements' },
+        aim: { role: 'button', name: 'Save changes…' },
         done: (now) => now.dialogOpen,
-        show: () => click({ role: 'button', name: 'Review statements' }),
+        show: () => click({ role: 'button', name: 'Save changes…' }),
       },
       {
         id: 'run',
         title: 'Run it',
         body: (
           <>
-            Press <b>Run</b>. PostgreSQL checks the change — that the row is still the version you
+            Press <b>Save</b>. PostgreSQL checks the change — that the row is still the version you
             saw, that the value is one the column may hold — and writes it. A notification says it
             is done, and the grid shows what was written.
           </>
         ),
-        aim: { role: 'button', name: 'Run', within: dialog },
+        aim: { role: 'button', name: 'Save', within: dialog },
         done: (now) => now.ran > 0 && !now.dialogOpen && now.notices.length > 0,
-        show: () => click({ role: 'button', name: 'Review statements' }),
+        show: () => click({ role: 'button', name: 'Save changes…' }),
       },
       {
         id: 'row',
@@ -382,7 +383,7 @@ const chapters: Chapter[] = [
         body: (
           <>
             Write <b>2020-01-01</b> in <b>Returned on</b> — before the day it was lent — then press{' '}
-            <b>Review the changes</b> and <b>Run</b>. PostgreSQL refuses, and says why, in its own
+            <b>Save this row…</b> and <b>Save</b>. PostgreSQL refuses, and says why, in its own
             words.
           </>
         ),
@@ -391,8 +392,8 @@ const chapters: Chapter[] = [
         show: () => type({ role: 'textbox', name: 'Returned on' }, '2020-01-01'),
         hint: (
           <>
-            Fill <b>Returned on</b> with <b>2020-01-01</b>, press <b>Review the changes</b>, then{' '}
-            <b>Run</b>.
+            Fill <b>Returned on</b> with <b>2020-01-01</b>, press <b>Save this row…</b>, then{' '}
+            <b>Save</b>.
           </>
         ),
       },
@@ -402,8 +403,8 @@ const chapters: Chapter[] = [
         body: (
           <>
             Nothing was written: the whole change was undone. Press <b>Cancel</b>, write a date on
-            or after the day it was lent — today will do — and review and run it again. This time it
-            is written.
+            or after the day it was lent — today will do — and save it again. This time it is
+            written.
           </>
         ),
         done: (now) =>

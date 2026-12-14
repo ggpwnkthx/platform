@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test as base } from '@playwright/test'
+import { expect, type Locator, type Page, test as base } from '@playwright/test'
 
 /**
  * Every check runs under the site's own Content-Security-Policy, and fails on any
@@ -56,11 +56,35 @@ export async function signIn(page: Page, person: string, at = '/') {
   if (at !== '/') await page.goto(`/#${at}`)
 }
 
-/** The statement dialog: what will run, and the button that runs it. */
+/**
+ * The rows a grid has read: every row but the empty one at the end, which is there to make
+ * a new row in, and which a reader who may not make one does not have.
+ */
+export const rowsRead = (grid: Locator) => grid.locator('.rdg-row:not(.blank)')
+
+/** The dialog a change is shown in: the one that holds the statements, over whatever opened it. */
+const shown = (page: Page) =>
+  page
+    .getByRole('dialog')
+    .filter({ has: page.getByLabel('Statement') })
+    .last()
+
+/** The button of the statement dialog that runs what it shows, whatever the change calls it. */
+export const press = (page: Page) =>
+  shown(page)
+    .getByRole('button', { name: /^(Run|Save|Remove|Add|Make)\b/ })
+    .click()
+
+/**
+ * The statement dialog: what will run, and the button that runs it. A change the interface
+ * can say in words says them first, and keeps the SQL a click away.
+ */
 export async function run(page: Page, expected: RegExp) {
-  const dialog = page.getByRole('dialog')
+  const dialog = shown(page)
+  const show = dialog.getByRole('button', { name: 'Show the SQL' })
+  if (await show.isVisible()) await show.click()
   await expect(dialog.getByLabel('Statement').first()).toContainText(expected)
-  await dialog.getByRole('button', { name: 'Run', exact: true }).click()
+  await press(page)
 }
 
 /**

@@ -182,10 +182,10 @@ if (typeof document !== 'undefined') {
   }, 1000)
 }
 
-/** A click on Run, in the dialog that shows what will run: one write was asked for. */
+/** A click on the button that runs what the dialog shows: one write was asked for. */
 function ranOnce(target: EventTarget | null) {
   if (!(target instanceof Element)) return
   const button = target.closest('button, [role="button"]')
-  if (!button || tidy(button.textContent ?? '') !== 'Run') return
+  if (!button || !/^(Run|Save|Remove|Add|Make)\b/.test(tidy(button.textContent ?? ''))) return
   if (button.closest('[role="dialog"]')?.querySelector('[aria-label="Statement"]')) ran += 1
 }

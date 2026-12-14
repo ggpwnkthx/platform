@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { accessible, expect, test } from './fixtures.ts'
+import { accessible, expect, press, rowsRead, test } from './fixtures.ts'
 
 /**
  * The tutorial example: the tour is walked as a learner walks it, a chapter at a time, and
@@ -132,13 +132,13 @@ test('the third chapter: a staged edit, its statements, a refusal and a mend', a
   const seen = await walk(page, {
     edit: async () => {
       await page.goto('/#/data/library/tools')
-      await page.getByRole('gridcell', { name: 'A1', exact: true }).dblclick()
+      await page.getByRole('gridcell', { name: 'A1', exact: true }).click()
       await page.keyboard.press('ControlOrMeta+A')
       await page.keyboard.type('A9')
       await page.keyboard.press('Enter')
     },
-    review: () => page.getByRole('button', { name: 'Review statements' }).click(),
-    run: () => page.getByRole('dialog').getByRole('button', { name: 'Run', exact: true }).click(),
+    review: () => page.getByRole('button', { name: 'Save changes…' }).click(),
+    run: () => press(page),
     row: async () => {
       await page.goto('/#/data/library/tools')
       await page
@@ -160,16 +160,16 @@ test('the third chapter: a staged edit, its statements, a refusal and a mend', a
     refuse: async () => {
       await page.getByLabel('Returned on').fill('2020-01-01')
       await page.keyboard.press('Escape')
-      await page.getByRole('button', { name: 'Review the changes' }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Run', exact: true }).click()
+      await page.getByRole('button', { name: 'Save this row…' }).click()
+      await press(page)
       await expect(page.getByRole('dialog').getByRole('alert')).toContainText('loans_dates_check')
     },
     mend: async () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
       await page.getByLabel('Returned on').fill(today())
       await page.keyboard.press('Escape')
-      await page.getByRole('button', { name: 'Review the changes' }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Run', exact: true }).click()
+      await page.getByRole('button', { name: 'Save this row…' }).click()
+      await press(page)
     },
   })
   expect(seen).toEqual([
@@ -214,7 +214,7 @@ test('a member is shown three loans, and no replacement cost', async ({ page }) 
   await expect(page.getByRole('button', { name: /^Signed in as sam@example\.com/ })).toBeVisible()
   await page.goto('/#/data/library/loans')
   const loans = page.getByRole('grid', { name: 'Rows of loans' })
-  await expect(loans.getByRole('row')).toHaveCount(4) // the header and Sam's three loans
+  await expect(rowsRead(loans)).toHaveCount(3) // Sam's three loans
   await expect(loans).not.toContainText('Riley Chen')
 
   // Tools is not in the pane for a member: they hold some of its columns, not the table.
@@ -222,7 +222,7 @@ test('a member is shown three loans, and no replacement cost', async ({ page }) 
   await page.goto('/#/data/library/tools')
   const tools = page.getByRole('grid', { name: 'Rows of tools' })
   await expect(tools.getByRole('columnheader', { name: 'Replacement cost' })).toHaveCount(0)
-  await expect(tools.getByRole('row')).toHaveCount(11)
+  await expect(rowsRead(tools)).toHaveCount(10)
 })
 
 test('the fifth chapter: the administration, the model, roles, SQL and the workflow', async ({

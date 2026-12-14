@@ -52,17 +52,17 @@ for (const scheme of ['light', 'dark'] as const) {
     await shot(page, `rows-${scheme}`, await moments(page))
     // The first cell that may be written: whichever the table has, the bar under it is the same.
     const writable = await page.evaluate(() =>
-      [...document.querySelectorAll('.rdg-cell')].findIndex(
+      [...document.querySelectorAll('[role="gridcell"]')].findIndex(
         (cell) => cell.getAttribute('aria-readonly') !== 'true' && (cell.textContent ?? '').trim()
       )
     )
-    await page.getByRole('gridcell').nth(writable).dblclick()
+    await page.getByRole('gridcell').nth(writable).click()
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.type('Changed, and not yet written')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('status').filter({ hasText: 'One row is changed' })).toBeVisible()
     await shot(page, `staged-${scheme}`)
-    await page.getByRole('button', { name: 'Forget the changes' }).click()
+    await page.getByRole('button', { name: 'Discard the changes' }).click()
     await page.getByRole('button', { name: /^Filter/ }).click()
     await expect(page.getByRole('combobox', { name: 'Column' })).toBeVisible()
     await shot(page, `filter-${scheme}`)
