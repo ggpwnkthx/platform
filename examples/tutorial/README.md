@@ -79,16 +79,16 @@ interface's theme, over the sign-in screen and over every page, and it is given 
 else: it finds what it points at in the page, as a person would, and learns what the reader
 has done from the page and the address.
 
-| File                               | What it is                                                                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`index.tsx`](coach/index.tsx)     | What `platform.json` names (`extensions`): it registers the coach.                                                                                                 |
-| [`steps.tsx`](coach/steps.tsx)     | The tour: its chapters and steps. A step says what to do, what to ring, how it is known to be done, what **Show me** does, and what to say when it does not apply. |
-| [`Coach.tsx`](coach/Coach.tsx)     | The panel: the step, the chapters, the way on, and where the panel sits so that it is never over what the step points at, nor over a dialog that is open.          |
-| [`Ring.tsx`](coach/Ring.tsx)       | The ring around what a step points at. It lets the pointer through, and follows the thing as the page moves.                                                       |
-| [`find.ts`](coach/find.ts)         | Finding a thing by the role and the name a person would use for it. It knows no class or id of the interface's own.                                                |
-| [`watch.ts`](coach/watch.ts)       | What the page is like now, and what has happened since the step began: the address, who is signed in, the dialog that shows statements, notifications.             |
-| [`act.ts`](coach/act.ts)           | What **Show me** does: go to an address, press a button, write in a box — waiting for it to be drawn, as a person would.                                           |
-| [`progress.ts`](coach/progress.ts) | What was done, in this browser's own storage.                                                                                                                      |
+| File                               | What it is                                                                                                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`index.tsx`](coach/index.tsx)     | What `platform.json` names (`extensions`): it registers the coach.                                                                                                                                                                   |
+| [`steps.tsx`](coach/steps.tsx)     | The tour: its chapters and steps. A step says what to do, what to ring, how it is known to be done, what **Show me** does, and what to say when it does not apply.                                                                   |
+| [`Coach.tsx`](coach/Coach.tsx)     | The panel: the step, the chapters, the way on, and where the panel sits so that it is never over what the step points at, nor over a dialog that is open.                                                                            |
+| [`Ring.tsx`](coach/Ring.tsx)       | The ring around what a step points at. It lets the pointer through, and follows the thing as the page moves.                                                                                                                         |
+| [`find.ts`](coach/find.ts)         | Finding a thing by the role and the name a person would use for it. It knows no class or id of the interface's own.                                                                                                                  |
+| [`watch.ts`](coach/watch.ts)       | What the page is like now, and what has happened since the step began: the address, who is signed in, the dialog that shows statements, notifications, and whether a change is waiting to be reviewed or was written as it was made. |
+| [`act.ts`](coach/act.ts)           | What **Show me** does: go to an address, press a button, write in a box — waiting for it to be drawn, as a person would.                                                                                                             |
+| [`progress.ts`](coach/progress.ts) | What was done, in this browser's own storage.                                                                                                                                                                                        |
 
 A step is done when something a person could see is true — the address names the table, the
 bar under a list says a row is changed, the dialog holds a refusal — and not before it has

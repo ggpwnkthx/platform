@@ -22,6 +22,12 @@ export interface Moment {
   /** Whether the dialog that shows a change's statements is open, and whether it holds a refusal. */
   dialogOpen: boolean
   refused: boolean
+  /**
+   * Whether the page last showed a change written as it was made, rather than waiting to be
+   * reviewed: the reader's settings choose between the two, and a chapter about a change that
+   * waits has nothing to point at where they write at once.
+   */
+  savedAtOnce: boolean
   /** How many times that dialog has been opened, and how many times its Run has been pressed. */
   dialogs: number
   ran: number
@@ -53,6 +59,18 @@ let ran = 0
 let dialogWas = false
 let schemeBefore: string | null = null
 let signedBefore: string | null = null
+/**
+ * How the page last showed a change being saved. It is not forgotten when a step begins: it
+ * is what the settings hold, and it is told by what a person is shown — a notification that
+ * says a change was saved, or the bar that says one is not yet written.
+ */
+let savedAtOnce = false
+/**
+ * The notifications already taken in. What one says of how changes are saved is taken when
+ * it is shown, and not read again while it stays on the page: a notification left from a
+ * change made before the settings were changed says nothing of how they are now.
+ */
+const taken = new WeakSet<Element>()
 
 /** The address as the interface's router holds it: what follows the `#`. */
 const address = () => {
@@ -86,9 +104,22 @@ function look() {
   const dialog = changeDialog()
   if (dialog && !dialogWas) dialogs += 1
   dialogWas = !!dialog
+  // The bar under a grid that says a change is not yet written is the page saying it waits…
+  if (
+    [...document.querySelectorAll('[role="status"]')].some((el) =>
+      /not yet written/i.test(tidy(el.textContent ?? ''))
+    )
+  )
+    savedAtOnce = false
   for (const el of document.querySelectorAll('.mantine-Notification-root')) {
     const said = tidy(el.textContent ?? '')
-    if (said && !notices.includes(said)) notices.push(said)
+    if (!said) continue
+    if (!notices.includes(said)) notices.push(said)
+    if (taken.has(el)) continue
+    taken.add(el)
+    // …and a notification that says a change was saved is the page saying that it writes as
+    // it goes. It is read last: such a bar is drawn for a moment before the change is written.
+    if (/: saved\./.test(said)) savedAtOnce = true
   }
 }
 
@@ -133,6 +164,7 @@ export function moment(): Moment {
     schemeBefore,
     dialogOpen: !!dialog,
     refused: !!dialog?.querySelector('[role="alert"]'),
+    savedAtOnce,
     dialogs,
     ran,
     notices: [...notices],
