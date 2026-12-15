@@ -17,17 +17,19 @@ one is alice's.
 ## Flows
 
 A _flow_ is one thing that starts and everything it leads to. The first column lists them
-in two groups:
+in three groups:
 
-- **Starts by itself** holds each trigger, scheduled job, event trigger and subscription,
-  said as the sentence it starts with — _before insert on audience_tags_ — with how many
-  steps it leads to, and its state when that is not simply working.
+- **Needs attention** holds the starts that are not simply working: a last run that failed,
+  a start that is switched off or paused, a job that has never run. They are not listed
+  again below, so a flow that wants a look is found at the top, and once.
+- **Starts by itself** holds the other triggers, scheduled jobs, event triggers and
+  subscriptions, said as the sentence it starts with — _before insert on audience_tags_ —
+  with how many steps it leads to.
 - **Nothing starts these** holds the functions and procedures nothing is known to start,
   each with how many steps it leads to.
 
-Where the server schedules jobs and has run them, a third group, **Latest runs**, lists the
-last few: a run that failed is how a flow is found that needs attention. The box above the
-list narrows it to the flows named so.
+Where the server schedules jobs and has run them, a fourth group, **Latest runs**, lists the
+last few. The box above the list narrows it to the flows named so.
 
 ![The Workflow page: the flows listed on the left, the steps of keeps_a_tenant in the middle, and the legend under them.](images/workflows/01-flows.png)
 
@@ -49,6 +51,11 @@ when the trigger's function reads it.
 The head of the flow says what starts it, when, and how long it is, and holds what may be
 done to the thing that starts it: a trigger is switched off with **Disable**; a scheduled
 job is paused, run once or unscheduled, under **More**. Each shows its statement first.
+
+What takes a start away — **Disable**, **Unschedule** — says above its statement what
+depends on it: what follows it, and what nothing else would start once it is gone. A job's
+details list its runs, each with how it ended, when it started, how long it took and what
+it said, in full.
 
 A step's details have up to four parts, in the order they are wanted: what it is short of,
 what may be done to it, what it is connected to — **Uses** and **Used by**, each a way to
@@ -74,7 +81,8 @@ functions joined by what PostgreSQL records has one line to explain and not thre
 
 In a step's details a connection that is not known to PostgreSQL says so beside its name —
 _added by hand_ or _read from its code_ — and one that is known to PostgreSQL says nothing
-more. A link added by hand may be taken away from there, with **Remove**.
+more. A link added by hand may be taken away from there, with **Remove**, which says what
+it takes away before it runs.
 
 ![The flows list scrolled to Nothing starts these: boundary_of, contract_is_claimable, contract_is_unheld, give_access and others.](images/workflows/03-nothing-starts-these.png)
 

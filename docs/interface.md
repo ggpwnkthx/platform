@@ -57,25 +57,30 @@ the platform: a flow is a reading of the objects PostgreSQL already holds, and o
 may belong to as many flows as lead to it.
 
 The first column lists the flows, and a box above them narrows the list to what is named
-so. _Starts by itself_ holds each scheduled job, trigger, event trigger and subscription,
-said as the sentence it starts with — _before insert on audience_tags_ — with how many
-steps it leads to and its state when that is not simply working; _Nothing starts these_
-holds the functions and procedures nothing is known to start. Where the server schedules
-jobs and has run them, _Latest runs_ lists the last few, so that a run that failed is how a
-flow is found that needs attention. The middle draws the open flow's steps from the top
-down, from what starts it to what it touches. The third is the details of one step, beside
-the steps it is of.
+so. _Needs attention_ holds the starts that are not simply working: a last run that failed,
+a start switched off or paused, a job that has never run. They are not listed again below,
+so that a flow that wants a look is found at the top, and once. _Starts by itself_ holds
+the other scheduled jobs, triggers, event triggers and subscriptions, said as the sentence
+it starts with — _before insert on audience_tags_ — with how many steps it leads to;
+_Nothing starts these_ holds the functions and procedures nothing is known to start. Where
+the server schedules jobs and has run them, _Latest runs_ lists the last few. The middle
+draws the open flow's steps from the top down, from what starts it to what it touches. The
+third is the details of one step, beside the steps it is of.
 
 The head of a flow says what starts it, when, and how long it is, and does to it what may
 be done to it: a job paused, resumed or run once, a trigger switched off. The first of
 these is a button and the rest are under More. Each is a statement shown before it runs, as
-the reader.
+the reader. What takes a start away — a trigger switched off, a job unscheduled — says
+above its statement what depends on it: what follows it, and what nothing else would start
+once it is gone. Nothing of that is kept by the platform; it is read from the same graph
+the page draws, at the moment the change is shown.
 
 A step's details have up to four parts, in the order they are wanted: what it is short of,
 what may be done to it, what it is connected to — _Uses_ and _Used by_, each a way to that
 step — and its definition, which is long and so is shown when it is asked for. A job's
-details list its runs. What a function takes and gives, and what its owner said it is for,
-are said above them.
+details list its runs, each with how it ended, when it started, how long it took and what
+it said, in full. What a function takes and gives, and what its owner said it is for, are
+said above them.
 
 The cards are what PostgreSQL holds, and the lines say how each connection is known. A
 solid line is known to PostgreSQL — what a view reads, what a trigger fires on and calls,
@@ -193,7 +198,8 @@ view and the order shown: the rows are read through a cursor, a batch at a time,
 to the file as they are read. An export that cannot finish writes nothing rather than a
 part, and says what ended it. CSV import matches writable column names, and shows what it
 matched, what it left out and why, and the first rows, before one insert per row is run —
-up to 1,000 rows.
+up to 1,000 rows. The rows are added together or not at all, and a row the database refuses
+is named by its place in the file.
 
 Row forms are generated from catalog metadata. A foreign key can offer a searchable
 reference and a join table can offer a multi-select. A JSON column is drawn by a JSON
@@ -208,9 +214,13 @@ Every write passes through one dialog. Where the interface can say what the chan
 words — a row's cells changed, a row made or removed, rows added from a file — it says that
 first, and the statements and their bound values stand one click away, under **Show the
 SQL**. A change it cannot say in words, such as a change to the model or to permissions,
-shows its statements at once. Either way the statements run in one transaction under the
-caller's login, and PostgreSQL's answer is shown; what runs is what was shown, and a
-statement that is refused says which of them it was, and that nothing was written.
+shows its statements at once; so does a change that takes something away, though it is said
+in words. Either way the statements run in one transaction under the caller's login, and
+PostgreSQL's answer is shown; what runs is what was shown, and a statement that is refused
+says which of them it was, and that nothing was written. Where the change knows what a
+statement is of, it names it: a file of rows refused as a whole says which row of the file
+was refused. A change of more than five statements shows the first five, and the rest under
+a button that says how many there are.
 
 **Help**, in the header, says what a click, a paste and a key do in a grid, and where a
 change waits.

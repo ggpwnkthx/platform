@@ -70,16 +70,18 @@ To import:
    are written to which columns of the table, which are left out and why, and the first
    rows as they will be written. The file of this example names a `region` column that
    the table doesn't have, so that column is marked **left out**.
-3. Click **Add the rows**. Platform shows one `INSERT` statement for each line. The
-   dialog's title says how many rows it adds and the file's name.
+3. Click **Add the rows**. Platform shows one `INSERT` statement for each line — the first
+   five of them, and a button that shows the rest. The dialog's title says how many rows
+   it adds and the file's name.
 
    ![The Add 1 rows from markets-to-add.csv dialog, with one INSERT of the title Quillon Home Furnishings - Tucson.](images/csv/02-import-review.png)
 
 4. Click **Add the rows** to run them.
 
 All the rows are added together, or none are. If the database refuses one row, it refuses
-the whole file. In this example, the file gave no advertiser, so the new market would
-belong to no tenant, and the row policy refuses it:
+the whole file, and the dialog says which row of the file it was. In this example, the file
+gave no advertiser, so the new market would belong to no tenant, and the row policy refuses
+it:
 
 ![The import dialog with a red message: new row violates row-level security policy for table "markets" (42501).](images/csv/03-import-refused.png)
 
