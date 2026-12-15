@@ -9,6 +9,7 @@ import { undeclareStatements } from './actions.ts'
 import type { BuildContext, BuildRequest } from './build.ts'
 import type { Gap } from './gaps.ts'
 import { knownBy, type Link, linksOf, type WorkflowModel, type WorkflowNode } from './model.ts'
+import { took } from './runs.ts'
 
 /** How many of a job's runs its details list, newest first. */
 const runsShown = 25
@@ -219,23 +220,25 @@ export function NodePanel(props: {
       )}
       {runs.length > 0 && (
         <Part title="Runs">
-          <Table withTableBorder aria-label="Runs">
-            <Table.Tbody>
-              {runs.map((run) => (
-                <Table.Tr key={run.runid}>
-                  <Table.Td>
-                    <Badge color={run.status === 'failed' ? 'red' : 'teal'}>{run.status}</Badge>
-                  </Table.Td>
-                  <Table.Td>{run.start_time}</Table.Td>
-                  <Table.Td>
-                    <Text size="xs" truncate maw={160} title={run.return_message ?? ''}>
-                      {run.return_message}
-                    </Text>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
+          {/* Each run is said in full: how it ended, when it started, how long it took, and
+              what it said — a message cut short is a failure nobody can read. */}
+          <Stack gap="sm">
+            {runs.map((run) => (
+              <Stack gap={4} key={run.runid}>
+                <Group gap="xs" wrap="nowrap">
+                  <Badge color={run.status === 'failed' ? 'red' : 'teal'}>{run.status}</Badge>
+                  <Text size="xs" c="dimmed">
+                    {run.start_time} · {took(run)}
+                  </Text>
+                </Group>
+                {run.return_message && (
+                  <Code block aria-label="What the run said">
+                    {run.return_message}
+                  </Code>
+                )}
+              </Stack>
+            ))}
+          </Stack>
         </Part>
       )}
       {node.definition && (
