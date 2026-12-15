@@ -89,6 +89,9 @@ export function ImportCsv({ t, file, onClose }: { t: DataTable; file: File; onCl
                       said: [
                         `Add ${count === 1 ? 'one row' : `${count.toLocaleString('en-US')} rows`} to ${table}`,
                       ],
+                      // A file is refused as a whole: the row that was refused is named, so
+                      // that the file is mended at that row rather than read all through.
+                      name: (at) => `row ${at + 1} of ${file.name}`,
                       verb: `Add ${count === 1 ? 'the row' : 'the rows'}`,
                       done: onClose,
                     })
