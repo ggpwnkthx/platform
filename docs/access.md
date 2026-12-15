@@ -36,6 +36,13 @@ it is forced, and an owner still controls the table's policies and triggers.
   reads no more of them than anybody. A superuser and a role with `BYPASSRLS` are held to
   no policy, here as everywhere. A setting changes what its owner is shown, and never what
   they may read or write.
+- **Dashboards** are shared as a workflow layout is. `platform.dashboards` holds each one
+  by its maker (`created_by`), and a reader is shown their own, and the ones shared with
+  PUBLIC or with a role they are a member of where they may read every relation and column
+  the definition names. Sharing with a role needs membership of it; sharing with PUBLIC and
+  with one of the platform's own groups is an operator's. A dashboard that names a relation
+  or a column a reader may not read is their maker's and an operator's alone until it is
+  mended, as a layout that names a column they may not read is.
 
 Grant delegation follows PostgreSQL's `WITH GRANT OPTION` and group delegation follows
 `WITH ADMIN OPTION`. The structured change dialog previews each statement, runs the

@@ -35,6 +35,7 @@ examples assume the dedicated empty database is named `platform`.
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0002_workflow.sql
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0003_settings.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0004_dashboards.sql
    ```
 
    A failure rolls back the transaction of the file that failed. The first initializes a
@@ -47,7 +48,7 @@ examples assume the dedicated empty database is named `platform`.
    psql -d platform -c 'SELECT version FROM platform.installation;'
    ```
 
-   The interface expects `0.7.0`. For a deployment without site SQL, the optional
+   The interface expects `0.8.0`. For a deployment without site SQL, the optional
    [administrator bootstrap](../deploy/sql/administrator.sql) grants the specified
    login role role-management privileges, Platform administration, and database
    `CREATE`. Review those privileges before applying it as the cluster administrator.
@@ -74,7 +75,7 @@ the publication of the interface built for it.
    and it raises the version the marker holds:
 
    ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0003_settings.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0004_dashboards.sql
    ```
 
 3. Publish the interface of that version. Until it is published, readers see the refusal
@@ -84,8 +85,11 @@ An installation of 0.5.1 is upgraded to 0.6.0 by `0002_workflow.sql`, which adds
 workflow: the edges PostgreSQL records between objects, the edges a person declares for a
 routine, and the layouts of the graph. An installation of 0.6.0 is upgraded to 0.7.0 by
 `0003_settings.sql`, which adds `platform.settings`: what each person has chosen for
-themself, read and written by that login alone. An installation of 0.5.1 takes both, in
-their order. `0001_platform.sql` installs a database and is not
+themself, read and written by that login alone. An installation of 0.7.0 is upgraded to
+0.8.0 by `0004_dashboards.sql`, which adds `platform.dashboards`: the pages a person
+builds out of the tables they may read, and shares with whom PostgreSQL says. An
+installation of 0.5.1 takes all three, in their order. `0001_platform.sql` installs a
+database and is not
 applied twice; every file after it upgrades the version the marker holds and refuses a
 database of any other.
 
@@ -310,7 +314,8 @@ also be loaded at start. What follows from that:
    psql "host=<server>.postgres.database.azure.com dbname=platform user=<admin> sslmode=require" \
      -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql \
      -f packages/core/migrations/0002_workflow.sql \
-     -f packages/core/migrations/0003_settings.sql
+     -f packages/core/migrations/0003_settings.sql \
+     -f packages/core/migrations/0004_dashboards.sql
    ```
 
    On a managed server the scheduler's schema and tables may belong to a role the administrator
