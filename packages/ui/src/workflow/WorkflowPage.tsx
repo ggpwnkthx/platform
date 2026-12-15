@@ -105,7 +105,9 @@ export function WorkflowPage() {
             <FlowHead
               flow={flow}
               actions={
-                adjust ? <Actions doing={actionsOf(flow.root, context, setBuilding)} /> : null
+                adjust ? (
+                  <Actions doing={actionsOf(flow.root, context, setBuilding, model)} />
+                ) : null
               }
             />
           ) : undefined

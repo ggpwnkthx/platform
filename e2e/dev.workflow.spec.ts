@@ -120,10 +120,20 @@ test('the head of a flow does to what starts it', async ({ page }) => {
   await settled(page)
   // The trigger that starts the flow is switched off from the flow's own head.
   await page.getByRole('button', { name: 'Disable', exact: true }).click()
+  // What takes a start away says what depends on it, and shows its statement at once.
+  await expect(page.getByRole('list', { name: 'What the change does' })).toContainText(
+    'nothing is known to start place_tag'
+  )
+  await expect(page.getByRole('button', { name: 'Show the SQL' })).toHaveCount(0)
   await run(page, /ALTER TABLE "audiences"\."audience_tags" DISABLE TRIGGER "place"/)
+  // A start that is not simply working is found at the top of the list, and once.
+  const attention = rail(page).getByRole('region', { name: 'Needs attention' })
+  await expect(
+    attention.getByRole('button', { name: /before insert on audience_tags/ })
+  ).toContainText('disabled')
   await expect(
     rail(page).getByRole('button', { name: /before insert on audience_tags/ })
-  ).toContainText('disabled')
+  ).toHaveCount(1)
 })
 
 test('the rail lists the flows named so', async ({ page }) => {

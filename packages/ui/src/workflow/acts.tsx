@@ -8,7 +8,8 @@ import {
   unscheduleStatements,
 } from './actions.ts'
 import { type BuildContext, type BuildRequest, buildOf } from './build.ts'
-import type { WorkflowNode } from './model.ts'
+import { saidOf } from './impact.ts'
+import type { WorkflowModel, WorkflowNode } from './model.ts'
 
 /** One thing that may be done to a thing of a workflow: what it says, and what it does. */
 export interface Doing {
@@ -22,11 +23,16 @@ export interface Doing {
  * What may be done to one thing of a workflow, as what each of them does. Each shows its
  * statement before it runs. The first of them is the one to do with it every day — pausing
  * a job, switching a trigger off — and the rest are under More.
+ *
+ * What takes a start away says, above its statement, what depends on it: what follows it,
+ * and what nothing else would start once it is gone. Its statement is shown at once, for
+ * the same reason: nothing that takes something away is kept a click away.
  */
 export function actionsOf(
   node: WorkflowNode,
   context: BuildContext,
-  onBuild: (request: BuildRequest) => void
+  onBuild: (request: BuildRequest) => void,
+  model: WorkflowModel
 ): Doing[] {
   const doing: Doing[] = []
   const job = node.kind === 'job' ? Number(node.id.slice('job:'.length)) : null
@@ -55,7 +61,13 @@ export function actionsOf(
       {
         label: 'Unschedule',
         danger: true,
-        do: () => propose({ title: 'Unschedule the job', statements: unscheduleStatements(job) }),
+        do: () =>
+          propose({
+            title: 'Unschedule the job',
+            statements: unscheduleStatements(job),
+            said: [...saidOf(model, node, true), 'Its past runs stay in the scheduler’s history.'],
+            showSql: true,
+          }),
       }
     )
   if (command && node.can.run && schedule && schedule.may?.(context) !== false)
@@ -67,21 +79,31 @@ export function actionsOf(
           draft: { name: node.title, schedule: '17 3 * * *', command },
         }),
     })
-  if (node.kind === 'trigger' && node.can.alter)
+  if (node.kind === 'trigger' && node.can.alter) {
+    const table = node.facts[0]?.replace('on ', '') ?? ''
+    const disabling = node.status === 'enabled'
     doing.push({
-      label: node.status === 'enabled' ? 'Disable' : 'Enable',
+      label: disabling ? 'Disable' : 'Enable',
       do: () =>
         propose({
-          title: node.status === 'enabled' ? 'Disable the trigger' : 'Enable the trigger',
+          title: disabling ? 'Disable the trigger' : 'Enable the trigger',
           statements: triggerStatements(
             node.schema ?? 'public',
-            node.facts[0]?.replace('on ', '') ?? '',
+            table,
             node.title,
             node.status !== 'enabled'
           ),
+          said: disabling
+            ? [
+                ...saidOf(model, node, true),
+                `After this, rows of ${node.schema ?? 'public'}.${table} are written without it.`,
+              ]
+            : undefined,
+          showSql: true,
           model: true,
         }),
     })
+  }
   if (node.kind === 'relation' && node.detail === 'materialized view' && node.can.alter)
     doing.push({
       label: 'Refresh',

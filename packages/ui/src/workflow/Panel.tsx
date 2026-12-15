@@ -107,11 +107,18 @@ export function NodePanel(props: {
   const job = node.kind === 'job' ? Number(node.id.slice('job:'.length)) : null
   const runs = job === null ? [] : props.runs.filter((run) => run.jobid === job).slice(0, runsShown)
   const doing =
-    props.adjust && !props.headActions ? actionsOf(node, props.context, props.onBuild) : []
+    props.adjust && !props.headActions
+      ? actionsOf(node, props.context, props.onBuild, props.model)
+      : []
   const remove = (edge: DeclaredEdge) =>
     propose({
       title: 'Remove the manual link',
       statements: undeclareStatements(edge.id, edge.version),
+      said: [
+        `Take away the record that ${edge.routine} ${edge.kind} ${edge.target}.`,
+        'The routine and what it points at stay as they are.',
+      ],
+      showSql: true,
     })
   const about: ReactNode[] = []
   if (node.takes || node.gives)
