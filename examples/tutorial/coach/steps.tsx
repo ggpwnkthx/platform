@@ -99,6 +99,15 @@ const needsSam = (now: Moment) =>
     ? null
     : 'This step is about what Sam sees. Sign in as Sam — or skip it.'
 
+/**
+ * Why a step about a change that waits is not to be done here: the reader's settings write
+ * each change as it is made, so there is nothing staged to read, and no button to save it with.
+ */
+const needsReview = (now: Moment) =>
+  now.savedAtOnce
+    ? 'Your settings save each change as you make it, so nothing waits here to be read or saved. Choose Show me first under Saving in Settings, and this chapter can be walked; otherwise skip these steps.'
+    : null
+
 const chapters: Chapter[] = [
   {
     id: 'first-look',
@@ -125,9 +134,10 @@ const chapters: Chapter[] = [
         body: (
           <>
             Every page has the same frame. Across the top: <b>Data</b> and <b>Workflow</b>,{' '}
-            <b>Find…</b>, the button that turns the page from light to dark, and the menu under your
-            name — where SQL, Admin and Settings are. On the left, the pane: what you may read. The
-            rest is the page.
+            <b>Find…</b>, the button that turns the page from light to dark, <b>Help</b> — which
+            says how a list is worked, and how changes are saved — and the menu under your name,
+            where SQL, Admin and Settings are. On the left, the pane: what you may read. The rest is
+            the page.
           </>
         ),
         aim: { role: 'banner' },
@@ -276,14 +286,17 @@ const chapters: Chapter[] = [
         body: (
           <>
             Click the <b>Shelf</b> of the cordless drill, write <b>A9</b> over it and press Enter.
-            The cell changes colour: the change is staged. Nothing has been written to the database
-            yet.
+            The cell changes colour, and the bar under the grid says what was changed, row by row:
+            nothing has been written to the database yet. A single change may be put back from that
+            bar, and the changes wait with the table they were made in — which the pane marks —
+            until you leave the table and come back to it.
           </>
         ),
         at: '/data/library/tools',
         aim: { role: 'gridcell', name: 'A1', within: tools },
         done: (now) => now.find({ role: 'status', name: /not yet written/ }) !== null,
         show: () => go('/data/library/tools'),
+        aside: needsReview,
         hint: (
           <>
             Find the cell that says <b>A1</b> in the <b>Shelf</b> column, click it, type <b>A9</b>{' '}
@@ -299,12 +312,14 @@ const chapters: Chapter[] = [
           <>
             Press <b>Save changes…</b>. The dialog says in words what will change, and that it runs
             as you, in one transaction. <b>Show the SQL</b> opens the statements that will run, and
-            the values they will be given. What is shown is what runs.
+            the values they will be given — the first five of a long list, and the rest on request.
+            What is shown is what runs.
           </>
         ),
         aim: { role: 'button', name: 'Save changes…' },
         done: (now) => now.dialogOpen,
         show: () => click({ role: 'button', name: 'Save changes…' }),
+        aside: needsReview,
       },
       {
         id: 'run',
@@ -319,6 +334,7 @@ const chapters: Chapter[] = [
         aim: { role: 'button', name: 'Save', within: dialog },
         done: (now) => now.ran > 0 && !now.dialogOpen && now.notices.length > 0,
         show: () => click({ role: 'button', name: 'Save changes…' }),
+        aside: needsReview,
       },
       {
         id: 'row',
@@ -384,7 +400,8 @@ const chapters: Chapter[] = [
           <>
             Write <b>2020-01-01</b> in <b>Returned on</b> — before the day it was lent — then press{' '}
             <b>Save this row…</b> and <b>Save</b>. PostgreSQL refuses, and says why, in its own
-            words.
+            words; the dialog adds which of the statements was refused, and that nothing was
+            written.
           </>
         ),
         aim: { role: 'textbox', name: 'Returned on' },
@@ -625,8 +642,10 @@ const chapters: Chapter[] = [
           <>
             Open <b>Workflow</b>. The library has one flow that starts by itself:{' '}
             <b>before insert on loans</b> — the trigger that gives a new loan its date due. The
-            middle column draws what it leads to; the third says what one step is, and what may be
-            done to it.
+            first column lists the flows there are to read, what needs attention first and each
+            start once; the middle column draws what a flow leads to; the third says what one step
+            is, what may be done to it, and what its runs said in full and how long each took.
+            Taking a start away says first what depends on it.
           </>
         ),
         aim: { role: 'navigation', name: 'Flows' },
@@ -646,7 +665,8 @@ const chapters: Chapter[] = [
           <>
             Press the button beside <b>Find…</b> in the header. The page is drawn in one of two
             schemes, and the choice is kept with your settings — in the database, where it is yours
-            alone — so it is the same wherever you sign in.
+            alone — so it is the same wherever you sign in. The same page chooses how a change to a
+            row is saved: shown to you first, or written as you make it.
           </>
         ),
         aim: { role: 'button', name: /mode$/ },
