@@ -22,12 +22,15 @@ export function FilterButton({
   fields,
   filter,
   onChange,
+  label = 'Filter',
   opened: held,
   onOpenedChange,
 }: {
   fields: Field[]
   filter: Filter
   onChange: (filter: Filter) => void
+  /** What the button says; where more than one filter is made beside another. */
+  label?: string
   /** Whether the panel is open, where the list opens it from a column's menu too. */
   opened?: boolean
   onOpenedChange?: (opened: boolean) => void
@@ -92,7 +95,8 @@ export function FilterButton({
           // A popover that is told whether it is open is not opened by its target: it is.
           onClick={() => setOpened(!opened)}
         >
-          Filter{count ? ` (${count})` : ''}
+          {label}
+          {count ? ` (${count})` : ''}
         </ToolButton>
       </Popover.Target>
       <Popover.Dropdown>

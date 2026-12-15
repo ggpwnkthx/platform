@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { accessible, expect, rowsRead, run, signIn, test } from './fixtures.ts'
 
 /**
@@ -52,6 +52,83 @@ async function save(page: Page, name: string, shared: string, widgets: unknown[]
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByText('1 rows changed')).toBeVisible()
 }
+
+/** The widgets that are added to what a dashboard could hold before: saved as they are read. */
+const newer = [
+  {
+    id: 'heat',
+    name: 'Where the objectives are',
+    kind: 'heatmap',
+    relation: objectives,
+    category: { column: 'currency' },
+    series: { column: 'periodicity' },
+    metrics: [{ aggregate: 'count' }],
+  },
+  {
+    id: 'pivot',
+    name: 'Budgets',
+    kind: 'pivot',
+    relation: objectives,
+    category: { column: 'name' },
+    series: { column: 'currency' },
+    metrics: [{ column: 'budget', aggregate: 'sum' }],
+    sort: [{ column: 'name' }],
+  },
+  {
+    id: 'spread',
+    name: 'Impressions',
+    kind: 'histogram',
+    relation: objectives,
+    x: { column: 'impressions_owed' },
+    buckets: 5,
+  },
+  {
+    id: 'plot',
+    name: 'Cost against reach',
+    kind: 'scatter',
+    relation: objectives,
+    x: { column: 'cpm' },
+    y: { column: 'budget' },
+    label: { column: 'name' },
+  },
+  {
+    id: 'stacked',
+    name: 'Budgets by objective',
+    kind: 'bar',
+    relation: objectives,
+    category: { column: 'name' },
+    series: { column: 'currency' },
+    metrics: [{ column: 'budget', aggregate: 'sum' }],
+    stacked: true,
+    horizontal: true,
+  },
+  {
+    id: 'ring',
+    name: 'Budgets by currency',
+    kind: 'pie',
+    relation: objectives,
+    category: { column: 'currency' },
+    metrics: [{ column: 'budget', aggregate: 'sum' }],
+    donut: true,
+  },
+  {
+    id: 'share',
+    name: 'The Quillon share',
+    kind: 'ratio',
+    relation: objectives,
+    metrics: [
+      {
+        aggregate: 'count',
+        filter: {
+          groups: [
+            { any: false, conditions: [{ column: 'name', op: 'contains', value: 'Quillon' }] },
+          ],
+        },
+      },
+      { aggregate: 'count' },
+    ],
+  },
+]
 
 const pane = (page: Page) => page.getByRole('navigation', { name: 'Pane' })
 const main = (page: Page) => page.getByRole('main')
@@ -286,4 +363,198 @@ test('a dashboard is changed, shared and taken away as shown statements', async 
   await expect(
     page.getByText('No dashboards yet. Make one, or ask for one to be shared with you.')
   ).toBeVisible()
+})
+
+test('a dashboard holds a card of words, which leads where it says', async ({ page }) => {
+  // A card of words is drawn from no relation: it is shown to a reader who may read none
+  // of the columns the other dashboard names.
+  await signIn(page, 'admin@example.com', '/sql')
+  await save(page, 'The terms', 'public', terms)
+  await save(page, 'A note', 'public', [
+    {
+      id: 'note',
+      name: 'What this shows',
+      kind: 'text',
+      body: 'The objectives of the contracts, and what they come to.\n\nAsk the planners for more.',
+      link: { label: 'The objectives', relation: objectives },
+    },
+  ])
+
+  await signIn(page, 'carol@example.com', '/dashboards')
+  await expect(main(page).getByRole('link', { name: 'The terms' })).toHaveCount(0)
+  await main(page).getByRole('link', { name: 'A note' }).click()
+  const note = page.getByRole('region', { name: 'What this shows' })
+  await expect(note).toContainText('The objectives of the contracts, and what they come to.')
+  await expect(note).toContainText('Ask the planners for more.')
+  await note.getByRole('link', { name: 'The objectives' }).click()
+  await expect(page).toHaveURL(/#\/data\/campaigns\/objectives$/)
+})
+
+test('the newer widgets are drawn as they would be', async ({ page }) => {
+  await signIn(page, 'admin@example.com', '/sql')
+  await save(page, 'Everything', 'public', newer)
+
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await main(page).getByRole('link', { name: 'Everything' }).click()
+
+  // A heatmap: a shade for each currency and each schedule, and the number in the cell.
+  const heat = page.getByRole('table', { name: 'Rows by Currency and Periodicity' })
+  await expect(heat).toBeVisible()
+  await expect(heat.getByRole('columnheader', { name: '0 0 * * 1' })).toBeVisible()
+  // A pivot table: the groups as rows, the series as columns, and the whole of each.
+  const pivot = page.getByRole('table', { name: 'Sum of Budget by Name and Currency' })
+  await expect(pivot.getByRole('rowheader', { name: 'Total' })).toBeVisible()
+  await expect(pivot).toContainText('87,562.50')
+  // A histogram: five buckets between the fewest impressions owed and the most.
+  await expect(
+    page.getByRole('img', {
+      name: 'Histogram of Impressions owed in 5 buckets, from 300,000 to 3,000,000. The fullest is 300,000 – 840,000 with 4 rows.',
+    })
+  ).toBeVisible()
+  // A scatter plot: a point for each objective that has both of its numbers.
+  await expect(
+    page.getByRole('img', { name: 'Scatter plot of Budget by CPM: 5 points.' })
+  ).toBeVisible()
+  // A bar chart that is stacked and drawn across.
+  await expect(
+    page.getByRole('img', {
+      name: /^Bar chart of Sum of Budget by Name, split by Currency: \d+ groups\..*The marks are drawn across and stacked\.$/,
+    })
+  ).toBeVisible()
+  // A pie drawn as a ring, with the whole of it in the middle.
+  await expect(
+    page.getByRole('img', {
+      name: /^Donut chart of Sum of Budget by Currency: \d+ groups\..*The whole is 87,562\.5\.$/,
+    })
+  ).toBeVisible()
+  // A ratio: one number as a share of another, each of the rows it is narrowed to.
+  const share = page.getByRole('region', { name: 'The Quillon share' })
+  await expect(share).toContainText('Rows where Name contains Quillon, as a share of Rows')
+  await expect(share).toContainText('33%')
+  await expect(share).toContainText('2 of 6')
+  await accessible(page)
+})
+
+test('the newer widgets are made in the builder, and saved as shown statements', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await page.getByRole('link', { name: 'New dashboard' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Northwind')
+  await saveButton(page).click()
+  await run(page, /INSERT INTO platform.dashboards/)
+  await expect(page).toHaveURL(/#\/dashboards\/[0-9a-f-]{36}\/edit$/)
+
+  const add = async (name: string, kind: string) => {
+    await page.getByRole('button', { name: 'Add widget' }).click()
+    const sheet = page.getByRole('dialog', { name: 'New widget' })
+    await sheet.getByRole('textbox', { name: 'Name' }).fill(name)
+    await sheet.getByRole('combobox', { name: 'Kind' }).click()
+    await page.getByRole('option', { name: kind, exact: true }).click()
+    return sheet
+  }
+  const objectivesIn = async (sheet: Locator) => {
+    await sheet.getByRole('combobox', { name: 'Schema' }).click()
+    await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+    await sheet.getByRole('combobox', { name: 'Relation' }).click()
+    await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+  }
+  const sumOfBudget = async (sheet: Locator, at = 0) => {
+    await sheet.getByRole('button', { name: 'Metric', exact: true }).click()
+    await sheet.getByRole('combobox', { name: 'Aggregate' }).nth(at).click()
+    await page.getByRole('option', { name: 'Sum', exact: true }).click()
+    await sheet.getByRole('combobox', { name: 'Column' }).nth(at).click()
+    await page.getByRole('option', { name: 'Budget', exact: true }).click()
+  }
+
+  // A card of words, that leads to the rows it is about.
+  let sheet = await add('What this shows', 'Text — words, and a link')
+  await sheet.getByRole('textbox', { name: 'What it says' }).fill('What the objectives come to.')
+  await sheet.getByRole('combobox', { name: 'Leads to' }).click()
+  await page.getByRole('option', { name: 'A relation', exact: true }).click()
+  await objectivesIn(sheet)
+  await sheet.getByRole('textbox', { name: 'Link text' }).fill('The objectives')
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  const note = page.getByRole('region', { name: 'What this shows' })
+  await expect(note).toContainText('What the objectives come to.')
+  await expect(note.getByRole('link', { name: 'The objectives' })).toBeVisible()
+
+  // A progress: what the budgets come to, against a target.
+  sheet = await add('Toward the target', 'Progress — how near a target it is')
+  await objectivesIn(sheet)
+  await sumOfBudget(sheet)
+  // A progress with no target is not one yet.
+  await expect(sheet.getByText('Set the target it is measured against.')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Done' })).toBeDisabled()
+  await sheet.getByRole('textbox', { name: 'Target' }).fill('100000')
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  const progress = page.getByRole('region', { name: 'Toward the target' })
+  await expect(progress).toContainText('88% of 100,000')
+  await expect(progress.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '88')
+
+  // A KPI row: several numbers, side by side.
+  sheet = await add('The numbers', 'KPI row — several numbers, each of its own rows')
+  await objectivesIn(sheet)
+  await sumOfBudget(sheet)
+  await sheet.getByRole('button', { name: 'Metric', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  const kpis = page.getByRole('region', { name: 'The numbers' })
+  await expect(kpis).toContainText('Sum of Budget')
+  await expect(kpis).toContainText('87,562.50')
+  await expect(kpis).toContainText('Rows')
+  await expect(kpis).toContainText('6')
+
+  // A change: what the objectives come to today, against the same stretch of the day before.
+  sheet = await add('Started today', 'Change — this period against the one before')
+  await objectivesIn(sheet)
+  await sheet.getByRole('button', { name: 'Metric', exact: true }).click()
+  await expect(
+    sheet.getByText('Choose the column that says when a row belongs to a period.')
+  ).toBeVisible()
+  await sheet.getByRole('combobox', { name: 'Since' }).click()
+  await page.getByRole('option', { name: 'Starts at', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Period' }).click()
+  await page.getByRole('option', { name: 'Day', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('region', { name: 'Started today' })).toContainText(
+    'Nothing in this day or the day before.'
+  )
+
+  // The newest rows, one line each.
+  sheet = await add('The newest', 'Recent — the newest rows, one line each')
+  await objectivesIn(sheet)
+  await sheet.getByRole('combobox', { name: 'Newest first by' }).click()
+  await page.getByRole('option', { name: 'Starts at', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Each row named by' }).click()
+  await page.getByRole('option', { name: 'Name', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  const newest = page.getByRole('region', { name: 'The newest' }).getByRole('listitem')
+  await expect(newest).toHaveCount(6)
+  await expect(newest.first()).toContainText('Tumbleweed trade-in test')
+  await expect(newest.first()).toContainText('next week')
+
+  // A stat with a line behind its number.
+  sheet = await add('What they come to', 'Stat — what something comes to')
+  await objectivesIn(sheet)
+  await sumOfBudget(sheet)
+  await sheet.getByRole('combobox', { name: 'A line behind the number' }).click()
+  await page.getByRole('option', { name: 'Starts at', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  await expect(
+    page
+      .getByRole('region', { name: 'What they come to' })
+      .getByRole('img', { name: /^Sum of Budget by month, the last \d+:/ })
+  ).toBeVisible()
+
+  await saveButton(page).click()
+  await expect(page.getByLabel('What the change does')).toContainText(
+    'The widget “The newest” is added.'
+  )
+  await run(page, /UPDATE platform.dashboards/)
+  await expect(saveButton(page)).toBeDisabled()
+  await page.getByRole('link', { name: 'View' }).click()
+  await expect(page.getByRole('region', { name: 'The newest' }).getByRole('listitem')).toHaveCount(
+    6
+  )
+  await accessible(page)
 })

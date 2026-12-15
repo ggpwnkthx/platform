@@ -1,23 +1,34 @@
-import { Box, Card, Group, Stack, Text, Title } from '@mantine/core'
-import { metricName } from '@platform/core'
+import { Card, Group, Stack, Title } from '@mantine/core'
 import { type ToOptions, useNavigate } from '@tanstack/react-router'
 import { type ReactNode, Suspense, lazy } from 'react'
-import { nameOf } from '../app/names.ts'
 import { cell } from '../data/cell.tsx'
 import { Records } from '../data/Records.tsx'
 import { useTable } from '../data/table.ts'
-import { useSession } from '../session/session.ts'
 import { AnchorTo } from '../ui/links.tsx'
 import { Empty, Loaded, Loading } from '../ui/Page.tsx'
-import { grouped } from '../ui/words.ts'
-import { type Drawn, isChart, metricLabel, type Placed, rowsOf, type Widget } from './model.ts'
-import { useRows, useTotals } from './read.ts'
+import { Change, Kpis, Progress, Ratio, Stat } from './figures.tsx'
+import {
+  type Drawn,
+  type DrawnWidget,
+  isChart,
+  ofRelation,
+  type Placed,
+  rowsOf,
+  type Widget,
+} from './model.ts'
+import { Note } from './note.tsx'
+import { useRows } from './read.ts'
+import { Heatmap, Pivot, Recent } from './tables.tsx'
 
 /**
  * A chart is drawn by Recharts, which is fetched when a chart is first drawn and not with
  * the pages that have none: a reader who never opens a dashboard does not wait for it.
  */
-const Chart = lazy(() => import('./Chart.tsx').then((one) => ({ default: one.Chart })))
+const charts = {
+  grouped: lazy(() => import('./Chart.tsx').then((one) => ({ default: one.Chart }))),
+  histogram: lazy(() => import('./Chart.tsx').then((one) => ({ default: one.Histogram }))),
+  plot: lazy(() => import('./Chart.tsx').then((one) => ({ default: one.Plot }))),
+}
 
 /**
  * The widgets of a dashboard, each in a card of its own: what it is called, and what it
@@ -46,45 +57,42 @@ export function WidgetCard({ drawn, actions }: { drawn: Drawn; actions?: ReactNo
 
 /** What a widget shows, by the kind that draws it. */
 function Contents({ widget }: { widget: Widget }) {
-  if (widget.kind === 'stat') return <Stat widget={widget} />
-  if (widget.kind === 'table') return <Rows widget={widget} />
-  if (isChart(widget.kind))
-    return (
-      <Suspense fallback={<Loading />}>
-        <Chart widget={widget} />
-      </Suspense>
-    )
-  return <Empty>This interface does not draw a {widget.kind} widget.</Empty>
-}
-
-/** A number, or several: what each of the widget's metrics comes to. */
-function Stat({ widget }: { widget: Widget }) {
-  const { presentations } = useSession()
-  const totals = useTotals(widget)
-  const metrics = widget.metrics ?? []
-  if (!metrics.length) return <Empty>This widget adds up nothing.</Empty>
-  const column = (name: string) =>
-    nameOf(presentations, widget.relation.schema, widget.relation.table, name)
+  if (widget.kind === 'text') return <Note widget={widget} />
+  if (!ofRelation(widget)) return <Empty>This widget names no relation.</Empty>
+  switch (widget.kind) {
+    case 'stat':
+      return <Stat widget={widget} />
+    case 'kpis':
+      return <Kpis widget={widget} />
+    case 'progress':
+      return <Progress widget={widget} />
+    case 'change':
+      return <Change widget={widget} />
+    case 'ratio':
+      return <Ratio widget={widget} />
+    case 'table':
+      return <Rows widget={widget} />
+    case 'list':
+      return <Recent widget={widget} />
+    case 'heatmap':
+      return <Heatmap widget={widget} />
+    case 'pivot':
+      return <Pivot widget={widget} />
+    default:
+      break
+  }
+  if (!isChart(widget.kind))
+    return <Empty>This interface does not draw a {widget.kind} widget.</Empty>
+  const Chart =
+    widget.kind === 'histogram'
+      ? charts.histogram
+      : widget.kind === 'scatter'
+        ? charts.plot
+        : charts.grouped
   return (
-    <Loaded query={totals}>
-      {({ groups }) => (
-        <Group gap="xl" align="flex-start">
-          {metrics.map((metric) => {
-            const value = groups[0]?.[metricName(metric)]
-            return (
-              <Box component="dl" key={metricName(metric)} m={0}>
-                <Text component="dt" size="xs" c="dimmed">
-                  {metricLabel(metric, column)}
-                </Text>
-                <Text component="dd" size="xl" fw={700} m={0}>
-                  {value === null || value === undefined ? '—' : grouped(value)}
-                </Text>
-              </Box>
-            )
-          })}
-        </Group>
-      )}
-    </Loaded>
+    <Suspense fallback={<Loading />}>
+      <Chart widget={widget} />
+    </Suspense>
   )
 }
 
@@ -95,7 +103,7 @@ function Stat({ widget }: { widget: Widget }) {
  * of, so that every widget of one relation is arranged alike and a person keeps few
  * arrangements. It changes nothing of the dashboard itself.
  */
-function Rows({ widget }: { widget: Widget }) {
+function Rows({ widget }: { widget: DrawnWidget }) {
   const navigate = useNavigate()
   const t = useTable(widget.relation.schema, widget.relation.table)
   const read = useRows(widget, t.data)

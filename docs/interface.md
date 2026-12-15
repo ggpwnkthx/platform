@@ -149,30 +149,58 @@ is what PostgreSQL's policies allow: a dashboard is its maker's, and is read by 
 of a role it is shared with, or by everyone where it is shared with PUBLIC. A reader who may
 not read every relation and column a dashboard names is not shown it at all, so that nothing
 in its definition — a filter's value, a widget's name — tells them of a column they may not
-read. A dashboard that names a table or a column that is gone is its maker's and an
-operator's alone until it is mended.
+read. A card of words names no relation, and is shown to all it is shared with; a link in
+it names a relation, and is shown to those who may read that. A dashboard that names a
+table or a column that is gone is its maker's and an operator's alone until it is mended.
 
 `#/dashboards/<id>` draws one dashboard: what it is called, what it is for, who made it and
 whom it is shared with, and its widgets on twelve columns, each as wide as it asks to be.
-Six kinds are drawn:
+Sixteen kinds are drawn:
 
 - a **stat** is one number, or several: what each of its metrics comes to over the rows its
-  filter allows — a sum, an average, a minimum, a maximum, or a count of the rows.
+  filter allows — a sum, an average, a minimum, a maximum, or a count of the rows. A line may
+  be drawn behind the number: its first metric by the periods — the day, the week, the month,
+  the quarter or the year — of a column of moments.
+- a **KPI row** is several numbers side by side, each of the rows its own filter narrows it
+  to.
+- a **progress** is one number against a target, and how much of the way to it is filled.
+- a **change** is one number since the period began, against what it came to over the same
+  stretch of the period before: a month three days old is held against the first three days
+  of the month before. The periods are cut from PostgreSQL's own clock, and the widget says
+  which way is better.
+- a **ratio** is one number as a share of another, each of the rows its own filter narrows it
+  to.
 - a **table** is the rows its filter, order and bound allow, in the grid every list is drawn
   in: searched, filtered, sorted, grouped and exported where they are, as the rows of a table
   are by PostgreSQL. The first cell of a row that has a key is a link to that row's page. The
   reader's own arrangement of the columns is kept with their settings, and changes nothing of
   the dashboard.
+- a **recent** list is the newest rows, one line each: what a row is called, which leads to
+  its page where it has one, and how long ago it belongs.
 - a **bar**, a **line** or an **area** draws what the metrics come to for each group of a
   column, and for each of the series a second column splits the groups into. Each group is
   one place along the bottom, in the order the widget asks for: as the groups are named, or
-  by what one of the metrics comes to.
-- a **pie** is of one metric: a slice for each group.
+  by what one of the metrics comes to. A bar may stand on the one before it, and may run
+  across the card where the names are long; an area may stand on the one before it.
+- a **pie** is of one metric: a slice for each group, drawn as a ring where it is asked for,
+  with the whole of it in the middle.
+- a **heatmap** is each group of a column as a row and each of its series as a column: the
+  shade of a cell says how much of the most it holds, and the cell says what that is.
+- a **pivot** is the same groups as a table, with the whole of each row and column where what
+  is added up may be added up — a count or a sum.
+- a **histogram** is how the values of a number column are spread over equal buckets between
+  the lowest of them and the highest, one bar for each bucket.
+- a **scatter** plot is a point for each row, at the two numbers it holds, named by what the
+  row is called and split into series where a column says so.
+- a **text** card is words, and a link: to a relation, or to another dashboard the reader may
+  read. It is drawn from no relation, and is read by everyone the dashboard is shared with.
 
 A chart is one picture to those who do not see it, and says in words what it shows: what it
 is of, how many groups it holds, and which of them is the largest. Its colours are the
 theme's own, and nothing of it is animated. A value that is not there — the sum of no rows —
-is not drawn as a zero: a bar has no height, and a line passes over it.
+is not drawn as a zero: a bar has no height, and a line passes over it. A histogram and a
+scatter plot are pictures in the same way, and say what they show: the buckets and the
+fullest of them, or the points.
 
 A widget the interface cannot read, or of a kind it does not draw, says so where it stands,
 and the rest of the dashboard is drawn.
@@ -195,12 +223,21 @@ or a view the reader may read — and the filter that holds its rows. The filter
 relation's own columns: a key is asked of its own column, and the rows it points at are
 picked by name, where a condition on the rows a relation reaches would name a column of
 another table, which a dashboard may not. A stat adds up one or more metrics: a count of the
-rows, or a sum, average, minimum or maximum of a number column. A table names the columns it
-shows, the column it is ordered by, and how many rows it reads; where it names no column it
-shows every column a list shows. A chart names the column its groups are named by, the column
-that splits each group into series where it is split, and the order the groups are drawn in;
-a pie is of one metric. A widget that cannot be read is kept as it was saved: it may be
-moved and taken away, but not changed here.
+rows, or a sum, average, minimum or maximum of a number column, and may name the column of
+moments and the period a line behind the number is drawn from. A KPI row and a ratio add up
+metrics too, and each metric may be narrowed to rows of its own. A progress is of one metric
+and a target. A change is of one metric, the column of moments that says which period a row
+belongs to, and the period. A table names the columns it shows, the column it is ordered by,
+and how many rows it reads; where it names no column it shows every column a list shows. A
+recent list names the column of moments it is newest first by, and the column that names
+each row. A chart names the column its groups are named by, the column that splits each
+group into series where it is split, and the order the groups are drawn in; a pie is of one
+metric, and a heatmap and a pivot are split into series and are of one metric. A histogram
+names the number column it spreads, and over how many buckets. A scatter plot names the two
+number columns a row is drawn at, and what names a point and splits the rows into series
+where it is asked. A card of words says what it says, and where it leads. A widget that
+cannot be read is kept as it was saved: it may be moved and taken away, but not changed
+here.
 
 Sharing is chosen in the builder: nobody, a role the maker is a member of, or — for an
 operator — everyone. A sharing the maker may no longer make is shown as it is, so that it

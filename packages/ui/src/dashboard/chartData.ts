@@ -1,4 +1,5 @@
 import { type Metric, metricName } from '@platform/core'
+import { grouped } from '../ui/words.ts'
 import { metricLabel, type Widget } from './model.ts'
 
 /**
@@ -83,4 +84,66 @@ export function chartData(
       label: metrics.length > 1 ? `${name} · ${label(metric)}` : name,
     })),
   }
+}
+
+/** How the values of a column are spread, as PostgreSQL answered it. */
+export interface Spread {
+  low: number | null
+  high: number | null
+  width: number
+  counts: number[]
+}
+
+/**
+ * The bars of a histogram: one for each bucket, named by the values it holds. A bucket
+ * holds what is as low as its left edge and lower than its right one; the last holds the
+ * highest value as well.
+ */
+export function bucketData(spread: Spread): ChartData {
+  const { low, high, width, counts } = spread
+  const edge = (at: number) => grouped(Number(at.toPrecision(3)))
+  const from = low ?? 0
+  return {
+    rows: counts.map((count, at) => ({
+      category:
+        width > 0 && high !== null
+          ? `${edge(from + at * width)} – ${edge(at === counts.length - 1 ? high : from + (at + 1) * width)}`
+          : edge(from),
+      value: count,
+    })),
+    series: [{ key: 'value', label: 'Rows' }],
+  }
+}
+
+/** A point of a scatter plot: where a row stands, and what the row is called. */
+export interface Point {
+  x: number
+  y: number
+  label: string
+}
+
+/** The points of one series, and what the series is called. */
+export interface Points {
+  name: string
+  points: Point[]
+}
+
+/**
+ * The points of a scatter plot: each row at its two numbers, named by what the row is
+ * called, and gathered by what splits the rows into series. A row that has not both of its
+ * numbers is not a point.
+ */
+export function pointData(widget: Widget, rows: readonly Record<string, unknown>[]): Points[] {
+  const split = widget.series?.column
+  const held = new Map<string, Points>()
+  for (const row of rows) {
+    const x = number(row[widget.x?.column ?? ''])
+    const y = number(row[widget.y?.column ?? ''])
+    if (x === null || y === null || !Number.isFinite(x) || !Number.isFinite(y)) continue
+    const name = split ? text(row[split]) : ''
+    const set = held.get(name) ?? { name, points: [] }
+    set.points.push({ x, y, label: widget.label?.column ? text(row[widget.label.column]) : '' })
+    held.set(name, set)
+  }
+  return [...held.values()]
 }

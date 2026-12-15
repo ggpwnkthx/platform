@@ -1,27 +1,36 @@
 import { describe, expect, test } from 'bun:test'
 import type { Catalog, DashboardRow, Filter, RoleInfo, TableColumn } from '@platform/core'
-import { chartData } from '../src/dashboard/chartData.ts'
+import { bucketData, chartData, pointData } from '../src/dashboard/chartData.ts'
 import {
   aggregateOf,
   blankDraft,
   blankWidget,
   bound,
+  changeOf,
   definitionOf,
   draftOf,
+  type DrawnWidget,
+  filterWords,
+  histogramOf,
   metricLabel,
+  metricWords,
   newId,
   ownFields,
   partsOf,
+  pointsOf,
   problemOf,
   problemOfWidget,
   readWidgets,
+  recentOf,
   rowsOf,
   said,
   shareOptions,
   spanOf,
   totalsOf,
+  trendOf,
   turnedTo,
   type Widget,
+  type WidgetMetric,
 } from '../src/dashboard/model.ts'
 import type { Table } from '../src/data/table.ts'
 
@@ -61,11 +70,19 @@ const objectives: Table = {
   further: () => ({}),
 }
 
-const widget = (over: Partial<Widget> = {}): Widget => ({
+const widget = (over: Partial<DrawnWidget> = {}): DrawnWidget => ({
   id: 'e4d1',
   name: 'Objectives',
   kind: 'table',
   relation: { schema: 'campaigns', table: 'objectives' },
+  ...over,
+})
+
+/** A card of words: a widget that is drawn from no relation. */
+const card = (over: Partial<Widget> = {}): Widget => ({
+  id: 'n1',
+  name: 'A note',
+  kind: 'text',
   ...over,
 })
 
@@ -104,6 +121,17 @@ describe('what a saved dashboard holds', () => {
       42,
       { ...widget(), metrics: [{ column: 'budget', aggregate: 'total' }] },
     ])
+  })
+
+  test('is a card of words, though it is drawn from no relation', () => {
+    const note = card({
+      body: 'What this shows.',
+      link: { label: 'The rows', relation: { schema: 'campaigns', table: 'objectives' } },
+    })
+    expect(readWidgets({ widgets: [note] })?.[0]?.widget).toEqual(note)
+    // A widget of another kind that names no relation is not one to draw.
+    const loose = { id: 's1', name: 'A number', kind: 'stat', metrics: [{ aggregate: 'count' }] }
+    expect(readWidgets({ widgets: [loose] })?.[0]).toMatchObject({ name: 'A number', widget: null })
   })
 
   test('is nothing at all where what was saved is not a list of widgets', () => {
@@ -201,6 +229,127 @@ describe('what a widget that adds up asks of its relation', () => {
   })
 })
 
+describe('what each kind of widget asks of its relation', () => {
+  /** The objectives, with the kinds of column the newer widgets are drawn from. */
+  const measured: Table = {
+    ...objectives,
+    columns: [
+      column('id', { system: true }),
+      column('name'),
+      column('budget', { kind: 'number' }),
+      column('cpm', { kind: 'number', column: { can_select: false } }),
+      column('starts_at', { kind: 'moment' }),
+      column('ends_at', { kind: 'moment', column: { can_select: false } }),
+    ],
+  }
+  const of = (over: Partial<DrawnWidget>) => widget({ kind: 'stat', ...over })
+
+  test('is a number of its own rows, where one of its metrics is narrowed', () => {
+    const filter: Filter = {
+      groups: [{ any: false, conditions: [{ column: 'name', op: 'eq', value: 'x' }] }],
+    }
+    const own: Filter = {
+      groups: [{ any: false, conditions: [{ column: 'currency', op: 'eq', value: 'USD' }] }],
+    }
+    const narrowed: WidgetMetric = { column: 'budget', aggregate: 'sum', filter }
+    // Every group is asked: the widget's own, and then the one its metric adds.
+    expect(totalsOf(of({ kind: 'kpis', filter: own }), narrowed)).toEqual({
+      schema: 'campaigns',
+      table: 'objectives',
+      filter: { groups: [...own.groups, ...filter.groups] },
+      category: null,
+      series: null,
+      metrics: [narrowed],
+      sort: [],
+    })
+  })
+
+  test('is the line behind a number: its first metric, by period, the latest first', () => {
+    const stat = of({
+      metrics: [{ column: 'budget', aggregate: 'sum' }, { aggregate: 'count' }],
+      trend: { column: 'starts_at', period: 'month' },
+    })
+    const first = stat.metrics![0]!
+    expect(trendOf(stat)).toEqual({
+      schema: 'campaigns',
+      table: 'objectives',
+      filter: { groups: [] },
+      category: { column: 'starts_at', period: 'month' },
+      metrics: [first],
+      sort: ['-category'],
+    })
+    expect(trendOf(of({ metrics: [{ aggregate: 'count' }] }))).toBeNull()
+  })
+
+  test('is a change: one metric over a period, cut from the column that says when', () => {
+    expect(
+      changeOf(
+        of({
+          kind: 'change',
+          at: { column: 'starts_at' },
+          period: 'quarter',
+          metrics: [{ aggregate: 'count' }],
+        })
+      )
+    ).toEqual({
+      schema: 'campaigns',
+      table: 'objectives',
+      filter: { groups: [] },
+      column: 'starts_at',
+      period: 'quarter',
+      metric: { aggregate: 'count' },
+    })
+  })
+
+  test('is a histogram: the column it spreads, over ten buckets where it does not say', () => {
+    const asked = (over: Partial<DrawnWidget>) =>
+      histogramOf(of({ kind: 'histogram', x: { column: 'budget' }, ...over }))
+    expect(asked({})).toEqual({
+      schema: 'campaigns',
+      table: 'objectives',
+      filter: { groups: [] },
+      column: 'budget',
+      buckets: 10,
+    })
+    expect(asked({ buckets: 500 }).buckets).toBe(50)
+    expect(asked({ buckets: 0 }).buckets).toBe(2)
+  })
+
+  test('is a scatter plot: the numbers of each row the reader may read, from left to right', () => {
+    const { columns, asked, limit } = pointsOf(
+      of({
+        kind: 'scatter',
+        x: { column: 'budget' },
+        y: { column: 'cpm' },
+        label: { column: 'name' },
+        series: { column: 'ends_at' },
+      }),
+      measured
+    )
+    // A column the reader may not read is never named.
+    expect(columns).toEqual(['budget', 'name'])
+    expect(asked).toEqual({ filter: { groups: [] }, search: '', sort: ['budget', 'cpm'] })
+    expect(limit).toBe(500)
+    const many = of({
+      kind: 'scatter',
+      x: { column: 'budget' },
+      y: { column: 'budget' },
+      limit: 9000,
+    })
+    expect(pointsOf(many, measured).limit).toBe(2000)
+  })
+
+  test('is a list of recent rows: what names a row and when it belongs, newest first', () => {
+    const { columns, asked, limit } = recentOf(
+      of({ kind: 'list', at: { column: 'starts_at' }, label: { column: 'name' } }),
+      measured
+    )
+    expect(columns).toEqual(['id', 'name', 'starts_at'])
+    expect(asked).toEqual({ filter: { groups: [] }, search: '', sort: ['-starts_at'] })
+    expect(limit).toBe(10)
+  })
+})
+
 describe('what a widget is held to', () => {
   test('is a bound a widget may hold', () => {
     expect(bound(widget(), 100)).toBe(100)
@@ -218,6 +367,159 @@ describe('what a widget is held to', () => {
     expect(spanOf(widget({ kind: 'table', span: 6 }))).toBe(6)
     expect(spanOf(widget({ kind: 'table', span: 99 }))).toBe(12)
     expect(spanOf(widget({ kind: 'table', span: 0 }))).toBe(1)
+    // Each kind is drawn as wide as it is usually read.
+    expect(spanOf(widget({ kind: 'kpis' }))).toBe(12)
+    expect(spanOf(widget({ kind: 'progress' }))).toBe(4)
+    expect(spanOf(widget({ kind: 'change' }))).toBe(4)
+    expect(spanOf(widget({ kind: 'ratio' }))).toBe(4)
+    expect(spanOf(widget({ kind: 'list' }))).toBe(6)
+    expect(spanOf(widget({ kind: 'heatmap' }))).toBe(6)
+    expect(spanOf(widget({ kind: 'histogram' }))).toBe(6)
+    expect(spanOf(widget({ kind: 'scatter' }))).toBe(6)
+    expect(spanOf(widget({ kind: 'pivot' }))).toBe(12)
+    expect(spanOf(card())).toBe(6)
+  })
+
+  test('is a name for each of its numbers, and what narrows it', () => {
+    const label = (name: string) => name
+    const filter: Filter = {
+      groups: [
+        {
+          any: false,
+          conditions: [
+            { column: 'currency', op: 'eq', value: 'USD' },
+            { column: 'budget', op: 'gt', value: 100 },
+          ],
+        },
+        { any: true, conditions: [{ column: 'name', op: 'is_null', value: null }] },
+      ],
+    }
+    expect(filterWords(undefined, label)).toBe('')
+    expect(filterWords(filter, label)).toBe(
+      '(currency is USD and budget is above 100) and name is empty'
+    )
+    expect(metricWords({ column: 'budget', aggregate: 'sum' }, label)).toBe('Sum of budget')
+    expect(metricWords({ column: 'budget', aggregate: 'sum', filter }, label)).toBe(
+      'Sum of budget where (currency is USD and budget is above 100) and name is empty'
+    )
+  })
+
+  test('is what each kind of number is short of', () => {
+    const sum: WidgetMetric[] = [{ column: 'budget', aggregate: 'sum' }]
+    expect(problemOfWidget(widget({ kind: 'stat', metrics: sum }))).toBeNull()
+    expect(
+      problemOfWidget(
+        widget({ kind: 'stat', metrics: sum, trend: { column: 'starts_at', period: 'month' } })
+      )
+    ).toBeNull()
+    expect(
+      problemOfWidget(
+        widget({ kind: 'stat', metrics: sum, trend: { column: 'starts_at' } as never })
+      )
+    ).toBe('A line behind a number is drawn from a column of moments, by a period.')
+    expect(problemOfWidget(widget({ kind: 'kpis', metrics: [] }))).toBe(
+      'A KPI row adds up at least one thing.'
+    )
+    const count: WidgetMetric[] = [{ aggregate: 'count' }]
+    expect(problemOfWidget(widget({ kind: 'progress', metrics: count }))).toBe(
+      'Set the target it is measured against.'
+    )
+    expect(problemOfWidget(widget({ kind: 'progress', metrics: count, target: 100 }))).toBeNull()
+    expect(
+      problemOfWidget(widget({ kind: 'progress', metrics: [...count, ...sum], target: 100 }))
+    ).toBe('A progress is of one metric.')
+    expect(problemOfWidget(widget({ kind: 'change', metrics: count }))).toBe(
+      'Choose the column that says when a row belongs to a period.'
+    )
+    expect(
+      problemOfWidget(
+        widget({ kind: 'change', metrics: count, at: { column: 'starts_at' }, period: 'month' })
+      )
+    ).toBeNull()
+    expect(problemOfWidget(widget({ kind: 'ratio', metrics: count }))).toBe(
+      'A ratio is of two metrics.'
+    )
+    expect(
+      problemOfWidget(
+        widget({
+          kind: 'ratio',
+          metrics: [{ aggregate: 'count' }, { column: 'budget', aggregate: 'avg' }],
+        })
+      )
+    ).toBe('A ratio is of counts and sums.')
+    expect(
+      problemOfWidget(widget({ kind: 'ratio', metrics: [{ aggregate: 'count' }, ...sum] }))
+    ).toBeNull()
+  })
+
+  test('is what a list, a histogram, a scatter plot, a heatmap and a pivot table are short of', () => {
+    const count: WidgetMetric[] = [{ aggregate: 'count' }]
+    expect(problemOfWidget(widget({ kind: 'list', label: { column: 'name' } }))).toBe(
+      'Choose the column that says when a row belongs to a period.'
+    )
+    expect(problemOfWidget(widget({ kind: 'list', at: { column: 'starts_at' } }))).toBe(
+      'Choose the column that names each row.'
+    )
+    expect(
+      problemOfWidget(
+        widget({ kind: 'list', at: { column: 'starts_at' }, label: { column: 'name' } })
+      )
+    ).toBeNull()
+    expect(problemOfWidget(widget({ kind: 'histogram' }))).toBe(
+      'Choose the column whose values are spread.'
+    )
+    expect(problemOfWidget(widget({ kind: 'histogram', x: { column: 'budget' } }))).toBeNull()
+    expect(problemOfWidget(widget({ kind: 'scatter', y: { column: 'budget' } }))).toBe(
+      'Choose the column along the bottom.'
+    )
+    expect(problemOfWidget(widget({ kind: 'scatter', x: { column: 'budget' } }))).toBe(
+      'Choose the column up the side.'
+    )
+    expect(
+      problemOfWidget(widget({ kind: 'scatter', x: { column: 'budget' }, y: { column: 'cpm' } }))
+    ).toBeNull()
+    const grouped = { category: { column: 'name' }, metrics: count }
+    expect(problemOfWidget(widget({ kind: 'heatmap', ...grouped }))).toBe(
+      'Choose the column that splits each group into series.'
+    )
+    expect(
+      problemOfWidget(
+        widget({
+          kind: 'heatmap',
+          ...grouped,
+          series: { column: 'budget' },
+          metrics: [{ aggregate: 'count' }, { column: 'budget', aggregate: 'sum' }],
+        })
+      )
+    ).toBe('A heatmap is of one metric.')
+    expect(
+      problemOfWidget(widget({ kind: 'pivot', ...grouped, series: { column: 'budget' } }))
+    ).toBeNull()
+    expect(problemOfWidget(widget({ kind: 'bar', ...grouped, stacked: true }))).toBe(
+      'A stacked chart is split into series.'
+    )
+    expect(
+      problemOfWidget(
+        widget({ kind: 'bar', ...grouped, series: { column: 'budget' }, stacked: true })
+      )
+    ).toBeNull()
+  })
+
+  test('is what a card of words is short of', () => {
+    expect(problemOfWidget(card())).toBe('Write what the card says.')
+    expect(problemOfWidget(card({ body: 'What this shows.' }))).toBeNull()
+    expect(problemOfWidget(card({ body: 'x', link: { label: 'Go' } }))).toBe(
+      'Choose where the link leads, or leave it out.'
+    )
+    expect(
+      problemOfWidget(card({ body: 'x', link: { relation: { schema: 'campaigns', table: '' } } }))
+    ).toBe('Choose the relation the link leads to.')
+    expect(
+      problemOfWidget(
+        card({ body: 'x', link: { relation: { schema: 'campaigns', table: 'objectives' } } })
+      )
+    ).toBeNull()
+    expect(problemOfWidget(card({ body: 'x', link: { dashboard: '6f1c' } }))).toBeNull()
   })
 
   test('is a name for each of its numbers', () => {
@@ -388,6 +690,105 @@ describe('what is wrong with a widget, or with a draft', () => {
       'relation',
       'sort',
     ])
+  })
+
+  test('is a card of words, which is drawn from no relation and narrowed by nothing', () => {
+    const table = widget({ columns: [{ column: 'name' }], filter: { groups: [] }, limit: 20 })
+    expect(turnedTo(table, 'text')).toEqual({ id: table.id, name: table.name, kind: 'text' })
+  })
+
+  test('is what each of the other kinds holds', () => {
+    const full = widget({
+      category: { column: 'name' },
+      series: { column: 'budget' },
+      metrics: [{ aggregate: 'count' }],
+      sort: [{ column: 'name' }],
+      columns: [{ column: 'name' }],
+      limit: 5,
+      stacked: true,
+      horizontal: true,
+      donut: true,
+      trend: { column: 'starts_at', period: 'month' },
+      body: 'x',
+      link: { dashboard: '6f1c' },
+      target: 1,
+      at: { column: 'starts_at' },
+      period: 'month',
+      better: 'up',
+      label: { column: 'name' },
+      x: { column: 'budget' },
+      y: { column: 'budget' },
+      buckets: 5,
+    })
+    const keys = (kind: string) => Object.keys(turnedTo(full, kind)).sort()
+    expect(keys('stat')).toEqual(['id', 'kind', 'metrics', 'name', 'relation', 'trend'])
+    expect(keys('kpis')).toEqual(['id', 'kind', 'metrics', 'name', 'relation'])
+    expect(keys('ratio')).toEqual(['id', 'kind', 'metrics', 'name', 'relation'])
+    expect(keys('progress')).toEqual(['id', 'kind', 'metrics', 'name', 'relation', 'target'])
+    expect(keys('change')).toEqual([
+      'at',
+      'better',
+      'id',
+      'kind',
+      'metrics',
+      'name',
+      'period',
+      'relation',
+    ])
+    expect(keys('table')).toEqual(['columns', 'id', 'kind', 'limit', 'name', 'relation', 'sort'])
+    expect(keys('list')).toEqual(['at', 'id', 'kind', 'label', 'limit', 'name', 'relation'])
+    expect(keys('bar')).toEqual([
+      'category',
+      'horizontal',
+      'id',
+      'kind',
+      'limit',
+      'metrics',
+      'name',
+      'relation',
+      'series',
+      'sort',
+      'stacked',
+    ])
+    const grouped = [
+      'category',
+      'id',
+      'kind',
+      'limit',
+      'metrics',
+      'name',
+      'relation',
+      'series',
+      'sort',
+    ]
+    expect(keys('line')).toEqual(grouped)
+    expect(keys('area')).toEqual([...grouped, 'stacked'].sort())
+    expect(keys('heatmap')).toEqual(grouped)
+    expect(keys('pivot')).toEqual(grouped)
+    expect(keys('pie')).toEqual([
+      'category',
+      'donut',
+      'id',
+      'kind',
+      'limit',
+      'metrics',
+      'name',
+      'relation',
+      'sort',
+    ])
+    expect(keys('histogram')).toEqual(['buckets', 'id', 'kind', 'name', 'relation', 'x'])
+    expect(keys('scatter')).toEqual([
+      'id',
+      'kind',
+      'label',
+      'limit',
+      'name',
+      'relation',
+      'series',
+      'x',
+      'y',
+    ])
+    expect(keys('text')).toEqual(['body', 'id', 'kind', 'link', 'name'])
   })
 
   test('is a name for the dashboard, and what its widgets are short of', () => {
@@ -641,5 +1042,43 @@ describe('what a chart is drawn from', () => {
       ],
       series: [{ key: 'value', label: 'Sum of budget' }],
     })
+  })
+})
+
+describe('what a histogram and a scatter plot are drawn from', () => {
+  test('a histogram is a bar for each bucket, named by the values it holds', () => {
+    expect(bucketData({ low: 0, high: 100, width: 25, counts: [3, 0, 1, 2] })).toEqual({
+      rows: [
+        { category: '0 – 25', value: 3 },
+        { category: '25 – 50', value: 0 },
+        { category: '50 – 75', value: 1 },
+        { category: '75 – 100', value: 2 },
+      ],
+      series: [{ key: 'value', label: 'Rows' }],
+    })
+    // A column of one value is one bucket, which holds every row.
+    expect(bucketData({ low: 7, high: 7, width: 0, counts: [5] }).rows).toEqual([
+      { category: '7', value: 5 },
+    ])
+  })
+
+  test('a scatter plot is a point for each row that has both of its numbers', () => {
+    const plot = widget({
+      kind: 'scatter',
+      x: { column: 'cpm' },
+      y: { column: 'budget' },
+      label: { column: 'name' },
+      series: { column: 'currency' },
+    })
+    const rows = [
+      { cpm: '12.50', budget: '37500.00', name: 'Phoenix', currency: 'USD' },
+      { cpm: '18', budget: null, name: 'Portland', currency: 'USD' },
+      { cpm: null, budget: '100', name: 'None', currency: 'CAD' },
+      { cpm: 9.75, budget: 2925, name: 'Colorado', currency: 'CAD' },
+    ]
+    expect(pointData(plot, rows)).toEqual([
+      { name: 'USD', points: [{ x: 12.5, y: 37500, label: 'Phoenix' }] },
+      { name: 'CAD', points: [{ x: 9.75, y: 2925, label: 'Colorado' }] },
+    ])
   })
 })

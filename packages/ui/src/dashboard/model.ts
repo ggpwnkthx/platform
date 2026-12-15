@@ -2,16 +2,22 @@ import {
   type Aggregate,
   type AggregateQuery,
   type Catalog,
+  type ChangeQuery,
   type Condition,
   type DashboardEntry,
   type DashboardRow,
   type Filter,
+  type HistogramQuery,
+  isRelationOperator,
   maxHops,
   type Metric,
   metricName,
   operators,
+  type Period,
+  periods,
   type RoleInfo,
   type TableColumn,
+  valueless,
 } from '@platform/core'
 import * as v from 'valibot'
 import type { Field } from '../data/records.ts'
@@ -34,13 +40,30 @@ export interface Order {
   descending?: boolean
 }
 
+/** A relation by its two names: the one a widget is drawn from, or the one a link leads to. */
+export interface Relation {
+  schema: string
+  table: string
+}
+
+/** What one of a widget's metrics adds up, and the rows it is narrowed to. */
+export type WidgetMetric = Metric & { filter?: Filter }
+
+/** Where a card of words leads: a relation, or another dashboard. */
+export interface Link {
+  label?: string
+  relation?: Relation
+  dashboard?: string
+}
+
 /** A widget, as the interface reads it. */
 export interface Widget {
   id: string
   name: string
-  /** What draws it: a `stat`, a `table`, or a chart. */
+  /** What draws it: a `stat`, a `table`, a chart, or a card of words. */
   kind: string
-  relation: { schema: string; table: string }
+  /** The relation it is drawn from; a card of words is drawn from none. */
+  relation?: Relation
   /** What holds the rows it is drawn from: the filter of a list, word for word. */
   filter?: Filter
   /** The column its rows are grouped by. */
@@ -48,7 +71,7 @@ export interface Widget {
   /** The column that splits each category into series. */
   series?: { column: string } | null
   /** What it adds up. */
-  metrics?: Metric[]
+  metrics?: WidgetMetric[]
   sort?: Order[]
   /** The columns a table shows, in their order; every column it may show where it names none. */
   columns?: { column: string }[]
@@ -56,7 +79,40 @@ export interface Widget {
   limit?: number
   /** How wide it is drawn, of the twelve columns of the page. */
   span?: number
+  /** Whether the marks of a bar or an area stand on one another. */
+  stacked?: boolean
+  /** Whether the bars run across the card, for names that are long. */
+  horizontal?: boolean
+  /** Whether a pie is drawn as a ring, with the whole of it in the middle. */
+  donut?: boolean
+  /** The line behind a stat's number: the column of moments it is drawn from, and the period it is counted by. */
+  trend?: { column: string; period: Period }
+  /** What a card of words says. */
+  body?: string
+  /** Where a card of words leads. */
+  link?: Link
+  /** What a progress is measured against. */
+  target?: number
+  /** The column of moments that says which period a row belongs to. */
+  at?: { column: string }
+  /** The period a change is measured over. */
+  period?: Period
+  /** Which way of a change is the better one. */
+  better?: 'up' | 'down'
+  /** The column that says what a row is called. */
+  label?: { column: string }
+  /** The numbers a row is drawn at along the bottom, and up the side. */
+  x?: { column: string }
+  y?: { column: string }
+  /** Over how many buckets a histogram spreads its column. */
+  buckets?: number
 }
+
+/** A widget that is drawn from a relation, as every widget but a card of words is. */
+export type DrawnWidget = Widget & { relation: Relation }
+
+/** Whether a widget names a relation to be drawn from. */
+export const ofRelation = (widget: Widget): widget is DrawnWidget => !!widget.relation
 
 /** A widget of a dashboard, as the page draws it: what it is called, and what it is where it could be read. */
 export interface Drawn {
@@ -79,20 +135,27 @@ const filter = v.object({
   groups: v.array(v.object({ any: v.boolean(), conditions: v.array(conditionOf(maxHops)) })),
 })
 const named = v.object({ column: v.string() })
+const relation = v.object({ schema: v.string(), table: v.string() })
 const metric = v.object({
   column: v.optional(v.nullable(v.string())),
   aggregate: v.picklist(['count', 'sum', 'avg', 'min', 'max']),
+  filter: v.optional(filter),
 })
 const order = v.object({
   column: v.optional(v.string()),
   metric: v.optional(v.number()),
   descending: v.optional(v.boolean()),
 })
+const link = v.object({
+  label: v.optional(v.string()),
+  relation: v.optional(relation),
+  dashboard: v.optional(v.string()),
+})
 const widget: v.GenericSchema<Widget> = v.object({
   id: v.string(),
   name: v.string(),
   kind: v.string(),
-  relation: v.object({ schema: v.string(), table: v.string() }),
+  relation: v.optional(relation),
   filter: v.optional(filter),
   category: v.optional(v.nullable(named)),
   series: v.optional(v.nullable(named)),
@@ -101,19 +164,34 @@ const widget: v.GenericSchema<Widget> = v.object({
   columns: v.optional(v.array(named)),
   limit: v.optional(v.number()),
   span: v.optional(v.number()),
+  stacked: v.optional(v.boolean()),
+  horizontal: v.optional(v.boolean()),
+  donut: v.optional(v.boolean()),
+  trend: v.optional(v.object({ column: v.string(), period: v.picklist(periods) })),
+  body: v.optional(v.string()),
+  link: v.optional(link),
+  target: v.optional(v.number()),
+  at: v.optional(named),
+  period: v.optional(v.picklist(periods)),
+  better: v.optional(v.picklist(['up', 'down'])),
+  label: v.optional(named),
+  x: v.optional(named),
+  y: v.optional(named),
+  buckets: v.optional(v.number()),
 })
 
 /**
  * The widgets a saved definition holds. Null where what was saved is not a list of widgets
  * at all; a widget that cannot be read is one with no widget to draw, under the name it was
- * given where it has one.
+ * given where it has one. A widget that is drawn from a relation and names none is one that
+ * cannot be read either.
  */
 export function readWidgets(definition: unknown): Drawn[] | null {
   const held = (definition as { widgets?: unknown } | null)?.widgets
   if (!Array.isArray(held)) return null
   return held.map((one, at) => {
     const read = v.safeParse(widget, one)
-    if (read.success)
+    if (read.success && (read.output.kind === 'text' || read.output.relation))
       return {
         key: `${at}:${read.output.id}`,
         name: read.output.name,
@@ -175,8 +253,20 @@ export function bound(widget: Widget, usual: number, most = 1000): number {
     : usual
 }
 
+/** A number held between a fewest and a most; what is usual where it is not a number. */
+function between(asked: unknown, usual: number, fewest: number, most: number): number {
+  return typeof asked === 'number' && Number.isFinite(asked)
+    ? Math.min(most, Math.max(fewest, Math.round(asked)))
+    : usual
+}
+
+/** What holds the rows a widget is drawn from, and what one of its metrics adds to it. */
+const heldTo = (widget: Widget, metric?: WidgetMetric): Filter => ({
+  groups: [...(widget.filter?.groups ?? []), ...(metric?.filter?.groups ?? [])],
+})
+
 /** What a widget that adds up asks of its relation: its groups, as the widget says. */
-export function aggregateOf(widget: Widget): AggregateQuery {
+export function aggregateOf(widget: DrawnWidget): AggregateQuery {
   return {
     schema: widget.relation.schema,
     table: widget.relation.table,
@@ -188,14 +278,64 @@ export function aggregateOf(widget: Widget): AggregateQuery {
   }
 }
 
-/** What a widget that adds up to one number asks of its relation: the totals, ungrouped. */
-export function totalsOf(widget: Widget): AggregateQuery {
-  return { ...aggregateOf(widget), category: null, series: null, sort: [] }
+/** What a widget that adds up to one number asks of its relation: the totals, ungrouped, of one metric where one is named. */
+export function totalsOf(widget: DrawnWidget, metric?: WidgetMetric): AggregateQuery {
+  const asked = aggregateOf(widget)
+  return {
+    schema: asked.schema,
+    table: asked.table,
+    filter: metric ? heldTo(widget, metric) : asked.filter,
+    category: null,
+    series: null,
+    metrics: metric ? [metric] : asked.metrics,
+    sort: [],
+  }
+}
+
+/**
+ * What the line behind a stat's number is drawn from: its first metric, by the periods of
+ * a column of moments, the latest first. Null where it has no line.
+ */
+export function trendOf(widget: DrawnWidget): AggregateQuery | null {
+  const trend = widget.trend
+  const metric = widget.metrics?.[0]
+  if (!trend || !metric) return null
+  return {
+    schema: widget.relation.schema,
+    table: widget.relation.table,
+    filter: heldTo(widget, metric),
+    category: { column: trend.column, period: trend.period },
+    metrics: [metric],
+    sort: ['-category'],
+  }
+}
+
+/** What a change against the period before asks of its relation: one metric, over a period. */
+export function changeOf(widget: DrawnWidget): ChangeQuery {
+  return {
+    schema: widget.relation.schema,
+    table: widget.relation.table,
+    filter: widget.filter ?? { groups: [] },
+    column: widget.at?.column ?? '',
+    period: widget.period ?? 'month',
+    metric: widget.metrics?.[0] ?? { aggregate: 'count' },
+  }
+}
+
+/** What a histogram asks of its relation: the column it spreads, over how many buckets. */
+export function histogramOf(widget: DrawnWidget): HistogramQuery {
+  return {
+    schema: widget.relation.schema,
+    table: widget.relation.table,
+    filter: widget.filter ?? { groups: [] },
+    column: widget.x?.column ?? '',
+    buckets: between(widget.buckets, 10, 2, 50),
+  }
 }
 
 /** What a widget of rows asks of its relation: the columns it shows, what holds the rows, and how many. */
 export function rowsOf(
-  widget: Widget,
+  widget: DrawnWidget,
   t: Table
 ): { shown: TableColumn[]; asked: Asked; limit: number } {
   const mayRead = readable(t)
@@ -211,22 +351,98 @@ export function rowsOf(
   return { shown, asked, limit: bound(widget, 100) }
 }
 
-/** The kinds of widget that draw what is added up: one for each way a chart draws it. */
-export const chartKinds = ['bar', 'line', 'area', 'pie'] as const
+/** What a widget of rows is read with: the columns, what holds the rows, and how many. */
+interface RowsAsked {
+  columns: string[]
+  asked: Asked
+  limit: number
+}
+
+/** The columns of a table a widget names that the reader may read. */
+const readableNames = (t: Table, names: (string | undefined)[]): string[] => {
+  const mayRead = readable(t)
+  return [
+    ...new Set(
+      names.flatMap((name) => (name && mayRead.some((c) => c.name === name) ? [name] : []))
+    ),
+  ]
+}
+
+/**
+ * What a scatter plot asks of its relation: the two numbers of each row, what names the row
+ * and what splits the rows into series, as far as the reader may read them. The rows are
+ * read from the left of the plot to the right, so that the same points are drawn of the
+ * same rows each time.
+ */
+export function pointsOf(widget: DrawnWidget, t: Table): RowsAsked {
+  const columns = readableNames(t, [
+    widget.x?.column,
+    widget.y?.column,
+    widget.label?.column,
+    widget.series?.column,
+  ])
+  const asked: Asked = {
+    filter: widget.filter ?? { groups: [] },
+    search: '',
+    sort: [widget.x?.column, widget.y?.column].flatMap((name) => (name ? [name] : [])),
+  }
+  return { columns, asked, limit: bound(widget, 500, 2000) }
+}
+
+/**
+ * What a list of recent rows asks of its relation: what each row is called, and when it
+ * belongs, newest first; and the key, where the reader may read it, for the page a row
+ * opens.
+ */
+export function recentOf(widget: DrawnWidget, t: Table): RowsAsked {
+  const columns = readableNames(t, ['id', widget.label?.column, widget.at?.column])
+  const asked: Asked = {
+    filter: widget.filter ?? { groups: [] },
+    search: '',
+    sort: widget.at?.column ? [`-${widget.at.column}`] : [],
+  }
+  return { columns, asked, limit: bound(widget, 10, 100) }
+}
+
+/** The kinds of widget that Recharts draws: the charts of groups, the histogram and the scatter plot. */
+export const chartKinds = ['bar', 'line', 'area', 'pie', 'histogram', 'scatter'] as const
 
 /** Whether a kind of widget is one of the charts. */
 export const isChart = (kind: string): boolean => (chartKinds as readonly string[]).includes(kind)
+
+/** The kinds of widget whose groups are named by a category: the charts of groups, the heatmap and the pivot. */
+export const groupedKinds = ['bar', 'line', 'area', 'pie', 'heatmap', 'pivot'] as const
+
+/** Whether a kind of widget is drawn from the groups of a category. */
+export const isGrouped = (kind: string): boolean =>
+  (groupedKinds as readonly string[]).includes(kind)
+
+/** How wide each kind of widget is drawn, of the twelve columns of the page, where it does not say. */
+const widths: Record<string, number> = {
+  stat: 4,
+  kpis: 12,
+  progress: 4,
+  change: 4,
+  ratio: 4,
+  table: 12,
+  list: 6,
+  bar: 6,
+  line: 6,
+  area: 6,
+  pie: 6,
+  heatmap: 6,
+  histogram: 6,
+  scatter: 6,
+  pivot: 12,
+  text: 6,
+}
 
 /** How wide a widget is drawn, of the twelve columns of the page: what it asks, or what its kind is given. */
 export function spanOf(widget: Widget): number {
   const asked = widget.span
   return typeof asked === 'number' && Number.isFinite(asked)
     ? Math.min(12, Math.max(1, Math.round(asked)))
-    : widget.kind === 'stat'
-      ? 4
-      : isChart(widget.kind)
-        ? 6
-        : 12
+    : (widths[widget.kind] ?? 12)
 }
 
 /** What a metric is called above its number. */
@@ -241,6 +457,59 @@ export function metricLabel(metric: Metric, column: (name: string) => string): s
   return metric.aggregate === 'count' || !metric.column
     ? words.count
     : `${words[metric.aggregate]} ${column(metric.column)}`
+}
+
+/** What each operator says of a column, in words. */
+const operatorWords: Record<string, string> = {
+  eq: 'is',
+  neq: 'is not',
+  contains: 'contains',
+  starts_with: 'starts with',
+  ends_with: 'ends with',
+  matches: 'matches',
+  gt: 'is above',
+  gte: 'is at least',
+  lt: 'is below',
+  lte: 'is at most',
+  in: 'is one of',
+  not_in: 'is none of',
+  is_null: 'is empty',
+  not_null: 'is not empty',
+  has_any: 'has one of',
+  has_none: 'has none of',
+  has_all: 'has all of',
+}
+
+/** What a value is written as, in a few words. */
+const fewWords = (value: unknown): string => {
+  const values = Array.isArray(value) ? value : [value]
+  const words = values
+    .slice(0, 3)
+    .map((one) => (typeof one === 'object' && one !== null ? JSON.stringify(one) : String(one)))
+  return words.join(', ') + (values.length > 3 ? ` and ${values.length - 3} more` : '')
+}
+
+/** A filter in a few words, as the label of a metric says what narrows it. */
+export function filterWords(filter: Filter | undefined, column: (name: string) => string): string {
+  return (filter?.groups ?? [])
+    .map((group) => {
+      const conditions = group.conditions.map((one) => {
+        const said = `${column(one.column)} ${operatorWords[one.op] ?? one.op}`
+        return valueless.includes(one.op) || isRelationOperator(one.op)
+          ? said
+          : `${said} ${fewWords(one.value)}`
+      })
+      if (conditions.length < 2) return conditions[0] ?? ''
+      return `(${conditions.join(group.any ? ' or ' : ' and ')})`
+    })
+    .filter(Boolean)
+    .join(' and ')
+}
+
+/** What a metric is called above its number, and what narrows it. */
+export function metricWords(metric: WidgetMetric, column: (name: string) => string): string {
+  const narrowed = filterWords(metric.filter, column)
+  return narrowed ? `${metricLabel(metric, column)} where ${narrowed}` : metricLabel(metric, column)
 }
 
 /** A part of the dashboards a reader is shown: what it is called, and which they are. */
@@ -336,44 +605,148 @@ export const blankWidget = (): Widget => ({
   relation: { schema: '', table: '' },
 })
 
-/** What is wrong with a widget, in words; nothing where it may be saved. */
-export function problemOfWidget(widget: Widget): string | null {
-  if (!widget.name.trim()) return 'Name the widget.'
-  if (!widget.relation.schema || !widget.relation.table)
-    return 'Choose the relation the widget is drawn from.'
-  const metrics = widget.metrics ?? []
-  const chart = isChart(widget.kind)
-  if (widget.kind === 'stat' || chart) {
-    if (!metrics.length)
-      return chart ? 'A chart adds up at least one thing.' : 'A stat adds up at least one thing.'
-    if (metrics.some((one) => one.aggregate !== 'count' && !one.column))
-      return 'Every sum, average, minimum and maximum is of a column.'
-    if (new Set(metrics.map(metricName)).size !== metrics.length)
-      return 'Each metric is added up once.'
-  }
-  if (chart) {
-    if (!widget.category?.column) return 'Choose the column the chart is grouped by.'
-    if (widget.kind === 'pie' && metrics.length !== 1) return 'A pie is of one metric.'
-  }
+/** What is wrong with the metrics a widget adds up, in words. */
+function metricsProblem(metrics: WidgetMetric[], what: string): string | null {
+  if (!metrics.length) return `A ${what} adds up at least one thing.`
+  if (metrics.some((one) => one.aggregate !== 'count' && !one.column))
+    return 'Every sum, average, minimum and maximum is of a column.'
+  if (new Set(metrics.map(metricName)).size !== metrics.length)
+    return 'Each metric is added up once.'
   return null
 }
 
+/** What is wrong with a widget, in words; nothing where it may be saved. */
+export function problemOfWidget(widget: Widget): string | null {
+  if (!widget.name.trim()) return 'Name the widget.'
+  // A card of words is drawn from no relation; every other widget is drawn from one.
+  if (widget.kind !== 'text' && (!widget.relation?.schema || !widget.relation.table))
+    return 'Choose the relation the widget is drawn from.'
+  const metrics = widget.metrics ?? []
+  /** What is wrong where a kind is of one metric. */
+  const one = (what: string) =>
+    metricsProblem(metrics, what) ?? (metrics.length === 1 ? null : `A ${what} is of one metric.`)
+  const when = 'Choose the column that says when a row belongs to a period.'
+  switch (widget.kind) {
+    case 'text': {
+      if (!widget.body?.trim()) return 'Write what the card says.'
+      const link = widget.link
+      if (!link) return null
+      if (!link.relation && !link.dashboard) return 'Choose where the link leads, or leave it out.'
+      if (link.relation && (!link.relation.schema || !link.relation.table))
+        return 'Choose the relation the link leads to.'
+      return null
+    }
+    case 'stat':
+      return (
+        metricsProblem(metrics, 'stat') ??
+        (widget.trend && (!widget.trend.column || !widget.trend.period)
+          ? 'A line behind a number is drawn from a column of moments, by a period.'
+          : null)
+      )
+    case 'kpis':
+      return metricsProblem(metrics, 'KPI row')
+    case 'progress':
+      return (
+        one('progress') ??
+        (typeof widget.target === 'number' && Number.isFinite(widget.target) && widget.target > 0
+          ? null
+          : 'Set the target it is measured against.')
+      )
+    case 'change':
+      return (
+        one('change') ??
+        (!widget.at?.column
+          ? when
+          : periods.includes(widget.period as Period)
+            ? null
+            : 'Choose the period a change is measured over.')
+      )
+    case 'ratio':
+      if (metrics.length !== 2) return 'A ratio is of two metrics.'
+      if (metrics.some((one) => one.aggregate !== 'count' && one.aggregate !== 'sum'))
+        return 'A ratio is of counts and sums.'
+      return metricsProblem(metrics, 'ratio')
+    case 'list':
+      if (!widget.at?.column) return when
+      return widget.label?.column ? null : 'Choose the column that names each row.'
+    case 'histogram':
+      return widget.x?.column ? null : 'Choose the column whose values are spread.'
+    case 'scatter':
+      if (!widget.x?.column) return 'Choose the column along the bottom.'
+      return widget.y?.column ? null : 'Choose the column up the side.'
+    case 'table':
+      return null
+    default:
+      break
+  }
+  // What is drawn from the groups of a category: the charts of groups, the heatmap and the pivot.
+  if (!isGrouped(widget.kind)) return null
+  const problem = metricsProblem(metrics, 'chart')
+  if (problem) return problem
+  if (!widget.category?.column) return 'Choose the column the chart is grouped by.'
+  if (widget.kind === 'pie') return metrics.length === 1 ? null : 'A pie is of one metric.'
+  if (widget.kind === 'heatmap' || widget.kind === 'pivot') {
+    if (!widget.series?.column) return 'Choose the column that splits each group into series.'
+    return metrics.length === 1 ? null : `A ${widget.kind} is of one metric.`
+  }
+  return widget.stacked && !widget.series?.column ? 'A stacked chart is split into series.' : null
+}
+
 /** The parts of a widget beside its relation, its filter and its width. */
-const widgetParts = ['category', 'series', 'metrics', 'sort', 'columns', 'limit'] as const
+const widgetParts = [
+  'category',
+  'series',
+  'metrics',
+  'sort',
+  'columns',
+  'limit',
+  'stacked',
+  'horizontal',
+  'donut',
+  'trend',
+  'body',
+  'link',
+  'target',
+  'at',
+  'period',
+  'better',
+  'label',
+  'x',
+  'y',
+  'buckets',
+] as const
 type Held = (typeof widgetParts)[number]
 
 /** What each kind of widget holds: what another kind holds is left out of it. */
-const held: Record<'stat' | 'table' | 'chart', readonly Held[]> = {
-  stat: ['metrics'],
+const held: Record<string, readonly Held[]> = {
+  stat: ['metrics', 'trend'],
+  kpis: ['metrics'],
+  progress: ['metrics', 'target'],
+  change: ['metrics', 'at', 'period', 'better'],
+  ratio: ['metrics'],
   table: ['columns', 'sort', 'limit'],
-  chart: ['category', 'series', 'metrics', 'sort', 'limit'],
+  list: ['at', 'label', 'limit'],
+  bar: ['category', 'series', 'metrics', 'sort', 'limit', 'stacked', 'horizontal'],
+  line: ['category', 'series', 'metrics', 'sort', 'limit'],
+  area: ['category', 'series', 'metrics', 'sort', 'limit', 'stacked'],
+  pie: ['category', 'metrics', 'sort', 'limit', 'donut'],
+  heatmap: ['category', 'series', 'metrics', 'sort', 'limit'],
+  pivot: ['category', 'series', 'metrics', 'sort', 'limit'],
+  histogram: ['x', 'buckets'],
+  scatter: ['x', 'y', 'label', 'series', 'limit'],
+  text: ['body', 'link'],
 }
 
 /** A widget of another kind: what that kind does not hold is left out of it. */
 export function turnedTo(widget: Widget, kind: string): Widget {
-  const keep = held[kind === 'stat' || kind === 'table' ? kind : 'chart']
+  const keep = held[kind] ?? []
   const next: Widget = { ...widget, kind }
   for (const part of widgetParts) if (!keep.includes(part)) delete next[part]
+  // A card of words is drawn from no relation, and is narrowed by nothing.
+  if (kind === 'text') {
+    delete next.relation
+    delete next.filter
+  }
   return next
 }
 

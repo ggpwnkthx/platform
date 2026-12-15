@@ -1,16 +1,39 @@
-import { dashboardOf, dashboardsOf, readAggregate, selectRows } from '@platform/core'
+import {
+  dashboardOf,
+  dashboardsOf,
+  readAggregate,
+  readChange,
+  readHistogram,
+  selectRows,
+} from '@platform/core'
 import { useQuery } from '@tanstack/react-query'
 import { useAge, useRead } from '../app/read.ts'
-import { namesFor, rowQuery } from '../data/rows.ts'
+import { type Asked, namesFor, rowQuery } from '../data/rows.ts'
 import type { Row, Table } from '../data/table.ts'
-import { refused, useSession } from '../session/session.ts'
-import { aggregateOf, bound, type Placed, rowsOf, totalsOf, type Widget } from './model.ts'
+import { refused, type Signed, useSession } from '../session/session.ts'
+import {
+  aggregateOf,
+  bound,
+  changeOf,
+  type DrawnWidget,
+  histogramOf,
+  type Placed,
+  pointsOf,
+  recentOf,
+  rowsOf,
+  totalsOf,
+  trendOf,
+  type WidgetMetric,
+} from './model.ts'
 
 /**
  * What the dashboards are read with, as the reader: the list of them, one of them with its
  * widgets, and what a widget is drawn from. A widget reads its own rows or totals, so that
  * one widget's refusal leaves the rest of the dashboard drawn.
  */
+
+/** How many periods the line behind a number is drawn from. */
+const TREND = 24
 
 /** The dashboards the reader may see, without what they hold. */
 export const useDashboards = () => useRead(['dashboards'], (s) => dashboardsOf(s.db))
@@ -19,25 +42,81 @@ export const useDashboards = () => useRead(['dashboards'], (s) => dashboardsOf(s
 export const useDashboard = (id: string) => useRead(['dashboard', id], (s) => dashboardOf(s.db, id))
 
 /** What a widget that adds up to one number is drawn from: its totals, read as the reader. */
-export function useTotals(widget: Widget) {
-  return useRead(['widget', widget.id, 'totals', widget], (s) =>
-    readAggregate(s.db, totalsOf(widget), bound(widget, 500))
+export function useTotals(widget: DrawnWidget, metric?: WidgetMetric) {
+  return useRead(['widget', widget.id, 'totals', widget, metric], (s) =>
+    readAggregate(s.db, totalsOf(widget, metric), bound(widget, 500))
+  )
+}
+
+/** What each of a widget's metrics comes to, each of the rows it is narrowed to: one answer for each. */
+export function useEach(widget: DrawnWidget) {
+  const metrics = widget.metrics ?? []
+  return useRead(['widget', widget.id, 'each', widget], (s) =>
+    Promise.all(metrics.map((metric) => readAggregate(s.db, totalsOf(widget, metric), 1)))
   )
 }
 
 /** What a chart is drawn from: its groups, read as the reader. */
-export function useGroups(widget: Widget) {
+export function useGroups(widget: DrawnWidget) {
   return useRead(['widget', widget.id, 'groups', widget], (s) =>
     readAggregate(s.db, aggregateOf(widget), bound(widget, 500))
   )
 }
 
 /**
- * What a widget of rows is drawn from: its rows, and the names of the rows their keys point
- * at. Nothing is read until the relation's columns are: what a widget shows is what its
- * relation is.
+ * What the line behind a stat's number is drawn from: its first metric, by the periods it is
+ * counted in, the earliest first. Null where the widget has no line.
  */
-export function useRows(widget: Widget, t: Table | undefined) {
+export function useTrend(widget: DrawnWidget) {
+  return useRead(['widget', widget.id, 'trend', widget], async (s) => {
+    const asked = trendOf(widget)
+    if (!asked) return null
+    const { groups, more } = await readAggregate(s.db, asked, TREND)
+    return { groups: [...groups].reverse(), more }
+  })
+}
+
+/** What a change is drawn from: one number since the period began, and one for the same stretch of the period before. */
+export function useChange(widget: DrawnWidget) {
+  return useRead(['widget', widget.id, 'change', widget], (s) => readChange(s.db, changeOf(widget)))
+}
+
+/** What a histogram is drawn from: how many rows fall in each of the buckets its column is spread over. */
+export function useBuckets(widget: DrawnWidget) {
+  return useRead(['widget', widget.id, 'buckets', widget], (s) =>
+    readHistogram(s.db, histogramOf(widget))
+  )
+}
+
+/** The rows a widget is drawn from, with the names of the rows their keys point at. */
+async function rowsOfRelation(
+  signed: Signed,
+  t: Table,
+  columns: string[],
+  asked: Asked,
+  limit: number
+) {
+  const { rows } = await selectRows(signed.db, {
+    ...rowQuery(t, asked, columns),
+    limit,
+    count: false,
+  })
+  const read = rows as Row[]
+  return {
+    rows: read.map((row, at) => ({ ...row, __row: at })) as Placed[],
+    names: await namesFor(signed, t, read),
+  }
+}
+
+/**
+ * What a widget of rows is drawn from. Nothing is read until the relation's columns are:
+ * what a widget shows is what its relation is.
+ */
+function useWidgetRows(
+  widget: DrawnWidget,
+  t: Table | undefined,
+  ask: (widget: DrawnWidget, t: Table) => { columns: string[]; asked: Asked; limit: number }
+) {
   const signed = useSession()
   const age = useAge()
   return useQuery({
@@ -45,20 +124,8 @@ export function useRows(widget: Widget, t: Table | undefined) {
     enabled: !!t,
     queryFn: async () => {
       try {
-        const { shown, asked, limit } = rowsOf(widget, t!)
-        // A row with a key has a page of its own, which the first cell of the row leads to:
-        // the key is read for that, and is not shown among the columns the widget names.
-        const key = shown.some((c) => c.name === 'id')
-          ? []
-          : t!.columns.filter((c) => c.name === 'id' && c.column?.can_select).map((c) => c.name)
-        const { rows } = await selectRows(signed.db, {
-          ...rowQuery(t!, asked, [...key, ...shown.map((c) => c.name)]),
-          limit,
-          count: false,
-        })
-        const read = rows as Row[]
-        const placed = read.map((row, at) => ({ ...row, __row: at })) as Placed[]
-        return { rows: placed, names: await namesFor(signed, t!, read) }
+        const { columns, asked, limit } = ask(widget, t!)
+        return await rowsOfRelation(signed, t!, columns, asked, limit)
       } catch (error) {
         refused(error)
         throw error
@@ -66,3 +133,23 @@ export function useRows(widget: Widget, t: Table | undefined) {
     },
   })
 }
+
+/** The rows a table widget shows, in the order it asks for them. */
+export const useRows = (widget: DrawnWidget, t: Table | undefined) =>
+  useWidgetRows(widget, t, (one, table) => {
+    const { shown, asked, limit } = rowsOf(one, table)
+    // A row with a key has a page of its own, which the first cell of the row leads to: the
+    // key is read for that, and is not shown among the columns the widget names.
+    const key = shown.some((c) => c.name === 'id')
+      ? []
+      : table.columns.filter((c) => c.name === 'id' && c.column?.can_select).map((c) => c.name)
+    return { columns: [...key, ...shown.map((c) => c.name)], asked, limit }
+  })
+
+/** The rows a scatter plot draws a point for. */
+export const usePoints = (widget: DrawnWidget, t: Table | undefined) =>
+  useWidgetRows(widget, t, pointsOf)
+
+/** The rows a list of recent rows shows, newest first. */
+export const useRecent = (widget: DrawnWidget, t: Table | undefined) =>
+  useWidgetRows(widget, t, recentOf)
