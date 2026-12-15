@@ -97,6 +97,7 @@ function platformSite(dir: string, inPage: boolean): Plugin {
       migration('0002_workflow.sql'),
       migration('0003_settings.sql'),
       migration('0004_dashboards.sql'),
+      migration('0005_dashboard_widgets.sql'),
       ...(folder.sql ?? []),
       ...(folder.pglite?.sql ?? []),
     ]

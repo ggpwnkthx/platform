@@ -17,6 +17,8 @@ import {
   dashboardUpdateStatement,
   metricName,
   readAggregate,
+  readChange,
+  readHistogram,
   sqlState,
 } from '@platform/core'
 import { world, worldTimeout } from './world.ts'
@@ -216,6 +218,81 @@ describe('a dashboard, as each person', () => {
     expect((await read(admin, dropped))?.name).toBe('Of a table')
   })
 
+  test('holds a card of words, which is read by all it is shared with', async () => {
+    // A card of words is drawn from no relation: it names nothing a reader may not read.
+    const card = {
+      id: 'note',
+      name: 'What this shows',
+      kind: 'text',
+      body: 'What the objectives come to.',
+    }
+    const open = await save(admin, {
+      name: 'A note',
+      shared_with: 'viewers',
+      definition: { widgets: [card] },
+    })
+    expect((await read(carol, open))?.name).toBe('A note')
+
+    // A link in it names a relation, and it is read by those who may read that.
+    await superuser(`CREATE SCHEMA notes`)
+    await superuser(
+      `CREATE TABLE notes.secret (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), a int)`
+    )
+    await superuser(`GRANT USAGE ON SCHEMA notes TO platform_users`)
+    await superuser(`GRANT SELECT ON notes.secret TO planners`)
+    const led = await save(admin, {
+      name: 'A way in',
+      shared_with: 'viewers',
+      definition: {
+        widgets: [{ ...card, link: { label: 'The objectives', relation: objectives } }],
+      },
+    })
+    expect((await read(carol, led))?.name).toBe('A way in')
+    const further = await save(admin, {
+      name: 'A way further',
+      shared_with: 'planners',
+      definition: {
+        widgets: [
+          {
+            ...card,
+            link: { label: 'What is kept', relation: { schema: 'notes', table: 'secret' } },
+          },
+        ],
+      },
+    })
+    expect((await read(bob, further))?.name).toBe('A way further')
+    // Nor is a word in it the name of a column of a relation it names that the reader may
+    // not read: Carol reads the objectives, but not what they come to.
+    const smuggled = await save(admin, {
+      name: 'A word',
+      shared_with: 'viewers',
+      definition: { widgets: [{ ...card, body: 'budget', link: { relation: objectives } }] },
+    })
+    expect(await read(carol, smuggled)).toBeNull()
+    // A table that is gone closes it, as it closes a widget drawn from one.
+    await superuser(`DROP TABLE notes.secret`)
+    expect(await read(bob, further)).toBeNull()
+    expect((await read(admin, further))?.name).toBe('A way further')
+    // A widget that names a column and no relation of its own is read by nobody.
+    const loose = await save(admin, {
+      name: 'A column alone',
+      shared_with: 'viewers',
+      definition: {
+        widgets: [
+          {
+            id: 'loose',
+            name: 'Loose',
+            kind: 'stat',
+            metrics: [{ column: 'impressions_owed', aggregate: 'sum' }],
+          },
+        ],
+      },
+    })
+    expect(await read(carol, loose)).toBeNull()
+    expect((await read(admin, loose))?.name).toBe('A column alone')
+    await superuser(`DROP SCHEMA notes CASCADE`)
+  })
+
   test('is still its maker’s when they may no longer read what it names, so that it may be mended', async () => {
     await superuser(`CREATE SCHEMA lost`)
     await superuser(
@@ -358,6 +435,89 @@ describe('what a widget adds up', () => {
       'Hollis holiday appliance run',
     ])
     expect(first.more).toBe(true)
+  })
+
+  test('is spread over buckets, where a histogram asks', async () => {
+    const owed = {
+      schema: 'campaigns',
+      table: 'objectives',
+      column: 'impressions_owed',
+      buckets: 5,
+    }
+    // Five buckets between the fewest impressions owed and the most: a bucket with no
+    // objective in it is a zero.
+    expect(await readHistogram(await w.as(alice), owed)).toEqual({
+      low: 300000,
+      high: 3000000,
+      width: 540000,
+      counts: [4, 0, 1, 0, 1],
+    })
+    // What she may read, she reads as far as her own rows go: her three objectives, between
+    // the fewest and the most of her own.
+    expect(await readHistogram(await w.as(carol), owed)).toEqual({
+      low: 300000,
+      high: 1500000,
+      width: 240000,
+      counts: [2, 0, 0, 0, 1],
+    })
+    // A column the reader may not read is refused by PostgreSQL.
+    const carols = await w.as(carol)
+    expect(await readHistogram(carols, { ...owed, column: 'cpm' }).then(() => null, sqlState)).toBe(
+      '42501'
+    )
+    // A column that holds no number is nothing to spread.
+    expect(await readHistogram(await w.as(alice), { ...owed, column: 'name' })).toEqual({
+      low: null,
+      high: null,
+      width: 0,
+      counts: [],
+    })
+  })
+
+  test('is held against the same stretch of the period before, where a change asks', async () => {
+    await superuser(`CREATE SCHEMA periods`)
+    await superuser(
+      `CREATE TABLE periods.t (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), at date, amount numeric)`
+    )
+    await superuser(`GRANT USAGE ON SCHEMA periods TO platform_users`)
+    await superuser(`GRANT SELECT ON periods.t TO platform_users`)
+    // One row at the start of this month, one at the start of the month before, one two
+    // months back and one a year on: cut from the clock as the read cuts it.
+    await superuser(`INSERT INTO periods.t (at, amount)
+      SELECT d, a FROM (VALUES
+        (date_trunc('month', now()), 10::numeric),
+        (date_trunc('month', now()) - interval '1 month', 20),
+        (date_trunc('month', now()) - interval '2 months', 30),
+        (now() + interval '1 year', 40)) AS rows(d, a)`)
+    const of = { schema: 'periods', table: 't', column: 'at', period: 'month' } as const
+    const alices = await w.as(alice)
+    // The month so far is held against as much of the month before, and a row of a moment
+    // yet to come is counted in neither.
+    expect(await readChange(alices, { ...of, metric: { aggregate: 'count' } })).toEqual({
+      current: 1,
+      previous: 1,
+    })
+    expect(
+      await readChange(alices, { ...of, metric: { column: 'amount', aggregate: 'sum' } })
+    ).toEqual({ current: '10', previous: '20' })
+    // The year so far holds every row of this year, and the same stretch of the year before
+    // holds none of them.
+    expect(
+      await readChange(alices, { ...of, period: 'year', metric: { aggregate: 'count' } })
+    ).toEqual({ current: 3, previous: 0 })
+    // The rows are gathered by the periods they fall in.
+    const months = await readAggregate(alices, {
+      schema: 'periods',
+      table: 't',
+      category: { column: 'at', period: 'month' },
+      metrics: [{ column: 'amount', aggregate: 'sum' }],
+      sort: ['category'],
+    })
+    expect(months.groups.map((group) => group.sum_amount)).toEqual(['30', '20', '10', '40'])
+    expect(months.groups.map((group) => group.category)).toEqual(
+      months.groups.map((group) => `${String(group.category).slice(0, 7)}-01 00:00:00`)
+    )
+    await superuser(`DROP SCHEMA periods CASCADE`)
   })
 
   test('is answered under a name of its own', () => {

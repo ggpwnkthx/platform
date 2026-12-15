@@ -42,7 +42,10 @@ it is forced, and an owner still controls the table's policies and triggers.
   the definition names. Sharing with a role needs membership of it; sharing with PUBLIC and
   with one of the platform's own groups is an operator's. A dashboard that names a relation
   or a column a reader may not read is their maker's and an operator's alone until it is
-  mended, as a layout that names a column they may not read is.
+  mended, as a layout that names a column they may not read is. A card of words is a widget
+  that names no relation, and is read by all it is shared with; a link in it names a
+  relation, and is read by those who may read that. A widget that names a column and no
+  relation of its own is read by nobody, its maker and an operator excepted.
 
 Grant delegation follows PostgreSQL's `WITH GRANT OPTION` and group delegation follows
 `WITH ADMIN OPTION`. The structured change dialog previews each statement, runs the

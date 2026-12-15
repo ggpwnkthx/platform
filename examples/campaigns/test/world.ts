@@ -33,6 +33,7 @@ export async function world() {
     new URL('../../../packages/core/migrations/0002_workflow.sql', import.meta.url),
     new URL('../../../packages/core/migrations/0003_settings.sql', import.meta.url),
     new URL('../../../packages/core/migrations/0004_dashboards.sql', import.meta.url),
+    new URL('../../../packages/core/migrations/0005_dashboard_widgets.sql', import.meta.url),
     ...[...site.sql, ...site.pglite.sql].map(inSite),
   ])
     await pg.exec(await Bun.file(file).text())

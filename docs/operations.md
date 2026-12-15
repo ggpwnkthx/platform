@@ -36,6 +36,7 @@ examples assume the dedicated empty database is named `platform`.
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0002_workflow.sql
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0003_settings.sql
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0004_dashboards.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0005_dashboard_widgets.sql
    ```
 
    A failure rolls back the transaction of the file that failed. The first initializes a
@@ -48,7 +49,7 @@ examples assume the dedicated empty database is named `platform`.
    psql -d platform -c 'SELECT version FROM platform.installation;'
    ```
 
-   The interface expects `0.8.0`. For a deployment without site SQL, the optional
+   The interface expects `0.9.0`. For a deployment without site SQL, the optional
    [administrator bootstrap](../deploy/sql/administrator.sql) grants the specified
    login role role-management privileges, Platform administration, and database
    `CREATE`. Review those privileges before applying it as the cluster administrator.
@@ -75,7 +76,7 @@ the publication of the interface built for it.
    and it raises the version the marker holds:
 
    ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0004_dashboards.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0005_dashboard_widgets.sql
    ```
 
 3. Publish the interface of that version. Until it is published, readers see the refusal
@@ -88,7 +89,10 @@ routine, and the layouts of the graph. An installation of 0.6.0 is upgraded to 0
 themself, read and written by that login alone. An installation of 0.7.0 is upgraded to
 0.8.0 by `0004_dashboards.sql`, which adds `platform.dashboards`: the pages a person
 builds out of the tables they may read, and shares with whom PostgreSQL says. An
-installation of 0.5.1 takes all three, in their order. `0001_platform.sql` installs a
+installation of 0.8.0 is upgraded to 0.9.0 by `0005_dashboard_widgets.sql`, which lets a
+dashboard hold a card of words: a widget that is drawn from no relation, and so is read by
+everyone it is shared with, and whose links name relations of their own. An installation of
+0.5.1 takes all four, in their order. `0001_platform.sql` installs a
 database and is not
 applied twice; every file after it upgrades the version the marker holds and refuses a
 database of any other.
@@ -315,7 +319,8 @@ also be loaded at start. What follows from that:
      -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql \
      -f packages/core/migrations/0002_workflow.sql \
      -f packages/core/migrations/0003_settings.sql \
-     -f packages/core/migrations/0004_dashboards.sql
+     -f packages/core/migrations/0004_dashboards.sql \
+     -f packages/core/migrations/0005_dashboard_widgets.sql
    ```
 
    On a managed server the scheduler's schema and tables may belong to a role the administrator

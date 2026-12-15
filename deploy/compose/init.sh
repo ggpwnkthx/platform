@@ -5,6 +5,7 @@ psql -X --no-password --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -f /platform-sql/0002_workflow.sql \
   -f /platform-sql/0003_settings.sql \
   -f /platform-sql/0004_dashboards.sql \
+  -f /platform-sql/0005_dashboard_widgets.sql \
   -f /site-sql/roles.sql -f /site-sql/campaigns.sql -f /site-sql/audiences.sql \
   -f /site-sql/places.sql -f /site-sql/measurement.sql \
   -f /site-sql/views.sql -f /site-sql/demo.sql
