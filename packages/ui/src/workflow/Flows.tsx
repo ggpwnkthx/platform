@@ -18,11 +18,13 @@ const notable = (status: string | null) =>
 const latest = 8
 
 /**
- * The flows there are to read: what starts by itself, and the routines nothing starts. Each
- * is a way to that flow, drawn as the sentence it starts with — a job at its times, a
- * trigger when its table's rows change — and how many steps it leads to. Where the server
- * schedules jobs and has run them, the latest runs are listed under them: a run that failed
- * is how a flow is found that needs attention. The box above narrows the list to what is
+ * The flows there are to read: what needs attention, what starts by itself, and the
+ * routines nothing starts. Each is a way to that flow, drawn as the sentence it starts with
+ * — a job at its times, a trigger when its table's rows change — and how many steps it
+ * leads to. _Needs attention_ holds the starts whose last run failed, that are switched off
+ * or paused, or that have never run; they are not listed again below, so that a flow that
+ * wants a look is found at the top and once. Where the server schedules jobs and has run
+ * them, the latest runs are listed under them. The box above narrows the list to what is
  * named so.
  */
 export function FlowRail(props: {
@@ -39,6 +41,8 @@ export function FlowRail(props: {
     !query ||
     `${flow.root.title} ${flow.root.name} ${startsOf(flow.root)}`.toLowerCase().includes(query)
   const started = props.flows.filter((flow) => flow.started && named(flow))
+  const attention = started.filter((flow) => notable(flow.root.status))
+  const working = started.filter((flow) => !notable(flow.root.status))
   const unstarted = props.flows.filter((flow) => !flow.started && named(flow))
   const jobs = new Map(
     props.model.nodes.filter((node) => node.kind === 'job').map((node) => [node.id, node])
@@ -76,6 +80,15 @@ export function FlowRail(props: {
         Nothing runs by itself here yet, and there is no function to start.
       </Text>
     )
+  const group = (label: string, flows: Flow[]) =>
+    flows.length > 0 && (
+      <Stack gap={2} component="section" aria-label={label}>
+        <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pb={4}>
+          {label}
+        </Text>
+        {flows.map(link)}
+      </Stack>
+    )
   return (
     <Stack gap="md" p="xs">
       <TextInput
@@ -90,22 +103,9 @@ export function FlowRail(props: {
           No flow is named so.
         </Text>
       )}
-      {started.length > 0 && (
-        <Stack gap={2} component="section" aria-label="Starts by itself">
-          <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pb={4}>
-            Starts by itself
-          </Text>
-          {started.map(link)}
-        </Stack>
-      )}
-      {unstarted.length > 0 && (
-        <Stack gap={2} component="section" aria-label="Nothing starts these">
-          <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pb={4}>
-            Nothing starts these
-          </Text>
-          {unstarted.map(link)}
-        </Stack>
-      )}
+      {group('Needs attention', attention)}
+      {group('Starts by itself', working)}
+      {group('Nothing starts these', unstarted)}
       {runs.length > 0 && !query && (
         <Stack gap={2} component="section" aria-label="Latest runs">
           <Text size="xs" fw={600} c="dimmed" tt="uppercase" px="sm" pb={4}>
