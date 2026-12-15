@@ -1,0 +1,289 @@
+import type { Page } from '@playwright/test'
+import { accessible, expect, rowsRead, run, signIn, test } from './fixtures.ts'
+
+/**
+ * The dashboards: the pages a person builds out of the tables they may read, and shares.
+ * Two are saved with a statement on the SQL page, as the operator, so that each person is
+ * shown what they may read of them; the builder is then worked as a person works it.
+ */
+
+const objectives = { schema: 'campaigns', table: 'objectives' }
+
+/** A number of the commercial terms, which a viewer may not read. */
+const terms = [
+  {
+    id: 'terms',
+    name: 'What the objectives come to',
+    kind: 'stat',
+    relation: objectives,
+    metrics: [{ column: 'budget', aggregate: 'sum' }, { aggregate: 'count' }],
+  },
+]
+
+/** A number and a list, of columns every reader of the objectives may read. */
+const owed = [
+  {
+    id: 'owed',
+    name: 'Impressions owed',
+    kind: 'stat',
+    relation: objectives,
+    metrics: [{ column: 'impressions_owed', aggregate: 'sum' }],
+  },
+  {
+    id: 'list',
+    name: 'Objectives',
+    kind: 'table',
+    relation: objectives,
+    columns: [{ column: 'name' }, { column: 'impressions_owed' }],
+    sort: [{ column: 'name' }],
+  },
+]
+
+/** Saves a dashboard as whoever is signed in, with one statement on the SQL page. */
+async function save(page: Page, name: string, shared: string, widgets: unknown[]) {
+  const definition = JSON.stringify({ widgets })
+  await page.goto('/#/sql')
+  await page.getByRole('textbox', { name: 'SQL' }).click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.insertText(
+    `INSERT INTO platform.dashboards (name, notes, shared_with, definition)
+     VALUES ('${name}', 'Made by the operator.', '${shared}', '${definition}')`
+  )
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.getByText('1 rows changed')).toBeVisible()
+}
+
+const pane = (page: Page) => page.getByRole('navigation', { name: 'Pane' })
+const main = (page: Page) => page.getByRole('main')
+/** The builder's own Save: the dialog that runs a change has a button of that name too. */
+const saveButton = (page: Page) => main(page).getByRole('button', { name: 'Save', exact: true })
+
+test('a dashboard is drawn from what its widgets ask, as the reader may read it', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@example.com', '/sql')
+  await save(page, 'The terms', 'public', terms)
+  await save(page, 'What is owed', 'public', owed)
+
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await expect(page.getByRole('heading', { name: 'Dashboards', level: 1 })).toBeVisible()
+  // The pane beside the page lists what she may see, under what it is to her.
+  const shared = pane(page).getByRole('region', { name: 'Shared with you' })
+  await expect(shared.getByRole('link', { name: 'The terms' })).toBeVisible()
+  await expect(shared.getByRole('link', { name: 'What is owed' })).toBeVisible()
+  await accessible(page)
+
+  await main(page).getByRole('link', { name: 'The terms' }).click()
+  await expect(page).toHaveURL(/#\/dashboards\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { name: 'The terms', level: 1 })).toBeVisible()
+  await expect(page.getByText('Made by admin@example.com, shared with public')).toBeVisible()
+  // The six objectives she may see come to what they come to.
+  const number = page.getByRole('region', { name: 'What the objectives come to' })
+  await expect(number).toContainText('Sum of Budget')
+  await expect(number).toContainText('87,562.50')
+  await expect(number).toContainText('Rows')
+  await expect(number).toContainText('6')
+  await accessible(page)
+
+  await pane(page).getByRole('link', { name: 'All' }).click()
+  await main(page).getByRole('link', { name: 'What is owed' }).click()
+  await expect(page.getByRole('region', { name: 'Impressions owed' })).toContainText('6,550,000')
+  // The rows are a list like any other, and a row of a table opens its own page.
+  const grid = page.getByRole('grid', { name: 'Objectives' })
+  await expect(rowsRead(grid)).toHaveCount(6)
+  await grid.getByRole('link', { name: 'Closets Portland remodel' }).click()
+  await expect(page).toHaveURL(/#\/data\/campaigns\/objectives\/[0-9a-f-]{36}$/)
+})
+
+test('a reader is shown the dashboards whose columns they may read, and their own rows', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@example.com', '/sql')
+  await save(page, 'The terms', 'public', terms)
+  await save(page, 'What is owed', 'public', owed)
+
+  await signIn(page, 'carol@example.com', '/dashboards')
+  // She may not read the budget, so the dashboard that names it is not shown to her at all.
+  await expect(main(page).getByRole('link', { name: 'What is owed' })).toBeVisible()
+  await expect(main(page).getByRole('link', { name: 'The terms' })).toHaveCount(0)
+  await expect(pane(page).getByRole('link', { name: 'The terms' })).toHaveCount(0)
+
+  await main(page).getByRole('link', { name: 'What is owed' }).click()
+  // What she reads is what her own rows come to: three objectives, not the six of them all.
+  await expect(page.getByRole('region', { name: 'Impressions owed' })).toContainText('2,300,000')
+  await expect(rowsRead(page.getByRole('grid', { name: 'Objectives' }))).toHaveCount(3)
+  // The operator made it, so she is offered nothing to do with it.
+  await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0)
+  await accessible(page)
+
+  // One that is not there is not told from one that is not hers to read.
+  await page.goto('/#/dashboards/00000000-0000-0000-0000-000000000000')
+  await expect(
+    page.getByText('This dashboard is not here, or it is not yours to read.')
+  ).toBeVisible()
+  await accessible(page)
+})
+
+test('a dashboard is made in the builder, widget by widget, and saved as shown statements', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await expect(
+    page.getByText('No dashboards yet. Make one, or ask for one to be shared with you.')
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'New dashboard' }).click()
+  await expect(page).toHaveURL(/#\/dashboards\/new$/)
+  // Nothing is asked of it yet, and nothing may be saved.
+  await expect(saveButton(page)).toBeDisabled()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Northwind')
+  await page.getByRole('textbox', { name: 'Notes' }).fill('What the objectives come to.')
+  await page.getByRole('combobox', { name: 'Shared with' }).click()
+  await page.getByRole('option', { name: 'planners', exact: true }).click()
+  await saveButton(page).click()
+  // It is made as the statement it is, and the builder goes on at the dashboard's own address.
+  await run(page, /INSERT INTO platform.dashboards/)
+  await expect(page).toHaveURL(/#\/dashboards\/[0-9a-f-]{36}\/edit$/)
+  await expect(saveButton(page)).toBeDisabled()
+
+  // A number: what the budgets of the objectives she may see come to.
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  let sheet = page.getByRole('dialog', { name: 'New widget' })
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('What they come to')
+  await sheet.getByRole('combobox', { name: 'Kind' }).click()
+  await page.getByRole('option', { name: 'Stat — what something comes to' }).click()
+  await sheet.getByRole('combobox', { name: 'Schema' }).click()
+  await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Relation' }).click()
+  await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+  // A widget with no metric is not one yet, and the sheet says so.
+  await expect(sheet.getByText('A stat adds up at least one thing.')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Done' })).toBeDisabled()
+  await sheet.getByRole('button', { name: 'Metric' }).click()
+  await sheet.getByRole('combobox', { name: 'Aggregate' }).click()
+  await page.getByRole('option', { name: 'Sum', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Budget', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  // It is drawn as it would be, as she reads it.
+  await expect(page.getByRole('region', { name: 'What they come to' })).toContainText('87,562.50')
+
+  // A table: the objectives themselves, as a list shows them.
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  sheet = page.getByRole('dialog', { name: 'New widget' })
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('The objectives')
+  await sheet.getByRole('combobox', { name: 'Schema' }).click()
+  await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Relation' }).click()
+  await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  await expect(rowsRead(page.getByRole('grid', { name: 'The objectives' }))).toHaveCount(6)
+
+  // A chart: what the budgets come to for each objective, the largest first.
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  sheet = page.getByRole('dialog', { name: 'New widget' })
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('Budgets by objective')
+  await sheet.getByRole('combobox', { name: 'Kind' }).click()
+  await page.getByRole('option', { name: 'Bar — a bar for each group' }).click()
+  await sheet.getByRole('combobox', { name: 'Schema' }).click()
+  await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Relation' }).click()
+  await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Metric' }).click()
+  // A chart with no column to group by is not one yet.
+  await expect(sheet.getByText('Choose the column the chart is grouped by.')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Done' })).toBeDisabled()
+  await sheet.getByRole('combobox', { name: 'Grouped by' }).click()
+  await page.getByRole('option', { name: 'Name', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Aggregate' }).click()
+  await page.getByRole('option', { name: 'Sum', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Budget', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Order by' }).click()
+  await page.getByRole('option', { name: 'Sum of Budget', exact: true }).click()
+  await sheet.getByRole('checkbox', { name: 'Descending' }).check()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  // It is drawn as one picture that says what it shows, in the colours of the theme.
+  const chart = page
+    .getByRole('region', { name: 'Budgets by objective' })
+    .getByRole('img', { name: /^Bar chart/ })
+  await expect(chart).toHaveAttribute(
+    'aria-label',
+    'Bar chart of Sum of Budget by Name: 6 groups. The largest is Quillon Furnishings Phoenix spring at 37,500.'
+  )
+  // One objective has no budget at all, and a sum of nothing is not a zero: it has no bar.
+  await expect(chart.locator('.recharts-bar-rectangle')).toHaveCount(5)
+  // The bar itself is the mark inside its place: the blue of the site's own theme.
+  const fill = await chart
+    .locator('.recharts-bar-rectangle path')
+    .first()
+    .evaluate((bar) => getComputedStyle(bar).fill)
+  expect(fill).toBe('rgb(53, 127, 174)')
+
+  // What was done is said in words, and run as the statement it is.
+  await saveButton(page).click()
+  await expect(page.getByLabel('What the change does')).toContainText(
+    'The widget “What they come to” is added.'
+  )
+  await run(page, /UPDATE platform.dashboards/)
+  await expect(saveButton(page)).toBeDisabled()
+  await accessible(page)
+
+  await page.getByRole('link', { name: 'View' }).click()
+  await expect(page).toHaveURL(/#\/dashboards\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { name: 'Northwind', level: 1 })).toBeVisible()
+  await expect(page.getByText('Made by alice@example.com, shared with planners')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'What they come to' })).toContainText('87,562.50')
+  await expect(rowsRead(page.getByRole('grid', { name: 'The objectives' }))).toHaveCount(6)
+  await expect(
+    page.getByRole('region', { name: 'Budgets by objective' }).locator('.recharts-bar-rectangle')
+  ).toHaveCount(5)
+  await accessible(page)
+})
+
+test('a dashboard is changed, shared and taken away as shown statements', async ({ page }) => {
+  await signIn(page, 'alice@example.com', '/sql')
+  await save(page, 'Northwind', 'planners', terms)
+
+  // Bob is a planner, and is shown what is shared with the planners.
+  await signIn(page, 'bob@example.com', '/dashboards')
+  await expect(
+    pane(page)
+      .getByRole('region', { name: 'Shared with you' })
+      .getByRole('link', { name: 'Northwind' })
+  ).toBeVisible()
+
+  // Its maker changes its name and takes the sharing away.
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await pane(page).getByRole('link', { name: 'Northwind' }).click()
+  await page.getByRole('link', { name: 'Edit' }).click()
+  await expect(page).toHaveURL(/#\/dashboards\/[0-9a-f-]{36}\/edit$/)
+  await page.getByRole('textbox', { name: 'Name' }).fill('Southwind')
+  await page.getByRole('combobox', { name: 'Shared with' }).click()
+  await page.getByRole('option', { name: 'Nobody — only its maker' }).click()
+  await saveButton(page).click()
+  await expect(page.getByLabel('What the change does')).toContainText(
+    'It is named Southwind, not Northwind.'
+  )
+  await expect(page.getByLabel('What the change does')).toContainText(
+    'It is shared with nobody, not planners.'
+  )
+  await run(page, /UPDATE platform.dashboards/)
+  await expect(page.getByRole('heading', { name: 'Edit Southwind', level: 1 })).toBeVisible()
+
+  // Bob is shown nothing of it now.
+  await signIn(page, 'bob@example.com', '/dashboards')
+  await expect(
+    page.getByText('No dashboards yet. Make one, or ask for one to be shared with you.')
+  ).toBeVisible()
+
+  // And its maker takes it away.
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await pane(page).getByRole('link', { name: 'Southwind' }).click()
+  await page.getByRole('link', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await run(page, /DELETE FROM platform.dashboards/)
+  await expect(page).toHaveURL(/#\/dashboards$/)
+  await expect(
+    page.getByText('No dashboards yet. Make one, or ask for one to be shared with you.')
+  ).toBeVisible()
+})

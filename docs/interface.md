@@ -1,7 +1,8 @@
 # Interface
 
 The static interface runs under the reader's PostgreSQL login. The command palette
-opens with Ctrl+K or Command+K and finds accessible data, model pages, roles, and tools.
+opens with Ctrl+K or Command+K and finds accessible data, model pages, roles, dashboards,
+and tools.
 
 ## Pages
 
@@ -21,12 +22,16 @@ for all pages.
 | `#/admin/schemas/campaigns/diagram`                        | Tables and foreign keys: each key from the column that holds it to the column it points at.                |
 | `#/admin/storage`                                          | Table sizes, dead rows, VACUUM, ANALYZE, and REINDEX.                                                      |
 | `#/admin/extensions`                                       | Extensions offered and installed.                                                                          |
+| `#/dashboards`                                             | The dashboards the reader may see: their own, those shared with them, and the rest for an operator.        |
+| `#/dashboards/<id>`                                        | One dashboard: what it is called, and the widgets it is made of.                                           |
+| `#/dashboards/new`                                         | The builder, for a dashboard that is not made yet.                                                         |
+| `#/dashboards/<id>/edit?widget=<id>`                       | The builder, for a dashboard as it is saved, and the settings of the widget that is open.                  |
 | `#/sql`                                                    | PostgreSQL script editor and results.                                                                      |
 | `#/settings`                                               | What the reader has chosen for themself: the colour scheme, the time zone, and the page they start on.     |
 
-The header holds the Data module alone; SQL and Admin are in the menu under the name of
-the person signed in, under the server's version, and **Settings** is beside **Sign out**
-at its foot. `#/` is the page the reader chose to start on ([Settings](#settings)), and
+The header holds the Data, Workflow and Dashboards modules; SQL and Admin are in the menu
+under the name of the person signed in, under the server's version, and **Settings** is
+beside **Sign out** at its foot. `#/` is the page the reader chose to start on ([Settings](#settings)), and
 `#/data` is the first table they may read, which is where the header's **Data** leads. Data holds the rows of
 tables and of views alike, at the same `#/data/…` addresses. Its pane lists a schema's
 tables, with its link tables folded under "Link tables", then its views, plain and
@@ -129,6 +134,77 @@ flow offers only what may follow that step, and fills the form from it: a trigge
 table, a view over it, a publication of it, a job that calls that procedure, a manual link
 for that routine — and nothing after a step that starts a flow rather than being one. A
 suggestion in a step's details offers what that step is short of.
+
+## The dashboards
+
+**Dashboards** is a module of its own beside Data and Workflow. A dashboard is a row of
+`platform.dashboards`: a name, notes, whom it is shared with, and a definition that holds
+its widgets. Nothing of what a widget shows is kept: each names the relation it is drawn
+from and the columns it asks of, and every reader's own PostgreSQL answers, with the rows
+their row security lets them see.
+
+`#/dashboards` lists the dashboards the reader may see — their own, those shared with them,
+and, for an operator, the rest — and the pane beside a dashboard lists the same. The list
+is what PostgreSQL's policies allow: a dashboard is its maker's, and is read by the members
+of a role it is shared with, or by everyone where it is shared with PUBLIC. A reader who may
+not read every relation and column a dashboard names is not shown it at all, so that nothing
+in its definition — a filter's value, a widget's name — tells them of a column they may not
+read. A dashboard that names a table or a column that is gone is its maker's and an
+operator's alone until it is mended.
+
+`#/dashboards/<id>` draws one dashboard: what it is called, what it is for, who made it and
+whom it is shared with, and its widgets on twelve columns, each as wide as it asks to be.
+Six kinds are drawn:
+
+- a **stat** is one number, or several: what each of its metrics comes to over the rows its
+  filter allows — a sum, an average, a minimum, a maximum, or a count of the rows.
+- a **table** is the rows its filter, order and bound allow, in the grid every list is drawn
+  in: searched, filtered, sorted, grouped and exported where they are, as the rows of a table
+  are by PostgreSQL. The first cell of a row that has a key is a link to that row's page. The
+  reader's own arrangement of the columns is kept with their settings, and changes nothing of
+  the dashboard.
+- a **bar**, a **line** or an **area** draws what the metrics come to for each group of a
+  column, and for each of the series a second column splits the groups into. Each group is
+  one place along the bottom, in the order the widget asks for: as the groups are named, or
+  by what one of the metrics comes to.
+- a **pie** is of one metric: a slice for each group.
+
+A chart is one picture to those who do not see it, and says in words what it shows: what it
+is of, how many groups it holds, and which of them is the largest. Its colours are the
+theme's own, and nothing of it is animated. A value that is not there — the sum of no rows —
+is not drawn as a zero: a bar has no height, and a line passes over it.
+
+A widget the interface cannot read, or of a kind it does not draw, says so where it stands,
+and the rest of the dashboard is drawn.
+
+### Make and change a dashboard
+
+**New dashboard** opens the builder for a dashboard that is not made yet, and **Edit** — for
+its maker and for an operator — opens it for one as it is saved. The builder holds what the
+dashboard is called, its notes, whom it is shared with, and its widgets, each drawn as it
+would be. Nothing is written as it is made: the draft is the builder's own until **Save**,
+which is a change like any other — said in words, shown as the statement it is, and run as
+the reader. The first save makes the dashboard; every save after it changes the dashboard
+under the version it was read at, so that one another session has saved since is not written
+over. **Discard changes** gives the draft up for what is saved, and **Remove** takes the
+dashboard away.
+
+A widget is made and changed in a drawer of its own, whose open state is in the address
+(`?widget=`), so that going back closes it. It names the relation it is drawn from — a table
+or a view the reader may read — and the filter that holds its rows. The filter asks the
+relation's own columns: a key is asked of its own column, and the rows it points at are
+picked by name, where a condition on the rows a relation reaches would name a column of
+another table, which a dashboard may not. A stat adds up one or more metrics: a count of the
+rows, or a sum, average, minimum or maximum of a number column. A table names the columns it
+shows, the column it is ordered by, and how many rows it reads; where it names no column it
+shows every column a list shows. A chart names the column its groups are named by, the column
+that splits each group into series where it is split, and the order the groups are drawn in;
+a pie is of one metric. A widget that cannot be read is kept as it was saved: it may be
+moved and taken away, but not changed here.
+
+Sharing is chosen in the builder: nobody, a role the maker is a member of, or — for an
+operator — everyone. A sharing the maker may no longer make is shown as it is, so that it
+may be taken away.
 
 ## Browse and edit rows
 

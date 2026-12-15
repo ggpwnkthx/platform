@@ -19,15 +19,15 @@ import {
 import type { ReactNode } from 'react'
 import type { Statement, Statements } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
-import { momentOf, useSaving } from '../session/settings.ts'
+import { useSaving } from '../session/settings.ts'
 import type { Arranged } from '../ui/arrange.ts'
 import { ToolButton } from '../ui/controls.tsx'
 import { ChoiceEditor, yesNo } from '../ui/editors.tsx'
 import { type Cell, type ColumnHead, RowGrid, type RowColumn } from '../ui/RowGrid.tsx'
-import { grouped, wordsOf } from '../ui/words.ts'
+import { wordsOf } from '../ui/words.ts'
 import { block } from './block.ts'
+import { cell } from './cell.tsx'
 import { JsonEditor, RelationEditor, TagsEditor } from './CellEditors.tsx'
-import { drawnBy } from './renderers.ts'
 import { staging, useStaged, word } from './staging.ts'
 import type { Row, Table } from './table.ts'
 import { cellOf, Heading, isList } from './toolbar/ColumnMenu.tsx'
@@ -332,31 +332,7 @@ export function Grid(props: {
           ]
           return classes.join(' ') || undefined
         },
-        renderCell: (row: Row) => {
-          const value = row[c.name]
-          // The column's own renderer draws the cell, when the site has one for it.
-          return drawnBy(c, 'list', value, row, () => {
-            if (c.relation && value) return names[`${c.name}:${value}`] ?? wordsOf(value)
-            if (c.kind === 'boolean')
-              return value === null || value === undefined ? '' : value ? 'yes' : 'no'
-            if (value === null || value === undefined)
-              // A row that is to be made is empty where nothing is written yet.
-              return isNew(row) ? null : (
-                <Text span c="dimmed" size="sm">
-                  —
-                </Text>
-              )
-            // A number and a moment are drawn as they are read; what they are is in the
-            // cell's own words, which is what a copy, a search and a CSV hold.
-            if (c.kind === 'moment' || c.kind === 'integer' || c.kind === 'number')
-              return (
-                <Text span title={wordsOf(value)}>
-                  {c.kind === 'moment' ? momentOf(value) : grouped(value)}
-                </Text>
-              )
-            return wordsOf(value)
-          })
-        },
+        renderCell: (row: Row) => cell(c, row[c.name], row, names, isNew(row)),
       })),
     [t, names, staged]
   )

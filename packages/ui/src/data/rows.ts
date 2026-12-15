@@ -34,7 +34,7 @@ export const rowQuery = (t: Table, asked: Asked, columns?: string[]) => ({
 })
 
 /** The names of the rows a page's keys point at, by column and id. */
-async function namesFor(signed: Signed, t: Table, rows: Row[]) {
+export async function namesFor(signed: Signed, t: Table, rows: Row[]) {
   const out: Record<string, string> = {}
   for (const c of readable(t).filter((one) => one.relation)) {
     const ids = [

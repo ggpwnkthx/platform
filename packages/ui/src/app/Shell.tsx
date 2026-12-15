@@ -6,6 +6,7 @@ import type { Catalog } from '@platform/core'
 import type { ReactNode } from 'react'
 import { AdminPane } from '../admin/AdminPane.tsx'
 import { StatementDialog } from '../change/StatementDialog.tsx'
+import { DashboardsPane } from '../dashboard/DashboardsPane.tsx'
 import { signOut, useSession } from '../session/session.ts'
 import { ColorSchemeToggle } from '../ui/ColorScheme.tsx'
 import { control, ToolButton } from '../ui/controls.tsx'
@@ -27,8 +28,8 @@ export function Shell({ children }: { children: ReactNode }) {
   // The rows of a table and of a view are at the same address, and one module holds both:
   // the pane beside them is what says which is which.
   const here = useLocation().pathname.split('/')[1] || 'data'
-  // The data and the administration list something beside the page.
-  const paned = here === 'data' || here === 'admin'
+  // The data, the dashboards and the administration list something beside the page.
+  const paned = here === 'data' || here === 'admin' || here === 'dashboards'
   const actions = usePalette()
   useKeptScheme()
   const header = (
@@ -50,6 +51,13 @@ export function Shell({ children }: { children: ReactNode }) {
           aria-current={here === 'workflow' ? 'page' : undefined}
         >
           Workflow
+        </ToolButtonTo>
+        <ToolButtonTo
+          to="/dashboards"
+          variant={here === 'dashboards' ? 'light' : 'subtle'}
+          aria-current={here === 'dashboards' ? 'page' : undefined}
+        >
+          Dashboards
         </ToolButtonTo>
       </Group>
       <Group gap="xs" wrap="nowrap">
@@ -98,7 +106,13 @@ export function Shell({ children }: { children: ReactNode }) {
         header={header}
         pane={
           paned &&
-          (here === 'admin' ? <AdminPane /> : <DataPane schema={schema} table={params.table} />)
+          (here === 'admin' ? (
+            <AdminPane />
+          ) : here === 'dashboards' ? (
+            <DashboardsPane />
+          ) : (
+            <DataPane schema={schema} table={params.table} />
+          ))
         }
       >
         {children}

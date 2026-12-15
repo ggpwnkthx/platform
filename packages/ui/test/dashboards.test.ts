@@ -1,0 +1,645 @@
+import { describe, expect, test } from 'bun:test'
+import type { Catalog, DashboardRow, Filter, RoleInfo, TableColumn } from '@platform/core'
+import { chartData } from '../src/dashboard/chartData.ts'
+import {
+  aggregateOf,
+  blankDraft,
+  blankWidget,
+  bound,
+  definitionOf,
+  draftOf,
+  metricLabel,
+  newId,
+  ownFields,
+  partsOf,
+  problemOf,
+  problemOfWidget,
+  readWidgets,
+  rowsOf,
+  said,
+  shareOptions,
+  spanOf,
+  totalsOf,
+  turnedTo,
+  type Widget,
+} from '../src/dashboard/model.ts'
+import type { Table } from '../src/data/table.ts'
+
+/**
+ * What a saved dashboard holds, as the interface reads it: the widgets it was saved with,
+ * what each asks of its relation, and the parts a reader's dashboards are listed under.
+ */
+
+/** A column of a table, as the interface meets it. */
+const column = (name: string, over: Record<string, unknown> = {}): TableColumn =>
+  ({
+    name,
+    label: name,
+    column: { can_select: true },
+    system: false,
+    views: {},
+    ...over,
+  }) as unknown as TableColumn
+
+const objectives: Table = {
+  schema: 'campaigns',
+  table: 'objectives',
+  columns: [
+    column('id', { system: true }),
+    column('name'),
+    column('budget'),
+    column('cpm', { column: { can_select: false } }),
+    column('notes', { views: { list: 'hide' } }),
+  ],
+  reaches: {},
+  label: 'name',
+  mayInsert: false,
+  mayUpdate: false,
+  mayDelete: false,
+  keepsVersions: true,
+  mayLink: {},
+  further: () => ({}),
+}
+
+const widget = (over: Partial<Widget> = {}): Widget => ({
+  id: 'e4d1',
+  name: 'Objectives',
+  kind: 'table',
+  relation: { schema: 'campaigns', table: 'objectives' },
+  ...over,
+})
+
+describe('what a saved dashboard holds', () => {
+  test('is the widgets it was saved with, and nothing it was not', () => {
+    const drawn = readWidgets({
+      widgets: [
+        { ...widget(), color: 'red', columns: [{ column: 'name' }] },
+        widget({ id: 'e4d2', name: 'What they come to', kind: 'stat' }),
+      ],
+      layout: 'grid',
+    })
+    expect(drawn?.map((one) => one.key)).toEqual(['0:e4d1', '1:e4d2'])
+    expect(drawn?.[0]?.widget).toEqual({ ...widget(), columns: [{ column: 'name' }] })
+    expect(drawn?.[1]?.name).toBe('What they come to')
+    // What was saved is kept as it was saved, beside what is read of it.
+    expect(drawn?.[0]?.raw).toMatchObject({ color: 'red' })
+  })
+
+  test('is one widget with no widget to draw, where a widget cannot be read', () => {
+    const drawn = readWidgets({
+      widgets: [
+        { id: 'e4d1', name: 'Broken', kind: 'stat' },
+        42,
+        { ...widget(), metrics: [{ column: 'budget', aggregate: 'total' }] },
+      ],
+    })
+    expect(drawn?.map((one) => ({ key: one.key, name: one.name, widget: one.widget }))).toEqual([
+      { key: '0', name: 'Broken', widget: null },
+      { key: '1', name: 'A widget', widget: null },
+      { key: '2', name: 'Objectives', widget: null },
+    ])
+    // A widget that could not be read is written again as it was saved.
+    expect(drawn?.map((one) => one.raw)).toEqual([
+      { id: 'e4d1', name: 'Broken', kind: 'stat' },
+      42,
+      { ...widget(), metrics: [{ column: 'budget', aggregate: 'total' }] },
+    ])
+  })
+
+  test('is nothing at all where what was saved is not a list of widgets', () => {
+    for (const definition of [{}, { widgets: {} }, { widgets: null }, [], null, 'widgets'])
+      expect(readWidgets(definition)).toBeNull()
+  })
+
+  test('is a filter as a list holds one, as far as a condition follows relations', () => {
+    const condition = (hops: number): unknown => ({
+      column: 'tenants',
+      op: 'has_any',
+      value: null,
+      ...(hops > 0 ? { where: condition(hops - 1) } : {}),
+    })
+    const reached = (hops: number) =>
+      readWidgets({
+        widgets: [
+          {
+            ...widget(),
+            filter: { groups: [{ any: false, conditions: [condition(hops)] }] },
+          },
+        ],
+      })
+    // A condition follows three relations, and the last is asked of its own rows: what lies
+    // below is left out, as it is in an address.
+    const read = (hops: number) => reached(hops)?.[0]?.widget?.filter?.groups[0]?.conditions[0]
+    expect(read(3)?.where?.where?.where).toBeDefined()
+    expect(read(4)?.where?.where?.where?.where).toBeUndefined()
+  })
+})
+
+describe('what a widget of rows asks of its relation', () => {
+  test('is the columns it names, in their order, where the reader may read them', () => {
+    const { shown } = rowsOf(
+      widget({ columns: [{ column: 'budget' }, { column: 'cpm' }, { column: 'name' }] }),
+      objectives
+    )
+    expect(shown.map((c) => c.name)).toEqual(['budget', 'name'])
+  })
+
+  test('is every column a list shows, where it names none', () => {
+    const { shown } = rowsOf(widget(), objectives)
+    expect(shown.map((c) => c.name)).toEqual(['name', 'budget'])
+  })
+
+  test('is the filter, the order and the bound it was saved with', () => {
+    const filter: Filter = {
+      groups: [{ any: false, conditions: [{ column: 'name', op: 'eq', value: 'x' }] }],
+    }
+    const { asked, limit } = rowsOf(
+      widget({
+        filter,
+        sort: [{ column: 'budget', descending: true }, { column: 'name' }, { metric: 0 }],
+        limit: 20,
+      }),
+      objectives
+    )
+    expect(asked).toEqual({ filter, search: '', sort: ['-budget', 'name'] })
+    expect(limit).toBe(20)
+  })
+})
+
+describe('what a widget that adds up asks of its relation', () => {
+  const grouped = widget({
+    kind: 'bar',
+    category: { column: 'name' },
+    series: { column: 'budget' },
+    metrics: [{ column: 'budget', aggregate: 'sum' }, { aggregate: 'count' }],
+    sort: [
+      { column: 'name' },
+      { column: 'budget', descending: true },
+      { column: 'notes' },
+      { metric: 1, descending: true },
+      { metric: 7 },
+      {},
+    ],
+  })
+
+  test('is its groups, and the order of the answer', () => {
+    expect(aggregateOf(grouped)).toMatchObject({
+      schema: 'campaigns',
+      table: 'objectives',
+      category: 'name',
+      series: 'budget',
+      metrics: grouped.metrics,
+      // A column that is neither the category nor the series, and a metric that is not
+      // there, are not in the answer: they order nothing.
+      sort: ['category', '-series', '-count'],
+    })
+  })
+
+  test('is the totals, where one number is asked for', () => {
+    expect(totalsOf(grouped)).toMatchObject({ category: null, series: null, sort: [] })
+    expect(totalsOf(widget({ kind: 'stat' })).metrics).toEqual([])
+  })
+})
+
+describe('what a widget is held to', () => {
+  test('is a bound a widget may hold', () => {
+    expect(bound(widget(), 100)).toBe(100)
+    expect(bound(widget({ limit: 20 }), 100)).toBe(20)
+    expect(bound(widget({ limit: 0 }), 100)).toBe(1)
+    expect(bound(widget({ limit: 5000 }), 100)).toBe(1000)
+    expect(bound(widget({ limit: Number.NaN }), 100)).toBe(100)
+  })
+
+  test('is a width of the twelve columns of the page', () => {
+    expect(spanOf(widget({ kind: 'stat' }))).toBe(4)
+    expect(spanOf(widget({ kind: 'table' }))).toBe(12)
+    expect(spanOf(widget({ kind: 'bar' }))).toBe(6)
+    expect(spanOf(widget({ kind: 'pie' }))).toBe(6)
+    expect(spanOf(widget({ kind: 'table', span: 6 }))).toBe(6)
+    expect(spanOf(widget({ kind: 'table', span: 99 }))).toBe(12)
+    expect(spanOf(widget({ kind: 'table', span: 0 }))).toBe(1)
+  })
+
+  test('is a name for each of its numbers', () => {
+    const label = (name: string) => name.replace(/_/g, ' ')
+    expect(metricLabel({ aggregate: 'count' }, label)).toBe('Rows')
+    expect(metricLabel({ column: 'budget', aggregate: 'sum' }, label)).toBe('Sum of budget')
+    expect(metricLabel({ column: 'budget', aggregate: 'avg' }, label)).toBe('Average of budget')
+    expect(metricLabel({ column: 'budget', aggregate: 'min' }, label)).toBe('Minimum of budget')
+    expect(metricLabel({ column: 'budget', aggregate: 'max' }, label)).toBe('Maximum of budget')
+  })
+})
+
+describe('the parts a reader’s dashboards are listed under', () => {
+  const entry = (id: string, created_by: string, shared_with: string | null) =>
+    ({ id, name: id, notes: null, shared_with, created_by, version: 1 }) as const
+
+  test('are their own, those shared with somebody, and the rest', () => {
+    const parts = partsOf(
+      [
+        entry('mine', 'alice', null),
+        entry('theirs', 'admin', 'viewers'),
+        entry('kept', 'admin', null),
+        entry('everyones', 'bob', 'public'),
+      ],
+      'alice'
+    )
+    expect(parts.map((part) => [part.title, part.entries.map((one) => one.id)])).toEqual([
+      ['Yours', ['mine']],
+      ['Shared with you', ['theirs', 'everyones']],
+      ['Others’', ['kept']],
+    ])
+  })
+
+  test('are none at all where there is no dashboard to list', () => {
+    expect(partsOf([], 'alice')).toEqual([])
+  })
+})
+
+describe('the draft a dashboard is changed from', () => {
+  const row = (definition: unknown): DashboardRow => ({
+    id: '6f1c',
+    name: 'Northwind',
+    notes: 'What the objectives come to.',
+    shared_with: 'viewers',
+    definition,
+    created_by: 'alice@example.com',
+    version: 3,
+  })
+
+  test('is nothing at all, for a dashboard that is not made yet', () => {
+    expect(blankDraft()).toEqual({ name: '', notes: '', shared_with: null, widgets: [] })
+  })
+
+  test('is what was saved, read as the widgets it holds', () => {
+    const draft = draftOf(row({ widgets: [widget(), { id: 'x', name: 'Odd' }] }))
+    expect(draft).toMatchObject({
+      name: 'Northwind',
+      notes: 'What the objectives come to.',
+      shared_with: 'viewers',
+    })
+    expect(draft?.widgets.map((one) => one.name)).toEqual(['Objectives', 'Odd'])
+    // Notes that were never written are empty, not nothing.
+    expect(draftOf({ ...row({ widgets: [] }), notes: null })?.notes).toBe('')
+  })
+
+  test('is nothing, where what was saved is not a list of widgets', () => {
+    expect(draftOf(row({}))).toBeNull()
+  })
+
+  test('is saved as the widgets that were read, and those that could not be as they were', () => {
+    const odd = { id: 'x', name: 'Odd' }
+    const draft = draftOf(row({ widgets: [widget(), odd] }))!
+    expect(definitionOf(draft)).toEqual({ widgets: [widget(), odd] })
+  })
+})
+
+describe('what is wrong with a widget, or with a draft', () => {
+  const stat = (over: Partial<Widget> = {}): Widget =>
+    widget({
+      kind: 'stat',
+      metrics: [{ column: 'budget', aggregate: 'sum' }],
+      ...over,
+    })
+
+  test('is a name, a relation, and what a stat adds up', () => {
+    expect(problemOfWidget(widget())).toBeNull()
+    expect(problemOfWidget(widget({ name: ' ' }))).toBe('Name the widget.')
+    expect(problemOfWidget(widget({ relation: { schema: '', table: '' } }))).toBe(
+      'Choose the relation the widget is drawn from.'
+    )
+    expect(problemOfWidget(stat({ metrics: [] }))).toBe('A stat adds up at least one thing.')
+    expect(problemOfWidget(stat({ metrics: [{ aggregate: 'sum' }] }))).toBe(
+      'Every sum, average, minimum and maximum is of a column.'
+    )
+    expect(
+      problemOfWidget(
+        stat({
+          metrics: [
+            { column: 'budget', aggregate: 'sum' },
+            { column: 'budget', aggregate: 'sum' },
+          ],
+        })
+      )
+    ).toBe('Each metric is added up once.')
+    // A count is of no column, and needs none.
+    expect(problemOfWidget(stat({ metrics: [{ aggregate: 'count' }] }))).toBeNull()
+  })
+
+  test('is a column to group by for a chart, and one metric for a pie', () => {
+    const chart = (over: Partial<Widget> = {}) =>
+      widget({ kind: 'bar', metrics: [{ column: 'budget', aggregate: 'sum' }], ...over })
+    expect(problemOfWidget(chart())).toBe('Choose the column the chart is grouped by.')
+    expect(problemOfWidget(chart({ metrics: [] }))).toBe('A chart adds up at least one thing.')
+    expect(problemOfWidget(chart({ category: { column: 'name' } }))).toBeNull()
+    expect(
+      problemOfWidget(
+        chart({
+          kind: 'pie',
+          category: { column: 'name' },
+          metrics: [{ column: 'budget', aggregate: 'sum' }, { aggregate: 'count' }],
+        })
+      )
+    ).toBe('A pie is of one metric.')
+  })
+
+  test('is what another kind of widget does not hold, when a widget is turned to it', () => {
+    const table = widget({
+      columns: [{ column: 'name' }],
+      sort: [{ column: 'name' }],
+      limit: 20,
+      metrics: [{ aggregate: 'count' }],
+      category: { column: 'name' },
+      series: { column: 'budget' },
+    })
+    // A stat holds what it adds up, and nothing else.
+    expect(turnedTo(table, 'stat')).toEqual({
+      id: table.id,
+      name: table.name,
+      kind: 'stat',
+      relation: table.relation,
+      metrics: [{ aggregate: 'count' }],
+    })
+    expect(Object.keys(turnedTo(table, 'stat')).sort()).toEqual([
+      'id',
+      'kind',
+      'metrics',
+      'name',
+      'relation',
+    ])
+    // A chart holds what it is grouped by, what it adds up, and its order and bound.
+    expect(Object.keys(turnedTo(table, 'bar')).sort()).toEqual([
+      'category',
+      'id',
+      'kind',
+      'limit',
+      'metrics',
+      'name',
+      'relation',
+      'series',
+      'sort',
+    ])
+    expect(Object.keys(turnedTo(table, 'table')).sort()).toEqual([
+      'columns',
+      'id',
+      'kind',
+      'limit',
+      'name',
+      'relation',
+      'sort',
+    ])
+  })
+
+  test('is a name for the dashboard, and what its widgets are short of', () => {
+    const draft = (over: Partial<ReturnType<typeof blankDraft>> = {}) => ({
+      ...blankDraft(),
+      name: 'Northwind',
+      ...over,
+    })
+    expect(problemOf(draft())).toBeNull()
+    expect(problemOf(draft({ name: ' ' }))).toBe('Name the dashboard.')
+    expect(problemOf(draft({ name: 'é'.repeat(65) }))).toBe(
+      'A dashboard’s name is 128 bytes at most.'
+    )
+    expect(problemOf(draft({ notes: 'x'.repeat(1025) }))).toBe('The notes are 1,024 bytes at most.')
+    expect(problemOf(draft({ widgets: readWidgets({ widgets: [widget({ name: '' })] })! }))).toBe(
+      'The widget “”: Name the widget.'
+    )
+    const big = readWidgets({ widgets: [widget({ name: 'x'.repeat(300_000) })] })!
+    expect(problemOf(draft({ widgets: big }))).toBe(
+      'The widgets come to more than a dashboard holds.'
+    )
+  })
+
+  test('is nothing where a widget that could not be read is kept as it is', () => {
+    const draft = { ...blankDraft(), name: 'Northwind', widgets: readWidgets({ widgets: [42] })! }
+    expect(problemOf(draft)).toBeNull()
+  })
+})
+
+describe('what saving a draft says', () => {
+  const saved = draftOf({
+    id: '6f1c',
+    name: 'Northwind',
+    notes: 'What they come to.',
+    shared_with: null,
+    definition: { widgets: [widget(), widget({ id: 'e4d2', name: 'Odd', kind: 'stat' })] },
+    created_by: 'alice@example.com',
+    version: 1,
+  })!
+  const next = (over: Partial<typeof saved> = {}) => ({ ...saved, ...over })
+
+  test('is that a dashboard is made, for one that is not saved yet', () => {
+    expect(said(null, { ...blankDraft(), name: ' Northwind ', shared_with: 'viewers' })).toEqual([
+      'A dashboard named Northwind is made, shared with viewers.',
+    ])
+    expect(said(null, { ...blankDraft(), name: 'Open', shared_with: 'public' })).toEqual([
+      'A dashboard named Open is made, shared with everyone.',
+    ])
+  })
+
+  test('is nothing, where nothing is changed', () => {
+    expect(said(saved, next())).toEqual([])
+    // Nor where only the spaces around what is written are changed.
+    expect(said(saved, next({ name: ' Northwind ', notes: 'What they come to. ' }))).toEqual([])
+  })
+
+  test('is each thing that is changed, in its own line', () => {
+    expect(said(saved, next({ name: 'Southwind', notes: '', shared_with: 'viewers' }))).toEqual([
+      'It is named Southwind, not Northwind.',
+      'Its notes are taken away.',
+      'It is shared with viewers, not nobody.',
+    ])
+  })
+
+  test('is the widgets that are added, changed and removed', () => {
+    const added = readWidgets({ widgets: [widget({ id: 'e4d3', name: 'New' })] })![0]!
+    const changed = readWidgets({ widgets: [widget({ name: 'Renamed' })] })![0]!
+    const lines = said(saved, next({ widgets: [changed, added] }))
+    expect(lines).toEqual([
+      'The widget “Renamed” is changed.',
+      'The widget “New” is added.',
+      'The widget “Odd” is removed.',
+    ])
+  })
+
+  test('is the removal of a widget that could not be read', () => {
+    const odd = readWidgets({ widgets: [{ id: 'x', name: 'Odd' }] })!
+    expect(said({ ...saved, widgets: odd }, next({ widgets: [] }))).toEqual([
+      'The widget “Odd” is removed.',
+    ])
+  })
+})
+
+describe('who a dashboard may be shared with', () => {
+  const role = (name: string, login = false): RoleInfo => ({ name, login }) as RoleInfo
+  const roles = [
+    role('alice@example.com', true),
+    role('planners'),
+    role('viewers'),
+    role('platform_users'),
+    role('pg_database_owner'),
+  ]
+
+  test('is nobody and the roles the reader is a member of', () => {
+    expect(shareOptions(roles, 'alice@example.com', false, null)).toEqual([
+      { value: '', label: 'Nobody — only its maker' },
+      { value: 'planners', label: 'planners' },
+      { value: 'viewers', label: 'viewers' },
+    ])
+  })
+
+  test('is everyone as well, for an operator', () => {
+    const options = shareOptions(roles, 'admin@example.com', true, null)
+    expect(options.map((one) => one.value)).toEqual([
+      '',
+      'public',
+      'alice@example.com',
+      'planners',
+      'viewers',
+    ])
+    expect(options[1]).toEqual({ value: 'public', label: 'Everyone' })
+    expect(options[2]?.label).toBe('alice@example.com (a person)')
+  })
+
+  test('is a sharing the reader may no longer make, so that it is seen and may be taken away', () => {
+    const options = shareOptions(roles, 'alice@example.com', false, 'gone')
+    expect(options.at(-1)).toEqual({ value: 'gone', label: 'gone — you may not share with it now' })
+  })
+})
+
+describe('what the builder makes', () => {
+  test('is an id of its own for each widget', () => {
+    const ids = Array.from({ length: 50 }, newId)
+    expect(new Set(ids).size).toBe(50)
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+  })
+
+  test('is a widget with nothing chosen yet', () => {
+    const blank = blankWidget()
+    expect(blank).toMatchObject({ name: '', kind: 'table', relation: { schema: '', table: '' } })
+    expect(problemOfWidget(blank)).toBe('Name the widget.')
+  })
+
+  test('is a filter of the relation’s own columns, and of no column of the rows it reaches', () => {
+    const catalog = {
+      tables: [
+        { schema: 'campaigns', name: 'objectives' },
+        { schema: 'campaigns', name: 'contracts' },
+      ],
+      columns: [
+        { schema: 'campaigns', table: 'objectives', name: 'name', type: 'text', can_select: true },
+        {
+          schema: 'campaigns',
+          table: 'objectives',
+          name: 'contract_id',
+          type: 'uuid',
+          can_select: true,
+        },
+        { schema: 'campaigns', table: 'contracts', name: 'id', type: 'uuid', can_select: true },
+        { schema: 'campaigns', table: 'contracts', name: 'label', type: 'text', can_select: true },
+      ],
+      relations: [
+        {
+          schema: 'campaigns',
+          table: 'objectives',
+          column: 'contract_id',
+          target_schema: 'campaigns',
+          target_table: 'contracts',
+          target_column: 'id',
+          on_delete: 'a',
+        },
+      ],
+      constraints: [],
+      indexes: [],
+      joins: [],
+    } as unknown as Catalog
+    const table: Table = {
+      ...objectives,
+      columns: [
+        column('name', { kind: 'text', column: { can_select: true, type: 'text' } }),
+        column('contract_id', { kind: 'uuid', column: { can_select: true, type: 'uuid' } }),
+      ],
+      reaches: {
+        contract_id: {
+          kind: 'column',
+          schema: 'campaigns',
+          table: 'contracts',
+          column: 'contract_id',
+          target_column: 'id',
+        },
+      },
+    }
+    const fields = ownFields(table, catalog)
+    const key = fields.find((one) => one.name === 'contract_id')!
+    // The rows a key points at are still picked by name; nothing of theirs may be asked.
+    expect(key.reach?.target).toEqual({ schema: 'campaigns', table: 'contracts', column: 'id' })
+    expect(key.reach?.fields).toEqual([])
+    expect(fields.find((one) => one.name === 'name')?.reach).toBeUndefined()
+  })
+})
+
+describe('what a chart is drawn from', () => {
+  const column = (name: string) => name
+  const bar = (over: Partial<Widget> = {}): Widget =>
+    widget({
+      kind: 'bar',
+      category: { column: 'currency' },
+      metrics: [{ column: 'budget', aggregate: 'sum' }, { aggregate: 'count' }],
+      ...over,
+    })
+  const groups = [
+    { category: 'USD', sum_budget: '294600.00', count: 3 },
+    { category: 'CAD', sum_budget: '105000.00', count: 1 },
+    { category: 'EUR', sum_budget: null, count: 0 },
+  ]
+
+  test('is one row for each group, and one series for each metric', () => {
+    expect(chartData(bar(), groups, column)).toEqual({
+      rows: [
+        { category: 'USD', sum_budget: 294600, count: 3 },
+        { category: 'CAD', sum_budget: 105000, count: 1 },
+        // What is not there is not a zero: a line passes over it.
+        { category: 'EUR', sum_budget: null, count: 0 },
+      ],
+      series: [
+        { key: 'sum_budget', label: 'Sum of budget' },
+        { key: 'count', label: 'Rows' },
+      ],
+    })
+  })
+
+  test('is one row for each group and a series for each of its series, where it is split', () => {
+    const split = bar({
+      series: { column: 'region' },
+      metrics: [{ column: 'budget', aggregate: 'sum' }],
+    })
+    const read = [
+      { category: 'USD', series: 'West', sum_budget: '100.50' },
+      { category: 'USD', series: 'East', sum_budget: '200' },
+      { category: 'CAD', series: 'West', sum_budget: '50' },
+    ]
+    expect(chartData(split, read, column)).toEqual({
+      rows: [
+        { category: 'USD', 'West · sum_budget': 100.5, 'East · sum_budget': 200 },
+        { category: 'CAD', 'West · sum_budget': 50, 'East · sum_budget': null },
+      ],
+      series: [
+        { key: 'West · sum_budget', label: 'West' },
+        { key: 'East · sum_budget', label: 'East' },
+      ],
+    })
+  })
+
+  test('is a slice for each group, of the one metric a pie is of', () => {
+    const pie = bar({ kind: 'pie', metrics: [{ column: 'budget', aggregate: 'sum' }] })
+    expect(chartData(pie, groups, column)).toEqual({
+      rows: [
+        { category: 'USD', value: 294600 },
+        { category: 'CAD', value: 105000 },
+        { category: 'EUR', value: null },
+      ],
+      series: [{ key: 'value', label: 'Sum of budget' }],
+    })
+  })
+})

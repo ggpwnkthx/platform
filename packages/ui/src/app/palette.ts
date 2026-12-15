@@ -1,15 +1,17 @@
 import type { SpotlightActionData } from '@mantine/spotlight'
 import { useRouter } from '@tanstack/react-router'
+import { useDashboards } from '../dashboard/read.ts'
 import { useSession } from '../session/session.ts'
 import { listedAsView, nameOf, schemasOf } from './names.ts'
 
-/** What the command palette finds: every table, its model, every role, every page. */
+/** What the command palette finds: every table, its model, every role, every dashboard, every page. */
 export function usePalette(): SpotlightActionData[] {
   const signed = useSession()
   const router = useRouter()
   const go = (to: string) => () => void router.history.push(to)
   const { catalog, presentations } = signed
   const tables = catalog.tables.filter((t) => t.schema !== 'platform')
+  const dashboards = useDashboards()
   return [
     ...tables
       .filter((t) => t.can_select)
@@ -45,11 +47,23 @@ export function usePalette(): SpotlightActionData[] {
       description: r.login ? 'A person' : 'A group',
       onClick: go(`/admin/roles?role=${encodeURIComponent(r.name)}`),
     })),
+    ...(dashboards.data ?? []).map((entry) => ({
+      id: `dashboard:${entry.id}`,
+      label: entry.name,
+      description: `Dashboard of ${entry.created_by}`,
+      onClick: go(`/dashboards/${entry.id}`),
+    })),
     {
       id: 'workflow',
       label: 'Workflow',
       description: 'What runs, and what it touches',
       onClick: go('/workflow'),
+    },
+    {
+      id: 'dashboards',
+      label: 'Dashboards',
+      description: 'The pages you have built, and those shared with you',
+      onClick: go('/dashboards'),
     },
     { id: 'sql', label: 'SQL', description: 'Run a statement as yourself', onClick: go('/sql') },
     {

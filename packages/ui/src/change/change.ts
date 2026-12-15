@@ -18,13 +18,16 @@ export { destructive, refusedAt, statementOf } from './run.ts'
 import type { Statements } from './run.ts'
 export type { Statement, Statements } from './run.ts'
 
+/** What the statements of a change answered with: a row made is known by what its statement answered. */
+export type Results = Awaited<ReturnType<typeof runStatements>>
+
 interface Change {
   title: string
   statements: Statements
   /** Whether the statements change the model: then the catalog is read again. */
   model?: boolean
-  /** What follows a change that ran. */
-  done?: () => void
+  /** What follows a change that ran, with what its statements answered with. */
+  done?: (results: Results) => void
   /** What the change does, said in words: one line for each thing it does. */
   said?: readonly string[]
   /** What the button that runs it says, where neither "Run" nor "Save" says it. */
@@ -72,8 +75,9 @@ export const change = {
     const signed = session.get()
     if (!now || !signed || now.running || now.ran) return
     set({ ...now, running: true, error: null })
+    let results: Results
     try {
-      await signed.db.exclusive((db) => runStatements(db, now.statements))
+      results = await signed.db.exclusive((db) => runStatements(db, now.statements))
     } catch (error) {
       set({ ...now, running: false, error })
       now.refused?.(refusedAt(error), error)
@@ -82,7 +86,7 @@ export const change = {
     set(null)
     tell(`${now.title}: done.`)
     await changed(!!now.model)
-    now.done?.()
+    now.done?.(results)
   },
   /** The refusal, as words: for a test, or for the reader. */
   said: () => (pending?.error ? describe(pending.error).title : null),

@@ -10,6 +10,9 @@ import {
 } from '@tanstack/react-router'
 import { type Condition, maxHops, operators } from '@platform/core'
 import * as v from 'valibot'
+import { EditDashboardPage, NewDashboardPage } from '../dashboard/BuilderPage.tsx'
+import { DashboardPage } from '../dashboard/DashboardPage.tsx'
+import { DashboardsPage } from '../dashboard/DashboardsPage.tsx'
 import { ListPage } from '../data/ListPage.tsx'
 import { RowPage } from '../data/RowPage.tsx'
 import { ExtensionsPage, OverviewPage, SessionsPage, StoragePage } from '../admin/AdminPages.tsx'
@@ -145,6 +148,8 @@ const schemaSearch = v.object({
   part: v.optional(v.string()),
 })
 const databaseSearch = v.object({ tab: v.optional(v.string()), role: v.optional(v.string()) })
+/** The builder: the widget whose settings are open, by its id, or `new` for one being made. */
+const widgetSearch = v.object({ widget: v.optional(v.string()) })
 /** The workflow: which flow is open, the step whose details are open, and the card in focus. */
 const workflowSearch = v.object({
   flow: v.optional(v.string()),
@@ -257,6 +262,20 @@ const routes = [
     path: '/workflow',
     validateSearch: workflowSearch,
     component: WorkflowPage,
+  }),
+  createRoute({ getParentRoute: () => root, path: '/dashboards', component: DashboardsPage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/dashboards/new',
+    validateSearch: widgetSearch,
+    component: NewDashboardPage,
+  }),
+  createRoute({ getParentRoute: () => root, path: '/dashboards/$id', component: DashboardPage }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/dashboards/$id/edit',
+    validateSearch: widgetSearch,
+    component: EditDashboardPage,
   }),
   createRoute({ getParentRoute: () => root, path: '/sql', component: SqlPage }),
   createRoute({ getParentRoute: () => root, path: '/settings', component: SettingsPage }),
