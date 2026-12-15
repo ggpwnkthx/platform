@@ -54,16 +54,7 @@ export function labelColumn(
 }
 
 export type Kind =
-  | 'text'
-  | 'integer'
-  | 'number'
-  | 'boolean'
-  | 'date'
-  | 'time'
-  | 'moment'
-  | 'uuid'
-  | 'json'
-  | 'other'
+  'text' | 'integer' | 'number' | 'boolean' | 'date' | 'time' | 'moment' | 'uuid' | 'json' | 'other'
 export function kindOf(type: string): Kind {
   const said = siteType(type)?.kind
   if (said) return said

@@ -42,9 +42,7 @@ export const rowsHeld = (kept: unknown): number =>
 
 /** Where a sign-in starts: a page of the interface, or the rows of one table. */
 export type Start =
-  | { page: 'workflow' }
-  | { page: 'sql' }
-  | { page: 'table'; schema: string; table: string }
+  { page: 'workflow' } | { page: 'sql' } | { page: 'table'; schema: string; table: string }
 
 /** The reader's sign-in, as far as a setting needs it: something to write through. */
 export interface Writer {

@@ -18,13 +18,7 @@ import type { Scanned } from '@platform/core/workflow'
  */
 
 export type NodeKind =
-  | 'relation'
-  | 'routine'
-  | 'trigger'
-  | 'publication'
-  | 'subscription'
-  | 'event trigger'
-  | 'job'
+  'relation' | 'routine' | 'trigger' | 'publication' | 'subscription' | 'event trigger' | 'job'
 
 /** How an edge came to be known, which is drawn: a fact, a declaration, or a reading. */
 export type EdgeSource = 'recorded' | 'declared' | 'parsed'
