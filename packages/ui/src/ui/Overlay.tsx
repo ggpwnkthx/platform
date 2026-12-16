@@ -20,11 +20,50 @@ export function Sheet(props: {
   size?: 'lg' | 'xl'
   /** Above what it may be opened from: a node's dialog is below a drawer opened from it. */
   zIndex?: number
+  /**
+   * What stands at the foot of the drawer, beside what scrolls: what is done with a form. A
+   * drawer that has one is laid out around it; one without is as it was, and scrolls whole.
+   */
+  footer?: ReactNode
   children?: ReactNode
 }) {
   useEscapeTop(props.onClose)
   const tabs = props.tabs ?? []
   const first = tabs.some((t) => t.value === props.tab) ? props.tab : tabs[0]?.value
+  const contents = (
+    <>
+      {(props.description || props.actions) && (
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
+          {props.description ? (
+            <Text c="dimmed" size="sm">
+              {props.description}
+            </Text>
+          ) : (
+            <Box />
+          )}
+          {props.actions}
+        </Group>
+      )}
+      {tabs.length > 0 ? (
+        <Tabs defaultValue={first} keepMounted={false} className="tabs-fill">
+          <Tabs.List mb="md">
+            {tabs.map((t) => (
+              <Tabs.Tab key={t.value} value={t.value}>
+                {t.label}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+          {tabs.map((t) => (
+            <Tabs.Panel key={t.value} value={t.value}>
+              {t.content()}
+            </Tabs.Panel>
+          ))}
+        </Tabs>
+      ) : (
+        props.children
+      )}
+    </>
+  )
   return (
     <Drawer
       opened
@@ -34,39 +73,33 @@ export function Sheet(props: {
       position="right"
       size={props.size ?? 'xl'}
       zIndex={props.zIndex}
+      // A drawer with a foot holds what scrolls between its head and its foot, so that what
+      // is done with a form is not scrolled to on a window that shows little of it. Only a
+      // drawer that asks for one is laid out so: the rest keep the layout they are drawn in,
+      // where a grid takes the width it is given and the drawer scrolls as a whole.
+      styles={
+        props.footer
+          ? {
+              content: { display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+              body: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 },
+            }
+          : undefined
+      }
     >
-      <Stack gap="md" h="100%">
-        {(props.description || props.actions) && (
-          <Group justify="space-between" align="flex-start" wrap="nowrap">
-            {props.description ? (
-              <Text c="dimmed" size="sm">
-                {props.description}
-              </Text>
-            ) : (
-              <Box />
-            )}
-            {props.actions}
-          </Group>
-        )}
-        {tabs.length > 0 ? (
-          <Tabs defaultValue={first} keepMounted={false} className="tabs-fill">
-            <Tabs.List mb="md">
-              {tabs.map((t) => (
-                <Tabs.Tab key={t.value} value={t.value}>
-                  {t.label}
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-            {tabs.map((t) => (
-              <Tabs.Panel key={t.value} value={t.value}>
-                {t.content()}
-              </Tabs.Panel>
-            ))}
-          </Tabs>
-        ) : (
-          props.children
-        )}
-      </Stack>
+      {props.footer ? (
+        <>
+          <Stack gap="md" flex={1} mih={0} pb="md" style={{ overflowY: 'auto' }}>
+            {contents}
+          </Stack>
+          <Box pt="md" style={{ borderTop: '1px solid var(--platform-border)' }}>
+            {props.footer}
+          </Box>
+        </>
+      ) : (
+        <Stack gap="md" h="100%">
+          {contents}
+        </Stack>
+      )}
     </Drawer>
   )
 }

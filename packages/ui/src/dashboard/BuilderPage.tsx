@@ -17,9 +17,9 @@ import {
   dashboardUpdateStatement,
   type DashboardRow,
 } from '@platform/core'
-import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { useBlocker, useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, Copy, Minus, Plus, Settings, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { queries } from '../app/read.ts'
 import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
@@ -27,6 +27,7 @@ import { DangerButton, ToolButton } from '../ui/controls.tsx'
 import { ToolButtonTo } from '../ui/links.tsx'
 import { ArrangeBoard, DragHandle, ResizeHandle } from '../ui/dashboard/arrange.tsx'
 import { BoardCell } from '../ui/dashboard/board.tsx'
+import { Dialog } from '../ui/Overlay.tsx'
 import { Loaded, Page } from '../ui/Page.tsx'
 import { forgetDraft, keepDraft, keptDraft } from './draft.ts'
 import {
@@ -39,6 +40,7 @@ import {
   draftOf,
   drawnOf,
   problemOf,
+  problemOfWidget,
   said,
   shareOptions,
   spanOf,
@@ -95,7 +97,8 @@ export function EditDashboardPage() {
  * The widgets are arranged by hand on the board (`ui/dashboard/arrange.tsx`): each is
  * dragged by its handle to another place and made wider or narrower by its edge, and what
  * is changed in the drawer of a widget's settings is drawn in its card as it is changed, so
- * that a widget is seen as it is made.
+ * that a widget is seen as it is made. What the drawer holds is not in the draft until it
+ * is done, so closing the drawer by anything but Done asks what is to become of it.
  */
 function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft }) {
   const { identity, catalog } = useSession()
@@ -108,6 +111,10 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
   const [kept] = useState(() => keptDraft(id, base))
   const [draft, setDraft] = useState<Draft>(() => kept ?? before)
   const changes = said(saved ? before : null, draft)
+  // Whether anything has been done to the draft. What is wrong with a draft, and what may
+  // be thrown away, is said of one that has been begun — and not of one as it was found,
+  // which a reader has not yet had the chance to make right.
+  const begun = JSON.stringify(draft) !== JSON.stringify(before)
   const problem = problemOf(draft)
   const shown = useReveal(draft.widgets.length)
   // What was written to the browser's storage last, so that a render is not a write.
@@ -129,10 +136,17 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
   // changed: the drawer is given it and gives it back. A widget that is not made yet is a
   // new one each time the drawer is opened for one.
   const [held, setHeld] = useState<Widget | null>(null)
+  // Whether a change of address is one the builder means — the drawer is done, or its
+  // widget is taken away — and is not to be asked about. A blocker is answered with what
+  // the render that registered it holds, so this is read when it is asked, not rendered.
+  const leaving = useRef(false)
   // The widget whose settings are open is named in the address, so that going back closes
   // them. The builder is drawn at two addresses, so the one it is at is the one it stays at.
+  // Closing the drawer only changes the address: what it holds is let go of once the
+  // address names no widget, or kept where it is asked for.
   const open = (widget?: string) => {
-    setHeld(widget === 'new' ? blankWidget() : null)
+    if (widget === 'new') setHeld(blankWidget())
+    else if (widget) setHeld(null)
     void navigate({ to: here, search: { ...search, widget }, replace: true })
   }
   const at = search.widget ? draft.widgets.findIndex((one) => one.widget?.id === search.widget) : -1
@@ -143,10 +157,12 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
         ? { at, widget: draft.widgets[at]!.widget }
         : null
   // The address may name a widget that is not made yet without the builder having opened
-  // it — a page loaded at it, or the back button — and what was held is let go when the
-  // drawer is closed by anything but the builder.
+  // it — a page loaded at it, or the back button. What was held is let go of once the
+  // address names no widget, which is when the drawer is closed or what it held is thrown
+  // away; and a change of address the builder meant is one again.
   useEffect(() => {
     if (!editing) {
+      leaving.current = false
       if (held) setHeld(null)
     } else if (!editing.widget && !held) setHeld(blankWidget())
   }, [editing, held])
@@ -159,6 +175,24 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
         ? held
         : editing.widget
       : held
+  // What the drawer holds that the draft has not: what closing it by anything but Done
+  // would lose. A widget that is not made yet is held as a blank one until it is changed,
+  // and is what the drawer was opened with.
+  const blank = useMemo(() => blankWidget(), [])
+  const unsaved =
+    !!working &&
+    JSON.stringify(working) !== JSON.stringify(editing?.widget ?? { ...blank, id: working.id })
+  // What is wrong with what the drawer holds, which is kept only when it is whole.
+  const heldProblem = working ? problemOfWidget(working) : null
+  // Leaving the drawer by any other way — Escape, its close button, the back button — asks
+  // what is to become of what it holds, rather than losing it. The page's own unload is
+  // not asked about: the browser keeps the draft, and what the drawer alone holds it does not.
+  const blocker = useBlocker({
+    withResolver: true,
+    disabled: !unsaved,
+    enableBeforeUnload: false,
+    shouldBlockFn: useCallback(() => !leaving.current, []),
+  })
   // What the board shows: each widget of the draft, and the one being made as it is made.
   const drawn: Drawn[] = draft.widgets.map((one) =>
     working && one.widget?.id === working.id
@@ -314,7 +348,7 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
             </ToolButtonTo>
           )}
           {saved && <DangerButton onClick={remove}>Remove</DangerButton>}
-          <ToolButton onClick={discard} disabled={changes.length === 0}>
+          <ToolButton onClick={discard} disabled={!begun}>
             Discard changes
           </ToolButton>
           <ToolButton variant="filled" onClick={save} disabled={changes.length === 0 || !!problem}>
@@ -370,7 +404,7 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
             />
           </Stack>
         </Paper>
-        {problem && (
+        {begun && problem && (
           <Text size="sm" c="red" role="status">
             {problem}
           </Text>
@@ -384,7 +418,7 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
           </Alert>
         )}
         <Text size="xs" c="dimmed">
-          {changes.length === 0
+          {!begun || changes.length === 0
             ? 'Nothing to save.'
             : `${changes.length} ${changes.length === 1 ? 'change is' : 'changes are'} not saved.`}
         </Text>
@@ -539,17 +573,56 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
           onClose={() => open(undefined)}
           onDone={(widget) => {
             commit(editing.at, widget)
+            leaving.current = true
             open(undefined)
           }}
           onRemove={
             editing.widget
               ? () => {
                   removeAt(editing.at)
+                  leaving.current = true
                   open(undefined)
                 }
               : undefined
           }
         />
+      )}
+      {blocker.status === 'blocked' && editing && working && (
+        <Dialog
+          title={
+            editing.widget
+              ? `Keep the changes to “${editing.widget.name}”?`
+              : 'Keep the new widget?'
+          }
+          onClose={() => blocker.reset()}
+          zIndex={400}
+        >
+          <Stack gap="md">
+            <Text size="sm">
+              {editing.widget
+                ? 'The changes are not in the dashboard yet.'
+                : 'The widget is not in the dashboard yet.'}
+            </Text>
+            {/* What is held is kept as it would be by Done, which asks for nothing wrong. */}
+            {heldProblem && (
+              <Text size="sm" c="red" role="status">
+                {heldProblem}
+              </Text>
+            )}
+            <Group justify="flex-end">
+              <DangerButton onClick={() => blocker.proceed()}>Throw it away</DangerButton>
+              <Button
+                disabled={!!heldProblem}
+                onClick={() => {
+                  commit(editing.at, working)
+                  blocker.proceed()
+                }}
+              >
+                Keep it
+              </Button>
+            </Group>
+          </Stack>
+        </Dialog>
       )}
     </Page>
   )

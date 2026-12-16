@@ -241,7 +241,10 @@ over. **Discard changes** gives the draft up for what is saved, and **Remove** t
 dashboard away. The builder says how many changes are not saved, and the browser keeps the
 draft beside the dashboard — under the version it was made from — so that a page closed or
 loaded again mid-way finds it, and says so. A draft of a dashboard that has been saved since
-is not offered.
+is not offered. Nothing is said to be wrong with a draft nobody has begun, and nothing is
+offered to throw away: what is wrong, and what may be thrown away, is said of a draft that
+has been changed. What a save will do is said in the same lines the builder counts — a
+dashboard that is not made yet is said to be made with each of its widgets.
 
 A widget is made and changed in a drawer of its own, whose open state is in the address
 (`?widget=`), so that going back closes it. It names the relation it is drawn from — a table
@@ -283,7 +286,12 @@ input keeps what was written, Escape leaves it as it was, and a name of nothing 
 A widget is drawn as it is made: while its drawer is open, its card on the board shows what
 the drawer holds, so that a kind, a relation or a metric is seen as it is chosen. What the
 drawer holds is the builder's own until **Done**, and is in the draft only then; closing the
-drawer leaves the widget as it was.
+drawer leaves the widget as it was. Closing it by anything else — Escape, its close button,
+**Cancel**, the back button — asks what is to become of what it holds, rather than losing
+it: it may be kept, which is what **Done** would have done, or thrown away. What may not be
+kept says why, and is kept only when it is whole. What is wrong with a widget is said once
+the widget has been begun, beside the actions that are held at the foot of the drawer, which
+stay in reach however little of the form the window shows.
 
 Sharing is chosen in the builder: nobody, a role the maker is a member of, or — for an
 operator — everyone. A sharing the maker may no longer make is shown as it is, so that it

@@ -804,6 +804,101 @@ test('the builder arranges widgets by hand, renames one where it stands, and sho
   await accessible(page)
 })
 
+test('the builder says nothing of a draft not begun, and does not lose what a drawer holds', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await page.getByRole('link', { name: 'New dashboard' }).click()
+  // Nothing has been done to it yet: nothing is said to be wrong with it, nothing is
+  // counted as not saved, and there is nothing to throw away.
+  await expect(page.getByText('Name the dashboard.')).toHaveCount(0)
+  await expect(page.getByText('Nothing to save.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Discard changes' })).toBeDisabled()
+  await expect(saveButton(page)).toBeDisabled()
+  await accessible(page)
+
+  /** A stat of what the budgets come to, made as far as the drawer is given. */
+  const stat = async (sheet: Locator, name: string) => {
+    await sheet.getByRole('textbox', { name: 'Name' }).fill(name)
+    await sheet.getByRole('combobox', { name: 'Kind' }).click()
+    await page.getByRole('option', { name: 'Stat — what something comes to' }).click()
+    await sheet.getByRole('combobox', { name: 'Schema' }).click()
+    await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+    await sheet.getByRole('combobox', { name: 'Relation' }).click()
+    await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+    await sheet.getByRole('button', { name: 'Metric', exact: true }).click()
+    await sheet.getByRole('combobox', { name: 'Aggregate' }).click()
+    await page.getByRole('option', { name: 'Sum', exact: true }).click()
+    await sheet.getByRole('combobox', { name: 'Column' }).click()
+    await page.getByRole('option', { name: 'Budget', exact: true }).click()
+  }
+
+  // A widget made, and Escape: the drawer is not closed over what it holds. It asks what
+  // is to become of it, and says nothing is wrong with a widget that is not begun.
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  let sheet = page.getByRole('dialog', { name: 'New widget' })
+  await expect(sheet.getByText('Name the widget.')).toHaveCount(0)
+  await stat(sheet, 'What they come to')
+  await page.keyboard.press('Escape')
+  const ask = page.getByRole('dialog', { name: 'Keep the new widget?' })
+  await expect(ask).toBeVisible()
+  // Staying leaves the drawer as it was.
+  await page.keyboard.press('Escape')
+  await expect(ask).toHaveCount(0)
+  await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('What they come to')
+  // And keeping it adds the widget to the board, as Done would.
+  await page.keyboard.press('Escape')
+  await ask.getByRole('button', { name: 'Keep it' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'What they come to' })).toContainText('87,562.50')
+  // What is not saved is counted as it will be said: the dashboard, and the widget it is made with.
+  await expect(page.getByText('2 changes are not saved.')).toBeVisible()
+  // The dashboard is not named, and now that something has been begun it says so.
+  await expect(page.getByText('Name the dashboard.')).toBeVisible()
+
+  // What may not be kept says why, and is thrown away only when it is asked to be.
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  sheet = page.getByRole('dialog', { name: 'New widget' })
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('Half made')
+  await page.keyboard.press('Escape')
+  await expect(ask.getByText('Choose the relation the widget is drawn from.')).toBeVisible()
+  await expect(ask.getByRole('button', { name: 'Keep it' })).toBeDisabled()
+  await ask.getByRole('button', { name: 'Throw it away' }).click()
+  await expect(page.getByRole('region', { name: 'Half made' })).toHaveCount(0)
+
+  // What is done with the drawer stays at its foot, on a window that shows little of it.
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  sheet = page.getByRole('dialog', { name: 'New widget' })
+  await sheet.getByRole('combobox', { name: 'Kind' }).click()
+  await page.getByRole('option', { name: 'Bar — a bar for each group' }).click()
+  await sheet.getByRole('combobox', { name: 'Schema' }).click()
+  await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Relation' }).click()
+  await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+  await expect(sheet.getByRole('button', { name: 'Done' })).toBeInViewport()
+  await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeInViewport()
+  await sheet.getByRole('button', { name: 'Cancel' }).click()
+  await ask.getByRole('button', { name: 'Throw it away' }).click()
+  await page.setViewportSize({ width: 1400, height: 900 })
+
+  // The back button leaves the builder; with changes in the drawer of a widget that is in
+  // the draft it asks first, and what is kept is in the draft the browser keeps.
+  await page.getByRole('button', { name: 'What to do with What they come to' }).click()
+  await page.getByRole('button', { name: 'Change What they come to' }).click()
+  sheet = page.getByRole('dialog', { name: 'Widget settings' })
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('The budgets')
+  await page.goBack()
+  const again = page.getByRole('dialog', { name: 'Keep the changes to “What they come to”?' })
+  await expect(again).toBeVisible()
+  await again.getByRole('button', { name: 'Keep it' }).click()
+  await expect(page).toHaveURL(/#\/dashboards$/)
+  await page.getByRole('link', { name: 'New dashboard' }).click()
+  await expect(page.getByText('Your unsaved changes are here')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'The budgets' })).toContainText('87,562.50')
+  await accessible(page)
+})
+
 test('a reader narrows a dashboard with a filter of their own, and the dashboard is not changed', async ({
   page,
 }) => {

@@ -13,6 +13,7 @@ import {
 } from '@mantine/core'
 import { type Aggregate, aggregates, type Period, periods, type TableColumn } from '@platform/core'
 import { Plus, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { nameOf, schemasOf } from '../app/names.ts'
 import { readable, type Table, useTable } from '../data/table.ts'
 import type { Field } from '../data/records.ts'
@@ -76,7 +77,13 @@ export function WidgetSheet(props: {
   onClose: () => void
 }) {
   const working = props.widget
-  const change = (next: Widget) => props.onChange(next)
+  // Whether anything has been done to the widget: what is wrong with it is said of one that
+  // has been begun, and not of one as it was opened, which has been wrong all along.
+  const [begun, setBegun] = useState(false)
+  const change = (next: Widget) => {
+    setBegun(true)
+    props.onChange(next)
+  }
   const set = (patch: Partial<Widget>) => change({ ...working, ...patch })
   const problem = problemOfWidget(working)
   const limit = kindOf(working.kind)?.limit
@@ -86,6 +93,30 @@ export function WidgetSheet(props: {
       description="What the widget is called, what it is drawn from, and what it shows. Nothing is saved until the dashboard is."
       onClose={props.onClose}
       size="lg"
+      // What is wrong, and what is done about it, stand together at the foot of the drawer:
+      // the one is why the other may not be pressed.
+      footer={
+        <Stack gap="sm">
+          {begun && problem && (
+            <Text size="sm" c="red" role="status">
+              {problem}
+            </Text>
+          )}
+          <Group justify="space-between" align="flex-end">
+            {props.onRemove && <DangerButton onClick={props.onRemove}>Remove widget</DangerButton>}
+            <Box ml="auto">
+              <DialogActions onClose={props.onClose}>
+                <Button
+                  disabled={!!problem}
+                  onClick={() => props.onDone({ ...working, name: working.name.trim() })}
+                >
+                  Done
+                </Button>
+              </DialogActions>
+            </Box>
+          </Group>
+        </Stack>
+      }
     >
       <Stack gap="sm">
         <TextInput
@@ -125,24 +156,6 @@ export function WidgetSheet(props: {
           value={working.span ?? ''}
           onChange={(span) => set({ span: typeof span === 'number' ? span : undefined })}
         />
-        {problem && (
-          <Text size="sm" c="red" role="status">
-            {problem}
-          </Text>
-        )}
-        <Group justify="space-between" align="flex-end">
-          {props.onRemove && <DangerButton onClick={props.onRemove}>Remove widget</DangerButton>}
-          <Box ml="auto">
-            <DialogActions onClose={props.onClose}>
-              <Button
-                disabled={!!problem}
-                onClick={() => props.onDone({ ...working, name: working.name.trim() })}
-              >
-                Done
-              </Button>
-            </DialogActions>
-          </Box>
-        </Group>
       </Stack>
     </Sheet>
   )
