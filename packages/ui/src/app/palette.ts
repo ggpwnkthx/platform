@@ -56,7 +56,7 @@ export function usePalette(): SpotlightActionData[] {
     {
       id: 'workflow',
       label: 'Workflow',
-      description: 'What runs, and what it touches',
+      description: 'The pipelines handed to processes outside the database',
       onClick: go('/workflow'),
     },
     {

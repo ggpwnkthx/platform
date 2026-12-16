@@ -4,31 +4,31 @@ import type { ReactNode } from 'react'
 import { Mark } from './nodes.tsx'
 
 /**
- * The board of the workflow page: what may be chosen on the left, the steps in the middle,
+ * The board of the workflow page: what may be chosen on the left, the plan in the middle,
  * and the details of one step on the right. The three stand side by side, so that a step's
- * details are read beside the steps they are of, and the board is the height the page has
- * left under its own heading. Each column scrolls within itself: a long flow never pushes
+ * details are read beside the plan they are of, and the board is the height the page has
+ * left under its own heading. Each column scrolls within itself: a long plan never pushes
  * the others away.
  */
 export function Board(props: {
-  /** What may be chosen: the flows. Left out where there is nothing to choose between. */
+  /** What may be chosen: the pipelines and the handlers. Left out where there is none. */
   rail?: ReactNode
-  /** What the steps are of: the flow's name, and what may be done to it. */
+  /** What the plan is of: the pipeline's name, and what may be done to it. */
   head?: ReactNode
   /** The details of one step; the column is left out where none is open. */
   panel?: ReactNode
-  /** What is said under the steps: the legend of the lines between them. */
+  /** What is said under the plan: the legend of what is drawn on it. */
   foot?: ReactNode
   children: ReactNode
 }) {
   return (
     <div className={props.rail ? 'workflow-board' : 'workflow-board bare'}>
       {props.rail && (
-        <nav className="workflow-rail" aria-label="Flows">
+        <nav className="workflow-rail" aria-label="Pipelines and handlers">
           <ScrollArea h="100%">{props.rail}</ScrollArea>
         </nav>
       )}
-      <section className="workflow-steps" aria-label="Steps">
+      <section className="workflow-steps" aria-label="The plan">
         {props.head && <div className="workflow-head">{props.head}</div>}
         <div className="workflow-canvas">{props.children}</div>
         {props.foot && <div className="workflow-foot">{props.foot}</div>}
@@ -88,13 +88,13 @@ export const Part = ({ title, children }: { title: string; children: ReactNode }
   </Stack>
 )
 
-/** What a flow's steps are counted in: "1 step", "4 steps". */
-export const steps = (count: number) => `${count} ${count === 1 ? 'step' : 'steps'}`
-
 /** What may be made, as tiles to choose between. */
 export const Tiles = ({ children }: { children: ReactNode }) => (
   <div className="workflow-tiles">{children}</div>
 )
+
+/** What a plan's steps are counted in: "1 step", "4 steps". */
+export const steps = (count: number) => `${count} ${count === 1 ? 'step' : 'steps'}`
 
 /**
  * One thing that may be made: its mark, its name, and what it makes, said in full, so that

@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test'
 import { accessible, expect, run, signIn, test } from './fixtures.ts'
 
-/** The flows of the workflow, where the page starts. */
-const flows = '/workflow'
-/** What the workflow is short of, in the administration. */
-const setup = '/admin/workflow'
-/** The flows there are to read, beside the steps of one of them. */
-const rail = (page: Page) => page.getByRole('navigation', { name: 'Flows' })
-/** The details of one step, beside the steps it is of. */
+/** The planner of the pipelines, where the page starts. */
+const planner = '/workflow'
+/** The pipelines and the handlers, beside the plan of one of them. */
+const rail = (page: Page) => page.getByRole('navigation', { name: 'Pipelines and handlers' })
+/** The details of one step, beside the plan it is of. */
 const details = (page: Page) => page.getByRole('complementary', { name: 'Details' })
-/** Waits for the cards of a drawing to be laid out and still, as a flow is chosen. */
+/** The card of one step of the plan. */
+const card = (page: Page, step: string) => page.locator(`.workflow-card[title^="step ${step} "]`)
+/** Waits for the cards of a plan to be laid out and still, as a step is added. */
 async function settled(page: Page) {
   const first = page.locator('.workflow-card').first()
   let last = ''
@@ -24,185 +24,114 @@ async function settled(page: Page) {
 }
 
 /**
- * The page is one board: the flows there are to read, the steps of the one that is open,
- * and the details of a step. There are no tabs to choose between and nothing to search
- * for: what starts by itself is the list, and everything else is reached from it.
+ * The page is one board: the pipelines and the handlers on the left, the plan of the one
+ * that is open in the middle, and the details of a step on the right. A plan is held while
+ * it is made and saved as a statement shown first; a run is started the same way, and what
+ * the run says of each step is drawn on the plan.
  */
-test('the page is the flows, their steps, and one button for what may be made', async ({
+test('a handler is registered, a pipeline is planned with it, and a run is started', async ({
   page,
 }) => {
-  await signIn(page, 'admin@example.com', flows)
-  await expect(page.getByRole('tab')).toHaveCount(0)
-  // A trigger is a flow, said as the sentence it starts with.
-  const place = rail(page).getByRole('button', { name: /before insert on audience_tags/ })
-  await expect(place).toContainText('place')
-  // Two triggers of one name, on two tables, are each a flow of their own table.
-  await expect(rail(page).getByRole('button', { name: /keeps_a_tenant/ })).toHaveCount(2)
-  await expect(rail(page).getByRole('button', { name: /after insert on contracts/ })).toBeVisible()
-  await expect(
-    rail(page).getByRole('button', { name: /after delete or update on contract_tenants/ })
-  ).toBeVisible()
-  // A routine nothing is known to start is listed as one, and nothing is said of what it is
-  // short of: that list is the administration's.
-  const unstarted = rail(page).getByRole('region', { name: 'Nothing starts these' })
-  await expect(unstarted.getByRole('button', { name: /boundary_of/ })).toBeVisible()
-  await expect(unstarted).not.toContainText('to set up')
+  await signIn(page, 'admin@example.com', planner)
+  await expect(page.getByText('No pipeline has been planned here yet.')).toBeVisible()
   await accessible(page)
-  // One button offers everything that may be made, and says what may not.
-  await page.getByRole('button', { name: 'New', exact: true }).click()
-  const sheet = page.getByRole('dialog', { name: 'Add to the workflow' })
-  await expect(sheet.getByRole('button', { name: /^Trigger/ })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: /^Manual link/ })).toBeVisible()
-  // The example runs PostgreSQL in the page, which schedules nothing: no job is offered.
-  await expect(sheet.getByRole('button', { name: /^Scheduled job/ })).toHaveCount(0)
-  await expect(sheet.getByText('Not available to you here: scheduled job.')).toBeVisible()
-})
 
-test('a flow is read as its steps, and a step’s details open beside them', async ({ page }) => {
-  await signIn(page, 'admin@example.com', flows)
-  await rail(page)
-    .getByRole('button', { name: /before insert on audience_tags/ })
-    .click()
+  // Two handlers: processes outside PostgreSQL that claim the jobs of the steps that name them.
+  for (const name of ['extractor', 'loader']) {
+    await rail(page).getByRole('button', { name: 'New handler' }).click()
+    const handler = page.getByRole('dialog', { name: 'New handler' })
+    await handler.getByLabel('Name').fill(name)
+    await handler.getByLabel(/^Runner/).fill('planners')
+    await handler.getByRole('button', { name: 'Review SQL' }).click()
+    await run(page, /INSERT INTO platform\.handlers/)
+    await expect(rail(page).getByRole('button', { name: new RegExp(name) })).toBeVisible()
+  }
+
+  // A pipeline being planned for the first time is held until it is saved.
+  await rail(page).getByRole('button', { name: 'New pipeline' }).click()
+  await expect(rail(page).getByRole('button', { name: /Being planned/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Details' }).click()
+  const named = page.getByRole('dialog', { name: 'The pipeline' })
+  await named.getByLabel('Name').fill('nightly')
+  await named.getByLabel('What it is for').fill('What the day sold.')
+  await named.getByRole('button', { name: 'Hold it in the plan' }).click()
+  await expect(page.getByRole('heading', { name: 'nightly', level: 2 })).toBeVisible()
+  await expect(page.getByText('not saved', { exact: true })).toBeVisible()
+
+  // The step that starts the run, and then one that comes after it.
+  await page.getByRole('button', { name: 'Add a step' }).click()
+  const first = page.getByRole('dialog', { name: 'New step' })
+  await first.getByLabel('Name').fill('extract')
+  await first.getByRole('button', { name: 'Add the step' }).click()
   await settled(page)
-  // The trigger, the table it is on and the function it runs: the steps of that flow.
-  const cards = page.locator('.workflow-card')
-  await expect(cards).toHaveCount(3)
-  await expect(page.getByRole('heading', { name: 'place', level: 2, exact: true })).toBeVisible()
-  await expect(page.getByText('Starts before insert on audience_tags · 2 steps')).toBeVisible()
-  // The details of a step are beside the steps, and each thing it names is a way to that step.
-  await page.locator('.workflow-card', { hasText: 'audience_tags' }).first().click()
-  await expect(
-    details(page).getByRole('heading', { name: 'table audiences.audience_tags' })
-  ).toBeVisible()
-  const usedBy = details(page).getByRole('table', { name: 'Used by' })
-  await expect(usedBy.getByRole('row', { name: /fires trigger place/ })).toBeVisible()
-  await usedBy.getByRole('button', { name: 'trigger place' }).click()
-  await expect(
-    details(page).getByRole('heading', { name: 'trigger audiences.audience_tags: place' })
-  ).toBeVisible()
-  // A definition is long, and is shown when it is asked for.
-  await expect(details(page).getByLabel('Definition')).toHaveCount(0)
-  await details(page).getByRole('button', { name: 'Show definition' }).click()
-  await expect(details(page).getByLabel('Definition')).toContainText('CREATE TRIGGER')
-  await accessible(page)
-})
-
-test('a step offers what may follow it, and the form is filled in from it', async ({ page }) => {
-  await signIn(page, 'admin@example.com', flows)
-  await rail(page)
-    .getByRole('button', { name: /before insert on audience_tags/ })
-    .click()
+  await page.getByRole('button', { name: 'Add a step after extract' }).click()
+  const second = page.getByRole('dialog', { name: 'New step' })
+  await second.getByLabel('Name').fill('load')
+  await second.getByRole('combobox', { name: 'Handler' }).click()
+  await page.getByRole('option', { name: 'loader' }).click()
+  await second.getByRole('button', { name: 'Add the step' }).click()
   await settled(page)
-  await page.getByRole('button', { name: 'Add a step after audience_tags' }).click()
-  // What may follow a table: a trigger on it, a routine that uses it, a view over it, a
-  // publication of it — and nothing that is only for a routine.
-  const sheet = page.getByRole('dialog', { name: 'Add after audience_tags' })
-  await expect(sheet.getByRole('button', { name: /^Trigger/ })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: /^View/ })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: /^Manual link/ })).toHaveCount(0)
-  await sheet.getByRole('button', { name: /^Trigger/ }).click()
-  const form = page.getByRole('dialog', { name: 'New trigger' })
-  await expect(form.getByRole('combobox', { name: 'Table' })).toHaveValue('audiences.audience_tags')
-  await form.getByLabel('Name').fill('stamped')
-  await form.getByRole('combobox', { name: 'Function' }).click()
-  await page.getByRole('option', { name: 'audiences.place_tag()' }).click()
-  await form.getByRole('button', { name: 'Review SQL' }).click()
-  await run(page, /CREATE TRIGGER "stamped" BEFORE INSERT ON "audiences"\."audience_tags"/)
-  // What was made starts a flow of its own, and is in the list of them.
-  await expect(rail(page).getByRole('button', { name: /stamped/ })).toBeVisible()
-})
+  await expect(page.locator('.workflow-card')).toHaveCount(2)
+  await expect(card(page, 'extract')).toContainText('Starts the run')
+  await expect(card(page, 'load')).toContainText('After extract')
 
-test('the head of a flow does to what starts it', async ({ page }) => {
-  await signIn(page, 'admin@example.com', flows)
-  await rail(page)
-    .getByRole('button', { name: /before insert on audience_tags/ })
-    .click()
-  await settled(page)
-  // The trigger that starts the flow is switched off from the flow's own head.
-  await page.getByRole('button', { name: 'Disable', exact: true }).click()
-  // What takes a start away says what depends on it, and shows its statement at once.
-  await expect(page.getByRole('list', { name: 'What the change does' })).toContainText(
-    'nothing is known to start place_tag'
-  )
-  await expect(page.getByRole('button', { name: 'Show the SQL' })).toHaveCount(0)
-  await run(page, /ALTER TABLE "audiences"\."audience_tags" DISABLE TRIGGER "place"/)
-  // A start that is not simply working is found at the top of the list, and once.
-  const attention = rail(page).getByRole('region', { name: 'Needs attention' })
-  await expect(
-    attention.getByRole('button', { name: /before insert on audience_tags/ })
-  ).toContainText('disabled')
-  await expect(
-    rail(page).getByRole('button', { name: /before insert on audience_tags/ })
-  ).toHaveCount(1)
-})
+  // Saving the plan is a statement, shown before it runs.
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await run(page, /INSERT INTO platform\.pipelines/)
+  await expect(rail(page).getByRole('button', { name: /nightly/ })).toBeVisible()
+  await expect(page.getByText('not saved', { exact: true })).toHaveCount(0)
 
-test('the rail lists the flows named so', async ({ page }) => {
-  await signIn(page, 'admin@example.com', flows)
-  await rail(page).getByLabel('Filter the flows').fill('audience_tags')
-  await expect(
-    rail(page).getByRole('button', { name: /before insert on audience_tags/ })
-  ).toBeVisible()
-  await expect(rail(page).getByRole('button', { name: /keeps_a_tenant/ })).toHaveCount(0)
-  await rail(page).getByLabel('Filter the flows').fill('no such flow')
-  await expect(rail(page).getByText('No flow is named so.')).toBeVisible()
-})
+  // A run is started the same way, and its first step waits in the queue: no handler runs
+  // in the page.
+  await page.getByRole('button', { name: 'Run…' }).click()
+  const started = page.getByRole('dialog', { name: 'Start a run of nightly' })
+  await started.getByLabel(/^Given to the run/).fill('{"day": "2026-01-01"}')
+  await started.getByRole('button', { name: 'Review SQL' }).click()
+  await run(page, /platform\.enqueue/)
+  await expect(card(page, 'extract')).toContainText('queued')
+  // The step after it is not queued until the one before it is done.
+  await expect(card(page, 'load')).not.toContainText('queued')
 
-test('a routine nothing starts is offered the form that would finish it', async ({ page }) => {
-  await signIn(page, 'admin@example.com', flows)
-  await rail(page)
-    .getByRole('region', { name: 'Nothing starts these' })
-    .getByRole('button', { name: /boundary_of/ })
-    .click()
-  await settled(page)
-  await details(page).getByRole('button', { name: 'Set up' }).first().click()
-  const sheet = page.getByRole('dialog', { name: 'New manual link' })
-  await expect(sheet.getByRole('combobox', { name: 'Function or procedure' })).toHaveValue(
-    /^places\.boundary_of\(/
-  )
-})
-
-test('the administration lists what the workflow is short of', async ({ page }) => {
-  await signIn(page, 'admin@example.com', setup)
-  const table = page.getByRole('table', { name: 'What the workflow is short of' })
-  await expect(table).toBeVisible()
-  // A routine nothing is known to touch, and the form that would say what it touches.
-  const row = table.getByRole('row', { name: /Link boundary_of to what it uses/ })
-  await expect(row).toBeVisible()
-  await row.getByRole('button', { name: /^Set up: Link boundary_of/ }).click()
-  const sheet = page.getByRole('dialog', { name: 'New manual link' })
-  await expect(sheet.getByRole('combobox', { name: 'Function or procedure' })).toHaveValue(
-    /^places\.boundary_of\(/
-  )
-  await page.keyboard.press('Escape')
-  await expect(sheet).toHaveCount(0)
-  // Each is a way to the step it is short of.
-  await row.getByRole('link', { name: /^function places\.boundary_of/ }).click()
-  await expect(
-    details(page).getByRole('heading', { name: /^function places\.boundary_of/ })
-  ).toBeVisible()
+  // What the run says of a step is in its details, beside the plan.
+  await card(page, 'extract').click()
+  await expect(details(page).getByRole('heading', { name: 'Step extract' })).toBeVisible()
+  await expect(details(page).getByLabel('What the step was given')).toContainText('2026-01-01')
   await accessible(page)
 })
 
-test('one who may make nothing reads the workflow, and is offered nothing to do', async ({
-  page,
-}) => {
-  await signIn(page, 'alice@example.com', flows)
-  await rail(page)
-    .getByRole('button', { name: /before insert on audience_tags/ })
-    .click()
-  await settled(page)
-  // Nothing to make, nothing to add after a step, and nothing to do to what starts a flow.
-  await expect(page.getByRole('button', { name: 'New', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Add a step after/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Disable', exact: true })).toHaveCount(0)
-  // And a step's details say what it is connected to, and nothing of what may be done.
-  await page.locator('.workflow-card', { hasText: 'audience_tags' }).first().click()
-  await expect(details(page).getByRole('table', { name: 'Used by' })).toBeVisible()
-  await expect(details(page).getByRole('button', { name: 'Set up' })).toHaveCount(0)
-  // The list of what is short of is the administrator's, and is not offered to her.
-  await page.goto(`/#${setup}`)
-  await expect(
-    page.getByText('You may not make or change anything of this workflow.')
-  ).toBeVisible()
+test('a plan that does not hold together is said so, and is not saved', async ({ page }) => {
+  await signIn(page, 'admin@example.com', planner)
+  await rail(page).getByRole('button', { name: 'New handler' }).click()
+  const handler = page.getByRole('dialog', { name: 'New handler' })
+  await handler.getByLabel('Name').fill('extractor')
+  await handler.getByLabel(/^Runner/).fill('planners')
+  await handler.getByRole('button', { name: 'Review SQL' }).click()
+  await run(page, /INSERT INTO platform\.handlers/)
+  await rail(page).getByRole('button', { name: 'New pipeline' }).click()
+  await page.getByRole('button', { name: 'Details' }).click()
+  const named = page.getByRole('dialog', { name: 'The pipeline' })
+  await named.getByLabel('Name').fill('Nightly')
+  // A name is a lowercase word: the form says so, and holds nothing until it is one.
+  await expect(named.getByText('A pipeline is named by a lowercase word.')).toBeVisible()
+  await expect(named.getByRole('button', { name: 'Hold it in the plan' })).toBeDisabled()
+  await named.getByLabel('Name').fill('nightly')
+  await named.getByRole('button', { name: 'Hold it in the plan' }).click()
+  // A pipeline is made of steps: with none, the plan is not saved.
+  await expect(page.getByRole('status')).toContainText('A pipeline is made of steps')
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  // A step that is not named as a step may be is refused in the form that makes it.
+  await page.getByRole('button', { name: 'Add a step' }).click()
+  const step = page.getByRole('dialog', { name: 'New step' })
+  await step.getByLabel('Name').fill('Extract')
+  await expect(step.getByText('A step is named by a lowercase word.')).toBeVisible()
+  await expect(step.getByRole('button', { name: 'Add the step' })).toBeDisabled()
+})
+
+test('one who has planned nothing is shown nothing to change', async ({ page }) => {
+  await signIn(page, 'alice@example.com', planner)
+  // Alice has made no pipeline and is shared with none: there is nothing to plan or to save.
+  await expect(page.getByText('No pipeline has been planned here yet.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0)
   await accessible(page)
 })

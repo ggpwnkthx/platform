@@ -307,8 +307,7 @@ test('the sixth chapter: the administration, the model, roles, SQL and the workf
       await page.goto('/#/sql')
       await page.getByRole('button', { name: 'Run', exact: true }).click()
     },
-    workflow: () =>
-      page.goto(`/#/workflow?flow=${encodeURIComponent('trigger:library.loans:loans_due')}`),
+    workflow: () => page.goto('/#/workflow'),
     settings: () => page.getByRole('button', { name: /mode$/ }).click(),
     end: () => coach(page).getByRole('button', { name: 'Next' }).click(),
   })
@@ -377,12 +376,14 @@ test('the coach is not left over a page it has moved away from', async ({ page }
   // A role's drawer is a dialog, and the coach sits clear of it.
   await page.goto('/#/admin/roles?role=members')
   await expect(page.getByRole('dialog')).toBeVisible()
-  // With the dialog gone it is back at the side of the page, and not over the flows.
+  // With the dialog gone it is back at the side of the page, and not over the pipelines.
   await page.goto('/#/workflow')
-  await expect(page.getByRole('navigation', { name: 'Flows' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Pipelines and handlers' })).toBeVisible()
   const over = await page.evaluate(() => {
     const card = document.querySelector('.coach-card')!.getBoundingClientRect()
-    const rail = document.querySelector('nav[aria-label="Flows"]')!.getBoundingClientRect()
+    const rail = document
+      .querySelector('nav[aria-label="Pipelines and handlers"]')!
+      .getBoundingClientRect()
     return !(
       rail.right < card.left ||
       rail.left > card.right ||

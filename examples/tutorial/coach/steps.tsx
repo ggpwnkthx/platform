@@ -873,26 +873,18 @@ const chapters: Chapter[] = [
       },
       {
         id: 'workflow',
-        title: 'What the database does by itself',
+        title: 'Work handed outside the database',
         body: (
           <>
-            Open <b>Workflow</b>. The library has one flow that starts by itself:{' '}
-            <b>before insert on loans</b> — the trigger that gives a new loan its date due. The
-            first column lists the flows there are to read, what needs attention first and each
-            start once; the middle column draws what a flow leads to; the third says what one step
-            is, what may be done to it, and what its runs said in full and how long each took.
-            Taking a start away says first what depends on it.
+            Open <b>Workflow</b>. This is where a database hands work to processes outside it: a{' '}
+            <b>pipeline</b> is steps in an order, each naming the <b>handler</b> that does it, and a{' '}
+            <b>run</b> is one start of it, whose steps wait in the queue until a handler claims
+            them. This library has planned none yet, so the board is empty.
           </>
         ),
-        aim: { role: 'navigation', name: 'Flows' },
-        done: (now) => isAt(now, '/workflow') && /loans/.test(now.search.get('flow') ?? ''),
-        show: () => go(`/workflow?flow=${encodeURIComponent('trigger:library.loans:loans_due')}`),
-        hint: (
-          <>
-            In the first column, under <b>Starts by itself</b>, press the flow that says{' '}
-            <b>before insert on loans</b>.
-          </>
-        ),
+        aim: { role: 'navigation', name: 'Pipelines and handlers' },
+        done: (now) => isAt(now, '/workflow'),
+        show: () => go('/workflow'),
       },
       {
         id: 'settings',

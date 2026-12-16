@@ -19,7 +19,6 @@ import { ExtensionsPage, OverviewPage, SessionsPage, StoragePage } from '../admi
 import { DiagramPage } from '../admin/DiagramPage.tsx'
 import { RolesPage } from '../admin/RolesPage.tsx'
 import { SchemaPage } from '../admin/SchemaPage.tsx'
-import { SetupPage } from '../admin/SetupPage.tsx'
 import { useSigned } from '../session/session.ts'
 import { useSetting } from '../session/settings.ts'
 import { NotFound, RouteFailed } from '../ui/Boundary.tsx'
@@ -29,7 +28,7 @@ import { Shell } from './Shell.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
 import { SignIn } from './SignIn.tsx'
 import { SqlPage } from './SqlPage.tsx'
-import { WorkflowPage } from '../workflow/WorkflowPage.tsx'
+import { PipelinesPage } from '../pipeline/PipelinesPage.tsx'
 
 /**
  * The addresses. The address is a hash, so one document serves every page; the working
@@ -150,11 +149,11 @@ const schemaSearch = v.object({
 const databaseSearch = v.object({ tab: v.optional(v.string()), role: v.optional(v.string()) })
 /** The builder: the widget whose settings are open, by its id, or `new` for one being made. */
 const widgetSearch = v.object({ widget: v.optional(v.string()) })
-/** The workflow: which flow is open, the step whose details are open, and the card in focus. */
+/** The workflow: which pipeline is open, the step whose details are open, and the run shown. */
 const workflowSearch = v.object({
-  flow: v.optional(v.string()),
-  node: v.optional(v.string()),
-  focus: v.optional(v.string()),
+  pipeline: v.optional(v.string()),
+  step: v.optional(v.string()),
+  run: v.optional(v.string()),
 })
 
 /** Where the Database page's tabs went in the administration. */
@@ -196,7 +195,6 @@ const routes = [
   }),
   createRoute({ getParentRoute: () => root, path: '/admin/storage', component: StoragePage }),
   createRoute({ getParentRoute: () => root, path: '/admin/extensions', component: ExtensionsPage }),
-  createRoute({ getParentRoute: () => root, path: '/admin/workflow', component: SetupPage }),
   // The addresses the model, the roles and the database had before the administration.
   createRoute({
     getParentRoute: () => root,
@@ -261,7 +259,7 @@ const routes = [
     getParentRoute: () => root,
     path: '/workflow',
     validateSearch: workflowSearch,
-    component: WorkflowPage,
+    component: PipelinesPage,
   }),
   createRoute({ getParentRoute: () => root, path: '/dashboards', component: DashboardsPage }),
   createRoute({
