@@ -109,7 +109,7 @@ finds you as them._
 After you sign in, Platform opens on a table: the first one you may read, unless you have
 chosen another page to start on (see [Your settings](#your-settings)).
 
-![Alice's first page: the Audience types table in the Audiences schema, with the header (the Campaigns mark, Data highlighted, Workflow, Find… and alice@example.com), the pane and the rows under the toolbar.](images/getting-started/02-layout.png)
+![Alice's first page: the Audience types table in the Audiences schema, with the header (the Campaigns mark, Data highlighted, Workflow, Dashboards, Find… and alice@example.com), the pane and the rows under the toolbar.](images/getting-started/02-layout.png)
 
 _Alice's first page after signing in: the **Audience types** table, the first she may
 read, with the header at the top, the pane on the left and the rows on the right._
@@ -117,26 +117,29 @@ read, with the header at the top, the pane on the left and the rows on the right
 The page has three parts:
 
 - The header, along the top. On the left are the site's name and logo (here
-  **Campaigns**) and the two sections, **Data** and **Workflow**. On
+  **Campaigns**) and the three sections, **Data**, **Workflow** and **Dashboards**. On
   the right are the **Find…** button, the button that turns the page from light to dark,
   and your own name. **SQL**, **Admin** and **Settings** are in the menu under your name.
 - The pane, on the left. In **Data** it starts with the **Schema** picker, then lists the
   schema's **Tables** and, under them, its **Views**. The table or view you have open is
-  highlighted. **Workflow** has no pane: it fills the page.
+  highlighted. **Workflow** has no pane: it fills the page. In **Dashboards** the pane
+  lists the dashboards you may see.
 - The page, which fills the rest: the toolbar over the rows. It has no title of its own,
   because the pane already says which table or view you have open, and the rows get the
   room instead.
 
 ### The sections
 
-| Section      | What it holds                                                                                                                                                                                                              |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Data**     | The tables you may read, and the views over them. This is where you spend most of your time. It is in the header.                                                                                                          |
-| **Workflow** | What the database does by itself, and how its tables, views and functions depend on each other. See [The workflow page](workflows.md). It is in the header, beside **Data**.                                               |
-| **SQL**      | A page for typing and running SQL yourself. See [The SQL page](sql.md). It is in the menu under your name.                                                                                                                 |
-| **Admin**    | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). It is in the menu under your name. |
+| Section        | What it holds                                                                                                                                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Data**       | The tables you may read, and the views over them. This is where you spend most of your time. It is in the header.                                                                                                          |
+| **Workflow**   | What the database does by itself, and how its tables, views and functions depend on each other. See [The workflow page](workflows.md). It is in the header, beside **Data**.                                               |
+| **Dashboards** | The pages people build out of the tables they may read, and share. See [Dashboards](dashboards.md). It is in the header, beside **Workflow**.                                                                              |
+| **SQL**        | A page for typing and running SQL yourself. See [The SQL page](sql.md). It is in the menu under your name.                                                                                                                 |
+| **Admin**      | Information about the database: who is connected, the roles, the schemas and how they are built. What you can do there depends on your rights. See [Administration](administration.md). It is in the menu under your name. |
 
-**Data** and **Workflow** are highlighted in the header while you are in them.
+**Data**, **Workflow** and **Dashboards** are highlighted in the header while you are in
+them.
 
 ### Choose a schema
 
@@ -187,8 +190,8 @@ it. In the pane it sits under **Views**, apart from the tables._
 
 ## Jump anywhere with Find…
 
-The **Find…** palette finds tables, schemas, roles and the pages — **Workflow**, **SQL**,
-**Settings** and the **Admin** pages — by name.
+The **Find…** palette finds tables, schemas, roles, dashboards and the pages —
+**Workflow**, **Dashboards**, **SQL**, **Settings** and the **Admin** pages — by name.
 
 1. Press **Ctrl+K** (**Command+K** on a Mac), or click **Find…** in the header.
 2. Type part of a name.
