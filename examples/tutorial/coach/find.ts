@@ -40,6 +40,7 @@ const roles: Record<string, string> = {
   navigation: 'nav, [role="navigation"]',
   option: '[role="option"]',
   radio: 'input[type="radio"], [role="radio"]',
+  region: 'section[aria-label], [role="region"]',
   row: '[role="row"], tr',
   status: '[role="status"]',
   switch: '[role="switch"], input[type="checkbox"][role="switch"]',

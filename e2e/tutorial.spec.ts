@@ -51,7 +51,7 @@ test('the cover opens on a first visit, and closing the coach leaves a way back'
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await expect(coach(page)).toContainText('Learn the interface')
-  await expect(coach(page)).toContainText('five short chapters')
+  await expect(coach(page)).toContainText('six short chapters')
 
   // Closed, the coach is a button in the corner that says how far the tour has gone.
   await coach(page).getByRole('button', { name: 'Close the tutorial' }).click()
@@ -225,7 +225,68 @@ test('a member is shown three loans, and no replacement cost', async ({ page }) 
   await expect(rowsRead(tools)).toHaveCount(10)
 })
 
-test('the fifth chapter: the administration, the model, roles, SQL and the workflow', async ({
+test('the fifth chapter: a dashboard is made, read and shared', async ({ page }) => {
+  await begin(page, 'Dashboards')
+  const main = page.getByRole('main')
+  const seen = await walk(page, {
+    'dash-open': () => page.getByRole('banner').getByRole('link', { name: 'Dashboards' }).click(),
+    'dash-new': () => page.getByRole('link', { name: 'New dashboard' }).click(),
+    'dash-name': () => page.getByRole('textbox', { name: 'Name' }).fill('The library'),
+    'dash-widget': () => page.getByRole('button', { name: 'Add widget' }).click(),
+    'dash-stat': async () => {
+      const sheet = page.getByRole('dialog', { name: 'New widget' })
+      await sheet.getByRole('textbox', { name: 'Name' }).fill('Tools')
+      await sheet.getByRole('combobox', { name: 'Kind' }).click()
+      await page.getByRole('option', { name: 'Stat — what something comes to' }).click()
+      await sheet.getByRole('combobox', { name: 'Schema' }).click()
+      await page.getByRole('option', { name: 'Library', exact: true }).click()
+      await sheet.getByRole('combobox', { name: 'Relation' }).click()
+      await page.getByRole('option', { name: 'Tools', exact: true }).click()
+      // A stat adds up at least one thing, and the first of them counts the rows.
+      await sheet.getByRole('button', { name: 'Metric', exact: true }).click()
+    },
+    'dash-keep': () =>
+      page
+        .getByRole('dialog', { name: 'New widget' })
+        .getByRole('button', { name: 'Done' })
+        .click(),
+    'dash-arrange': () => coach(page).getByRole('button', { name: 'Next' }).click(),
+    'dash-save': () => main.getByRole('button', { name: 'Save', exact: true }).click(),
+    'dash-make': () => press(page),
+    'dash-view': () => page.getByRole('link', { name: 'View' }).click(),
+    'dash-reader': () => coach(page).getByRole('button', { name: 'Next' }).click(),
+    'dash-edit': () => page.getByRole('link', { name: 'Edit' }).click(),
+    'dash-share': async () => {
+      await page.getByRole('combobox', { name: 'Shared with' }).click()
+      await page.getByRole('option', { name: 'members', exact: true }).click()
+      await main.getByRole('button', { name: 'Save', exact: true }).click()
+      await press(page)
+    },
+  })
+  expect(seen).toEqual([
+    'dash-open',
+    'dash-new',
+    'dash-name',
+    'dash-widget',
+    'dash-stat',
+    'dash-keep',
+    'dash-arrange',
+    'dash-save',
+    'dash-make',
+    'dash-view',
+    'dash-reader',
+    'dash-edit',
+    'dash-share',
+  ])
+  // The dashboard that was made, as its maker's own and shared with the members.
+  await page.getByRole('link', { name: 'View' }).click()
+  await expect(page.getByRole('heading', { name: 'The library', level: 1 })).toBeVisible()
+  await expect(page.getByText('Made by librarian@example.com, shared with members')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Tools' })).toContainText('10')
+  await accessible(page)
+})
+
+test('the sixth chapter: the administration, the model, roles, SQL and the workflow', async ({
   page,
 }) => {
   await begin(page, 'The model behind it')
@@ -264,7 +325,7 @@ test('the fifth chapter: the administration, the model, roles, SQL and the workf
     'end',
   ])
   // The last step is read and left: the cover says what was done.
-  await expect(coach(page)).toContainText('You have done 10 of the 34 steps')
+  await expect(coach(page)).toContainText('You have done 10 of the 47 steps')
 })
 
 // The steps of the tour, by the chapter they are in: what the walks above expect to see.
@@ -273,6 +334,24 @@ const chapters = [
   ['Finding rows', ['search', 'filter', 'address', 'palette', 'palette-go']],
   ['Changing rows', ['edit', 'review', 'run', 'row', 'form', 'versions', 'loan', 'refuse', 'mend']],
   ['What you can see', ['who', 'sign-out', 'sam', 'sam-loans', 'sam-tools', 'librarian']],
+  [
+    'Dashboards',
+    [
+      'dash-open',
+      'dash-new',
+      'dash-name',
+      'dash-widget',
+      'dash-stat',
+      'dash-keep',
+      'dash-arrange',
+      'dash-save',
+      'dash-make',
+      'dash-view',
+      'dash-reader',
+      'dash-edit',
+      'dash-share',
+    ],
+  ],
   [
     'The model behind it',
     [
@@ -314,7 +393,7 @@ test('the coach is not left over a page it has moved away from', async ({ page }
   expect(over).toBe(false)
 })
 
-test('the cover lists the five chapters, each with the count of its steps', async ({ page }) => {
+test('the cover lists the six chapters, each with the count of its steps', async ({ page }) => {
   await page.goto('/')
   for (const [title, steps] of chapters) {
     const chapter = coach(page).getByRole('button', { name: new RegExp(`^${title} `) })

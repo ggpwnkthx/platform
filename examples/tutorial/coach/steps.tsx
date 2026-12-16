@@ -36,6 +36,7 @@ export interface Chapter {
 
 /** The things most steps point at. */
 const pane: Aim = { role: 'navigation', name: 'Pane' }
+const main: Aim = { role: 'main' }
 const account: Aim = { role: 'button', name: /^Signed in as / }
 const tools: Aim = { role: 'grid', name: 'Rows of tools' }
 const loans: Aim = { role: 'grid', name: 'Rows of loans' }
@@ -62,6 +63,16 @@ const isAt = (now: Moment, path: string) => now.path === path
 /** A row's page: the table's address, and something after it. */
 const isRowOf = (now: Moment, table: string) =>
   new RegExp(`^/data/library/${table}/.+`).test(now.path)
+/** A dashboard's own page: its address, and nothing after it. */
+const isDashboard = (now: Moment) => /^\/dashboards\/[0-9a-f-]{36}$/.test(now.path)
+/** A dashboard in the builder: its address, and the builder after it. */
+const isBuilder = (now: Moment) => /^\/dashboards\/[0-9a-f-]{36}\/edit$/.test(now.path)
+
+/** What is written in the box an aim finds, as the page holds it. */
+function written(now: Moment, aim: Aim): string {
+  const el = now.find(aim)
+  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value.trim() : ''
+}
 
 /** How many conditions the address's filter holds. */
 /**
@@ -133,11 +144,11 @@ const chapters: Chapter[] = [
         title: 'The frame',
         body: (
           <>
-            Every page has the same frame. Across the top: <b>Data</b> and <b>Workflow</b>,{' '}
-            <b>Find…</b>, the button that turns the page from light to dark, <b>Help</b> — which
-            says how a list is worked, and how changes are saved — and the menu under your name,
-            where SQL, Admin and Settings are. On the left, the pane: what you may read. The rest is
-            the page.
+            Every page has the same frame. Across the top: <b>Data</b>, <b>Workflow</b> and{' '}
+            <b>Dashboards</b>, <b>Find…</b>, the button that turns the page from light to dark,{' '}
+            <b>Help</b> — which says how a list is worked, and how changes are saved — and the menu
+            under your name, where SQL, Admin and Settings are. On the left, the pane: what you may
+            read. The rest is the page.
           </>
         ),
         aim: { role: 'banner' },
@@ -525,6 +536,231 @@ const chapters: Chapter[] = [
     ],
   },
   {
+    id: 'dashboards',
+    title: 'Dashboards',
+    summary:
+      'A page built out of the tables you may read: its widgets, and whom it is shared with.',
+    steps: [
+      {
+        id: 'dash-open',
+        title: 'The dashboards',
+        body: (
+          <>
+            <b>Dashboards</b> is a section of its own, beside Data and Workflow. A dashboard is a
+            page someone builds out of the tables they may read: numbers, charts, lists, a card of
+            words. Nothing of what a widget shows is kept — each one names the table and the columns
+            it asks for, and every reader's own PostgreSQL answers — so two people who open the same
+            dashboard are shown their own rows. Open it.
+          </>
+        ),
+        at: '/dashboards',
+        aim: { role: 'link', name: 'Dashboards', within: { role: 'banner' } },
+        done: (now) => isAt(now, '/dashboards'),
+        show: () => go('/dashboards'),
+      },
+      {
+        id: 'dash-new',
+        title: 'Make one',
+        body: (
+          <>
+            There are none yet. Press <b>New dashboard</b>. The builder opens on an empty board, and
+            nothing is written as you work: what you make is a draft until you save it, and saving
+            is shown as the statement it is, like every other change.
+          </>
+        ),
+        at: '/dashboards',
+        aim: { role: 'link', name: 'New dashboard' },
+        done: (now) => isAt(now, '/dashboards/new'),
+        show: () => click({ role: 'link', name: 'New dashboard' }),
+      },
+      {
+        id: 'dash-name',
+        title: 'Name it, and say whom it is for',
+        body: (
+          <>
+            Call it <b>The library</b>. The notes are yours to write: what the dashboard is for.{' '}
+            <b>Shared with</b> says who may read it besides you — and a dashboard is shown only to
+            those who may read every column it names.
+          </>
+        ),
+        // The box is labelled Name, and marked as one that must be filled in.
+        aim: { role: 'textbox', name: /^Name/ },
+        done: (now) => written(now, { role: 'textbox', name: /^Name/ }) !== '',
+        show: () => type({ role: 'textbox', name: 'Name' }, 'The library'),
+        hint: (
+          <>
+            Write <b>The library</b> in the <b>Name</b> box at the top of the builder.
+          </>
+        ),
+      },
+      {
+        id: 'dash-widget',
+        title: 'Add a widget',
+        body: (
+          <>
+            Press <b>Add widget</b>. A widget is drawn from one table or view you may read, and each
+            kind asks for something different: a <b>stat</b> adds up numbers, a <b>chart</b> groups
+            rows by a column, a <b>table</b> shows the rows themselves, a <b>card of words</b> says
+            something and leads somewhere. Sixteen kinds are drawn, and each is made in this drawer.
+          </>
+        ),
+        aim: { role: 'button', name: 'Add widget' },
+        done: (now) => now.find({ role: 'dialog', name: 'New widget' }) !== null,
+        show: () => click({ role: 'button', name: 'Add widget' }),
+      },
+      {
+        id: 'dash-stat',
+        title: 'A number from the library',
+        body: (
+          <>
+            Call it <b>Tools</b>, and choose <b>Stat — what something comes to</b> in <b>Kind</b>.
+            Then choose the schema <b>Library</b> and the relation <b>Tools</b>, and press{' '}
+            <b>Metric</b>: a stat adds up at least one thing, and the first of them counts the rows.
+            The card on the board is drawn as you make it, so what you are asking for is seen while
+            it is asked.
+          </>
+        ),
+        aim: { role: 'region', name: 'Tools' },
+        done: (now) => /\d/.test(now.text({ role: 'region', name: 'Tools' })),
+        hint: (
+          <>
+            In the drawer: write <b>Tools</b> in <b>Name</b>, choose <b>Stat</b> in <b>Kind</b>,{' '}
+            <b>Library</b> in <b>Schema</b> and <b>Tools</b> in <b>Relation</b>, then press{' '}
+            <b>Metric</b>. The step is done when the card named <b>Tools</b> shows a number.
+          </>
+        ),
+      },
+      {
+        id: 'dash-keep',
+        title: 'Keep it',
+        body: (
+          <>
+            Press <b>Done</b>. What the drawer held was the builder's own until then; now the widget
+            is in the draft, and the builder says how many changes are not saved. Closing the drawer
+            any other way — Escape, its cross, the back button — asks what is to become of what it
+            holds, rather than losing it.
+          </>
+        ),
+        aim: { role: 'button', name: 'Done' },
+        done: (now) =>
+          now.find({ role: 'dialog', name: 'New widget' }) === null &&
+          now.find({ text: /not saved/ }) !== null,
+        show: () => click({ role: 'button', name: 'Done' }),
+      },
+      {
+        id: 'dash-arrange',
+        title: 'Arrange it',
+        body: (
+          <>
+            Each card has a handle at its left: drag it, or use the arrow keys, to move the widget
+            along the board. Its right edge is dragged to make it wider or narrower, of the twelve
+            columns the board is drawn in — the keys do that as well. The panel at the top of the
+            card opens its settings, makes a second one of it, moves it earlier or later, and takes
+            it away; a widget taken away may be put back until the draft is saved or thrown away.
+            The name is changed where it stands: click it.
+          </>
+        ),
+        aim: { role: 'button', name: 'Move Tools' },
+      },
+      {
+        id: 'dash-save',
+        title: 'Save it',
+        body: (
+          <>
+            Press <b>Save</b>. The dialog says in words what will be done — a dashboard named The
+            library is made, shared with nobody, with its widget — and <b>Show the SQL</b> opens the
+            statement that will run, and the values it will be given. What is shown is what runs.
+          </>
+        ),
+        aim: { role: 'button', name: 'Save', within: main },
+        done: (now) => now.dialogOpen,
+        show: () => click({ role: 'button', name: 'Save', within: main }),
+      },
+      {
+        id: 'dash-make',
+        title: 'Run it',
+        body: (
+          <>
+            Press <b>Make</b>. PostgreSQL writes it as you, and the builder goes on at the
+            dashboard's own address. Every save after this one changes the dashboard under the
+            version it was read at, so one that another session saved meanwhile is not written over.
+          </>
+        ),
+        aim: { role: 'button', name: 'Make', within: dialog },
+        done: (now) => now.ran > 0 && !now.dialogOpen,
+        show: () => click({ role: 'button', name: 'Save', within: main }),
+      },
+      {
+        id: 'dash-view',
+        title: 'Read it as a reader',
+        body: (
+          <>
+            Press <b>View</b>. This is the dashboard as everyone who may read it is shown it: what
+            it is called, what it is for, who made it and whom it is shared with, and its widgets on
+            twelve columns, each as wide as it asks to be. The widgets draw themselves one at a
+            time, so a dashboard of charts stays answerable while it is read.
+          </>
+        ),
+        aim: { role: 'link', name: 'View' },
+        done: isDashboard,
+        show: () => click({ role: 'link', name: 'View' }),
+      },
+      {
+        id: 'dash-reader',
+        title: 'What a reader may do with it',
+        body: (
+          <>
+            <b>Your filter</b> narrows the dashboard for you alone: choose a relation it is drawn
+            from and hold its rows to conditions, and every widget of that relation shows the rows
+            that answer them. It is kept with your settings, and written to no dashboard;{' '}
+            <b>Give it up</b> takes it away. The panel at the top of a widget draws it as large as
+            the page, and says how a chart is drawn — a choice of your own, kept as your filter is.{' '}
+            <b>Copy</b> makes you a dashboard of your own from this one, shared with nobody until
+            you say otherwise.
+          </>
+        ),
+        aim: { role: 'button', name: /^Your filter/ },
+      },
+      {
+        id: 'dash-edit',
+        title: 'Change it',
+        body: (
+          <>
+            Press <b>Edit</b> — its maker and an operator may. The builder opens on what is saved.
+            The browser keeps a draft beside the dashboard meanwhile, so a page closed or loaded
+            again mid-way finds it, and says so. <b>Discard changes</b> gives the draft up for what
+            is saved, and <b>Remove</b> takes the dashboard away.
+          </>
+        ),
+        aim: { role: 'link', name: 'Edit' },
+        done: isBuilder,
+        show: () => click({ role: 'link', name: 'Edit' }),
+      },
+      {
+        id: 'dash-share',
+        title: 'Share it',
+        body: (
+          <>
+            Choose <b>members</b> in <b>Shared with</b>, press <b>Save</b> and run it: the dialog
+            says it is shared with members, not nobody. Sam and Riley are members, and they may read
+            every column this dashboard names, so it is shown to them — with their own rows, as
+            their own PostgreSQL answers. A dashboard that named the replacement cost would not be
+            shown to them at all.
+          </>
+        ),
+        aim: { role: 'combobox', name: 'Shared with' },
+        done: (now) => now.ran > 0 && !now.dialogOpen,
+        show: () => click({ role: 'combobox', name: 'Shared with' }),
+        hint: (
+          <>
+            Choose <b>members</b> in <b>Shared with</b>, press <b>Save</b>, then press the button
+            that runs the statement.
+          </>
+        ),
+      },
+    ],
+  },
+  {
     id: 'model',
     title: 'The model behind it',
     summary: 'The administration, the rules in the database, roles, SQL and the workflow.',
@@ -677,10 +913,10 @@ const chapters: Chapter[] = [
         title: 'That is the tour',
         body: (
           <>
-            You have been round the interface: the data, the changes, what you may see, and the
-            model behind it. There is more — saved layouts, CSV, stacks of cards, making tables and
-            policies — in the user manual, and a bigger model to try it on in{' '}
-            <a href="../campaigns/">the Campaigns example</a>.
+            You have been round the interface: the data, the changes, what you may see, the
+            dashboards you build, and the model behind it. There is more — saved layouts, CSV,
+            stacks of cards, making tables and policies — in the user manual, and a bigger model to
+            try it on in <a href="../campaigns/">the Campaigns example</a>.
           </>
         ),
       },

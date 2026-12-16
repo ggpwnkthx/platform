@@ -119,7 +119,7 @@ function Cover({ done }: { done: string[] }) {
         <Text size="sm">
           {started
             ? `You have done ${done.length} of the ${all.length} steps. Open a chapter to go back over one, or start afresh.`
-            : 'A guided tour of this interface in five short chapters: the data, finding rows, changing them, what you may see, and the model behind it. It takes about fifteen minutes, and nothing you do in it leaves this browser.'}
+            : 'A guided tour of this interface in six short chapters: the data, finding rows, changing them, what you may see, the dashboards you build, and the model behind it. It takes about twenty minutes, and nothing you do in it leaves this browser.'}
         </Text>
         <Stack gap={2}>
           {chapters.map((chapter) => (

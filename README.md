@@ -58,7 +58,7 @@ the published examples run without the Content Security Policy a deployment has.
 
 `bun --bun run --cwd examples/tutorial vite` serves the
 [tutorial example](examples/tutorial/README.md) alone, the same way: a small library in
-PostgreSQL, and a guided tour over the interface that teaches it in five chapters. It is
+PostgreSQL, and a guided tour over the interface that teaches it in six chapters. It is
 published to Pages beside the others, at `…/tutorial/`, and `bun run dev tutorial` runs it
 against a real stack on ports of its own.
 

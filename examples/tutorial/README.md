@@ -4,15 +4,16 @@ Tutorial is a site that teaches the interface: a small library in PostgreSQL, an
 tour over the pages that browse and change it. It is the example to open first — it is
 published to GitHub Pages beside the others, and it runs in the page alone.
 
-The tour is five chapters, thirty-four steps:
+The tour is six chapters, forty-seven steps:
 
-| Chapter                 | What it teaches                                                                           |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| **First look**          | Signing in as yourself, the frame of every page, the pane, and the rows of a table.       |
-| **Finding rows**        | Search, filters, the address that carries a view, and the palette.                        |
-| **Changing rows**       | A staged edit, the statements behind it, what the database refuses, and putting it right. |
-| **What you can see**    | The same interface as another person: fewer rows, fewer columns.                          |
-| **The model behind it** | The administration, the rules in the database, roles, the SQL page, and the workflow.     |
+| Chapter                 | What it teaches                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **First look**          | Signing in as yourself, the frame of every page, the pane, and the rows of a table.                               |
+| **Finding rows**        | Search, filters, the address that carries a view, and the palette.                                                |
+| **Changing rows**       | A staged edit, the statements behind it, what the database refuses, and putting it right.                         |
+| **What you can see**    | The same interface as another person: fewer rows, fewer columns.                                                  |
+| **Dashboards**          | A dashboard made from the library's tables: its widgets, the statement that saves it, and whom it is shared with. |
+| **The model behind it** | The administration, the rules in the database, roles, the SQL page, and the workflow.                             |
 
 Every step says what to do, rings the thing to do it to, and goes on when the reader has
 done it. **Show me** takes the reader to the step's page and presses what can be pressed
