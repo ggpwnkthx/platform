@@ -1,163 +1,106 @@
 # The workflow page
 
-**Workflow** is the section beside **Data** in the header: click **Workflow** to open
-it. It says what the database does by itself, and how its tables, views and functions
-depend on each other: what starts by itself, and what each of those leads to.
+**Workflow** is the section beside **Data** in the header: click **Workflow** to open it. It is
+where this database hands work to processes outside it:
 
-Nothing on this page is kept by Platform. A workflow is a reading of the objects
-PostgreSQL already holds, so it is always what the database says now, and the same
-objects are drawn for everyone. What you may _make_ here depends on your rights, and
-every statement is shown before it runs, as everywhere else in Platform.
+- a _handler_ is such a process, registered by name;
+- a _pipeline_ is steps in an order, each naming the handler that does it;
+- a _run_ is one start of a pipeline;
+- a _job_ is one step of a run, kept in the queue until a handler claims it.
 
-The page is one board with three columns: the flows there are to read, the steps of the
-one that is open, and the details of one step. The pictures in this chapter are taken as
-`admin@example.com`, the administrator, who may make everything the page offers; the last
-one is alice's.
+The database keeps the queue, the claims and what each attempt did. The handler does the work, as
+a role of its own, so that role's grants and row policies apply to what it writes as they do to
+anything else that role does. Nothing here runs by itself: a handler comes to PostgreSQL and
+claims what is ready.
 
-## Flows
+The page is one board with three columns: the pipelines and the handlers, the plan of the
+pipeline that is open, and the details of one step. The pictures in this chapter are taken as
+`admin@example.com`, the administrator; the last is alice's.
 
-A _flow_ is one thing that starts and everything it leads to. The first column lists them
-in three groups:
+![The Workflow page as it opens: the pipelines and handlers on the left, an empty plan in the middle, and a New pipeline button.](images/workflows/01-empty.png)
 
-- **Needs attention** holds the starts that are not simply working: a last run that failed,
-  a start that is switched off or paused, a job that has never run. They are not listed
-  again below, so a flow that wants a look is found at the top, and once.
-- **Starts by itself** holds the other triggers, scheduled jobs, event triggers and
-  subscriptions, said as the sentence it starts with — _before insert on audience_tags_ —
-  with how many steps it leads to.
-- **Nothing starts these** holds the functions and procedures nothing is known to start,
-  each with how many steps it leads to.
+_The page as it opens, before anything has been planned._
 
-Where the server schedules jobs and has run them, a fourth group, **Latest runs**, lists the
-last few. The box above the list narrows it to the flows named so.
+## Register a handler
 
-![The Workflow page: the flows listed on the left, the steps of keeps_a_tenant in the middle, and the legend under them.](images/workflows/01-flows.png)
+A step names the handler that does it, so a handler is registered first. **New handler** asks for
+its name, the role whose members may claim its work, how long a claim holds before another may
+take the job, and how many attempts a job of it has. Registering one is a statement, shown before
+it runs, as everywhere else in Platform.
 
-_The page as it opens: the flows on the left, the steps of the first of them in the
-middle, and the legend of the lines between the cards underneath._
+![The New handler form, with Name, Runner, Lease, Attempts and What it does.](images/workflows/02-handler.png)
 
-### Read a flow
+_What a handler is: a name a step may name, and who may run it._
 
-1. Click a flow in the list. Its steps are drawn from left to right, from what starts it to
-   what that touches. The card that starts the flow is marked at its left edge, and says
-   when it starts; every other card says what led to it — _Called by place_, _Read by
-   place_tag_.
-2. Click a card to open that step's details beside the steps.
+## Plan a pipeline
 
-A trigger's own table is what starts it, and the trigger's card says so — _Before insert on
-audience_tags_. The table is a step of the flow only where the flow touches it again, as
-when the trigger's function reads it.
+**New pipeline** starts a plan that is held on the page until it is saved. **Details** gives it
+its name, says what it is for, and says who else may start a run of it. A pipeline is named by a
+lowercase word, because a run and a job carry that name.
 
-The head of the flow says what starts it, when, and how long it is, and holds what may be
-done to the thing that starts it: a trigger is switched off with **Disable**; a scheduled
-job is paused, run once or unscheduled, under **More**. Each shows its statement first.
+A plan is made of steps. **Add a step** makes the first one — the step that starts the run — and
+the **+** at the right edge of a step adds one that comes after it. A step names the handler that
+does it, what it comes after, and what it is given: by default the run's payload, or an object of
+the keys you name, each taken from the result of a step before it — the whole result, or the part
+at a path in it.
 
-What takes a start away — **Disable**, **Unschedule** — says above its statement what
-depends on it: what follows it, and what nothing else would start once it is gone. A job's
-details list its runs, each with how it ended, when it started, how long it took and what
-it said, in full.
+![The New step form, with Name load, Handler loader, Comes after extract, and the JSON of what it is given.](images/workflows/03-new-step.png)
 
-A step's details have up to four parts, in the order they are wanted: what it is short of,
-what may be done to it, what it is connected to — **Uses** and **Used by**, each a way to
-that step — and its **Definition**, which is shown when you ask for it.
+_A step: what it is called, who does it, what it comes after and what it is given._
 
-![The place flow: the trigger place, the function place_tag it calls, and the audience_tags table it reads, with the table's details open beside them.](images/workflows/02-flow-steps.png)
+A step may come only after steps written before it, which is what keeps a plan in order and
+without a cycle. The plan says so where it does not hold together, and **Save** stays out of reach
+until it does.
 
-_The **place** flow: a trigger before insert on `audience_tags` calls the function
-`place_tag`, which reads `audience_tags`. The details of the table say what uses it._
+![The plan of nightly: the step extract, which starts the run, and the step load after it, with the details of load beside them.](images/workflows/04-plan.png)
 
-### How a connection is known
+_The plan as it is held: two steps, one line between them, and **not saved** until you save it._
 
-The lines between the cards say how each connection is known, and the legend under the
-steps says which is which — and only for what the drawing holds, so a flow of triggers and
-functions joined by what PostgreSQL records has one line to explain and not three:
+## Save it
 
-- A solid line is known to PostgreSQL: what a view reads, what a trigger fires on and
-  calls, what a publication carries.
-- A dotted line was added by hand for a routine, in `platform.workflow_edges`.
-- A dashed line was read from a routine's code or a job's command. That is a reading and
-  not a fact; a routine that builds its SQL when it runs is marked **dynamic** instead of
-  guessed at.
+**Save** writes the plan as one statement, which is shown before it runs. Nothing else on the page
+writes: a step added, changed or removed changes the plan that is held, and the plan is saved when
+you say so. A pipeline is changed by the one who made it and by an operator.
 
-In a step's details a connection that is not known to PostgreSQL says so beside its name —
-_added by hand_ or _read from its code_ — and one that is known to PostgreSQL says nothing
-more. A link added by hand may be taken away from there, with **Remove**, which says what
-it takes away before it runs.
+![The statement dialog: INSERT INTO platform.pipelines …, with Cancel and Run.](images/workflows/05-review-sql.png)
 
-![The flows list scrolled to Nothing starts these: boundary_of, contract_is_claimable, contract_is_unheld, give_access and others.](images/workflows/03-nothing-starts-these.png)
+_Nothing is written until you have seen its SQL._
 
-_**Nothing starts these**: functions and procedures nothing is known to start, each with
-how many steps it leads to._
+## Start a run
 
-## What a workflow is short of
+**Run…** starts a run of the pipeline as it is saved. It asks what the run is given, and the name
+it is started under: starting it again under that name is the same run, and not a second one.
 
-A routine may be short of something: a procedure no job runs, a trigger function no trigger
-uses, or a routine nothing is known to touch. The step's details say so, under
-**Suggestions**, and each opens a form that is already filled in.
+![The Start a run form, with what the run is given and the name it is started under.](images/workflows/06-run.png)
 
-![The function boundary_of: nothing starts it, nothing is known about what it reads, writes or calls, and a suggestion to link it to what it uses.](images/workflows/04-suggestions.png)
+_A run is given what it is given, and may be named._
 
-_`places.boundary_of` is not known to use anything, and nothing is known to use it.
-**Set up** opens the form that would record what it reads._
+The steps that come after nothing are queued at once, for the handlers that do them. The rest are
+queued as the steps before them are done.
 
-The whole list of them is in **Admin** > **Workflow**, for whoever may make something of
-the workflow. It is the administrator's work list: every routine that is short of
-something, why, and the step it is short of — a way to that step on the workflow page.
+## What a run says
 
-![Admin > Workflow: what the workflow is short of, each with why, the step it is of, and Set up.](images/workflows/05-to-set-up.png)
+The box beside the pipeline's name chooses which run the plan shows — the latest by default. Each
+step's card says what its job in that run is: waiting, held by a handler, done, or dead with its
+attempts spent. Click a step to read its details: what it is, and what that run says of it — what
+it was given, what it returned, what it said when it failed, and each attempt it took, who held it
+and how long it took.
 
-_What the workflow is short of, in the administration. Each row opens the form that would
-finish it._
+![The plan with a run chosen: extract is queued and its details say what it was given; load is not queued until extract is done.](images/workflows/07-run.png)
 
-## Add to the workflow
+_A run of the pipeline: the first step waits for a handler, and the second waits for the first._
 
-The page makes what it draws, for those who may. **New** offers everything that may be
-made, and says what may not: a scheduled job, a trigger, a function or procedure, a view, a
-publication, and a manual link — a record of what a routine reads, writes or calls, for
-when that cannot be worked out from its code.
+A job that fails is tried again later, and is dead when its attempts are spent. A claim that is
+not renewed runs out, and another handler may take the job; a step that may be tried twice is
+written to be done twice without harm.
 
-![The Add to the workflow sheet: Trigger, Function or procedure, View, Publication and Manual link, and "Not available to you here: scheduled job."](images/workflows/06-new.png)
+## What you may change
 
-_**New** offers what may be made. What may not be made here — a scheduled job, because
-this server has no scheduler — is named rather than left out silently._
+The plan of a pipeline is shown to whoever may see it: the one who made it, those it is shared
+with, an operator, and whoever may run one of its handlers — who must read it to do the work it
+hands out. Only the one who made it and an operator may change or delete it.
 
-The same forms open already filled in from two other places: the **+** at the edge of a
-step of a flow, and a suggestion in a step's details.
+![The workflow page as alice: no pipeline has been planned that she may see, and nothing to save or delete.](images/workflows/08-reader.png)
 
-1. Open a flow and click the **+** at the right edge of a step. Only what may follow that
-   step is offered: a trigger on that table, a view over it, a publication of it, a job that calls
-   that procedure.
-2. Choose one, for example **Trigger**. The form is filled in from the step.
-3. Click **Review SQL**. Platform shows the statement it will run.
-4. Click **Run**. The statement runs as you, in one transaction.
-
-![The Add after audience_tags sheet: what may follow the table audience_tags.](images/workflows/07-add-after.png)
-
-_What may follow `audience_tags`: a trigger on it, a function or procedure, a view over
-it, or a publication of it — and nothing that is only for a routine._
-
-![The New trigger form, with Table filled in as audiences.audience_tags, the name stamped and the function audiences.place_tag().](images/workflows/08-new-trigger.png)
-
-_The form is filled in from the step it was opened from: the table is already
-`audiences.audience_tags`._
-
-![The statement dialog: CREATE TRIGGER "stamped" BEFORE INSERT ON "audiences"."audience_tags" …, with Cancel and Run.](images/workflows/09-review-sql.png)
-
-_Nothing runs until you have seen its SQL._
-
-![The stamped flow, now in the list: the trigger stamped, the function place_tag and the table audience_tags.](images/workflows/10-made.png)
-
-_What was made starts a flow of its own, and is in the list of them: **stamped**, before
-insert on `audience_tags`._
-
-## What you may make
-
-The flows are the same for everyone, because they are what PostgreSQL holds. What you may
-add is not: an administrator may make all of it. Whoever may neither create in a schema
-nor alter a table reads the same board and is offered nothing to do — no **New**, no **+**
-at a step, nothing to do to what starts a flow, and no **Workflow** in **Admin**.
-
-![The workflow page as alice, a planner: the flows, the steps of place, and the details of audience_tags, with nothing to make and nothing to do.](images/workflows/11-planner.png)
-
-_As alice, a planner: the same flows, the same steps and the same details, and nothing to
-make or to change._
+_As alice, a planner: nothing she may see has been planned, so there is nothing to plan and
+nothing to change._

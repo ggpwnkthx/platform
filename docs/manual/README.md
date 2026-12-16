@@ -2,9 +2,9 @@
 
 Platform is a browser interface for a PostgreSQL database. You use it to look through
 tables the way you would look through a spreadsheet, change rows, see what a row looked
-like before, and copy rows in and out as CSV files. Its **Workflow** section shows what
-the database does by itself, and how its tables, views and functions depend on each
-other. Its **Dashboards** section holds the pages people build out of those tables and
+like before, and copy rows in and out as CSV files. Its **Workflow** section is where the
+database hands work to processes outside it: pipelines of steps, each naming the handler
+that does it, and the runs of them. Its **Dashboards** section holds the pages people build out of those tables and
 share with each other. Administrators also use it to manage who can see and change what.
 
 Three things make Platform different from a spreadsheet:
@@ -41,9 +41,9 @@ site's look; see [About the screenshots](#about-the-screenshots).
 4. [Row history](row-history.md): seeing earlier versions of a row and putting one back.
 5. [Importing and exporting CSV](csv.md)
 6. [What you can see, and why](what-you-can-see.md)
-7. [The workflow page](workflows.md): what the database does by itself, the flows and the
-   steps they lead to, what a workflow is short of, and adding a trigger, a function, a
-   view, a publication or a manual link.
+7. [The workflow page](workflows.md): the pipelines this database hands to processes
+   outside it: registering a handler, planning and saving a pipeline, starting a run, and
+   what a run says of each step.
 8. [Dashboards](dashboards.md): reading a dashboard and its widgets, narrowing one for
    yourself, and making, arranging, saving and sharing one of your own.
 9. [The SQL page](sql.md) (for people who write SQL): running a script, the query plan,
@@ -74,33 +74,33 @@ tenants they belong to, and of their child tenants.
 This table compares the four demo people on the pages, tables and columns that differ
 between them. Row counts are for the demo data as it is installed.
 
-| Page, table or column                                                                        | admin                                                          | alice                                  | bob                                    | carol                                       |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------- | -------------------------------------- | ------------------------------------------- |
-| Tenants whose rows you see                                                                   | All three                                                      | Northwind, Northwind West              | Contoso                                | Northwind West                              |
-| **Advertisers** rows                                                                         | 8                                                              | 5                                      | 3                                      | 3                                           |
-| **Contracts** rows                                                                           | 4                                                              | 3                                      | 1                                      | 1                                           |
-| **Objectives** rows                                                                          | 9                                                              | 6                                      | 3                                      | 3                                           |
-| **Objectives**: **CPM** and **Budget** columns                                               | Shown                                                          | Shown                                  | Shown                                  | Not shown                                   |
-| **Objectives** in the pane, and its rows in the **Find…** palette                            | Listed                                                         | Listed                                 | Listed                                 | Not listed (open its rows by their address) |
-| **Objective overview** view                                                                  | 9 rows                                                         | 6 rows                                 | 3 rows                                 | Refused: permission denied                  |
-| **Audiences** rows                                                                           | 9                                                              | 6                                      | 3                                      | 3                                           |
-| **Markets** rows                                                                             | 10                                                             | 7                                      | 3                                      | 4                                           |
-| **Geoframes** rows (places are shared)                                                       | 66                                                             | 66                                     | 66                                     | 66                                          |
-| **Matchbacks** rows                                                                          | 3                                                              | 1                                      | 2                                      | 0                                           |
-| **New row** and importing rows on advertisers, contracts, objectives, markets and matchbacks | Yes                                                            | Yes                                    | Yes                                    | No                                          |
-| **New row** on tenants and audiences                                                         | Yes                                                            | No                                     | No                                     | No                                          |
-| Changing cells in the grid                                                                   | Yes                                                            | Yes, on the tables planners may change | Yes, on the tables planners may change | No                                          |
-| **Admin** overview: roles counted                                                            | 33 (5 people, 28 groups)                                       | 4 (1 person, 3 groups)                 | 4 (1 person, 3 groups)                 | 4 (1 person, 3 groups)                      |
-| **Admin** > **Roles**: which roles are listed                                                | Every role                                                     | Her own and her groups                 | His own and his groups                 | Her own and her groups                      |
-| **Add role**, **Add table**, **Remove schema**                                               | Yes                                                            | No                                     | No                                     | No                                          |
-| **Workflow**: flows listed                                                                   | All 20                                                         | All 20                                 | All 20                                 | All 20                                      |
-| **Workflow** > **New**: what may be made                                                     | Trigger, function or procedure, view, publication, manual link | Nothing                                | Nothing                                | Nothing                                     |
-| SQL page: `SELECT cpm FROM campaigns.objectives`                                             | Runs                                                           | Runs                                   | Runs                                   | Refused (42501)                             |
+| Page, table or column                                                                        | admin                              | alice                                  | bob                                    | carol                                       |
+| -------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------- | -------------------------------------- | ------------------------------------------- |
+| Tenants whose rows you see                                                                   | All three                          | Northwind, Northwind West              | Contoso                                | Northwind West                              |
+| **Advertisers** rows                                                                         | 8                                  | 5                                      | 3                                      | 3                                           |
+| **Contracts** rows                                                                           | 4                                  | 3                                      | 1                                      | 1                                           |
+| **Objectives** rows                                                                          | 9                                  | 6                                      | 3                                      | 3                                           |
+| **Objectives**: **CPM** and **Budget** columns                                               | Shown                              | Shown                                  | Shown                                  | Not shown                                   |
+| **Objectives** in the pane, and its rows in the **Find…** palette                            | Listed                             | Listed                                 | Listed                                 | Not listed (open its rows by their address) |
+| **Objective overview** view                                                                  | 9 rows                             | 6 rows                                 | 3 rows                                 | Refused: permission denied                  |
+| **Audiences** rows                                                                           | 9                                  | 6                                      | 3                                      | 3                                           |
+| **Markets** rows                                                                             | 10                                 | 7                                      | 3                                      | 4                                           |
+| **Geoframes** rows (places are shared)                                                       | 66                                 | 66                                     | 66                                     | 66                                          |
+| **Matchbacks** rows                                                                          | 3                                  | 1                                      | 2                                      | 0                                           |
+| **New row** and importing rows on advertisers, contracts, objectives, markets and matchbacks | Yes                                | Yes                                    | Yes                                    | No                                          |
+| **New row** on tenants and audiences                                                         | Yes                                | No                                     | No                                     | No                                          |
+| Changing cells in the grid                                                                   | Yes                                | Yes, on the tables planners may change | Yes, on the tables planners may change | No                                          |
+| **Admin** overview: roles counted                                                            | 33 (5 people, 28 groups)           | 4 (1 person, 3 groups)                 | 4 (1 person, 3 groups)                 | 4 (1 person, 3 groups)                      |
+| **Admin** > **Roles**: which roles are listed                                                | Every role                         | Her own and her groups                 | His own and his groups                 | Her own and her groups                      |
+| **Add role**, **Add table**, **Remove schema**                                               | Yes                                | No                                     | No                                     | No                                          |
+| **Workflow**: pipelines shown                                                                | Those made, shared with, or worked | None, until one is planned             | None, until one is planned             | None, until one is planned                  |
+| **Workflow**: saving and taking away a plan                                                  | Yes                                | Her own                                | His own                                | Her own                                     |
+| SQL page: `SELECT cpm FROM campaigns.objectives`                                             | Runs                               | Runs                                   | Runs                                   | Refused (42501)                             |
 
 Screenshots of the same page as two different people are in
 [What you can see, and why](what-you-can-see.md): the advertisers as alice and as bob,
 and the objectives as alice and as carol. What a planner is shown of the workflow is in
-[The workflow page](workflows.md#what-you-may-make).
+[The workflow page](workflows.md#what-you-may-change).
 
 ## About the screenshots
 

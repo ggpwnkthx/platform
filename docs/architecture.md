@@ -61,22 +61,17 @@ for visibility rules.
 
 ## The workflow
 
-The Workflow page reads what runs and what it touches from what PostgreSQL already holds:
-relations, routines, triggers, publications and the scheduler's jobs are the nodes, and the
-edges say how each is known — recorded by PostgreSQL, added by hand in
-`platform.workflow_edges`, or read from a body (a parser fetched on demand, whose findings
-are drawn as readings and never as facts). One model (`workflow/model.ts`) is read once
-(`workflow/read.ts`) and drawn as flows (`workflow/Flows.tsx`, `workflow/Graph.tsx`): a flow
-is a reading of that model — a node that starts, and every node that follows it (`flowsOf`)
-— so nothing about a flow is kept, and one node may be in many flows. What may be done to a
-node is in its details beside the steps (`workflow/Panel.tsx`, docked by
-`ui/workflow/board.tsx`), what may be made from a step is behind the button under its card:
-`workflow/build.ts` holds each thing a workflow is made of as a form and the statements it
-comes to, and each says what it would be made from a given step (`after`); `workflow/gaps.ts`
-says what a step is short of, which its details offer and **Admin** > **Workflow** lists.
-Whoever may neither create in a schema nor alter a table reads the same board and is offered
-nothing to do. All of it is a statement shown before it runs. See
-[interface](interface.md#the-workflow).
+The Workflow page plans the pipelines the database hands to processes outside it, and shows
+what their runs came to. A plan is held as it is made (`pipeline/model.ts`: the steps, what a
+step added, changed or taken away does to them, what a run's jobs say of each, and what is
+wrong with a definition before PostgreSQL is asked) and drawn as cards and the lines between
+them — laid out by ELK (`pipeline/layout.ts`, fetched when a plan is first drawn) and drawn
+by React Flow (`pipeline/Graph.tsx`). The page reads the handlers, the pipelines and the runs
+once, and then the jobs and attempts of the run that is shown (`pipeline/read.ts`); the rail
+lists the pipelines and the handlers (`pipeline/Rail.tsx`), a step's details are beside the
+plan (`pipeline/Panel.tsx`), and the forms that make a step, a pipeline, a handler and a run
+are in `pipeline/forms.tsx`. A plan is saved as a statement shown before it runs, and a run
+is started the same way: every write goes the way every other change goes.
 
 ## Scheduled work
 

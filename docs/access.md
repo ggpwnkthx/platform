@@ -47,6 +47,16 @@ it is forced, and an owner still controls the table's policies and triggers.
   relation, and is read by those who may read that. A widget that names a column and no
   relation of its own is read by nobody, its maker and an operator excepted.
 
+- **Pipelines and handlers** are read and written by policy, as the tables of the jobs are.
+  A pipeline is seen by its maker (`created_by`), by those it is shared with, by an operator,
+  and by whoever may run one of the handlers it names — who must read it to do the work it
+  hands out; it is changed and deleted by its maker and an operator. A handler is run by the
+  members of the role it names as its runner, by its maker and by an operator, and is changed
+  and deleted by its maker and an operator. A run is started by those who may see the
+  pipeline; a job is claimed, renewed and finished by whoever may run its handler. Sharing a
+  pipeline, or naming a runner, needs membership of the role named; PUBLIC and the platform's
+  own groups are an operator's to name.
+
 Grant delegation follows PostgreSQL's `WITH GRANT OPTION` and group delegation follows
 `WITH ADMIN OPTION`. The structured change dialog previews each statement, runs the
 change in a transaction, and shows PostgreSQL errors with their SQLSTATE. If PostgreSQL

@@ -52,88 +52,53 @@ part opens on its tables. The addresses from before it — `#/database`, `#/role
 
 ## The workflow
 
-**Workflow** is a module of its own beside Data. It says what the database does by itself,
-and how its tables, views and functions depend on each other. It is one board of three
-columns: the flows there are to read, the steps of the one that is open, and the details of
-one step.
+**Workflow** is a module of its own beside Data. It is where the database hands work to
+processes outside it: a _handler_ is such a process, named; a _pipeline_ is steps in an
+order, each naming the handler that does it; a _run_ is one start of a pipeline; and a _job_
+is one step of a run, kept in `platform.job_queue` until a handler claims it. The page is one
+board of three columns: the pipelines and the handlers, the plan of the pipeline that is
+open, and the details of one step.
 
-A _flow_ is one thing that starts and everything it leads to. Nothing about it is kept by
-the platform: a flow is a reading of the objects PostgreSQL already holds, and one object
-may belong to as many flows as lead to it.
+The first column lists the pipelines, each with how many steps it holds and how many runs it
+has had, and the handlers a step may name, each with the role whose members may claim its
+work. A box above them narrows the list to what is named so. **New pipeline** starts a plan
+that is held on the page; **New handler** registers a handler, which is a statement shown
+before it runs, as the reader.
 
-The first column lists the flows, and a box above them narrows the list to what is named
-so. _Needs attention_ holds the starts that are not simply working: a last run that failed,
-a start switched off or paused, a job that has never run. They are not listed again below,
-so that a flow that wants a look is found at the top, and once. _Starts by itself_ holds
-the other scheduled jobs, triggers, event triggers and subscriptions, said as the sentence
-it starts with — _before insert on audience_tags_ — with how many steps it leads to;
-_Nothing starts these_ holds the functions and procedures nothing is known to start. Where
-the server schedules jobs and has run them, _Latest runs_ lists the last few. The middle
-draws the open flow's steps from the top down, from what starts it to what it touches. The
-third is the details of one step, beside the steps it is of.
+The middle draws the open pipeline's steps from left to right, from what starts the run to
+what it leads to: a card for each step — its name, the handler that does it, what it comes
+after, what it is given, and what the chosen run says of it — and a line for each step it
+comes after. The **+** at a step's right edge adds a step after it. Clicking a card opens its
+details. The view is fitted to the plan; one too tall for the page starts at its beginning,
+at a size a card can be read at, and is given the controls to zoom and to fit it again — and
+a map of itself, where it holds more than a dozen cards. Cards are not moved and nothing is
+saved of where they sit: a plan is drawn as its steps are written.
 
-The head of a flow says what starts it, when, and how long it is, and does to it what may
-be done to it: a job paused, resumed or run once, a trigger switched off. The first of
-these is a button and the rest are under More. Each is a statement shown before it runs, as
-the reader. What takes a start away — a trigger switched off, a job unscheduled — says
-above its statement what depends on it: what follows it, and what nothing else would start
-once it is gone. Nothing of that is kept by the platform; it is read from the same graph
-the page draws, at the moment the change is shown.
+A plan is held while it is made — a step added, changed or removed; the pipeline's name,
+notes and sharing — and **Save** writes it as one statement, shown before it runs. What the
+page can see is wrong with a plan (a name that is not a lowercase word, a step that comes
+after a step written later, two steps of one name, a pipeline with no steps) keeps **Save**
+out of reach and is said above the plan; what PostgreSQL says is shown when the statement is
+refused. A pipeline is changed and deleted by the one who made it and by an operator.
 
-A step's details have up to four parts, in the order they are wanted: what it is short of,
-what may be done to it, what it is connected to — _Uses_ and _Used by_, each a way to that
-step — and its definition, which is long and so is shown when it is asked for. A job's
-details list its runs, each with how it ended, when it started, how long it took and what
-it said, in full. What a function takes and gives, and what its owner said it is for, are
-said above them.
+**Run…** starts a run of the pipeline as it is saved, given what the form holds and under a
+name of its own, so that starting it again under that name is the same run. The box beside
+the pipeline's name chooses which run the plan shows, the latest by default; each card says
+what its job in that run is — queued, claimed, done or dead — and a step's details say what
+it was given, what it returned, what it said when it failed, and each attempt it took, who
+held it and how long it took.
 
-The cards are what PostgreSQL holds, and the lines say how each connection is known. A
-solid line is known to PostgreSQL — what a view reads, what a trigger fires on and calls,
-what a publication carries. A dotted line was added by hand for a routine, in
-`platform.workflow_edges`. A dashed line was read from a routine's code or a job's command,
-which is a reading and not a fact: the code is read when the page opens, by a parser fetched
-with this page alone, and a routine that builds its SQL when it runs is marked _dynamic_
-rather than guessed at. The legend under the steps says which is which, and only for what
-the drawing holds: a flow of triggers and functions joined by what PostgreSQL records has
-one line to explain and not three. In a step's details a connection that is not known to
-PostgreSQL says so beside its name, and a link added by hand may be taken away from there.
+A step's details have up to three parts: what the step is — the handler that does it, what
+it comes after, what it is given — what the chosen run says of it, and what may be done to
+the plan.
 
-A card under the pointer keeps what it is connected to in sight and puts the rest out of the
-way. Clicking a card opens its details. The view is fitted to the flow; one too tall for the
-page starts at its top, at a size a card can be read at, and is given the controls to zoom
-and to fit it again — and a map of itself, where it holds more than a dozen cards. Cards
-are not moved and nothing is saved of where they sit: a flow is drawn as the database says
-it is.
+## Who may plan or run a pipeline
 
-## Who may make or change a workflow
-
-The flows are the same for everyone, because they are what PostgreSQL holds. What may be
-made or changed is not. Whoever may create in a schema or alter a table (`mayAdjust`) is
-offered **New**, the **+** under a step, and what may be done to what starts a flow;
-whoever may neither reads the same board, and is offered nothing to do.
-
-## What a workflow is short of
-
-`workflow/gaps.ts` says what a step is short of: a procedure no job runs, a trigger function
-no trigger uses, a routine nothing is known to touch. A step's details offer each as a form
-already filled in. The whole list is **Admin** > **Workflow**, shown to whoever may make
-something of the workflow and to nobody else: the administrator's work list, each row a way
-to the step it is short of.
-
-## Add to a workflow
-
-The page makes what it draws. **New** offers a scheduled job, a trigger, a function or
-procedure, a view, a publication, and a manual link — a record of what a routine reads,
-writes or calls, for when that cannot be worked out from its code. Each is a form drawn from
-what the catalog says the reader may name — the tables they may alter, the schemas they may
-create in, the routines that return `trigger` — and each comes to statements that are shown
-before they run, as the reader. What the reader may not make is named, and not offered.
-
-The same forms open already filled in from two other places. The **+** under a step of a
-flow offers only what may follow that step, and fills the form from it: a trigger on that
-table, a view over it, a publication of it, a job that calls that procedure, a manual link
-for that routine — and nothing after a step that starts a flow rather than being one. A
-suggestion in a step's details offers what that step is short of.
+A pipeline is seen by the one who made it, by those it is shared with, by an operator, and by
+whoever may run one of the handlers it names — who must read it to do the work it hands out.
+Only the one who made it and an operator are offered **Save** and **Delete**. A run may be
+started by whoever may see the pipeline, and PostgreSQL refuses what a role may not do. A
+reader who may see no pipeline is shown the empty board, and may still plan one of their own.
 
 ## The dashboards
 
