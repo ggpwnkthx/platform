@@ -1,4 +1,15 @@
-import { Button, Group, Paper, Select, Stack, Text, Textarea, TextInput } from '@mantine/core'
+import {
+  Alert,
+  Button,
+  Divider,
+  Group,
+  Paper,
+  Select,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core'
 import {
   dashboardRemoveStatement,
   dashboardStatement,
@@ -6,17 +17,19 @@ import {
   type DashboardRow,
 } from '@platform/core'
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp, Plus, Settings, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowDown, ArrowUp, Copy, Plus, Settings, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { queries } from '../app/read.ts'
 import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
-import { DangerButton, DangerIcon, ToolButton } from '../ui/controls.tsx'
-import { Board, BoardCell } from '../ui/dashboard/board.tsx'
+import { DangerButton, ToolButton } from '../ui/controls.tsx'
 import { ToolButtonTo } from '../ui/links.tsx'
+import { Board, BoardCell } from '../ui/dashboard/board.tsx'
 import { Loaded, Page } from '../ui/Page.tsx'
+import { forgetDraft, keepDraft, keptDraft } from './draft.ts'
 import {
   blankDraft,
+  copyOf,
   definitionOf,
   type Draft,
   draftOf,
@@ -28,6 +41,7 @@ import {
   type Widget,
 } from './model.ts'
 import { useDashboard } from './read.ts'
+import { useReveal } from './reveal.ts'
 import { WidgetCard } from './widgets.tsx'
 import { WidgetSheet } from './WidgetSheet.tsx'
 
@@ -71,16 +85,37 @@ export function EditDashboardPage() {
  * The builder: what a dashboard is called, whom it is shared with, and the widgets it is
  * made of, each drawn as it would be. Nothing here is written as it is made: the draft is
  * the builder's own until it is saved, and saving is a change like any other — said in
- * words, shown as the statement it is, and run as the reader.
+ * words, shown as the statement it is, and run as the reader. The browser keeps the draft
+ * beside the dashboard meanwhile, so that a page closed mid-way does not lose it.
  */
 function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft }) {
   const { identity, catalog } = useSession()
   const navigate = useNavigate()
   const here = useLocation().pathname
   const search = useSearch({ strict: false }) as { widget?: string }
-  const [draft, setDraft] = useState<Draft>(before)
+  const id = saved?.id ?? null
+  const base = saved?.version ?? null
+  // What the browser kept of an earlier sitting, where it was made from what is saved now.
+  const [kept] = useState(() => keptDraft(id, base))
+  const [draft, setDraft] = useState<Draft>(() => kept ?? before)
   const changes = said(saved ? before : null, draft)
   const problem = problemOf(draft)
+  const shown = useReveal(draft.widgets.length)
+  // What was written to the browser's storage last, so that a render is not a write.
+  const written = useRef<string | null>(null)
+  useEffect(() => {
+    const text = JSON.stringify(draft)
+    if (text === JSON.stringify(before)) {
+      if (written.current !== null) {
+        written.current = null
+        forgetDraft(id)
+      }
+      return
+    }
+    if (written.current === text) return
+    written.current = text
+    keepDraft(id, base, draft)
+  }, [id, base, draft, before])
   // The widget whose settings are open is named in the address, so that going back closes
   // them. The builder is drawn at two addresses, so the one it is at is the one it stays at.
   const open = (widget?: string) =>
@@ -110,9 +145,26 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
       widgets.splice(to, 0, ...widgets.splice(index, 1))
       return { ...was, widgets }
     })
+  // A second widget of the same kind, beside the first.
+  const duplicate = (index: number) =>
+    setDraft((was) => {
+      const one = was.widgets[index]?.widget
+      if (!one) return was
+      const widgets = [...was.widgets]
+      widgets.splice(index + 1, 0, drawnOf(copyOf(one), index + 1))
+      return { ...was, widgets }
+    })
+  // How a widget is drawn is the widget's own here, and is saved with the dashboard.
+  const draw = (index: number, options: Widget['options']) =>
+    setDraft((was) => ({
+      ...was,
+      widgets: was.widgets.map((one, i) =>
+        i === index && one.widget ? { ...one, widget: { ...one.widget, options } } : one
+      ),
+    }))
   const save = () => {
     const name = draft.name.trim()
-    const kept = {
+    const next = {
       name,
       notes: draft.notes.trim() || null,
       shared_with: draft.shared_with,
@@ -121,10 +173,11 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
     if (!saved) {
       propose({
         title: `Make dashboard ${name}`,
-        statements: [dashboardStatement(kept)],
+        statements: [dashboardStatement(next)],
         said: changes,
         verb: 'Make',
         done: (results) => {
+          forgetDraft(null)
           const made = results[0]?.rows[0]?.id
           if (made)
             void navigate({
@@ -140,9 +193,10 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
     propose({
       title: `Save dashboard ${name}`,
       statements: [
-        { ...dashboardUpdateStatement(saved.id, saved.version, kept), changesARow: true },
+        { ...dashboardUpdateStatement(saved.id, saved.version, next), changesARow: true },
       ],
       said: changes,
+      done: () => forgetDraft(saved.id),
     })
   }
   // What is saved is read again as the changes are given up: another session may have saved
@@ -157,7 +211,10 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
       title: `Remove dashboard ${saved.name}`,
       statements: [{ ...dashboardRemoveStatement(saved.id, saved.version), changesARow: true }],
       verb: 'Remove',
-      done: () => void navigate({ to: '/dashboards' }),
+      done: () => {
+        forgetDraft(saved.id)
+        void navigate({ to: '/dashboards' })
+      },
     })
   }
   return (
@@ -183,6 +240,11 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
       full
     >
       <Stack gap="md">
+        {kept && (
+          <Alert color="blue" title="Your unsaved changes are here" role="status">
+            What you had not saved when you last left this page is restored. Save it, or discard it.
+          </Alert>
+        )}
         <Paper withBorder p="md" maw={640}>
           <Stack gap="sm">
             <TextInput
@@ -228,43 +290,78 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
             {problem}
           </Text>
         )}
+        <Text size="xs" c="dimmed">
+          {changes.length === 0
+            ? 'Nothing to save.'
+            : `${changes.length} ${changes.length === 1 ? 'change is' : 'changes are'} not saved.`}
+        </Text>
         <Board>
           {draft.widgets.map((one, index) => (
             <BoardCell key={one.key} span={one.widget ? spanOf(one.widget) : 12}>
               <WidgetCard
                 drawn={one}
-                actions={
-                  <Group gap={4} wrap="nowrap">
+                dashboard={id}
+                ready={index < shown}
+                change={(options) => draw(index, options)}
+                editing={
+                  <>
+                    <Divider />
+                    <Text size="xs" c="dimmed">
+                      Change it
+                    </Text>
+                    {/* A widget that could not be read cannot be changed, only taken away. */}
                     {one.widget && (
                       <ToolButton
+                        variant="subtle"
+                        justify="flex-start"
                         leftSection={<Settings size={12} />}
                         aria-label={`Change ${one.name}`}
                         onClick={() => open(one.widget!.id)}
                       >
-                        Change
+                        Settings
+                      </ToolButton>
+                    )}
+                    {one.widget && (
+                      <ToolButton
+                        variant="subtle"
+                        justify="flex-start"
+                        leftSection={<Copy size={12} />}
+                        aria-label={`Duplicate ${one.name}`}
+                        onClick={() => duplicate(index)}
+                      >
+                        Duplicate
                       </ToolButton>
                     )}
                     <ToolButton
+                      variant="subtle"
+                      justify="flex-start"
+                      leftSection={<ArrowUp size={12} />}
                       aria-label={`Move ${one.name} earlier`}
                       disabled={index === 0}
                       onClick={() => move(index, -1)}
                     >
-                      <ArrowUp size={12} />
+                      Move earlier
                     </ToolButton>
                     <ToolButton
+                      variant="subtle"
+                      justify="flex-start"
+                      leftSection={<ArrowDown size={12} />}
                       aria-label={`Move ${one.name} later`}
                       disabled={index === draft.widgets.length - 1}
                       onClick={() => move(index, 1)}
                     >
-                      <ArrowDown size={12} />
+                      Move later
                     </ToolButton>
-                    {/* A widget that could not be read cannot be changed, and may be taken away. */}
-                    {!one.widget && (
-                      <DangerIcon aria-label={`Remove ${one.name}`} onClick={() => removeAt(index)}>
-                        <Trash2 size={12} />
-                      </DangerIcon>
-                    )}
-                  </Group>
+                    <DangerButton
+                      variant="subtle"
+                      justify="flex-start"
+                      leftSection={<Trash2 size={12} />}
+                      aria-label={`Remove ${one.name}`}
+                      onClick={() => removeAt(index)}
+                    >
+                      Remove
+                    </DangerButton>
+                  </>
                 }
               />
             </BoardCell>

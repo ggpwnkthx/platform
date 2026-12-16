@@ -155,6 +155,12 @@ table or a column that is gone is its maker's and an operator's alone until it i
 
 `#/dashboards/<id>` draws one dashboard: what it is called, what it is for, who made it and
 whom it is shared with, and its widgets on twelve columns, each as wide as it asks to be.
+Where there is less room a widget narrows to half the board before it takes the whole of it,
+so that two still stand side by side on a narrow window, and on a phone each takes the whole
+width. The widgets draw themselves one at a time, so that a dashboard of charts stays
+answerable while it is read. **Copy** makes the reader a dashboard of their own from this
+one — a shown statement, shared with nobody until they say otherwise — and **Edit**, for its
+maker and for an operator, opens the builder.
 Sixteen kinds are drawn:
 
 - a **stat** is one number, or several: what each of its metrics comes to over the rows its
@@ -205,6 +211,14 @@ fullest of them, or the points.
 A widget the interface cannot read, or of a kind it does not draw, says so where it stands,
 and the rest of the dashboard is drawn.
 
+Each widget's card has a panel of what may be done with it. A widget is drawn at full
+screen, as large as the page. A chart says there how it is drawn: whether it has a legend,
+the lines its marks stand on, and the tip that follows the pointer. A reader's choice is
+their own — it is kept with their settings in the database, as a choice of colour scheme or
+time zone is, and the dashboard is not written to; a choice that says what the widget was
+saved with is no choice, and is kept as nothing. In the builder the same choice is the
+widget's own, and is saved with the dashboard.
+
 ### Make and change a dashboard
 
 **New dashboard** opens the builder for a dashboard that is not made yet, and **Edit** — for
@@ -215,7 +229,10 @@ which is a change like any other — said in words, shown as the statement it is
 the reader. The first save makes the dashboard; every save after it changes the dashboard
 under the version it was read at, so that one another session has saved since is not written
 over. **Discard changes** gives the draft up for what is saved, and **Remove** takes the
-dashboard away.
+dashboard away. The builder says how many changes are not saved, and the browser keeps the
+draft beside the dashboard — under the version it was made from — so that a page closed or
+loaded again mid-way finds it, and says so. A draft of a dashboard that has been saved since
+is not offered.
 
 A widget is made and changed in a drawer of its own, whose open state is in the address
 (`?widget=`), so that going back closes it. It names the relation it is drawn from — a table
@@ -238,6 +255,11 @@ number columns a row is drawn at, and what names a point and splits the rows int
 where it is asked. A card of words says what it says, and where it leads. A widget that
 cannot be read is kept as it was saved: it may be moved and taken away, but not changed
 here.
+
+Beside its settings, a widget's card in the builder offers what may be done with it: a
+second one of the same kind is made beside it (**Duplicate**), it is moved earlier or later
+in the order the widgets are drawn in, or it is taken away. Each is a change to the draft,
+and is said in words when the dashboard is saved.
 
 Sharing is chosen in the builder: nobody, a role the maker is a member of, or — for an
 operator — everyone. A sharing the maker may no longer make is shown as it is, so that it

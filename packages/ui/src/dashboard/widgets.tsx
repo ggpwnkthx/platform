@@ -1,22 +1,28 @@
-import { Card, Group, Stack, Title } from '@mantine/core'
+import { ActionIcon, Box, Card, Checkbox, Group, Popover, Stack, Text, Title } from '@mantine/core'
 import { type ToOptions, useNavigate } from '@tanstack/react-router'
-import { type ReactNode, Suspense, lazy } from 'react'
+import { Maximize2, MoreHorizontal, RotateCcw } from 'lucide-react'
+import { type ReactNode, Suspense, lazy, useState } from 'react'
 import { cell } from '../data/cell.tsx'
 import { Records } from '../data/Records.tsx'
 import { useTable } from '../data/table.ts'
+import { ToolButton } from '../ui/controls.tsx'
+import { useEscapePopover } from '../ui/layers.ts'
 import { AnchorTo } from '../ui/links.tsx'
+import { Fullscreen } from '../ui/Overlay.tsx'
 import { Empty, Loaded, Loading } from '../ui/Page.tsx'
 import { Change, Kpis, Progress, Ratio, Stat } from './figures.tsx'
+import { isChart } from './kinds.ts'
 import {
   type Drawn,
   type DrawnWidget,
-  isChart,
   ofRelation,
+  type Options,
   type Placed,
   rowsOf,
   type Widget,
 } from './model.ts'
 import { Note } from './note.tsx'
+import { type Look, lookWords, looks, useLook } from './options.ts'
 import { useRows } from './read.ts'
 import { Heatmap, Pivot, Recent } from './tables.tsx'
 
@@ -31,32 +37,126 @@ const charts = {
 }
 
 /**
- * The widgets of a dashboard, each in a card of its own: what it is called, and what it
- * shows. A widget the interface cannot read, or does not draw, says so where it stands, so
- * that the rest of the dashboard is still read.
+ * The widgets of a dashboard, each in a card of its own: what it is called, what it shows,
+ * and what may be done with it. A widget the interface cannot read, or does not draw, says
+ * so where it stands, so that the rest of the dashboard is still read.
+ *
+ * `dashboard` is the dashboard the widget stands on, where a reader's own choices of how it
+ * is drawn are kept. `change` is given in the builder, where a choice is the widget's own
+ * and is saved with the dashboard; `editing` is what the builder adds to the card's panel.
  */
-export function WidgetCard({ drawn, actions }: { drawn: Drawn; actions?: ReactNode }) {
+export function WidgetCard({
+  drawn,
+  dashboard = null,
+  ready = true,
+  change,
+  editing,
+}: {
+  drawn: Drawn
+  dashboard?: string | null
+  /** Whether it may draw what it shows yet, or is waiting for its turn. */
+  ready?: boolean
+  change?: (options: Options | undefined) => void
+  editing?: ReactNode
+}) {
+  const widget = drawn.widget
+  const [full, setFull] = useState(false)
+  const [opened, setOpened] = useState(false)
+  useEscapePopover(opened, () => setOpened(false))
+  const { look, own, choose, reset } = useLook(
+    dashboard,
+    widget ?? { id: '', name: '', kind: '' },
+    change
+  )
   return (
     <Card component="section" aria-label={drawn.name} withBorder padding="md" radius="md" h="100%">
-      <Stack gap="sm">
+      <Stack gap="sm" h="100%">
         <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
           <Title order={2} size="h4">
             {drawn.name}
           </Title>
-          {actions}
+          <Popover
+            opened={opened}
+            onChange={setOpened}
+            withinPortal
+            position="bottom-end"
+            shadow="md"
+            width={240}
+          >
+            <Popover.Target>
+              <ActionIcon
+                size="sm"
+                aria-label={`What to do with ${drawn.name}`}
+                onClick={() => setOpened((was) => !was)}
+              >
+                <MoreHorizontal size={14} />
+              </ActionIcon>
+            </Popover.Target>
+            <Popover.Dropdown>
+              <Stack gap="xs">
+                {/* What is done with the widget is done, and the panel closes. */}
+                <Box onClick={() => setOpened(false)}>
+                  <Stack gap="xs">
+                    <ToolButton
+                      variant="subtle"
+                      justify="flex-start"
+                      leftSection={<Maximize2 size={14} />}
+                      onClick={() => setFull(true)}
+                    >
+                      Full screen
+                    </ToolButton>
+                    {editing}
+                  </Stack>
+                </Box>
+                {widget && isChart(widget.kind) && (
+                  <>
+                    <Text size="xs" c="dimmed">
+                      How it is drawn
+                    </Text>
+                    {looks.map((key) => (
+                      <Checkbox
+                        key={key}
+                        label={lookWords[key]}
+                        checked={look[key]}
+                        onChange={(event) => choose({ [key]: event.currentTarget.checked })}
+                      />
+                    ))}
+                    <ToolButton
+                      variant="subtle"
+                      justify="flex-start"
+                      leftSection={<RotateCcw size={14} />}
+                      disabled={!own}
+                      onClick={reset}
+                    >
+                      As the dashboard has it
+                    </ToolButton>
+                  </>
+                )}
+              </Stack>
+            </Popover.Dropdown>
+          </Popover>
         </Group>
-        {drawn.widget ? (
-          <Contents widget={drawn.widget} />
-        ) : (
+        {!widget ? (
           <Empty>This widget could not be read.</Empty>
+        ) : !ready ? (
+          <Loading />
+        ) : (
+          <Contents widget={widget} look={look} />
         )}
       </Stack>
+      {full && widget && (
+        <Fullscreen title={drawn.name} onClose={() => setFull(false)}>
+          <Box h="calc(100dvh - 5rem)">
+            <Contents widget={widget} look={look} fill />
+          </Box>
+        </Fullscreen>
+      )}
     </Card>
   )
 }
 
 /** What a widget shows, by the kind that draws it. */
-function Contents({ widget }: { widget: Widget }) {
+function Contents({ widget, look, fill = false }: { widget: Widget; look: Look; fill?: boolean }) {
   if (widget.kind === 'text') return <Note widget={widget} />
   if (!ofRelation(widget)) return <Empty>This widget names no relation.</Empty>
   switch (widget.kind) {
@@ -91,7 +191,7 @@ function Contents({ widget }: { widget: Widget }) {
         : charts.grouped
   return (
     <Suspense fallback={<Loading />}>
-      <Chart widget={widget} />
+      <Chart widget={widget} look={look} fill={fill} />
     </Suspense>
   )
 }

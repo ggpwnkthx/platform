@@ -558,3 +558,123 @@ test('the newer widgets are made in the builder, and saved as shown statements',
   )
   await accessible(page)
 })
+
+test('a reader chooses how a chart is drawn, and the dashboard is not changed', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@example.com', '/sql')
+  await save(page, 'Everything', 'public', newer)
+
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await main(page).getByRole('link', { name: 'Everything' }).click()
+  const chart = page.getByRole('region', { name: 'Budgets by objective' })
+  await expect(chart.locator('.recharts-legend-wrapper')).toBeVisible()
+  const menu = () => chart.getByRole('button', { name: 'What to do with Budgets by objective' })
+
+  // The card's menu says how it is drawn, and a reader may choose otherwise.
+  await menu().click()
+  const legend = page.getByRole('checkbox', { name: 'Legend' })
+  await expect(legend).toBeChecked()
+  await legend.click()
+  await expect(legend).not.toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(chart.locator('.recharts-legend-wrapper')).toHaveCount(0)
+
+  // The choice is the reader's own: it is kept with their settings, in the database, and
+  // the dashboard is not written to. Signing in again is what a reader does on another
+  // browser, and the choice is there.
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await main(page).getByRole('link', { name: 'Everything' }).click()
+  await expect(chart.getByRole('img', { name: /^Bar chart/ })).toBeVisible()
+  await expect(chart.locator('.recharts-legend-wrapper')).toHaveCount(0)
+  // And it may be given back.
+  await menu().click()
+  await page.getByRole('button', { name: 'As the dashboard has it' }).click()
+  await expect(chart.locator('.recharts-legend-wrapper')).toBeVisible()
+
+  // A widget is drawn as large as the page, and Escape closes it.
+  await menu().click()
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('img', { name: /^Bar chart/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  // The pointer rests off the charts, so that no tip is drawn under it while the page is read.
+  await page.mouse.move(2, 2)
+  await accessible(page)
+})
+
+test('the builder keeps a draft across a reload, and duplicates or takes a widget away', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await page.getByRole('link', { name: 'New dashboard' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Northwind')
+  await saveButton(page).click()
+  await run(page, /INSERT INTO platform.dashboards/)
+  await expect(page).toHaveURL(/#\/dashboards\/[0-9a-f-]{36}\/edit$/)
+
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  const sheet = page.getByRole('dialog', { name: 'New widget' })
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('What they come to')
+  await sheet.getByRole('combobox', { name: 'Kind' }).click()
+  await page.getByRole('option', { name: 'Stat — what something comes to' }).click()
+  await sheet.getByRole('combobox', { name: 'Schema' }).click()
+  await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Relation' }).click()
+  await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Metric' }).click()
+  await sheet.getByRole('combobox', { name: 'Aggregate' }).click()
+  await page.getByRole('option', { name: 'Sum', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Budget', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('region', { name: 'What they come to' })).toContainText('87,562.50')
+
+  // The card's menu makes a second one of it, and takes the second away again.
+  await page.getByRole('button', { name: 'What to do with What they come to' }).click()
+  await page.getByRole('button', { name: 'Duplicate What they come to' }).click()
+  await expect(page.getByRole('region', { name: 'What they come to (copy)' })).toContainText(
+    '87,562.50'
+  )
+  await page.getByRole('button', { name: 'What to do with What they come to (copy)' }).click()
+  await page.getByRole('button', { name: 'Remove What they come to (copy)' }).click()
+  await expect(page.getByRole('region', { name: 'What they come to (copy)' })).toHaveCount(0)
+  await expect(page.getByText('1 change is not saved.')).toBeVisible()
+
+  // Nothing is written until it is saved, and the page is loaded again: the draft is here.
+  await page.reload()
+  await expect(page.getByText('Your unsaved changes are here')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'What they come to' })).toContainText('87,562.50')
+
+  // Thrown away, it is kept no longer.
+  await page.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page.getByRole('region', { name: 'What they come to' })).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText('Your unsaved changes are here')).toHaveCount(0)
+  await accessible(page)
+})
+
+test('a dashboard is copied as a shown statement, and the copy is the reader’s own', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@example.com', '/sql')
+  await save(page, 'What is owed', 'public', owed)
+
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await main(page).getByRole('link', { name: 'What is owed' }).click()
+  // She did not make it, so she is offered no way to change it — and one to copy it.
+  await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Copy', exact: true }).click()
+  await expect(page.getByLabel('What the change does')).toContainText(
+    'A dashboard named What is owed (copy) is made, shared with nobody.'
+  )
+  await run(page, /INSERT INTO platform.dashboards/)
+  // She is taken to the builder of her own copy, which is drawn as the original was.
+  await expect(page).toHaveURL(/#\/dashboards\/[0-9a-f-]{36}\/edit$/)
+  await expect(
+    page.getByRole('heading', { name: 'Edit What is owed (copy)', level: 1 })
+  ).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Impressions owed' })).toContainText('6,550,000')
+  await accessible(page)
+})

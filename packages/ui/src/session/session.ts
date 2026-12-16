@@ -164,9 +164,11 @@ async function renew(tries = 3, given?: string) {
 }
 function leave(reason?: string) {
   clearTimeout(expiry)
-  // A choice that was not written yet is written before the session it is written on closes.
+  // A choice that was not written yet is written before the session it is written on
+  // closes: the writes are started here, and the session is closed when they are done.
+  const written = settings.flush()
   settings.clear()
-  void signed?.db.close()
+  const closing = signed?.db
   signed = null
   // The sign-in that was kept is kept no longer: the reader has ended it.
   const store = browser()
@@ -175,6 +177,10 @@ function leave(reason?: string) {
   age += 1
   notice = reason ?? startInPage?.notice ?? null
   tell()
+  // The session is closed when the writes are done — and in any case a moment later, so
+  // that a write the database does not answer does not hold the session open.
+  const soon = new Promise((resolve) => setTimeout(resolve, 2000))
+  void Promise.race([written, soon]).then(() => closing?.close())
 }
 
 /** Before anything is drawn: the configuration, and a sign-in that is coming back or kept. */

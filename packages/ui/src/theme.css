@@ -472,7 +472,8 @@
 }
 
 /* A dashboard: its widgets on twelve columns, each across as many of them as it asks for
-   (`ui/dashboard/board.tsx`). Where there is little room every widget takes the whole width. */
+   (`ui/dashboard/board.tsx`). Where there is less room a widget narrows to half the board
+   before it takes the whole of it, and on a phone every widget takes the whole width. */
 .dashboard-board {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -483,6 +484,11 @@
   min-width: 0;
 }
 @media (max-width: 62em) {
+  .dashboard-cell {
+    grid-column: span var(--dashboard-span-narrow, 12);
+  }
+}
+@media (max-width: 48em) {
   .dashboard-cell {
     grid-column: span 12;
   }

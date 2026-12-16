@@ -24,7 +24,6 @@ import { DialogActions, Sheet } from '../ui/Overlay.tsx'
 import { Loaded } from '../ui/Page.tsx'
 import {
   blankWidget,
-  isGrouped,
   metricLabel,
   ownFields,
   problemOfWidget,
@@ -33,33 +32,8 @@ import {
   type Widget,
   type WidgetMetric,
 } from './model.ts'
+import { isGrouped, kindGroups, kindOf } from './kinds.ts'
 import { useDashboards } from './read.ts'
-
-/** The kinds of widget the builder makes, and what each is. */
-const kinds = [
-  { value: 'stat', label: 'Stat — what something comes to', group: 'Numbers' },
-  { value: 'kpis', label: 'KPI row — several numbers, each of its own rows', group: 'Numbers' },
-  { value: 'progress', label: 'Progress — how near a target it is', group: 'Numbers' },
-  { value: 'change', label: 'Change — this period against the one before', group: 'Numbers' },
-  { value: 'ratio', label: 'Ratio — one number as a share of another', group: 'Numbers' },
-  { value: 'table', label: 'Table — the rows themselves', group: 'Rows' },
-  { value: 'list', label: 'Recent — the newest rows, one line each', group: 'Rows' },
-  { value: 'bar', label: 'Bar — a bar for each group', group: 'Charts' },
-  { value: 'line', label: 'Line — a line through the groups', group: 'Charts' },
-  { value: 'area', label: 'Area — a line with the ground under it', group: 'Charts' },
-  { value: 'pie', label: 'Pie — a slice for each group', group: 'Charts' },
-  { value: 'heatmap', label: 'Heatmap — a shade for each group and series', group: 'Charts' },
-  { value: 'histogram', label: 'Histogram — how a number is spread', group: 'Charts' },
-  { value: 'scatter', label: 'Scatter — a point for each row', group: 'Charts' },
-  { value: 'pivot', label: 'Pivot — the groups as a table of series', group: 'Tables' },
-  { value: 'text', label: 'Text — words, and a link', group: 'Words' },
-]
-// A kind is told which group it stands under by the group it is listed in, and carries
-// nothing of the group itself: a choice that says it is a group is read as a group.
-const kindGroups = [...new Set(kinds.map((one) => one.group))].map((group) => ({
-  group,
-  items: kinds.filter((one) => one.group === group).map(({ value, label }) => ({ value, label })),
-}))
 
 /** What each aggregate asks of a column, in words. */
 const aggregateWords: Record<Aggregate, string> = {
@@ -76,28 +50,6 @@ const usualWords: Record<number, string> = {
   100: 'A hundred',
   500: 'Five hundred',
   2000: 'Two thousand',
-}
-
-/** What each kind that reads a number of rows or groups is given, and the most it may ask for. */
-const limits: Record<string, { label: string; usual: number; most: number }> = {
-  table: { label: 'The most rows to read', usual: 100, most: 1000 },
-  list: { label: 'The most rows to read', usual: 10, most: 100 },
-  scatter: { label: 'The most points to read', usual: 500, most: 2000 },
-}
-const groupedLimit = { label: 'The most groups to read', usual: 500, most: 1000 }
-
-/** Whether a kind of widget adds up metrics. */
-const addsUp = (kind: string) =>
-  ['stat', 'kpis', 'progress', 'change', 'ratio'].includes(kind) || isGrouped(kind)
-
-/** The most metrics a kind has room for, where it has room for no more. */
-const mostMetrics: Record<string, number> = {
-  pie: 1,
-  heatmap: 1,
-  pivot: 1,
-  progress: 1,
-  change: 1,
-  ratio: 2,
 }
 
 /** The periods a moment may be counted by, as a Select reads them. */
@@ -124,7 +76,7 @@ export function WidgetSheet(props: {
   const [working, setWorking] = useState<Widget>(() => props.widget ?? blankWidget())
   const set = (patch: Partial<Widget>) => setWorking((was) => ({ ...was, ...patch }))
   const problem = problemOfWidget(working)
-  const limit = limits[working.kind] ?? (isGrouped(working.kind) ? groupedLimit : null)
+  const limit = kindOf(working.kind)?.limit
   return (
     <Sheet
       title={props.widget ? 'Widget settings' : 'New widget'}
@@ -144,7 +96,7 @@ export function WidgetSheet(props: {
           label="Kind"
           data={kindGroups}
           allowDeselect={false}
-          value={kinds.some((one) => one.value === working.kind) ? working.kind : null}
+          value={kindOf(working.kind) ? working.kind : null}
           onChange={(kind) => kind && setWorking((was) => turnedTo(was, kind))}
         />
         {working.kind === 'text' ? (
@@ -334,12 +286,12 @@ function Fields({
               />
             )}
             {kind === 'table' && <Columns table={table} widget={widget} onChange={onChange} />}
-            {addsUp(kind) && (
+            {kindOf(kind)?.addsUp && (
               <Metrics
                 table={table}
                 fields={fields}
                 metrics={metrics}
-                most={mostMetrics[kind]}
+                most={kindOf(kind)?.mostMetrics}
                 // A number of a KPI row, and each side of a ratio, may be of rows of its own.
                 narrowed={kind === 'kpis' || kind === 'ratio'}
                 onChange={setMetrics}

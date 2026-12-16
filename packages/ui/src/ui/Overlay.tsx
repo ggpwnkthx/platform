@@ -99,6 +99,19 @@ export function Dialog(props: {
   )
 }
 
+/**
+ * A dialog over everything, for one thing shown as large as the page: a widget of a
+ * dashboard at full screen. Escape closes it as it closes any dialog.
+ */
+export function Fullscreen(props: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  useEscapeTop(props.onClose)
+  return (
+    <Modal opened onClose={props.onClose} closeOnEscape={false} title={props.title} fullScreen>
+      {props.children}
+    </Modal>
+  )
+}
+
 /** The buttons at the foot of a dialog: the way out of it, and what is done in it. */
 export const DialogActions = ({
   onClose,

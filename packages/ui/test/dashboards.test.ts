@@ -6,9 +6,11 @@ import {
   blankDraft,
   blankWidget,
   bound,
+  copyOf,
   changeOf,
   definitionOf,
   draftOf,
+  drawnOf,
   type DrawnWidget,
   filterWords,
   histogramOf,
@@ -29,9 +31,13 @@ import {
   totalsOf,
   trendOf,
   turnedTo,
+  type Draft,
   type Widget,
   type WidgetMetric,
 } from '../src/dashboard/model.ts'
+import { isChart, isGrouped, kindGroups, kindOf, kinds, parts } from '../src/dashboard/kinds.ts'
+import { apart, lookOf, usual } from '../src/dashboard/options.ts'
+import { forgetDraft, keepDraft, keptDraft } from '../src/dashboard/draft.ts'
 import type { Table } from '../src/data/table.ts'
 
 /**
@@ -1080,5 +1086,178 @@ describe('what a histogram and a scatter plot are drawn from', () => {
       { name: 'USD', points: [{ x: 12.5, y: 37500, label: 'Phoenix' }] },
       { name: 'CAD', points: [{ x: 9.75, y: 2925, label: 'Colorado' }] },
     ])
+  })
+})
+
+describe('the kinds of widget', () => {
+  test('are each told of once, and hold what they are drawn from', () => {
+    const names = kinds.map((one) => one.value)
+    expect(new Set(names).size).toBe(names.length)
+    for (const one of kinds) {
+      expect(one.label.length, one.value).toBeGreaterThan(0)
+      expect(one.span, one.value).toBeGreaterThanOrEqual(1)
+      expect(one.span, one.value).toBeLessThanOrEqual(12)
+      // What a kind holds is a part of a widget, and a chart is drawn from groups or rows.
+      for (const held of one.holds) expect(parts, one.value).toContain(held)
+      if (one.chart === 'grouped') expect(one.grouped, one.value).toBe(true)
+    }
+    // The sixteen kinds the interface draws.
+    expect(names).toEqual([
+      'stat',
+      'kpis',
+      'progress',
+      'change',
+      'ratio',
+      'table',
+      'list',
+      'bar',
+      'line',
+      'area',
+      'pie',
+      'heatmap',
+      'histogram',
+      'scatter',
+      'pivot',
+      'text',
+    ])
+  })
+
+  test('are what the model and the picker read: a kind the interface does not draw is none', () => {
+    expect(isChart('bar')).toBe(true)
+    expect(isChart('histogram')).toBe(true)
+    expect(isChart('scatter')).toBe(true)
+    expect(isChart('table')).toBe(false)
+    expect(isGrouped('pivot')).toBe(true)
+    expect(isGrouped('list')).toBe(false)
+    expect(kindOf('stat')?.addsUp).toBe(true)
+    expect(kindOf('table')?.addsUp).toBe(false)
+    expect(kindOf('pie')?.mostMetrics).toBe(1)
+    expect(kindOf('table')?.limit).toEqual({
+      label: 'The most rows to read',
+      usual: 100,
+      most: 1000,
+    })
+    expect(kindOf('nothing of the sort')).toBeUndefined()
+    // Every group of the picker is one a kind is listed under.
+    expect(kindGroups.map((one) => one.group)).toEqual([
+      'Numbers',
+      'Rows',
+      'Charts',
+      'Tables',
+      'Words',
+    ])
+    expect(kindGroups.flatMap((one) => one.items).length).toBe(kinds.length)
+  })
+})
+
+describe('a second widget of the same kind', () => {
+  test('is the first one, with an id and a name of its own', () => {
+    const first = widget({
+      name: 'Objectives',
+      columns: [{ column: 'name' }],
+      sort: [{ column: 'name' }],
+      options: { legend: false },
+    })
+    const second = copyOf(first)
+    expect(second).toEqual({ ...first, id: second.id, name: 'Objectives (copy)' })
+    expect(second.id).not.toBe(first.id)
+    // What is copied is a copy: the first is not changed by it.
+    second.columns!.push({ column: 'budget' })
+    expect(first.columns).toEqual([{ column: 'name' }])
+  })
+
+  test('is named nothing in particular, where the first is not named', () => {
+    expect(copyOf(widget({ name: '  ' })).name).toBe('')
+  })
+})
+
+describe('what a widget is drawn with', () => {
+  test('is what is usual, where the widget says nothing', () => {
+    expect(lookOf(widget())).toEqual(usual)
+    expect(lookOf(widget({ options: {} }))).toEqual(usual)
+    expect(lookOf(widget({ options: { legend: 'no' } as never }))).toEqual(usual)
+  })
+
+  test('is what the widget says, where it says', () => {
+    expect(lookOf(widget({ options: { legend: false, tooltip: true } }))).toEqual({
+      legend: false,
+      grid: true,
+      tooltip: true,
+    })
+  })
+
+  test('is a choice of the reader’s own only where it differs from the widget', () => {
+    const saved = lookOf(widget({ options: { legend: false } }))
+    // A reader who asks for what the widget has asks for nothing of their own.
+    expect(apart({ legend: false }, saved)).toEqual({})
+    expect(apart({ legend: true, grid: true }, saved)).toEqual({ legend: true })
+    // And what was saved is kept as a whole, for the builder writes the widget.
+    expect(apart({ legend: false }, usual)).toEqual({ legend: false })
+  })
+})
+
+describe('the draft the browser keeps beside a dashboard', () => {
+  const kept = () => {
+    const held = new Map<string, string>()
+    return {
+      getItem: (name: string) => held.get(name) ?? null,
+      setItem: (name: string, value: string) => void held.set(name, value),
+      removeItem: (name: string) => void held.delete(name),
+      held,
+    }
+  }
+  const draft = (): Draft => ({
+    name: 'Northwind',
+    notes: 'What the objectives come to.',
+    shared_with: 'viewers',
+    widgets: [
+      drawnOf(widget(), 0),
+      { key: '1', name: 'Odd', widget: null, raw: { id: 'x', name: 'Odd' } },
+    ],
+  })
+
+  test('is read back as it was kept, under the version it was made from', () => {
+    const store = kept()
+    keepDraft('6f1c', 3, draft(), store)
+    expect(keptDraft('6f1c', 3, store)).toEqual(draft())
+    // A widget that could not be read is kept as it was saved.
+    expect(keptDraft('6f1c', 3, store)?.widgets[1]?.raw).toEqual({ id: 'x', name: 'Odd' })
+  })
+
+  test('is nothing, where the dashboard has been saved since or is another one', () => {
+    const store = kept()
+    keepDraft('6f1c', 3, draft(), store)
+    expect(keptDraft('6f1c', 4, store)).toBeNull()
+    // What could not be read is forgotten, and is not met again.
+    expect(store.held.size).toBe(0)
+    keepDraft('6f1c', 3, draft(), store)
+    expect(keptDraft('another', 3, store)).toBeNull()
+    expect(keptDraft(null, null, store)).toBeNull()
+  })
+
+  test('is nothing, where what was kept is not a draft', () => {
+    const store = kept()
+    store.setItem('platform.draft.6f1c', '{not json')
+    expect(keptDraft('6f1c', 3, store)).toBeNull()
+    store.setItem('platform.draft.6f1c', JSON.stringify({ base: 3, draft: { name: 42 } }))
+    expect(keptDraft('6f1c', 3, store)).toBeNull()
+    // A draft of widgets is one that holds a list of them.
+    store.setItem(
+      'platform.draft.6f1c',
+      JSON.stringify({ base: 3, draft: { name: 'A', notes: '', shared_with: null, widgets: {} } })
+    )
+    expect(keptDraft('6f1c', 3, store)).toBeNull()
+  })
+
+  test('is kept for a dashboard that is not made yet, and is forgotten on request', () => {
+    const store = kept()
+    keepDraft(null, null, draft(), store)
+    expect(keptDraft(null, null, store)).toEqual(draft())
+    forgetDraft(null, store)
+    expect(keptDraft(null, null, store)).toBeNull()
+    // Nothing is kept, and nothing is lost, where there is nowhere to keep it.
+    expect(keptDraft('6f1c', 3, null)).toBeNull()
+    expect(() => keepDraft('6f1c', 3, draft(), null)).not.toThrow()
+    expect(() => forgetDraft('6f1c', null)).not.toThrow()
   })
 })

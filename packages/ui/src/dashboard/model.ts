@@ -23,6 +23,7 @@ import * as v from 'valibot'
 import type { Field } from '../data/records.ts'
 import type { Asked } from '../data/rows.ts'
 import { filterFields, readable, type Row, type Table } from '../data/table.ts'
+import { isGrouped, kindOf, parts as widgetParts } from './kinds.ts'
 
 /**
  * What a dashboard is made of, as the interface reads what was saved. A definition is an
@@ -54,6 +55,18 @@ export interface Link {
   label?: string
   relation?: Relation
   dashboard?: string
+}
+
+/**
+ * What a widget is drawn with: the legend that names its series, the lines its marks stand
+ * on, and the tip that follows the pointer. Each is what it usually is where it is not
+ * said, and a reader may choose otherwise for themselves without the dashboard changing
+ * (`options.ts`).
+ */
+export interface Options {
+  legend?: boolean
+  grid?: boolean
+  tooltip?: boolean
 }
 
 /** A widget, as the interface reads it. */
@@ -106,6 +119,8 @@ export interface Widget {
   y?: { column: string }
   /** Over how many buckets a histogram spreads its column. */
   buckets?: number
+  /** What it is drawn with, where that is not what it usually is. */
+  options?: Options
 }
 
 /** A widget that is drawn from a relation, as every widget but a card of words is. */
@@ -134,6 +149,7 @@ const conditionOf = (hops: number): v.GenericSchema<Condition> =>
 const filter = v.object({
   groups: v.array(v.object({ any: v.boolean(), conditions: v.array(conditionOf(maxHops)) })),
 })
+
 const named = v.object({ column: v.string() })
 const relation = v.object({ schema: v.string(), table: v.string() })
 const metric = v.object({
@@ -150,6 +166,11 @@ const link = v.object({
   label: v.optional(v.string()),
   relation: v.optional(relation),
   dashboard: v.optional(v.string()),
+})
+const options = v.object({
+  legend: v.optional(v.boolean()),
+  grid: v.optional(v.boolean()),
+  tooltip: v.optional(v.boolean()),
 })
 const widget: v.GenericSchema<Widget> = v.object({
   id: v.string(),
@@ -178,6 +199,7 @@ const widget: v.GenericSchema<Widget> = v.object({
   x: v.optional(named),
   y: v.optional(named),
   buckets: v.optional(v.number()),
+  options: v.optional(options),
 })
 
 /**
@@ -404,45 +426,12 @@ export function recentOf(widget: DrawnWidget, t: Table): RowsAsked {
   return { columns, asked, limit: bound(widget, 10, 100) }
 }
 
-/** The kinds of widget that Recharts draws: the charts of groups, the histogram and the scatter plot. */
-export const chartKinds = ['bar', 'line', 'area', 'pie', 'histogram', 'scatter'] as const
-
-/** Whether a kind of widget is one of the charts. */
-export const isChart = (kind: string): boolean => (chartKinds as readonly string[]).includes(kind)
-
-/** The kinds of widget whose groups are named by a category: the charts of groups, the heatmap and the pivot. */
-export const groupedKinds = ['bar', 'line', 'area', 'pie', 'heatmap', 'pivot'] as const
-
-/** Whether a kind of widget is drawn from the groups of a category. */
-export const isGrouped = (kind: string): boolean =>
-  (groupedKinds as readonly string[]).includes(kind)
-
-/** How wide each kind of widget is drawn, of the twelve columns of the page, where it does not say. */
-const widths: Record<string, number> = {
-  stat: 4,
-  kpis: 12,
-  progress: 4,
-  change: 4,
-  ratio: 4,
-  table: 12,
-  list: 6,
-  bar: 6,
-  line: 6,
-  area: 6,
-  pie: 6,
-  heatmap: 6,
-  histogram: 6,
-  scatter: 6,
-  pivot: 12,
-  text: 6,
-}
-
 /** How wide a widget is drawn, of the twelve columns of the page: what it asks, or what its kind is given. */
 export function spanOf(widget: Widget): number {
   const asked = widget.span
   return typeof asked === 'number' && Number.isFinite(asked)
     ? Math.min(12, Math.max(1, Math.round(asked)))
-    : (widths[widget.kind] ?? 12)
+    : (kindOf(widget.kind)?.span ?? 12)
 }
 
 /** What a metric is called above its number. */
@@ -605,6 +594,14 @@ export const blankWidget = (): Widget => ({
   relation: { schema: '', table: '' },
 })
 
+/** A second widget of the same kind, as the one given: its own id, and its name told from the first. */
+export function copyOf(widget: Widget): Widget {
+  const copy: Widget = structuredClone(widget)
+  copy.id = newId()
+  copy.name = widget.name.trim() ? `${widget.name.trim()} (copy)` : ''
+  return copy
+}
+
 /** What is wrong with the metrics a widget adds up, in words. */
 function metricsProblem(metrics: WidgetMetric[], what: string): string | null {
   if (!metrics.length) return `A ${what} adds up at least one thing.`
@@ -692,54 +689,9 @@ export function problemOfWidget(widget: Widget): string | null {
   return widget.stacked && !widget.series?.column ? 'A stacked chart is split into series.' : null
 }
 
-/** The parts of a widget beside its relation, its filter and its width. */
-const widgetParts = [
-  'category',
-  'series',
-  'metrics',
-  'sort',
-  'columns',
-  'limit',
-  'stacked',
-  'horizontal',
-  'donut',
-  'trend',
-  'body',
-  'link',
-  'target',
-  'at',
-  'period',
-  'better',
-  'label',
-  'x',
-  'y',
-  'buckets',
-] as const
-type Held = (typeof widgetParts)[number]
-
-/** What each kind of widget holds: what another kind holds is left out of it. */
-const held: Record<string, readonly Held[]> = {
-  stat: ['metrics', 'trend'],
-  kpis: ['metrics'],
-  progress: ['metrics', 'target'],
-  change: ['metrics', 'at', 'period', 'better'],
-  ratio: ['metrics'],
-  table: ['columns', 'sort', 'limit'],
-  list: ['at', 'label', 'limit'],
-  bar: ['category', 'series', 'metrics', 'sort', 'limit', 'stacked', 'horizontal'],
-  line: ['category', 'series', 'metrics', 'sort', 'limit'],
-  area: ['category', 'series', 'metrics', 'sort', 'limit', 'stacked'],
-  pie: ['category', 'metrics', 'sort', 'limit', 'donut'],
-  heatmap: ['category', 'series', 'metrics', 'sort', 'limit'],
-  pivot: ['category', 'series', 'metrics', 'sort', 'limit'],
-  histogram: ['x', 'buckets'],
-  scatter: ['x', 'y', 'label', 'series', 'limit'],
-  text: ['body', 'link'],
-}
-
 /** A widget of another kind: what that kind does not hold is left out of it. */
 export function turnedTo(widget: Widget, kind: string): Widget {
-  const keep = held[kind] ?? []
+  const keep = kindOf(kind)?.holds ?? []
   const next: Widget = { ...widget, kind }
   for (const part of widgetParts) if (!keep.includes(part)) delete next[part]
   // A card of words is drawn from no relation, and is narrowed by nothing.

@@ -33,6 +33,7 @@ import {
   type Spread,
 } from './chartData.ts'
 import { bound, type DrawnWidget, metricLabel } from './model.ts'
+import type { Look } from './options.ts'
 import { useBuckets, useGroups, usePoints } from './read.ts'
 
 /**
@@ -43,6 +44,16 @@ const hues = ['blue', 'teal', 'grape', 'orange', 'cyan', 'pink', 'lime', 'gray']
 
 /** How tall a chart is drawn, whatever the card it stands in. */
 const HEIGHT = 280
+
+/** What a chart is drawn in: how tall it is, and what of its furniture it shows. */
+interface Shown {
+  look: Look
+  /** Whether it fills the height it is given, as it does at full screen. */
+  fill?: boolean
+}
+
+/** The height a chart is drawn at: the height of its card, or the one it is given. */
+const tall = (fill?: boolean) => (fill ? '100%' : HEIGHT)
 
 /** What each kind of chart is called, in the words that stand for it. */
 const named: Record<string, string> = {
@@ -69,13 +80,13 @@ const picture = { accessibilityLayer: false }
  * at shade 4 on the dark one, and the lines it stands on and the words of its axes are the
  * theme's own greys.
  */
-interface Look {
+interface Ink {
   colour: (at: number) => string
   line: string
   words: string
 }
 
-function useLook(): Look {
+function useInk(): Ink {
   const theme = useMantineTheme()
   const dark = useComputedColorScheme('light') === 'dark'
   return {
@@ -101,7 +112,7 @@ const brief = (value: number) =>
     : grouped(value)
 
 /** The words of the axes, and the lines they stand on. */
-const axes = (look: Look) => ({ tick: { fontSize: 12, fill: look.words }, stroke: look.line })
+const axes = (ink: Ink) => ({ tick: { fontSize: 12, fill: ink.words }, stroke: ink.line })
 
 /**
  * A chart: what its groups come to, drawn by Recharts as the kind of chart the widget says
@@ -109,9 +120,9 @@ const axes = (look: Look) => ({ tick: { fontSize: 12, fill: look.words }, stroke
  * metric. The drawing is one picture to those who do not see it, and says in words what it
  * shows.
  */
-export function Chart({ widget }: { widget: DrawnWidget }) {
+export function Chart({ widget, look, fill }: { widget: DrawnWidget } & Shown) {
   const column = useColumn(widget)
-  const look = useLook()
+  const ink = useInk()
   const groups = useGroups(widget)
   return (
     <Loaded query={groups}>
@@ -120,11 +131,11 @@ export function Chart({ widget }: { widget: DrawnWidget }) {
         const data = chartData(widget, read, column)
         return (
           <>
-            <Box role="img" aria-label={words(widget, data, column)}>
+            <Box role="img" aria-label={words(widget, data, column)} h={fill ? '100%' : undefined}>
               {/* The drawing is the picture: its marks, its legend and its tooltip are not read. */}
-              <Box aria-hidden h={HEIGHT}>
+              <Box aria-hidden h={tall(fill)}>
                 <ResponsiveContainer width="100%" height="100%">
-                  {drawn(widget, data, look)}
+                  {drawn(widget, data, ink, look)}
                 </ResponsiveContainer>
               </Box>
             </Box>
@@ -142,9 +153,9 @@ export function Chart({ widget }: { widget: DrawnWidget }) {
 }
 
 /** The chart itself, as the kind of chart says. */
-function drawn(widget: DrawnWidget, data: ChartData, look: Look) {
-  const tip = <Tooltip formatter={(value) => grouped(value)} {...still} />
-  const legend = <Legend />
+function drawn(widget: DrawnWidget, data: ChartData, ink: Ink, look: Look) {
+  const tip = look.tooltip ? <Tooltip formatter={(value) => grouped(value)} {...still} /> : null
+  const legend = look.legend ? <Legend /> : null
   if (widget.kind === 'pie') {
     const whole = data.rows.reduce(
       (sum, row) => sum + (typeof row.value === 'number' ? row.value : 0),
@@ -164,10 +175,10 @@ function drawn(widget: DrawnWidget, data: ChartData, look: Look) {
           {...still}
         >
           {data.rows.map((row, at) => (
-            <Cell key={`${at}:${row.category}`} fill={look.colour(at)} />
+            <Cell key={`${at}:${row.category}`} fill={ink.colour(at)} />
           ))}
           {widget.donut && (
-            <Label position="center" fill={look.words} fontSize={14} fontWeight={600}>
+            <Label position="center" fill={ink.words} fontSize={14} fontWeight={600}>
               {brief(whole)}
             </Label>
           )}
@@ -189,7 +200,7 @@ function drawn(widget: DrawnWidget, data: ChartData, look: Look) {
           dataKey={one.key}
           name={one.label}
           type="monotone"
-          stroke={look.colour(at)}
+          stroke={ink.colour(at)}
           dot={false}
           {...still}
         />
@@ -201,8 +212,8 @@ function drawn(widget: DrawnWidget, data: ChartData, look: Look) {
           dataKey={one.key}
           name={one.label}
           type="monotone"
-          stroke={look.colour(at)}
-          fill={look.colour(at)}
+          stroke={ink.colour(at)}
+          fill={ink.colour(at)}
           fillOpacity={stacked ? 0.6 : 0.2}
           {...stack}
           {...still}
@@ -213,16 +224,17 @@ function drawn(widget: DrawnWidget, data: ChartData, look: Look) {
         key={one.key}
         dataKey={one.key}
         name={one.label}
-        fill={look.colour(at)}
+        fill={ink.colour(at)}
         {...stack}
         {...still}
       />
     )
   })
-  const axis = axes(look)
+  const axis = axes(ink)
+  const grid = look.grid ? <CartesianGrid stroke={ink.line} vertical={false} /> : null
   const frame = across ? (
     <>
-      <CartesianGrid stroke={look.line} horizontal={false} />
+      {look.grid && <CartesianGrid stroke={ink.line} horizontal={false} />}
       <XAxis type="number" {...axis} tickFormatter={(value) => grouped(value)} />
       <YAxis type="category" dataKey="category" {...axis} width={150} />
       {tip}
@@ -231,7 +243,7 @@ function drawn(widget: DrawnWidget, data: ChartData, look: Look) {
     </>
   ) : (
     <>
-      <CartesianGrid stroke={look.line} vertical={false} />
+      {grid}
       <XAxis dataKey="category" {...axis} />
       <YAxis {...axis} width={72} tickFormatter={(value) => grouped(value)} />
       {tip}
@@ -297,9 +309,9 @@ function words(widget: DrawnWidget, data: ChartData, column: (name: string) => s
  * of them and the highest, one bar for each bucket. A bucket with no row in it is a bar of
  * no height.
  */
-export function Histogram({ widget }: { widget: DrawnWidget }) {
+export function Histogram({ widget, look, fill }: { widget: DrawnWidget } & Shown) {
   const column = useColumn(widget)
-  const look = useLook()
+  const ink = useInk()
   const read = useBuckets(widget)
   return (
     <Loaded query={read}>
@@ -307,15 +319,19 @@ export function Histogram({ widget }: { widget: DrawnWidget }) {
         if (!spread.counts.length) return <Empty>No rows answer this widget.</Empty>
         const data = bucketData(spread)
         return (
-          <Box role="img" aria-label={bucketWords(widget, spread, data, column)}>
-            <Box aria-hidden h={HEIGHT}>
+          <Box
+            role="img"
+            aria-label={bucketWords(widget, spread, data, column)}
+            h={fill ? '100%' : undefined}
+          >
+            <Box aria-hidden h={tall(fill)}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.rows} margin={margin} barCategoryGap={0} {...picture}>
-                  <CartesianGrid stroke={look.line} vertical={false} />
-                  <XAxis dataKey="category" {...axes(look)} />
-                  <YAxis {...axes(look)} width={72} allowDecimals={false} />
-                  <Tooltip formatter={(value) => grouped(value)} {...still} />
-                  <Bar dataKey="value" name="Rows" fill={look.colour(0)} {...still} />
+                  {look.grid && <CartesianGrid stroke={ink.line} vertical={false} />}
+                  <XAxis dataKey="category" {...axes(ink)} />
+                  <YAxis {...axes(ink)} width={72} allowDecimals={false} />
+                  {look.tooltip && <Tooltip formatter={(value) => grouped(value)} {...still} />}
+                  <Bar dataKey="value" name="Rows" fill={ink.colour(0)} {...still} />
                 </BarChart>
               </ResponsiveContainer>
             </Box>
@@ -352,9 +368,9 @@ function bucketWords(
  * A scatter plot: a point for each row, at the two numbers it holds. Where a column splits
  * the rows into series each series is drawn in a colour of its own, and named in the legend.
  */
-export function Plot({ widget }: { widget: DrawnWidget }) {
+export function Plot({ widget, look, fill }: { widget: DrawnWidget } & Shown) {
   const column = useColumn(widget)
-  const look = useLook()
+  const ink = useInk()
   const t = useTable(widget.relation.schema, widget.relation.table)
   const read = usePoints(widget, t.data)
   const along = column(widget.x?.column ?? '')
@@ -398,21 +414,22 @@ export function Plot({ widget }: { widget: DrawnWidget }) {
                 <Box
                   role="img"
                   aria-label={`Scatter plot of ${up} by ${along}: ${points} points${series}.`}
+                  h={fill ? '100%' : undefined}
                 >
-                  <Box aria-hidden h={HEIGHT}>
+                  <Box aria-hidden h={tall(fill)}>
                     <ResponsiveContainer width="100%" height="100%">
                       <ScatterChart margin={margin} {...picture}>
-                        <CartesianGrid stroke={look.line} />
-                        <XAxis type="number" dataKey="x" name={along} {...axes(look)} />
-                        <YAxis type="number" dataKey="y" name={up} {...axes(look)} width={72} />
-                        <Tooltip content={tip} {...still} />
-                        {sets.length > 1 && <Legend />}
+                        {look.grid && <CartesianGrid stroke={ink.line} />}
+                        <XAxis type="number" dataKey="x" name={along} {...axes(ink)} />
+                        <YAxis type="number" dataKey="y" name={up} {...axes(ink)} width={72} />
+                        {look.tooltip && <Tooltip content={tip} {...still} />}
+                        {look.legend && sets.length > 1 && <Legend />}
                         {sets.map((set, at) => (
                           <Scatter
                             key={set.name || 'all'}
                             name={set.name || undefined}
                             data={set.points}
-                            fill={look.colour(at)}
+                            fill={ink.colour(at)}
                             {...still}
                           />
                         ))}
