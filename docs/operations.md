@@ -37,6 +37,7 @@ examples assume the dedicated empty database is named `platform`.
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0003_settings.sql
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0004_dashboards.sql
    psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0005_dashboard_widgets.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0006_jobs.sql
    ```
 
    A failure rolls back the transaction of the file that failed. The first initializes a
@@ -49,7 +50,7 @@ examples assume the dedicated empty database is named `platform`.
    psql -d platform -c 'SELECT version FROM platform.installation;'
    ```
 
-   The interface expects `0.9.0`. For a deployment without site SQL, the optional
+   The interface expects `0.10.0`. For a deployment without site SQL, the optional
    [administrator bootstrap](../deploy/sql/administrator.sql) grants the specified
    login role role-management privileges, Platform administration, and database
    `CREATE`. Review those privileges before applying it as the cluster administrator.
@@ -76,7 +77,7 @@ the publication of the interface built for it.
    and it raises the version the marker holds:
 
    ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0005_dashboard_widgets.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0006_jobs.sql
    ```
 
 3. Publish the interface of that version. Until it is published, readers see the refusal
@@ -92,7 +93,10 @@ builds out of the tables they may read, and shares with whom PostgreSQL says. An
 installation of 0.8.0 is upgraded to 0.9.0 by `0005_dashboard_widgets.sql`, which lets a
 dashboard hold a card of words: a widget that is drawn from no relation, and so is read by
 everyone it is shared with, and whose links name relations of their own. An installation of
-0.5.1 takes all four, in their order. `0001_platform.sql` installs a
+0.9.0 is upgraded to 0.10.0 by `0006_jobs.sql`, which adds the jobs: the handlers that claim
+work outside PostgreSQL, the pipelines that order it, the runs that are started, the queue that
+holds a step until a handler takes it, and the attempts that are kept of what each did. An
+installation of 0.5.1 takes all five, in their order. `0001_platform.sql` installs a
 database and is not
 applied twice; every file after it upgrades the version the marker holds and refuses a
 database of any other.
@@ -221,6 +225,104 @@ What bounds a job, and what it does not:
   preload libraries or run jobs as background workers; there, follow the service's own
   instructions for the first step, and apply the second and third as they are here.
 
+## Hand work to external handlers
+
+A deployment may hand work to processes outside PostgreSQL. A _handler_ is such a process,
+registered by name; a _pipeline_ is steps in an order, each naming the handler that does it; a
+_run_ is one start of a pipeline; and a _job_ is one step of a run, kept in
+`platform.job_queue` until a handler claims it. The database keeps the queue, the claims and
+what each attempt did; the handler does the work as a role of its own, so that role's grants,
+row policies, stamps and row history apply to what it writes as they do to a session's. The
+migration installs all of it: no extension, and nothing preloaded.
+
+1. Make the group whose members run handlers, as the cluster superuser or the administrator of
+   a managed server. [The script](../deploy/sql/handlers.sql) creates `platform_handlers`, an
+   unprivileged NOLOGIN group, and checks that it is one.
+
+   ```bash
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/sql/handlers.sql
+   ```
+
+2. Make a role for each handler, and give it the rights its work needs. A handler connects to
+   PostgreSQL directly over TLS, as psql does — not through the relay, which serves the
+   browser — so its `pg_hba.conf` rule is a `hostssl` rule for that role, and it signs in with
+   a token the issuer gives it.
+
+   ```sql
+   CREATE ROLE geocoder_worker LOGIN;
+   GRANT platform_users, platform_handlers TO geocoder_worker;
+   GRANT USAGE ON SCHEMA places TO geocoder_worker;   -- and what it writes, as it needs it
+   ```
+
+3. Register the handler, and the pipeline that names it. A handler's `runner` is the role whose
+   members may claim its work. A step comes only after steps written before it, which is what
+   keeps a pipeline in order and without a cycle.
+
+   ```sql
+   INSERT INTO platform.handlers (name, runner, lease, attempts, notes)
+   VALUES ('geocoder', 'platform_handlers', '5 minutes', 3,
+           'Looks a place up and writes its boundary.');
+
+   INSERT INTO platform.pipelines (name, definition) VALUES ('nightly', '{"steps": [
+     {"name": "extract", "handler": "extractor"},
+     {"name": "geocode", "handler": "geocoder", "after": ["extract"],
+      "input": {"rows": {"step": "extract", "path": ["rows"]}}},
+     {"name": "load", "handler": "loader", "after": ["geocode"]}]}'::jsonb);
+   ```
+
+4. Start a run. A run may be named, so that starting it again under that name is the same run
+   and not a second one.
+
+   ```sql
+   SELECT platform.enqueue('nightly', '{"day": "2026-01-01"}'::jsonb, 'nightly-2026-01-01');
+   ```
+
+   A step is queued when every step it comes after is done, and is given what its definition
+   says: the run's payload, or an object of the keys it names, taken from the results of the
+   steps before it — the whole result where the value is a step's name, the part at `path`
+   where it is an object. A schedule starts runs rather than doing the work itself:
+
+   ```sql
+   SELECT cron.schedule('nightly', '17 3 * * *',
+     $$SELECT platform.enqueue('nightly', jsonb_build_object('day', current_date))$$);
+   ```
+
+5. Run the handler. `@platform/core/jobs` is the handler's side: it claims what is ready,
+   renews the claim while a job runs, and finishes it as done or as failed.
+
+   ```ts
+   import { work } from '@platform/core/jobs'
+
+   const ended = await work(db, {
+     handler: 'geocoder',
+     run: async (job) => ({ rows: await geocode(job.payload.rows) }),
+   })
+   ```
+
+   A handler that has more to do calls it again, or listens on the channel `platform_jobs`,
+   where the database announces a run's id as work is queued.
+
+What bounds a job, and what it does not:
+
+- **A claim runs out.** A claim holds for the handler's `lease` and is renewed while the job
+  runs. A handler that holds a job past its lease has lost it: another may claim it, and the
+  first is refused when it tries to renew or to finish. A step that may be tried twice is
+  written to be done twice without harm.
+- **A failure is tried again, later.** A failed job is queued again after ten seconds, doubled
+  for each attempt, until the handler's `attempts` are spent; it is then `dead`, and stays so.
+  Nobody but an operator may hurry a job that is waiting.
+- **A job is what it was made.** Its run, step, handler and payload cannot be rewritten, and a
+  job that has ended cannot be reopened. What each attempt did is kept in `platform.job_runs`.
+- **The queue keeps no row history.** The queue and the attempts are written over many times a
+  second; the handlers and the pipelines keep versions, as the things a person made. A job is
+  pruned by the one who started its run, and by an operator.
+- **The statement timeout applies** to a handler's own statements, as to any session: a step
+  that reads or writes a great deal works in batches of its own.
+- **Nothing calls out of the database.** The database cannot start a handler; a handler comes to
+  it. Where work must reach a service, the handler does it.
+- **A handler is its role.** It reads and writes with that role's grants and row policies, and
+  may say what it likes of its own jobs: nothing here lets it do what its role may not.
+
 ## Run the relay
 
 Set the required environment variables, then run `bun run relay` from the
@@ -320,7 +422,8 @@ also be loaded at start. What follows from that:
      -f packages/core/migrations/0002_workflow.sql \
      -f packages/core/migrations/0003_settings.sql \
      -f packages/core/migrations/0004_dashboards.sql \
-     -f packages/core/migrations/0005_dashboard_widgets.sql
+     -f packages/core/migrations/0005_dashboard_widgets.sql \
+     -f packages/core/migrations/0006_jobs.sql
    ```
 
    On a managed server the scheduler's schema and tables may belong to a role the administrator
