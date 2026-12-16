@@ -1,6 +1,6 @@
 {
   "name": "@platform/core",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "description": "What the platform says to PostgreSQL and reads back: statements, catalog, rows, privileges, metadata.",
@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
     "./db": "./src/db.ts",
+    "./jobs": "./src/jobs/worker.ts",
     "./pglite": "./dev/pglite.ts",
     "./token-client": "./src/token-client.ts",
     "./workflow": "./src/workflow/scan.ts",
