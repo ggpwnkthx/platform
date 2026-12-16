@@ -4,7 +4,8 @@ Platform is a browser interface for a PostgreSQL database. You use it to look th
 tables the way you would look through a spreadsheet, change rows, see what a row looked
 like before, and copy rows in and out as CSV files. Its **Workflow** section shows what
 the database does by itself, and how its tables, views and functions depend on each
-other. Administrators also use it to manage who can see and change what.
+other. Its **Dashboards** section holds the pages people build out of those tables and
+share with each other. Administrators also use it to manage who can see and change what.
 
 Three things make Platform different from a spreadsheet:
 
@@ -28,9 +29,10 @@ site's look; see [About the screenshots](#about-the-screenshots).
 
 1. [Getting started](getting-started.md): signing in, with an email address and a
    password or through your organization, and what to do when the sign-in doesn't go
-   through; the page layout, the **Data** and **Workflow** sections, the **SQL**, **Admin**
-   and **Settings** pages in the menu under your name, the **Find…** palette (Ctrl+K), the
-   light and dark looks of the page, and what you have chosen for yourself.
+   through; the page layout, the **Data**, **Workflow** and **Dashboards** sections, the
+   **SQL**, **Admin** and **Settings** pages in the menu under your name, the **Find…**
+   palette (Ctrl+K), the light and dark looks of the page, and what you have chosen for
+   yourself.
 2. [Browsing data](browsing-data.md): grid, gallery and kanban views, search, filters,
    sorting, grouping, columns, saved layouts, and sharing a view by its address.
 3. [Editing data](editing-data.md): changing cells, paste, copy and fill, **Save
@@ -42,11 +44,13 @@ site's look; see [About the screenshots](#about-the-screenshots).
 7. [The workflow page](workflows.md): what the database does by itself, the flows and the
    steps they lead to, what a workflow is short of, and adding a trigger, a function, a
    view, a publication or a manual link.
-8. [The SQL page](sql.md) (for people who write SQL): running a script, the query plan,
+8. [Dashboards](dashboards.md): reading a dashboard and its widgets, narrowing one for
+   yourself, and making, arranging, saving and sharing one of your own.
+9. [The SQL page](sql.md) (for people who write SQL): running a script, the query plan,
    refused statements, and signing in to `psql` to run SQL from a terminal.
-9. [Administration](administration.md): the overview, sessions, roles, schemas, the
-   diagram, storage and extensions.
-10. [Changing tables and permissions](changing-tables.md): columns, privileges, row
+10. [Administration](administration.md): the overview, sessions, roles, schemas, the
+    diagram, storage and extensions.
+11. [Changing tables and permissions](changing-tables.md): columns, privileges, row
     policies, group members and new people.
 
 ## The demo people
