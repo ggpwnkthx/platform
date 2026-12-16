@@ -8,13 +8,14 @@ database: the reserved roles, `platform` schema, and catalog views its queries r
 
 ## Entry points
 
-| Import                        | Contents                                                                                              |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `@platform/core`              | Catalog and privilege reads, row queries and filters, metadata, and the SQL builders.                 |
-| `@platform/core/config`       | The deployment's answer to a site's pages: `config.json`, and the headers a CDN serves the site with. |
-| `@platform/core/db`           | The `Db` interface every driver is adapted to, and `VERSION`.                                         |
-| `@platform/core/pglite`       | `fromPglite`: PGlite as a `Db`, for the development site and tests (`dev/pglite.ts`).                 |
-| `@platform/core/token-client` | `withToken`: a node-postgres client that logs in with an OAuth token (OAUTHBEARER).                   |
+| Import                        | Contents                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `@platform/core`              | Catalog and privilege reads, row queries and filters, metadata, and the SQL builders.                      |
+| `@platform/core/config`       | The deployment's answer to a site's pages: `config.json`, and the headers a CDN serves the site with.      |
+| `@platform/core/db`           | The `Db` interface every driver is adapted to, and `VERSION`.                                              |
+| `@platform/core/jobs`         | A handler's side of the queue: `enqueue`, `claimJobs`, `heartbeatJob`, `finishJob` and one pass of `work`. |
+| `@platform/core/pglite`       | `fromPglite`: PGlite as a `Db`, for the development site and tests (`dev/pglite.ts`).                      |
+| `@platform/core/token-client` | `withToken`: a node-postgres client that logs in with an OAuth token (OAUTHBEARER).                        |
 
 ## Layout
 
@@ -22,7 +23,7 @@ database: the reserved roles, `platform` schema, and catalog views its queries r
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `migrations/`     | The SQL a database is installed with, run once by the cluster administrator ([operations](../../docs/operations.md)). It and the queries in `src/` change together. |
 | `src/sql/`        | Statement builders for each kind of object: roles, grants, policies, columns, constraints, and the rest. `kit.ts` quotes identifiers and literals.                  |
-| `src/catalog/`    | Queries over PostgreSQL's catalogs and the `platform.catalog_*` views.                                                                                              |
+| `src/catalog/`    | Queries over PostgreSQL's catalogs and the `platform.catalog_*` views, and the reads of the job tables.                                                             |
 | `src/rows/`       | Row pages, filters, inserts, relations between rows, and the statements that link them.                                                                             |
 | `src/access.ts`   | Roles, memberships, and policies as the caller can see them.                                                                                                        |
 | `src/metadata.ts` | Presentation metadata from `platform.item_metadata`.                                                                                                                |
