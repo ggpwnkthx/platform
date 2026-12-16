@@ -3,7 +3,7 @@
  * platform's issuer, and the relay between them. `bun run dev` reads this.
  *
  * The example is the platform's own site, so the run is the platform's: the database is
- * made by the platform's own migration, then the site's SQL, then the deployment's
+ * made by the platform's own installer, then the site's SQL, then the deployment's
  * bootstrap (deploy/sql/administrator.sql), which lets the administrator make roles and
  * admit them to the platform. The people of the page (`dev/people.sql`) are not given to
  * the server: the administrator makes them.
@@ -50,12 +50,7 @@ const run: Run = {
   issuer,
   postgres: { network: 'publish', port: 5432 },
   sql: [
-    { file: join(repository, 'packages/core/migrations/0001_platform.sql') },
-    { file: join(repository, 'packages/core/migrations/0002_workflow.sql') },
-    { file: join(repository, 'packages/core/migrations/0003_settings.sql') },
-    { file: join(repository, 'packages/core/migrations/0004_dashboards.sql') },
-    { file: join(repository, 'packages/core/migrations/0005_dashboard_widgets.sql') },
-    { file: join(repository, 'packages/core/migrations/0006_jobs.sql') },
+    { file: join(repository, 'packages/core/install/platform.sql') },
     ...(folder.sql ?? []).map((file) => ({ file: join(dir, file) })),
     { file: join(repository, 'deploy/sql/administrator.sql') },
   ],

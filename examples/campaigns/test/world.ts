@@ -17,7 +17,7 @@ const inSite = (path: string) => new URL(`../${path}`, import.meta.url)
 
 /**
  * The campaigns example installed in a PostgreSQL of its own, in memory, as a deployment
- * installs it: the migration, then the example's own SQL files, in the order the site
+ * installs it: the installer, then the example's own SQL files, in the order the site
  * lists them, and then what PostgreSQL in the page is given (`pglite`): its extensions, and
  * the example people.
  */
@@ -29,12 +29,7 @@ export async function world() {
   })
   const db = fromPglite(pg)
   for (const file of [
-    new URL('../../../packages/core/migrations/0001_platform.sql', import.meta.url),
-    new URL('../../../packages/core/migrations/0002_workflow.sql', import.meta.url),
-    new URL('../../../packages/core/migrations/0003_settings.sql', import.meta.url),
-    new URL('../../../packages/core/migrations/0004_dashboards.sql', import.meta.url),
-    new URL('../../../packages/core/migrations/0005_dashboard_widgets.sql', import.meta.url),
-    new URL('../../../packages/core/migrations/0006_jobs.sql', import.meta.url),
+    new URL('../../../packages/core/install/platform.sql', import.meta.url),
     ...[...site.sql, ...site.pglite.sql].map(inSite),
   ])
     await pg.exec(await Bun.file(file).text())

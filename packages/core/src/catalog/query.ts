@@ -19,7 +19,7 @@ export const identity = async (db: Db) =>
 
 /**
  * The catalog as the caller may see it. The questions are the platform's views (this
- * package's `migrations/0001_platform.sql`), which ask PostgreSQL's own privilege functions:
+ * package's `install/platform.sql`), which ask PostgreSQL's own privilege functions:
  * psql reads the same answers from the same views.
  */
 export async function catalog(db: Db): Promise<Catalog> {

@@ -13,7 +13,7 @@
     "./pglite": "./dev/pglite.ts",
     "./token-client": "./src/token-client.ts",
     "./workflow": "./src/workflow/scan.ts",
-    "./migrations/*": "./migrations/*"
+    "./install/*": "./install/*"
   },
   "dependencies": {
     "jose": "6.3.1",

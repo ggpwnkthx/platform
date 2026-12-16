@@ -1,6 +1,6 @@
 -- External handlers: the group whose members run the work a pipeline hands out. A handler is
 -- a process outside PostgreSQL that connects as a role of its own, claims the jobs of the
--- handler it is, and finishes them. The jobs themselves are the migration's: this file makes
+-- handler it is, and finishes them. The jobs themselves are the installer's: this file makes
 -- the group a deployment names as a handler's runner, as deploy/sql/pg_cron.sql makes
 -- platform_jobs for the roles whose work is scheduled.
 --
@@ -33,7 +33,7 @@
 DO $$
 BEGIN
   IF to_regrole('platform_admins') IS NULL THEN
-    RAISE EXCEPTION 'The platform is not installed in this database: run its migration first, which makes the roles this file is for.'
+    RAISE EXCEPTION 'The platform is not installed in this database: run its installer first, which makes the roles this file is for.'
       USING ERRCODE = '42704';
   END IF;
   BEGIN

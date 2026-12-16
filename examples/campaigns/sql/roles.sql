@@ -1,7 +1,7 @@
 -- The roles of the campaigns example: the groups that own the four schemas, the groups that
 -- say what a person may do, the groups that hold the tenants, and the people themselves.
 --
--- Run once, as the server's superuser, after packages/core/migrations/0001_platform.sql and
+-- Run once, as the server's superuser, after packages/core/install/platform.sql and
 -- before the schemas:
 --   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f sql/roles.sql ...
 --

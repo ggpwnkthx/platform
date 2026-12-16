@@ -1,7 +1,7 @@
 -- The roles of the tutorial example: the group that owns the library, the group that reads
 -- it, and the administrator.
 --
--- Run once, as the server's superuser, after packages/core/migrations/0001_platform.sql and
+-- Run once, as the server's superuser, after packages/core/install/platform.sql and
 -- before the schema:
 --   PGOPTIONS='-c deployment.admin=librarian@example.com' psql -1 -f sql/roles.sql \
 --     -f sql/library.sql -f sql/views.sql -f sql/demo.sql

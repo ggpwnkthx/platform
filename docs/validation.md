@@ -47,7 +47,7 @@ PostgreSQL 18 of its own; and it checks the locked dependencies for known vulner
 ## What these checks exercise
 
 The tests that read the Campaigns data live in the example's own directory,
-`examples/campaigns/test`, and install the migration and Campaigns into PGlite. They
+`examples/campaigns/test`, and install the platform and Campaigns into PGlite. They
 check tenant isolation, column permissions, database constraints, row history
 visibility, and staged changes. The authorization suite asks the same questions of a
 real PostgreSQL 18 over the interface's own pool, for every login at once. Browser tests

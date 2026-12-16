@@ -25,7 +25,7 @@
 --   User, Permission, TokenGrant          LOGIN roles, GRANT, and the sign-in through the issuer
 --   SavedQuery                            the platform's own saved layouts
 --
--- Run once, as the server's superuser, after packages/core/migrations/0001_platform.sql and
+-- Run once, as the server's superuser, after packages/core/install/platform.sql and
 -- sql/roles.sql:
 --   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f sql/roles.sql \
 --     -f sql/campaigns.sql -f sql/audiences.sql -f sql/places.sql \

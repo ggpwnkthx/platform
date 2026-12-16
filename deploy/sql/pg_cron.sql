@@ -1,6 +1,6 @@
 -- Scheduled jobs: pg_cron. The image preloads it, and the stacks this repository ships apply
 -- this file, so a deployment made with them schedules jobs from the start; a server of your own
--- has it when it is configured as docs/operations.md says. It is beside the migration, as
+-- has it when it is configured as docs/operations.md says. It is beside the installer, as
 -- guard.sql and harden.sql are: no site needs it, and the development build, which runs
 -- PostgreSQL in the page, has no scheduler at all.
 --
@@ -50,7 +50,7 @@ BEGIN
       USING ERRCODE = '55000';
   END IF;
   IF to_regrole('platform_admins') IS NULL THEN
-    RAISE EXCEPTION 'The platform is not installed in this database: run its migration first, which makes the roles this grants the scheduler to.'
+    RAISE EXCEPTION 'The platform is not installed in this database: run its installer first, which makes the roles this grants the scheduler to.'
       USING ERRCODE = '42704';
   END IF;
   BEGIN

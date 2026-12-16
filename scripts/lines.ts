@@ -17,7 +17,7 @@ const areas: Record<string, string[]> = {
     'packages/ui/rules/*.grit',
   ],
   'Dev mode': ['packages/*/dev/**/*.{ts,tsx}'],
-  'Platform SQL': ['packages/core/migrations/*.sql'],
+  'Platform SQL': ['packages/core/install/*.sql'],
   'Example (SQL and site)': [
     'examples/campaigns/sql/*.sql',
     'examples/campaigns/dev/*.sql',

@@ -46,12 +46,7 @@ const run: Run = {
   issuer,
   postgres: { network: 'publish', port: 5432 },
   sql: [
-    { file: join(repository, 'packages/core/migrations/0001_platform.sql') },
-    { file: join(repository, 'packages/core/migrations/0002_workflow.sql') },
-    { file: join(repository, 'packages/core/migrations/0003_settings.sql') },
-    { file: join(repository, 'packages/core/migrations/0004_dashboards.sql') },
-    { file: join(repository, 'packages/core/migrations/0005_dashboard_widgets.sql') },
-    { file: join(repository, 'packages/core/migrations/0006_jobs.sql') },
+    { file: join(repository, 'packages/core/install/platform.sql') },
     ...(folder.sql ?? []).map((file) => ({ file: join(dir, file) })),
     { file: join(repository, 'deploy/sql/administrator.sql') },
   ],

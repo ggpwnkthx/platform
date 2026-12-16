@@ -27,13 +27,12 @@ import { platformName, themeCss } from './src/theme.ts'
 const root = import.meta.dirname
 const repository = join(root, '../..')
 /**
- * One of the platform's migrations, by the name `@platform/core` gives it. The dev mode reads
- * them through the package, so it holds wherever the interface is installed; a migration that
- * is not there stops the build rather than building a page without it. A migration added to
- * core is named here too.
+ * The platform's installer, by the name `@platform/core` gives it. The dev mode reads it
+ * through the package, so it holds wherever the interface is installed; an installer that is
+ * not there stops the build rather than building a page without it.
  */
-const migration = (name: string) =>
-  createRequire(join(root, 'package.json')).resolve(`@platform/core/migrations/${name}`)
+const installer = (name: string) =>
+  createRequire(join(root, 'package.json')).resolve(`@platform/core/install/${name}`)
 
 interface SiteFolder {
   sql?: string[]
@@ -92,16 +91,7 @@ function platformSite(dir: string, inPage: boolean): Plugin {
   const source = () => {
     const lines = folder.extensions ? [`import ${from(folder.extensions)}`] : []
     if (!inPage) return [...lines, 'export const startInPage = null'].join('\n')
-    const files = [
-      migration('0001_platform.sql'),
-      migration('0002_workflow.sql'),
-      migration('0003_settings.sql'),
-      migration('0004_dashboards.sql'),
-      migration('0005_dashboard_widgets.sql'),
-      migration('0006_jobs.sql'),
-      ...(folder.sql ?? []),
-      ...(folder.pglite?.sql ?? []),
-    ]
+    const files = [installer('platform.sql'), ...(folder.sql ?? []), ...(folder.pglite?.sql ?? [])]
     return [
       ...lines,
       `import { inPage } from ${JSON.stringify(join(root, 'dev/inpage.ts'))}`,

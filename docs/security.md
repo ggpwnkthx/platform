@@ -74,7 +74,7 @@ Restrict database ownership, schema administration, `BYPASSRLS`, and access to t
 reserved `platform_core` role. Owners and administrators control policies, triggers,
 and other parts of the database that ordinary role privileges rely on.
 
-The migration creates policy and versioning machinery. Operators can install the
+The installer creates policy and versioning machinery. Operators can install the
 optional DDL guard to protect row-security settings and versioning triggers on
 versioned tables. The guard allows trusted administrators to manage the database.
 See [database checks and recovery](operations.md#database-checks-and-recovery).

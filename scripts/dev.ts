@@ -280,7 +280,7 @@ try {
     ].join('\n')
   )
 
-  // The scheduler: its extension, and who may schedule, after the migration's roles are made.
+  // The scheduler: its extension, and who may schedule, after the installer's roles are made.
   if (cron)
     psql(
       ['-1', '-v', 'ON_ERROR_STOP=1', '-f', '-'],

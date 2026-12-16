@@ -27,22 +27,16 @@ examples assume the dedicated empty database is named `platform`.
      -c "SELECT name FROM pg_available_extensions WHERE name = 'btree_gist';"
    ```
 
-2. From the repository root, run the migrations once as the cluster administrator, in their
-   order. They create or validate reserved cluster roles and change privileges on the target
-   database.
+2. From the repository root, run the installer once as the cluster administrator. It creates
+   or validates reserved cluster roles and changes privileges on the target database.
 
    ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0002_workflow.sql
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0003_settings.sql
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0004_dashboards.sql
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0005_dashboard_widgets.sql
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0006_jobs.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/install/platform.sql
    ```
 
-   A failure rolls back the transaction of the file that failed. The first initializes a
-   dedicated empty database: it refuses a database that already has a `platform` schema. A
-   successful installation has no down migration.
+   A failure rolls back the transaction. The installer initializes a dedicated empty
+   database: it refuses a database that already has a `platform` schema. A successful
+   installation has no down migration.
 
 3. Verify the marker, then [apply the site's SQL](sql.md) if needed.
 
@@ -67,39 +61,33 @@ examples assume the dedicated empty database is named `platform`.
 ## Upgrade the database
 
 An installation is one version: `platform.installation` holds it, and the interface refuses
-a database of another version, so an upgrade is the migration of a new version followed by
-the publication of the interface built for it.
+a database of another version. The repository holds one installer, `platform.sql`, which
+installs that version in a new database; it raises no existing installation, and refuses a
+database that already has a `platform` schema.
 
-1. Take a logical backup, as [below](#database-checks-and-recovery). A migration has no
-   down path, as the installation has none.
-2. Apply the migration of the new version in one transaction, as the cluster administrator.
-   It is a numbered file beside the first, `packages/core/migrations/0002_….sql` and after,
-   and it raises the version the marker holds:
+1. Take a logical backup, as [below](#database-checks-and-recovery). An installation has no
+   down path.
+2. Install the new version in a new dedicated database, as the cluster administrator, and
+   [apply the site's SQL](sql.md) to it again.
+3. Move the site's data to the new database, and publish the interface of that version.
 
-   ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0006_jobs.sql
-   ```
+The numbered migrations that raised an installation of 0.5.1, 0.6.0, 0.7.0, 0.8.0 or 0.9.0 to
+the next version — `0001_platform.sql` to `0006_jobs.sql` — are in the repository's history
+(`git log --diff-filter=D -- packages/core/migrations`), not in the tree. A deployment that
+still runs one of those versions and cannot be reinstalled takes them from there, in order,
+each in one transaction as the cluster administrator, and stops at the version its interface
+expects.
 
-3. Publish the interface of that version. Until it is published, readers see the refusal
-   that says the database is newer than the interface, and nothing is written.
-
-An installation of 0.5.1 is upgraded to 0.6.0 by `0002_workflow.sql`, which adds the
-workflow: the edges PostgreSQL records between objects, the edges a person declares for a
-routine, and the layouts of the graph. An installation of 0.6.0 is upgraded to 0.7.0 by
-`0003_settings.sql`, which adds `platform.settings`: what each person has chosen for
-themself, read and written by that login alone. An installation of 0.7.0 is upgraded to
-0.8.0 by `0004_dashboards.sql`, which adds `platform.dashboards`: the pages a person
-builds out of the tables they may read, and shares with whom PostgreSQL says. An
-installation of 0.8.0 is upgraded to 0.9.0 by `0005_dashboard_widgets.sql`, which lets a
-dashboard hold a card of words: a widget that is drawn from no relation, and so is read by
-everyone it is shared with, and whose links name relations of their own. An installation of
-0.9.0 is upgraded to 0.10.0 by `0006_jobs.sql`, which adds the jobs: the handlers that claim
-work outside PostgreSQL, the pipelines that order it, the runs that are started, the queue that
-holds a step until a handler takes it, and the attempts that are kept of what each did. An
-installation of 0.5.1 takes all five, in their order. `0001_platform.sql` installs a
-database and is not
-applied twice; every file after it upgrades the version the marker holds and refuses a
-database of any other.
+What the installer makes, in the order it makes it: the reserved roles; the platform's own
+schema, with its marker, the versions every row keeps and the functions that make a table;
+the answers it gives about the caller's own roles; metadata; the workflow — the edges
+PostgreSQL records between objects, the edges a person declares for a routine, and the
+layouts of the graph; `platform.settings`, what each person has chosen for themself, read
+and written by that login alone; `platform.dashboards`, the pages a person builds out of the
+tables they may read and shares with whom PostgreSQL says, a card of words among them; and
+the jobs — the handlers that claim work outside PostgreSQL, the pipelines that order it, the
+runs that are started, the queue that holds a step until a handler takes it, and the
+attempts that are kept of what each did.
 
 ## Configure PostgreSQL and the issuer
 
@@ -150,7 +138,7 @@ development build, where PostgreSQL runs in the page.
 
 The [PostgreSQL image](../deploy/postgres/Dockerfile) carries pg_cron and preloads it; the
 Compose stack and `bun run dev` apply [the scheduler script](../deploy/sql/pg_cron.sql) after the
-migration. A deployment made with them schedules jobs from the start. `PLATFORM_PG_CRON=0` starts
+installer. A deployment made with them schedules jobs from the start. `PLATFORM_PG_CRON=0` starts
 the server without it: no library is loaded, nothing is scheduled, and the script is not applied.
 
 1. Preload it, on a server of your own. The image does this itself: the jobs are kept in
@@ -233,7 +221,7 @@ _run_ is one start of a pipeline; and a _job_ is one step of a run, kept in
 `platform.job_queue` until a handler claims it. The database keeps the queue, the claims and
 what each attempt did; the handler does the work as a role of its own, so that role's grants,
 row policies, stamps and row history apply to what it writes as they do to a session's. The
-migration installs all of it: no extension, and nothing preloaded.
+installer makes all of it: no extension, and nothing preloaded.
 
 1. Make the group whose members run handlers, as the cluster superuser or the administrator of
    a managed server. [The script](../deploy/sql/handlers.sql) creates `platform_handlers`, an
@@ -370,7 +358,7 @@ and response headers.
 
 A flexible server runs the platform, with three things arranged differently: who signs a person
 in, what an administrator may change, and how the relay reaches the database. Everything else —
-the migration, the site's SQL, the interface, the scheduler — is as it is here.
+the installer, the site's SQL, the interface, the scheduler — is as it is here.
 
 **Who signs in.** The server authenticates with Microsoft Entra ID and takes an Entra access
 token as the _password_; the role is the Entra principal name, exactly as it is spelled and
@@ -389,7 +377,7 @@ also be loaded at start. What follows from that:
 - [`guard.sql`](../deploy/sql/guard.sql) cannot be installed: an event trigger needs a superuser.
   [`harden.sql`](../deploy/sql/harden.sql) may not be permitted either. The
   [doctor script](../deploy/sql/doctor.sql) says so, and names the managed server.
-- The migration needs PostgreSQL 18 or newer, which the service offers; the administrator who
+- The installer needs PostgreSQL 18 or newer, which the service offers; the administrator who
   owns the database installs it, and may make roles.
 
 ### Configure the server
@@ -412,18 +400,13 @@ also be loaded at start. What follows from that:
    them be set; [the doctor script](../deploy/sql/doctor.sql) says which of them a deployment
    has left open.
 
-2. Make the database and install the platform, as the administrator who owns it: the migration,
+2. Make the database and install the platform, as the administrator who owns it: the installer,
    then the site's SQL, then [the scheduler](../deploy/sql/pg_cron.sql), then the
    [administrator bootstrap](../deploy/sql/administrator.sql).
 
    ```bash
    psql "host=<server>.postgres.database.azure.com dbname=platform user=<admin> sslmode=require" \
-     -1 -v ON_ERROR_STOP=1 -f packages/core/migrations/0001_platform.sql \
-     -f packages/core/migrations/0002_workflow.sql \
-     -f packages/core/migrations/0003_settings.sql \
-     -f packages/core/migrations/0004_dashboards.sql \
-     -f packages/core/migrations/0005_dashboard_widgets.sql \
-     -f packages/core/migrations/0006_jobs.sql
+     -1 -v ON_ERROR_STOP=1 -f packages/core/install/platform.sql
    ```
 
    On a managed server the scheduler's schema and tables may belong to a role the administrator
@@ -498,7 +481,7 @@ the platform's issuer, Traefik, the relay, and the built site. It binds publishe
 to loopback. The sign-in pages are the site's own: Campaigns' site build writes them, in the
 interface's look, and the issuer sends the browser to them: see
 [the sign-in pages](../examples/campaigns/README.md#the-sign-in-pages).
-Use a fresh Compose volume for initialization. The stack applies the migration and
+Use a fresh Compose volume for initialization. The stack applies the installer and
 site SQL in one transaction when it initializes the PostgreSQL data directory.
 
 1. With Docker Compose, Bun, and OpenSSL available, generate local certificates
@@ -543,7 +526,7 @@ counts the gateway as the peer. Use PostgreSQL role limits for caps across pods.
 
 The optional [DDL guard](../deploy/sql/guard.sql) protects row security and the
 history triggers from changes by ordinary table owners. Install it as cluster
-superuser after the migration. Review [catalog hardening](../deploy/sql/harden.sql)
+superuser after the installer. Review [catalog hardening](../deploy/sql/harden.sql)
 separately because its shared-catalog permissions affect the cluster. The
 [doctor script](../deploy/sql/doctor.sql) checks the deployment. The
 [restore script](../deploy/sql/restore.sql) removes the optional guard and puts

@@ -11,7 +11,7 @@
 --   who may see what       a member sees their own loans and their own row; the cost of a
 --                          tool is the librarians'
 --
--- Run once, as the server's superuser, after packages/core/migrations/0001_platform.sql and
+-- Run once, as the server's superuser, after packages/core/install/platform.sql and
 -- sql/roles.sql.
 
 CREATE SCHEMA library AUTHORIZATION librarians;

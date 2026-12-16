@@ -8,7 +8,7 @@ import { zone, zoneStatement } from '../src/session/settings.ts'
 import { choose, type Person } from './Choose.tsx'
 
 /**
- * The dev mode: PostgreSQL 18 inside the page (PGlite), installed with the real migration and
+ * The dev mode: PostgreSQL 18 inside the page (PGlite), installed with the real installer and
  * the SQL files the site's folder applies, with the PGlite extensions the site gives it. The
  * page is the identity provider here: choosing a person makes the one session theirs, and
  * every grant, row policy and trigger applies to them as it would on a server. It is never part of a published build: `vite.ts` imports it

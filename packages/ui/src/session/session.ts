@@ -86,7 +86,7 @@ const read = async (db: Session) => {
     throw new Error(
       `This database is at version ${identity.platform_version}, ${mismatch} than this interface (${VERSION}). ` +
         (mismatch === 'older'
-          ? 'Install the matching migration.'
+          ? 'Install the matching version of the platform.'
           : 'Publish the matching interface.')
     )
   const catalog = await readCatalog(db)
