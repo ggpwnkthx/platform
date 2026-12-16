@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Alert,
   Button,
   Divider,
@@ -17,21 +18,24 @@ import {
   type DashboardRow,
 } from '@platform/core'
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp, Copy, Plus, Settings, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Minus, Plus, Settings, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { queries } from '../app/read.ts'
 import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
 import { DangerButton, ToolButton } from '../ui/controls.tsx'
 import { ToolButtonTo } from '../ui/links.tsx'
-import { Board, BoardCell } from '../ui/dashboard/board.tsx'
+import { ArrangeBoard, DragHandle, ResizeHandle } from '../ui/dashboard/arrange.tsx'
+import { BoardCell } from '../ui/dashboard/board.tsx'
 import { Loaded, Page } from '../ui/Page.tsx'
 import { forgetDraft, keepDraft, keptDraft } from './draft.ts'
 import {
   blankDraft,
+  blankWidget,
   copyOf,
   definitionOf,
   type Draft,
+  type Drawn,
   draftOf,
   drawnOf,
   problemOf,
@@ -87,6 +91,11 @@ export function EditDashboardPage() {
  * the builder's own until it is saved, and saving is a change like any other — said in
  * words, shown as the statement it is, and run as the reader. The browser keeps the draft
  * beside the dashboard meanwhile, so that a page closed mid-way does not lose it.
+ *
+ * The widgets are arranged by hand on the board (`ui/dashboard/arrange.tsx`): each is
+ * dragged by its handle to another place and made wider or narrower by its edge, and what
+ * is changed in the drawer of a widget's settings is drawn in its card as it is changed, so
+ * that a widget is seen as it is made.
  */
 function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft }) {
   const { identity, catalog } = useSession()
@@ -116,10 +125,16 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
     written.current = text
     keepDraft(id, base, draft)
   }, [id, base, draft, before])
+  // What is changed in the drawer of a widget's settings is the builder's own while it is
+  // changed: the drawer is given it and gives it back. A widget that is not made yet is a
+  // new one each time the drawer is opened for one.
+  const [held, setHeld] = useState<Widget | null>(null)
   // The widget whose settings are open is named in the address, so that going back closes
   // them. The builder is drawn at two addresses, so the one it is at is the one it stays at.
-  const open = (widget?: string) =>
+  const open = (widget?: string) => {
+    setHeld(widget === 'new' ? blankWidget() : null)
     void navigate({ to: here, search: { ...search, widget }, replace: true })
+  }
   const at = search.widget ? draft.widgets.findIndex((one) => one.widget?.id === search.widget) : -1
   const editing =
     search.widget === 'new'
@@ -127,6 +142,34 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
       : at >= 0
         ? { at, widget: draft.widgets[at]!.widget }
         : null
+  // The address may name a widget that is not made yet without the builder having opened
+  // it — a page loaded at it, or the back button — and what was held is let go when the
+  // drawer is closed by anything but the builder.
+  useEffect(() => {
+    if (!editing) {
+      if (held) setHeld(null)
+    } else if (!editing.widget && !held) setHeld(blankWidget())
+  }, [editing, held])
+  // What the drawer changes: what the builder holds, where it is of the widget the address
+  // names; otherwise what is saved.
+  const working = !editing
+    ? null
+    : editing.widget
+      ? held?.id === editing.widget.id
+        ? held
+        : editing.widget
+      : held
+  // What the board shows: each widget of the draft, and the one being made as it is made.
+  const drawn: Drawn[] = draft.widgets.map((one) =>
+    working && one.widget?.id === working.id
+      ? { key: one.key, name: working.name, widget: working, raw: working }
+      : one
+  )
+  if (working && !draft.widgets.some((one) => one.widget?.id === working.id))
+    drawn.push(drawnOf(working, draft.widgets.length))
+  // The widget that was taken out last may be put back, until the draft is saved or thrown
+  // away: nothing of it is written, so nothing is lost but the making of it again.
+  const [taken, setTaken] = useState<{ at: number; one: Drawn } | null>(null)
   const commit = (index: number, widget: Widget) =>
     setDraft((was) => ({
       ...was,
@@ -135,16 +178,53 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
           ? [...was.widgets, drawnOf(widget, was.widgets.length)]
           : was.widgets.map((one, i) => (i === index ? drawnOf(widget, i) : one)),
     }))
-  const removeAt = (index: number) =>
+  const removeAt = (index: number) => {
+    const one = draft.widgets[index]
+    if (!one) return
+    setTaken({ at: index, one })
     setDraft((was) => ({ ...was, widgets: was.widgets.filter((_, i) => i !== index) }))
-  const move = (index: number, by: number) =>
+  }
+  const putBack = () => {
+    if (!taken) return
     setDraft((was) => {
-      const to = index + by
-      if (to < 0 || to >= was.widgets.length) return was
       const widgets = [...was.widgets]
-      widgets.splice(to, 0, ...widgets.splice(index, 1))
+      widgets.splice(Math.min(taken.at, widgets.length), 0, taken.one)
       return { ...was, widgets }
     })
+    setTaken(null)
+  }
+  // A widget is moved to another place among the widgets of the draft. The place a widget
+  // is being made at is not one of them yet, and nothing is moved to it or from it.
+  const moveTo = (from: number, to: number) =>
+    setDraft((was) => {
+      if (from < 0 || to < 0 || from >= was.widgets.length || to >= was.widgets.length) return was
+      if (from === to) return was
+      const widgets = [...was.widgets]
+      widgets.splice(to, 0, ...widgets.splice(from, 1))
+      return { ...was, widgets }
+    })
+  // How wide a widget is drawn is the widget's own here, and is saved with the dashboard.
+  const widen = (index: number, span: number) =>
+    setDraft((was) => {
+      const one = was.widgets[index]?.widget
+      if (!one) return was
+      const next = Math.max(1, Math.min(12, span))
+      return {
+        ...was,
+        widgets: was.widgets.map((other, i) =>
+          i === index && other.widget
+            ? { ...other, widget: { ...other.widget, span: next } }
+            : other
+        ),
+      }
+    })
+  const rename = (index: number, name: string) =>
+    setDraft((was) => ({
+      ...was,
+      widgets: was.widgets.map((one, i) =>
+        i === index && one.widget ? { ...one, name, widget: { ...one.widget, name } } : one
+      ),
+    }))
   // A second widget of the same kind, beside the first.
   const duplicate = (index: number) =>
     setDraft((was) => {
@@ -178,6 +258,7 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
         verb: 'Make',
         done: (results) => {
           forgetDraft(null)
+          setTaken(null)
           const made = results[0]?.rows[0]?.id
           if (made)
             void navigate({
@@ -196,13 +277,17 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
         { ...dashboardUpdateStatement(saved.id, saved.version, next), changesARow: true },
       ],
       said: changes,
-      done: () => forgetDraft(saved.id),
+      done: () => {
+        forgetDraft(saved.id)
+        setTaken(null)
+      },
     })
   }
   // What is saved is read again as the changes are given up: another session may have saved
   // the dashboard since, and what is built on is then what is saved now.
   const discard = () => {
     setDraft(before)
+    setTaken(null)
     void queries.invalidateQueries()
   }
   const remove = () => {
@@ -290,98 +375,167 @@ function Builder({ saved, before }: { saved: DashboardRow | null; before: Draft 
             {problem}
           </Text>
         )}
+        {taken && (
+          <Alert color="blue" title={`The widget “${taken.one.name}” is taken out`} role="status">
+            <Group gap="xs" align="center">
+              <Text size="sm">Nothing is written until you save.</Text>
+              <ToolButton onClick={putBack}>Put it back</ToolButton>
+            </Group>
+          </Alert>
+        )}
         <Text size="xs" c="dimmed">
           {changes.length === 0
             ? 'Nothing to save.'
             : `${changes.length} ${changes.length === 1 ? 'change is' : 'changes are'} not saved.`}
         </Text>
-        <Board>
-          {draft.widgets.map((one, index) => (
-            <BoardCell key={one.key} span={one.widget ? spanOf(one.widget) : 12}>
+        <ArrangeBoard
+          cells={drawn.map((one) => ({
+            key: one.key,
+            span: one.widget ? spanOf(one.widget) : 12,
+          }))}
+          move={moveTo}
+          span={widen}
+          after={
+            <BoardCell span={4}>
+              <Button
+                variant="default"
+                h="100%"
+                leftSection={<Plus size={14} />}
+                onClick={() => open('new')}
+              >
+                Add widget
+              </Button>
+            </BoardCell>
+          }
+        >
+          {(index) => {
+            const one = drawn[index]!
+            // The widget whose settings are open is changed in the drawer alone: its card
+            // shows what the drawer holds, and offers nothing that would change it elsewhere.
+            const making = working?.id === one.widget?.id
+            // A widget that could not be read has no width of its own and no name to change:
+            // it is moved and taken away, and nothing else.
+            const canChange = !making && !!one.widget
+            const span = one.widget ? spanOf(one.widget) : 12
+            return (
               <WidgetCard
                 drawn={one}
                 dashboard={id}
-                ready={index < shown}
-                change={(options) => draw(index, options)}
+                ready={making || index < shown}
+                change={(options) =>
+                  working && making ? setHeld({ ...working, options }) : draw(index, options)
+                }
+                rename={canChange ? (name) => rename(index, name) : undefined}
+                handle={making ? undefined : <DragHandle cellKey={one.key} name={one.name} />}
+                edge={canChange ? <ResizeHandle cellKey={one.key} name={one.name} /> : undefined}
                 editing={
-                  <>
-                    <Divider />
-                    <Text size="xs" c="dimmed">
-                      Change it
-                    </Text>
-                    {/* A widget that could not be read cannot be changed, only taken away. */}
-                    {one.widget && (
+                  making ? undefined : (
+                    <>
+                      <Divider />
+                      <Text size="xs" c="dimmed">
+                        Change it
+                      </Text>
+                      {/* A widget that could not be read cannot be changed, only taken away. */}
+                      {one.widget && (
+                        <ToolButton
+                          variant="subtle"
+                          justify="flex-start"
+                          leftSection={<Settings size={12} />}
+                          aria-label={`Change ${one.name}`}
+                          onClick={() => open(one.widget!.id)}
+                        >
+                          Settings
+                        </ToolButton>
+                      )}
+                      {one.widget && (
+                        <ToolButton
+                          variant="subtle"
+                          justify="flex-start"
+                          leftSection={<Copy size={12} />}
+                          aria-label={`Duplicate ${one.name}`}
+                          onClick={() => duplicate(index)}
+                        >
+                          Duplicate
+                        </ToolButton>
+                      )}
                       <ToolButton
                         variant="subtle"
                         justify="flex-start"
-                        leftSection={<Settings size={12} />}
-                        aria-label={`Change ${one.name}`}
-                        onClick={() => open(one.widget!.id)}
+                        leftSection={<ArrowUp size={12} />}
+                        aria-label={`Move ${one.name} earlier`}
+                        disabled={index === 0}
+                        onClick={() => moveTo(index, index - 1)}
                       >
-                        Settings
+                        Move earlier
                       </ToolButton>
-                    )}
-                    {one.widget && (
                       <ToolButton
                         variant="subtle"
                         justify="flex-start"
-                        leftSection={<Copy size={12} />}
-                        aria-label={`Duplicate ${one.name}`}
-                        onClick={() => duplicate(index)}
+                        leftSection={<ArrowDown size={12} />}
+                        aria-label={`Move ${one.name} later`}
+                        disabled={index === draft.widgets.length - 1}
+                        onClick={() => moveTo(index, index + 1)}
                       >
-                        Duplicate
+                        Move later
                       </ToolButton>
-                    )}
-                    <ToolButton
-                      variant="subtle"
-                      justify="flex-start"
-                      leftSection={<ArrowUp size={12} />}
-                      aria-label={`Move ${one.name} earlier`}
-                      disabled={index === 0}
-                      onClick={() => move(index, -1)}
-                    >
-                      Move earlier
-                    </ToolButton>
-                    <ToolButton
-                      variant="subtle"
-                      justify="flex-start"
-                      leftSection={<ArrowDown size={12} />}
-                      aria-label={`Move ${one.name} later`}
-                      disabled={index === draft.widgets.length - 1}
-                      onClick={() => move(index, 1)}
-                    >
-                      Move later
-                    </ToolButton>
-                    <DangerButton
-                      variant="subtle"
-                      justify="flex-start"
-                      leftSection={<Trash2 size={12} />}
-                      aria-label={`Remove ${one.name}`}
-                      onClick={() => removeAt(index)}
-                    >
-                      Remove
-                    </DangerButton>
-                  </>
+                      {one.widget && (
+                        <Group gap="xs" justify="space-between" wrap="nowrap">
+                          <Text size="sm">Width</Text>
+                          <Group gap={4} wrap="nowrap">
+                            <ActionIcon
+                              size="sm"
+                              variant="default"
+                              aria-label={`Make ${one.name} narrower`}
+                              disabled={span <= 1}
+                              onClick={(event) => {
+                                // The panel stays open while the width is changed.
+                                event.stopPropagation()
+                                widen(index, span - 1)
+                              }}
+                            >
+                              <Minus size={12} />
+                            </ActionIcon>
+                            <Text size="xs" w={56} ta="center">
+                              {span} of 12
+                            </Text>
+                            <ActionIcon
+                              size="sm"
+                              variant="default"
+                              aria-label={`Make ${one.name} wider`}
+                              disabled={span >= 12}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                widen(index, span + 1)
+                              }}
+                            >
+                              <Plus size={12} />
+                            </ActionIcon>
+                          </Group>
+                        </Group>
+                      )}
+                      <DangerButton
+                        variant="subtle"
+                        justify="flex-start"
+                        leftSection={<Trash2 size={12} />}
+                        aria-label={`Remove ${one.name}`}
+                        onClick={() => removeAt(index)}
+                      >
+                        Remove
+                      </DangerButton>
+                    </>
+                  )
                 }
               />
-            </BoardCell>
-          ))}
-          <BoardCell span={4}>
-            <Button
-              variant="default"
-              h="100%"
-              leftSection={<Plus size={14} />}
-              onClick={() => open('new')}
-            >
-              Add widget
-            </Button>
-          </BoardCell>
-        </Board>
+            )
+          }}
+        </ArrangeBoard>
       </Stack>
-      {editing && (
+      {editing && working && (
         <WidgetSheet
-          key={`${editing.at}:${editing.widget?.id ?? 'new'}`}
-          widget={editing.widget}
+          key={`${editing.at}:${working.id}`}
+          widget={working}
+          making={!editing.widget}
+          onChange={setHeld}
           onClose={() => open(undefined)}
           onDone={(widget) => {
             commit(editing.at, widget)

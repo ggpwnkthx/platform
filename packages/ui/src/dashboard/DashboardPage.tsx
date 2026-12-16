@@ -1,15 +1,18 @@
 import { Alert, Group, Text } from '@mantine/core'
 import { dashboardStatement, type DashboardRow } from '@platform/core'
 import { useNavigate, useParams } from '@tanstack/react-router'
+import { Filter } from 'lucide-react'
+import { useState } from 'react'
 import { propose } from '../change/change.ts'
 import { useSession } from '../session/session.ts'
 import { ToolButton } from '../ui/controls.tsx'
 import { ToolButtonTo } from '../ui/links.tsx'
 import { Board, BoardCell } from '../ui/dashboard/board.tsx'
 import { Empty, Loaded, Page } from '../ui/Page.tsx'
-import { readWidgets, spanOf } from './model.ts'
+import { readWidgets, relationsOf, spanOf } from './model.ts'
 import { useReveal } from './reveal.ts'
 import { useDashboard } from './read.ts'
+import { conditionsOf, ScopeNote, ScopeProvider, ScopeSheet, useScopes } from './scope.tsx'
 import { WidgetCard } from './widgets.tsx'
 
 /**
@@ -39,6 +42,14 @@ function Dashboard({ dashboard }: { dashboard: DashboardRow }) {
   const drawn = readWidgets(dashboard.definition)
   // The widgets draw themselves one at a time, so that a dashboard of charts stays answerable.
   const shown = useReveal(drawn?.length ?? 0)
+  // What the reader has narrowed this dashboard to, of their own.
+  const { scopes, clear } = useScopes(dashboard.id)
+  const [narrowing, setNarrowing] = useState(false)
+  const relations = relationsOf(drawn ?? [])
+  const inForce = relations.reduce(
+    (n, relation) => n + conditionsOf(scopes[`${relation.schema}.${relation.table}`]),
+    0
+  )
   // Its maker changes it, and an operator; PostgreSQL says so as well, when the change is run.
   const mayEdit = dashboard.created_by === identity.username || identity.is_operator
   // A copy is the reader's own: it is made as a shown statement, shared with nobody until
@@ -67,6 +78,15 @@ function Dashboard({ dashboard }: { dashboard: DashboardRow }) {
       description={dashboard.notes ?? undefined}
       actions={
         <Group gap="xs">
+          {relations.length > 0 && (
+            <ToolButton
+              leftSection={<Filter size={14} />}
+              variant={inForce ? 'light' : undefined}
+              onClick={() => setNarrowing(true)}
+            >
+              Your filter{inForce ? ` (${inForce})` : ''}
+            </ToolButton>
+          )}
           <ToolButton onClick={copy}>Copy</ToolButton>
           {mayEdit && (
             <ToolButtonTo to="/dashboards/$id/edit" params={{ id: dashboard.id }}>
@@ -80,20 +100,30 @@ function Dashboard({ dashboard }: { dashboard: DashboardRow }) {
       <Text size="xs" c="dimmed">
         Made by {dashboard.created_by}, shared with {dashboard.shared_with ?? 'nobody'}
       </Text>
-      {drawn === null ? (
-        <Alert color="red" title="This dashboard could not be read" role="alert">
-          What it holds is not a list of widgets.
-        </Alert>
-      ) : drawn.length === 0 ? (
-        <Empty>This dashboard has no widgets.</Empty>
-      ) : (
-        <Board>
-          {drawn.map((one, at) => (
-            <BoardCell key={one.key} span={one.widget ? spanOf(one.widget) : 12}>
-              <WidgetCard drawn={one} dashboard={dashboard.id} ready={at < shown} />
-            </BoardCell>
-          ))}
-        </Board>
+      <ScopeNote scopes={scopes} relations={relations} onClear={clear} />
+      <ScopeProvider scopes={scopes}>
+        {drawn === null ? (
+          <Alert color="red" title="This dashboard could not be read" role="alert">
+            What it holds is not a list of widgets.
+          </Alert>
+        ) : drawn.length === 0 ? (
+          <Empty>This dashboard has no widgets.</Empty>
+        ) : (
+          <Board>
+            {drawn.map((one, at) => (
+              <BoardCell key={one.key} span={one.widget ? spanOf(one.widget) : 12}>
+                <WidgetCard drawn={one} dashboard={dashboard.id} ready={at < shown} />
+              </BoardCell>
+            ))}
+          </Board>
+        )}
+      </ScopeProvider>
+      {narrowing && (
+        <ScopeSheet
+          dashboard={dashboard.id}
+          relations={relations}
+          onClose={() => setNarrowing(false)}
+        />
       )}
     </Page>
   )

@@ -37,11 +37,14 @@ export function useLayer(opened: boolean) {
 /**
  * Escape closes a popover that is open, wherever the focus is. A popover hears Escape only
  * from inside itself, and what it holds may take the focus away — a button that is no
- * longer drawn leaves it nowhere — so that Escape would otherwise do nothing.
+ * longer drawn leaves it nowhere — so that Escape would otherwise do nothing. A popover
+ * counts among the layers while it is open, so that Escape closes it and not the drawer it
+ * was opened from.
  */
 export function useEscapePopover(opened: boolean, onClose: () => void) {
+  const onTop = useLayer(opened)
   useWindowEvent('keydown', (event) => {
-    if (opened && event.key === 'Escape' && !event.isComposing) onClose()
+    if (opened && event.key === 'Escape' && !event.isComposing && onTop(event)) onClose()
   })
 }
 

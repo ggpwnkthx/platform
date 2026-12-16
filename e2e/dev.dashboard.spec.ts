@@ -678,3 +678,176 @@ test('a dashboard is copied as a shown statement, and the copy is the reader’s
   await expect(page.getByRole('region', { name: 'Impressions owed' })).toContainText('6,550,000')
   await accessible(page)
 })
+
+test('the builder arranges widgets by hand, renames one where it stands, and shows a widget as it is made', async ({
+  page,
+}) => {
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await page.getByRole('link', { name: 'New dashboard' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Northwind')
+  await saveButton(page).click()
+  await run(page, /INSERT INTO platform.dashboards/)
+  await expect(page).toHaveURL(/#\/dashboards\/[0-9a-f-]{36}\/edit$/)
+
+  /** The widgets of the board, in the order they stand, by what they are called. */
+  const standing = () =>
+    page
+      .locator('.dashboard-board > .dashboard-cell > section')
+      .evaluateAll((cells) => cells.map((cell) => cell.getAttribute('aria-label')))
+  /** How wide a widget is drawn, of the twelve columns of the board. */
+  const widthOf = async (name: string) =>
+    Number(
+      await page
+        .getByRole('region', { name })
+        .locator('xpath=ancestor::div[contains(@class, "dashboard-cell")]')
+        .evaluate((cell) => getComputedStyle(cell).getPropertyValue('--dashboard-span'))
+    )
+
+  // A number: what the budgets of the objectives she may see come to. It is drawn in its
+  // card as it is made, and is in the draft only once it is done.
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  let sheet = page.getByRole('dialog', { name: 'New widget' })
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('What they come to')
+  await sheet.getByRole('combobox', { name: 'Kind' }).click()
+  await page.getByRole('option', { name: 'Stat — what something comes to' }).click()
+  await sheet.getByRole('combobox', { name: 'Schema' }).click()
+  await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+  // Half a relation is nothing to read yet, and the card says so.
+  await expect(page.getByText('Choose the relation this widget is drawn from.')).toBeVisible()
+  await sheet.getByRole('combobox', { name: 'Relation' }).click()
+  await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Metric', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Aggregate' }).click()
+  await page.getByRole('option', { name: 'Sum', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Budget', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'What they come to' })).toContainText('87,562.50')
+  await expect(page.getByText('Nothing to save.')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByText('1 change is not saved.')).toBeVisible()
+
+  // And the rows themselves.
+  await page.getByRole('button', { name: 'Add widget' }).click()
+  sheet = page.getByRole('dialog', { name: 'New widget' })
+  await sheet.getByRole('textbox', { name: 'Name' }).fill('The objectives')
+  await sheet.getByRole('combobox', { name: 'Schema' }).click()
+  await page.getByRole('option', { name: 'Campaigns', exact: true }).click()
+  await sheet.getByRole('combobox', { name: 'Relation' }).click()
+  await page.getByRole('option', { name: 'Objectives', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Done' }).click()
+  expect(await standing()).toEqual(['What they come to', 'The objectives'])
+
+  // A widget is dragged by its handle to where the other one stands.
+  const handle = await page
+    .getByRole('button', { name: 'Move The objectives', exact: true })
+    .boundingBox()
+  const over = await page.getByRole('region', { name: 'What they come to' }).boundingBox()
+  await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(over!.x + over!.width / 2, over!.y + over!.height / 2, { steps: 12 })
+  await page.mouse.up()
+  expect(await standing()).toEqual(['The objectives', 'What they come to'])
+
+  // And the keys do what the pointer does: the handle takes them for the place it stands in.
+  await page.getByRole('button', { name: 'Move The objectives', exact: true }).focus()
+  await page.keyboard.press('ArrowRight')
+  expect(await standing()).toEqual(['What they come to', 'The objectives'])
+
+  // Its edge makes it as wide as the column the pointer is over.
+  expect(await widthOf('What they come to')).toBe(4)
+  const edge = await page
+    .getByRole('button', { name: 'Change the width of What they come to', exact: true })
+    .boundingBox()
+  const board = await page.locator('.dashboard-board').boundingBox()
+  await page.mouse.move(edge!.x + edge!.width / 2, edge!.y + edge!.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(board!.x + board!.width * 0.75, edge!.y + edge!.height / 2, { steps: 12 })
+  await page.mouse.up()
+  expect(await widthOf('What they come to')).toBe(9)
+  // And the keys: one column at a time, and Home and End for the whole of the board.
+  await page
+    .getByRole('button', { name: 'Change the width of What they come to', exact: true })
+    .focus()
+  await page.keyboard.press('ArrowLeft')
+  expect(await widthOf('What they come to')).toBe(8)
+
+  // A widget is renamed where it stands, and Escape leaves the name as it was.
+  await page.getByRole('button', { name: 'Rename What they come to' }).click()
+  const name = page.getByRole('textbox', { name: 'The name of What they come to' })
+  await name.fill('What the budgets come to')
+  await name.press('Enter')
+  await expect(page.getByRole('region', { name: 'What the budgets come to' })).toBeVisible()
+  await page.getByRole('button', { name: 'Rename What the budgets come to' }).click()
+  await page.getByRole('textbox', { name: 'The name of What the budgets come to' }).fill('Nothing')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('region', { name: 'What the budgets come to' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Nothing' })).toHaveCount(0)
+
+  // A widget taken out of the draft may be put back, until the draft is saved or thrown away.
+  await page.getByRole('button', { name: 'What to do with The objectives' }).click()
+  await page.getByRole('button', { name: 'Remove The objectives' }).click()
+  await expect(page.getByRole('region', { name: 'The objectives' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Put it back' }).click()
+  await expect(page.getByRole('region', { name: 'The objectives' })).toBeVisible()
+
+  // What was done is said in words, and run as the statement it is.
+  await saveButton(page).click()
+  await expect(page.getByLabel('What the change does')).toContainText(
+    'The widget “What the budgets come to” is added.'
+  )
+  await run(page, /UPDATE platform.dashboards/)
+  await expect(saveButton(page)).toBeDisabled()
+  await page.getByRole('link', { name: 'View' }).click()
+  // What was arranged by hand is what was saved: the widgets, in their order, and their widths.
+  expect(await standing()).toEqual(['What the budgets come to', 'The objectives'])
+  expect(await widthOf('What the budgets come to')).toBe(8)
+  await accessible(page)
+})
+
+test('a reader narrows a dashboard with a filter of their own, and the dashboard is not changed', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@example.com', '/sql')
+  await save(page, 'What is owed', 'public', owed)
+
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await main(page).getByRole('link', { name: 'What is owed' }).click()
+  const number = page.getByRole('region', { name: 'Impressions owed' })
+  const grid = page.getByRole('grid', { name: 'Objectives' })
+  await expect(number).toContainText('6,550,000')
+  await expect(rowsRead(grid)).toHaveCount(6)
+
+  // She narrows the relation every widget of the dashboard is drawn from: the two
+  // objectives of Quillon, of the six she may see.
+  await page.getByRole('button', { name: 'Your filter', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: 'Your filter' })
+  await sheet.getByRole('button', { name: 'Narrow the rows' }).click()
+  const filter = page.getByRole('dialog', { name: /^Narrow the rows/ })
+  await filter.getByRole('combobox', { name: 'Column' }).click()
+  await page.getByRole('option', { name: 'Name', exact: true }).click()
+  await filter.getByRole('combobox', { name: 'Condition', exact: true }).click()
+  await page.getByRole('option', { name: 'contains', exact: true }).click()
+  await filter.getByRole('textbox', { name: 'Value' }).fill('Quillon')
+  await page.keyboard.press('Escape')
+  await sheet.getByRole('button', { name: 'Done' }).click()
+
+  await expect(rowsRead(grid)).toHaveCount(2)
+  await expect(number).toContainText('3,800,000')
+  await expect(page.getByText('Narrowed by your own filter: Objectives (1)')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Your filter (1)' })).toBeVisible()
+  await accessible(page)
+
+  // The choice is the reader's own: it is kept with their settings, in the database, and
+  // the dashboard is not written to. Signing in again is what a reader does on another
+  // browser, and the choice is there.
+  await signIn(page, 'alice@example.com', '/dashboards')
+  await main(page).getByRole('link', { name: 'What is owed' }).click()
+  await expect(rowsRead(page.getByRole('grid', { name: 'Objectives' }))).toHaveCount(2)
+  await expect(page.getByRole('region', { name: 'Impressions owed' })).toContainText('3,800,000')
+
+  // And it may be given up.
+  await page.getByRole('button', { name: 'Give it up' }).click()
+  await expect(rowsRead(page.getByRole('grid', { name: 'Objectives' }))).toHaveCount(6)
+  await expect(page.getByRole('region', { name: 'Impressions owed' })).toContainText('6,550,000')
+  await accessible(page)
+})

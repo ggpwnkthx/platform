@@ -219,6 +219,15 @@ time zone is, and the dashboard is not written to; a choice that says what the w
 saved with is no choice, and is kept as nothing. In the builder the same choice is the
 widget's own, and is saved with the dashboard.
 
+**Your filter** narrows a dashboard for the reader who opens it: a relation the dashboard is
+drawn from is chosen, and the conditions its rows are held to are made as any filter is, of
+the relation's own columns. Every widget drawn from that relation then shows the rows that
+answer them, as well as its own filter, and the page says which relations are narrowed and
+by how many conditions. A filter of a reader's own is kept with their settings, as the way
+they draw a chart is, and is written to no dashboard: it follows the reader to the next
+browser, and **Give it up** takes it away. The builder draws the widgets as they are saved,
+and not as a reader has narrowed them.
+
 ### Make and change a dashboard
 
 **New dashboard** opens the builder for a dashboard that is not made yet, and **Edit** — for
@@ -258,8 +267,23 @@ here.
 
 Beside its settings, a widget's card in the builder offers what may be done with it: a
 second one of the same kind is made beside it (**Duplicate**), it is moved earlier or later
-in the order the widgets are drawn in, or it is taken away. Each is a change to the draft,
-and is said in words when the dashboard is saved.
+in the order the widgets are drawn in, its width is made narrower or wider, or it is taken
+away. A widget that is taken away may be **put back** until the draft is saved or thrown
+away. Each is a change to the draft, and is said in words when the dashboard is saved.
+
+The widgets are arranged by hand as well as from the panel. Each card has a handle, which is
+dragged to another place on the board — the widget takes the place of the card the pointer
+is over — and an edge, which is dragged to make it as wide as the column the pointer is over;
+the twelve columns of the board show through while a widget is held. The handle and the edge
+take the arrow keys for the same: left and up are earlier or narrower, right and down are
+later or wider, and the edge takes Home and End for the whole of the board and the least of
+it. A widget's name is changed where it stands: the name is clicked, Enter or leaving the
+input keeps what was written, Escape leaves it as it was, and a name of nothing is not kept.
+
+A widget is drawn as it is made: while its drawer is open, its card on the board shows what
+the drawer holds, so that a kind, a relation or a metric is seen as it is chosen. What the
+drawer holds is the builder's own until **Done**, and is in the draft only then; closing the
+drawer leaves the widget as it was.
 
 Sharing is chosen in the builder: nobody, a role the maker is a member of, or — for an
 operator — everyone. A sharing the maker may no longer make is shown as it is, so that it

@@ -1,6 +1,7 @@
 import {
   dashboardOf,
   dashboardsOf,
+  type Filter,
   readAggregate,
   readChange,
   readHistogram,
@@ -25,11 +26,16 @@ import {
   trendOf,
   type WidgetMetric,
 } from './model.ts'
+import { useScope } from './scope.tsx'
 
 /**
  * What the dashboards are read with, as the reader: the list of them, one of them with its
  * widgets, and what a widget is drawn from. A widget reads its own rows or totals, so that
  * one widget's refusal leaves the rest of the dashboard drawn.
+ *
+ * Every read of a widget's relation is made within the scope the reader has laid over it
+ * (`scope.tsx`), so that a reader's own narrowing is part of what is asked, and of the key
+ * the answer is kept under.
  */
 
 /** How many periods the line behind a number is drawn from. */
@@ -43,23 +49,26 @@ export const useDashboard = (id: string) => useRead(['dashboard', id], (s) => da
 
 /** What a widget that adds up to one number is drawn from: its totals, read as the reader. */
 export function useTotals(widget: DrawnWidget, metric?: WidgetMetric) {
-  return useRead(['widget', widget.id, 'totals', widget, metric], (s) =>
-    readAggregate(s.db, totalsOf(widget, metric), bound(widget, 500))
+  const scope = useScope(widget.relation)
+  return useRead(['widget', widget.id, 'totals', widget, metric, scope], (s) =>
+    readAggregate(s.db, totalsOf(widget, metric, scope), bound(widget, 500))
   )
 }
 
 /** What each of a widget's metrics comes to, each of the rows it is narrowed to: one answer for each. */
 export function useEach(widget: DrawnWidget) {
+  const scope = useScope(widget.relation)
   const metrics = widget.metrics ?? []
-  return useRead(['widget', widget.id, 'each', widget], (s) =>
-    Promise.all(metrics.map((metric) => readAggregate(s.db, totalsOf(widget, metric), 1)))
+  return useRead(['widget', widget.id, 'each', widget, scope], (s) =>
+    Promise.all(metrics.map((metric) => readAggregate(s.db, totalsOf(widget, metric, scope), 1)))
   )
 }
 
 /** What a chart is drawn from: its groups, read as the reader. */
 export function useGroups(widget: DrawnWidget) {
-  return useRead(['widget', widget.id, 'groups', widget], (s) =>
-    readAggregate(s.db, aggregateOf(widget), bound(widget, 500))
+  const scope = useScope(widget.relation)
+  return useRead(['widget', widget.id, 'groups', widget, scope], (s) =>
+    readAggregate(s.db, aggregateOf(widget, scope), bound(widget, 500))
   )
 }
 
@@ -68,8 +77,9 @@ export function useGroups(widget: DrawnWidget) {
  * counted in, the earliest first. Null where the widget has no line.
  */
 export function useTrend(widget: DrawnWidget) {
-  return useRead(['widget', widget.id, 'trend', widget], async (s) => {
-    const asked = trendOf(widget)
+  const scope = useScope(widget.relation)
+  return useRead(['widget', widget.id, 'trend', widget, scope], async (s) => {
+    const asked = trendOf(widget, scope)
     if (!asked) return null
     const { groups, more } = await readAggregate(s.db, asked, TREND)
     return { groups: [...groups].reverse(), more }
@@ -78,13 +88,17 @@ export function useTrend(widget: DrawnWidget) {
 
 /** What a change is drawn from: one number since the period began, and one for the same stretch of the period before. */
 export function useChange(widget: DrawnWidget) {
-  return useRead(['widget', widget.id, 'change', widget], (s) => readChange(s.db, changeOf(widget)))
+  const scope = useScope(widget.relation)
+  return useRead(['widget', widget.id, 'change', widget, scope], (s) =>
+    readChange(s.db, changeOf(widget, scope))
+  )
 }
 
 /** What a histogram is drawn from: how many rows fall in each of the buckets its column is spread over. */
 export function useBuckets(widget: DrawnWidget) {
-  return useRead(['widget', widget.id, 'buckets', widget], (s) =>
-    readHistogram(s.db, histogramOf(widget))
+  const scope = useScope(widget.relation)
+  return useRead(['widget', widget.id, 'buckets', widget, scope], (s) =>
+    readHistogram(s.db, histogramOf(widget, scope))
   )
 }
 
@@ -115,16 +129,21 @@ async function rowsOfRelation(
 function useWidgetRows(
   widget: DrawnWidget,
   t: Table | undefined,
-  ask: (widget: DrawnWidget, t: Table) => { columns: string[]; asked: Asked; limit: number }
+  ask: (
+    widget: DrawnWidget,
+    t: Table,
+    scope: Filter | undefined
+  ) => { columns: string[]; asked: Asked; limit: number }
 ) {
   const signed = useSession()
   const age = useAge()
+  const scope = useScope(widget.relation)
   return useQuery({
-    queryKey: [age, 'widget', widget.id, 'rows', widget, t],
+    queryKey: [age, 'widget', widget.id, 'rows', widget, t, scope],
     enabled: !!t,
     queryFn: async () => {
       try {
-        const { columns, asked, limit } = ask(widget, t!)
+        const { columns, asked, limit } = ask(widget, t!, scope)
         return await rowsOfRelation(signed, t!, columns, asked, limit)
       } catch (error) {
         refused(error)
@@ -136,8 +155,8 @@ function useWidgetRows(
 
 /** The rows a table widget shows, in the order it asks for them. */
 export const useRows = (widget: DrawnWidget, t: Table | undefined) =>
-  useWidgetRows(widget, t, (one, table) => {
-    const { shown, asked, limit } = rowsOf(one, table)
+  useWidgetRows(widget, t, (one, table, scope) => {
+    const { shown, asked, limit } = rowsOf(one, table, scope)
     // A row with a key has a page of its own, which the first cell of the row leads to: the
     // key is read for that, and is not shown among the columns the widget names.
     const key = shown.some((c) => c.name === 'id')

@@ -1,5 +1,6 @@
+import type { Filter } from '@platform/core'
 import { settings, useSetting } from '../session/settings.ts'
-import type { Options, Widget } from './model.ts'
+import { type Options, readFilter, type Widget } from './model.ts'
 
 /**
  * What a widget is drawn with: the legend that names its series, the lines its marks stand
@@ -7,6 +8,10 @@ import type { Options, Widget } from './model.ts'
  * and a reader may choose otherwise for themselves — a choice of their own, kept with their
  * settings in the database (`platform.settings`) and not in the dashboard, so that reading
  * a dashboard writes nothing to it and a reader's choice follows them to the next browser.
+ *
+ * A reader keeps two kinds of choice beside a dashboard: how each of its widgets is drawn
+ * (here), and what narrows the rows of each relation it is drawn from (`scope.ts`). Both
+ * are kept under one name, so that one is not written over by the other.
  */
 
 /** What a widget is drawn with, as it is drawn. */
@@ -47,29 +52,51 @@ export function apart(chosen: Options, saved: Look): Options {
   return own
 }
 
-/** What a reader keeps of the look of a dashboard's widgets: by the id of each widget. */
-interface Kept {
+/** What a reader keeps of a dashboard: how each of its widgets is drawn, and what narrows each of its relations. */
+export interface Kept {
+  /** A choice of how a widget is drawn, by the id of the widget. */
   widgets?: Record<string, Options>
+  /** What narrows the rows of a relation, by its two names (`relationKey`). */
+  scopes?: Record<string, Filter>
 }
 
-/** The name a dashboard's looks are kept under in the reader's settings. */
-const nameOf = (dashboard: string) => `dashboard.${dashboard}`
+/** The name a reader's choices of a dashboard are kept under in their settings. */
+export const keptName = (dashboard: string) => `dashboard.${dashboard}`
 
-/** What was kept, as far as it is a choice for each of some widgets; nothing where it is not. */
-function keptOf(value: unknown): Record<string, Options> {
-  const widgets = (value as Kept | null | undefined)?.widgets
-  if (!widgets || typeof widgets !== 'object' || Array.isArray(widgets)) return {}
-  const read: Record<string, Options> = {}
-  for (const [id, one] of Object.entries(widgets)) {
-    if (!one || typeof one !== 'object') continue
-    const options: Options = {}
-    for (const key of looks) {
-      const held = (one as Options)[key]
-      if (typeof held === 'boolean') options[key] = held
+/** What was kept, as far as it is a choice for each of some widgets and a filter of each of some relations; nothing where it is not. */
+export function keptOf(value: unknown): Kept {
+  const held = (value as Kept | null | undefined) ?? {}
+  const read: Kept = {}
+  const widgets = held.widgets
+  if (widgets && typeof widgets === 'object' && !Array.isArray(widgets)) {
+    const own: Record<string, Options> = {}
+    for (const [id, one] of Object.entries(widgets)) {
+      if (!one || typeof one !== 'object') continue
+      const options: Options = {}
+      for (const key of looks) {
+        const chosen = (one as Options)[key]
+        if (typeof chosen === 'boolean') options[key] = chosen
+      }
+      if (Object.keys(options).length) own[id] = options
     }
-    if (Object.keys(options).length) read[id] = options
+    if (Object.keys(own).length) read.widgets = own
+  }
+  const scopes = held.scopes
+  if (scopes && typeof scopes === 'object' && !Array.isArray(scopes)) {
+    const own: Record<string, Filter> = {}
+    for (const [key, one] of Object.entries(scopes)) {
+      const filter = readFilter(one)
+      // A scope that narrows nothing is no scope: it is forgotten rather than kept.
+      if (filter?.groups.length) own[key] = filter
+    }
+    if (Object.keys(own).length) read.scopes = own
   }
   return read
+}
+
+/** Keeps what a reader has of a dashboard as it is now, and forgets what they have no longer. */
+export function keep(dashboard: string, next: Kept): void {
+  settings.set(keptName(dashboard), Object.keys(next).length ? next : undefined)
 }
 
 /**
@@ -84,9 +111,9 @@ export function useLook(
   widget: Widget,
   change?: (options: Options | undefined) => void
 ) {
-  const kept = useSetting(dashboard ? nameOf(dashboard) : '')
+  const kept = useSetting(dashboard ? keptName(dashboard) : '')
   const saved = lookOf(widget)
-  const own = dashboard ? (keptOf(kept)[widget.id] ?? {}) : {}
+  const own = dashboard ? (keptOf(kept).widgets?.[widget.id] ?? {}) : {}
   const look: Look = change ? saved : { ...saved, ...own }
 
   const choose = (patch: Partial<Look>) => {
@@ -96,11 +123,15 @@ export function useLook(
       return
     }
     if (!dashboard) return
-    const all = { ...keptOf(settings.get(nameOf(dashboard))) }
-    const next = apart({ ...all[widget.id], ...patch }, saved)
-    if (Object.keys(next).length) all[widget.id] = next
-    else delete all[widget.id]
-    settings.set(nameOf(dashboard), Object.keys(all).length ? { widgets: all } : undefined)
+    const all = keptOf(settings.get(keptName(dashboard)))
+    const widgets = { ...all.widgets }
+    const next = apart({ ...widgets[widget.id], ...patch }, saved)
+    if (Object.keys(next).length) widgets[widget.id] = next
+    else delete widgets[widget.id]
+    keep(dashboard, {
+      ...all,
+      widgets: Object.keys(widgets).length ? widgets : undefined,
+    })
   }
 
   const reset = () => {
@@ -109,9 +140,13 @@ export function useLook(
       return
     }
     if (!dashboard) return
-    const all = { ...keptOf(settings.get(nameOf(dashboard))) }
-    delete all[widget.id]
-    settings.set(nameOf(dashboard), Object.keys(all).length ? { widgets: all } : undefined)
+    const all = keptOf(settings.get(keptName(dashboard)))
+    const widgets = { ...all.widgets }
+    delete widgets[widget.id]
+    keep(dashboard, {
+      ...all,
+      widgets: Object.keys(widgets).length ? widgets : undefined,
+    })
   }
 
   return {

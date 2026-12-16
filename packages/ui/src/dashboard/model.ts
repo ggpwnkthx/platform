@@ -150,6 +150,15 @@ const filter = v.object({
   groups: v.array(v.object({ any: v.boolean(), conditions: v.array(conditionOf(maxHops)) })),
 })
 
+/**
+ * A filter as it was kept, as far as it is one; nothing where it is not. A reader's own
+ * choices are kept beside the dashboard they are of, and are read as what a widget's filter
+ * is read: every group is asked, and a condition follows as many relations as a widget's.
+ */
+export function readFilter(value: unknown): Filter | null {
+  const read = v.safeParse(filter, value)
+  return read.success ? (read.output as Filter) : null
+}
 const named = v.object({ column: v.string() })
 const relation = v.object({ schema: v.string(), table: v.string() })
 const metric = v.object({
@@ -282,17 +291,25 @@ function between(asked: unknown, usual: number, fewest: number, most: number): n
     : usual
 }
 
-/** What holds the rows a widget is drawn from, and what one of its metrics adds to it. */
-const heldTo = (widget: Widget, metric?: WidgetMetric): Filter => ({
-  groups: [...(widget.filter?.groups ?? []), ...(metric?.filter?.groups ?? [])],
+/**
+ * What holds the rows a widget is drawn from: the widget's own filter, what one of its
+ * metrics adds to it, and the scope a reader has laid over the relation. Every group is
+ * asked, so each is kept as it is.
+ */
+const heldTo = (widget: Widget, metric?: WidgetMetric, scope?: Filter): Filter => ({
+  groups: [
+    ...(widget.filter?.groups ?? []),
+    ...(metric?.filter?.groups ?? []),
+    ...(scope?.groups ?? []),
+  ],
 })
 
 /** What a widget that adds up asks of its relation: its groups, as the widget says. */
-export function aggregateOf(widget: DrawnWidget): AggregateQuery {
+export function aggregateOf(widget: DrawnWidget, scope?: Filter): AggregateQuery {
   return {
     schema: widget.relation.schema,
     table: widget.relation.table,
-    filter: widget.filter ?? { groups: [] },
+    filter: heldTo(widget, undefined, scope),
     category: widget.category?.column ?? null,
     series: widget.series?.column ?? null,
     metrics: widget.metrics ?? [],
@@ -301,12 +318,16 @@ export function aggregateOf(widget: DrawnWidget): AggregateQuery {
 }
 
 /** What a widget that adds up to one number asks of its relation: the totals, ungrouped, of one metric where one is named. */
-export function totalsOf(widget: DrawnWidget, metric?: WidgetMetric): AggregateQuery {
-  const asked = aggregateOf(widget)
+export function totalsOf(
+  widget: DrawnWidget,
+  metric?: WidgetMetric,
+  scope?: Filter
+): AggregateQuery {
+  const asked = aggregateOf(widget, scope)
   return {
     schema: asked.schema,
     table: asked.table,
-    filter: metric ? heldTo(widget, metric) : asked.filter,
+    filter: metric ? heldTo(widget, metric, scope) : asked.filter,
     category: null,
     series: null,
     metrics: metric ? [metric] : asked.metrics,
@@ -318,14 +339,14 @@ export function totalsOf(widget: DrawnWidget, metric?: WidgetMetric): AggregateQ
  * What the line behind a stat's number is drawn from: its first metric, by the periods of
  * a column of moments, the latest first. Null where it has no line.
  */
-export function trendOf(widget: DrawnWidget): AggregateQuery | null {
+export function trendOf(widget: DrawnWidget, scope?: Filter): AggregateQuery | null {
   const trend = widget.trend
   const metric = widget.metrics?.[0]
   if (!trend || !metric) return null
   return {
     schema: widget.relation.schema,
     table: widget.relation.table,
-    filter: heldTo(widget, metric),
+    filter: heldTo(widget, metric, scope),
     category: { column: trend.column, period: trend.period },
     metrics: [metric],
     sort: ['-category'],
@@ -333,11 +354,11 @@ export function trendOf(widget: DrawnWidget): AggregateQuery | null {
 }
 
 /** What a change against the period before asks of its relation: one metric, over a period. */
-export function changeOf(widget: DrawnWidget): ChangeQuery {
+export function changeOf(widget: DrawnWidget, scope?: Filter): ChangeQuery {
   return {
     schema: widget.relation.schema,
     table: widget.relation.table,
-    filter: widget.filter ?? { groups: [] },
+    filter: heldTo(widget, undefined, scope),
     column: widget.at?.column ?? '',
     period: widget.period ?? 'month',
     metric: widget.metrics?.[0] ?? { aggregate: 'count' },
@@ -345,11 +366,11 @@ export function changeOf(widget: DrawnWidget): ChangeQuery {
 }
 
 /** What a histogram asks of its relation: the column it spreads, over how many buckets. */
-export function histogramOf(widget: DrawnWidget): HistogramQuery {
+export function histogramOf(widget: DrawnWidget, scope?: Filter): HistogramQuery {
   return {
     schema: widget.relation.schema,
     table: widget.relation.table,
-    filter: widget.filter ?? { groups: [] },
+    filter: heldTo(widget, undefined, scope),
     column: widget.x?.column ?? '',
     buckets: between(widget.buckets, 10, 2, 50),
   }
@@ -358,7 +379,8 @@ export function histogramOf(widget: DrawnWidget): HistogramQuery {
 /** What a widget of rows asks of its relation: the columns it shows, what holds the rows, and how many. */
 export function rowsOf(
   widget: DrawnWidget,
-  t: Table
+  t: Table,
+  scope?: Filter
 ): { shown: TableColumn[]; asked: Asked; limit: number } {
   const mayRead = readable(t)
   const named = widget.columns?.map((one) => one.column) ?? []
@@ -366,7 +388,7 @@ export function rowsOf(
     ? named.flatMap((name) => mayRead.filter((c) => c.name === name))
     : mayRead.filter((c) => !c.system && c.views.list !== 'hide')
   const asked: Asked = {
-    filter: widget.filter ?? { groups: [] },
+    filter: heldTo(widget, undefined, scope),
     search: '',
     sort: rowSort(widget),
   }
@@ -396,7 +418,7 @@ const readableNames = (t: Table, names: (string | undefined)[]): string[] => {
  * read from the left of the plot to the right, so that the same points are drawn of the
  * same rows each time.
  */
-export function pointsOf(widget: DrawnWidget, t: Table): RowsAsked {
+export function pointsOf(widget: DrawnWidget, t: Table, scope?: Filter): RowsAsked {
   const columns = readableNames(t, [
     widget.x?.column,
     widget.y?.column,
@@ -404,7 +426,7 @@ export function pointsOf(widget: DrawnWidget, t: Table): RowsAsked {
     widget.series?.column,
   ])
   const asked: Asked = {
-    filter: widget.filter ?? { groups: [] },
+    filter: heldTo(widget, undefined, scope),
     search: '',
     sort: [widget.x?.column, widget.y?.column].flatMap((name) => (name ? [name] : [])),
   }
@@ -416,10 +438,10 @@ export function pointsOf(widget: DrawnWidget, t: Table): RowsAsked {
  * belongs, newest first; and the key, where the reader may read it, for the page a row
  * opens.
  */
-export function recentOf(widget: DrawnWidget, t: Table): RowsAsked {
+export function recentOf(widget: DrawnWidget, t: Table, scope?: Filter): RowsAsked {
   const columns = readableNames(t, ['id', widget.label?.column, widget.at?.column])
   const asked: Asked = {
-    filter: widget.filter ?? { groups: [] },
+    filter: heldTo(widget, undefined, scope),
     search: '',
     sort: widget.at?.column ? [`-${widget.at.column}`] : [],
   }
@@ -432,6 +454,26 @@ export function spanOf(widget: Widget): number {
   return typeof asked === 'number' && Number.isFinite(asked)
     ? Math.min(12, Math.max(1, Math.round(asked)))
     : (kindOf(widget.kind)?.span ?? 12)
+}
+
+/** What a relation is kept under by a reader who narrows it: its two names, as one word. */
+export const relationKey = (relation: Relation): string => `${relation.schema}.${relation.table}`
+
+/**
+ * The relations a dashboard's widgets are drawn from, each once, in the order they are
+ * first drawn from. A card of words is drawn from none, and one that could not be read
+ * has no relation to narrow.
+ */
+export function relationsOf(widgets: readonly Drawn[]): Relation[] {
+  const seen = new Set<string>()
+  return widgets.flatMap((one) => {
+    const relation = one.widget?.relation
+    if (!relation?.schema || !relation.table) return []
+    const key = relationKey(relation)
+    if (seen.has(key)) return []
+    seen.add(key)
+    return [relation]
+  })
 }
 
 /** What a metric is called above its number. */

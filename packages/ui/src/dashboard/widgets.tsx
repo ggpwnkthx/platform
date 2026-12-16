@@ -1,4 +1,14 @@
-import { ActionIcon, Box, Card, Checkbox, Group, Popover, Stack, Text, Title } from '@mantine/core'
+import {
+  ActionIcon,
+  Box,
+  Card,
+  Checkbox,
+  Divider,
+  Group,
+  Popover,
+  Stack,
+  Text,
+} from '@mantine/core'
 import { type ToOptions, useNavigate } from '@tanstack/react-router'
 import { Maximize2, MoreHorizontal, RotateCcw } from 'lucide-react'
 import { type ReactNode, Suspense, lazy, useState } from 'react'
@@ -8,6 +18,7 @@ import { useTable } from '../data/table.ts'
 import { ToolButton } from '../ui/controls.tsx'
 import { useEscapePopover } from '../ui/layers.ts'
 import { AnchorTo } from '../ui/links.tsx'
+import { WidgetName } from '../ui/dashboard/name.tsx'
 import { Fullscreen } from '../ui/Overlay.tsx'
 import { Empty, Loaded, Loading } from '../ui/Page.tsx'
 import { Change, Kpis, Progress, Ratio, Stat } from './figures.tsx'
@@ -43,7 +54,9 @@ const charts = {
  *
  * `dashboard` is the dashboard the widget stands on, where a reader's own choices of how it
  * is drawn are kept. `change` is given in the builder, where a choice is the widget's own
- * and is saved with the dashboard; `editing` is what the builder adds to the card's panel.
+ * and is saved with the dashboard; `editing` is what the builder adds to the card's panel,
+ * and `rename` changes what the widget is called where it stands. `handle` and `edge` are
+ * what the builder arranges the widget by.
  */
 export function WidgetCard({
   drawn,
@@ -51,6 +64,9 @@ export function WidgetCard({
   ready = true,
   change,
   editing,
+  rename,
+  handle,
+  edge,
 }: {
   drawn: Drawn
   dashboard?: string | null
@@ -58,6 +74,12 @@ export function WidgetCard({
   ready?: boolean
   change?: (options: Options | undefined) => void
   editing?: ReactNode
+  /** Changes what the widget is called; where it is not given the name is only read. */
+  rename?: (name: string) => void
+  /** What the widget is dragged by, where the board is arranged by hand. */
+  handle?: ReactNode
+  /** What the widget is made wider or narrower by. */
+  edge?: ReactNode
 }) {
   const widget = drawn.widget
   const [full, setFull] = useState(false)
@@ -69,12 +91,21 @@ export function WidgetCard({
     change
   )
   return (
-    <Card component="section" aria-label={drawn.name} withBorder padding="md" radius="md" h="100%">
+    <Card
+      component="section"
+      aria-label={drawn.name}
+      withBorder
+      padding="md"
+      radius="md"
+      h="100%"
+      pos="relative"
+    >
       <Stack gap="sm" h="100%">
         <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
-          <Title order={2} size="h4">
-            {drawn.name}
-          </Title>
+          <Group gap="xs" wrap="nowrap" flex={1} miw={0}>
+            {handle}
+            <WidgetName name={drawn.name} rename={rename} />
+          </Group>
           <Popover
             opened={opened}
             onChange={setOpened}
@@ -110,6 +141,7 @@ export function WidgetCard({
                 </Box>
                 {widget && isChart(widget.kind) && (
                   <>
+                    <Divider />
                     <Text size="xs" c="dimmed">
                       How it is drawn
                     </Text>
@@ -144,6 +176,11 @@ export function WidgetCard({
           <Contents widget={widget} look={look} />
         )}
       </Stack>
+      {edge && (
+        <Box pos="absolute" right={2} top="calc(50% - 0.875rem)">
+          {edge}
+        </Box>
+      )}
       {full && widget && (
         <Fullscreen title={drawn.name} onClose={() => setFull(false)}>
           <Box h="calc(100dvh - 5rem)">
@@ -159,6 +196,9 @@ export function WidgetCard({
 function Contents({ widget, look, fill = false }: { widget: Widget; look: Look; fill?: boolean }) {
   if (widget.kind === 'text') return <Note widget={widget} />
   if (!ofRelation(widget)) return <Empty>This widget names no relation.</Empty>
+  // A widget that is being made may name half of a relation: there is nothing to read yet.
+  if (!widget.relation.schema || !widget.relation.table)
+    return <Empty>Choose the relation this widget is drawn from.</Empty>
   switch (widget.kind) {
     case 'stat':
       return <Stat widget={widget} />

@@ -22,8 +22,11 @@ import {
   pointsOf,
   problemOf,
   problemOfWidget,
+  readFilter,
   readWidgets,
   recentOf,
+  relationKey,
+  relationsOf,
   rowsOf,
   said,
   shareOptions,
@@ -36,7 +39,7 @@ import {
   type WidgetMetric,
 } from '../src/dashboard/model.ts'
 import { isChart, isGrouped, kindGroups, kindOf, kinds, parts } from '../src/dashboard/kinds.ts'
-import { apart, lookOf, usual } from '../src/dashboard/options.ts'
+import { apart, keptOf, lookOf, usual } from '../src/dashboard/options.ts'
 import { forgetDraft, keepDraft, keptDraft } from '../src/dashboard/draft.ts'
 import type { Table } from '../src/data/table.ts'
 
@@ -561,6 +564,141 @@ describe('the parts a reader’s dashboards are listed under', () => {
 
   test('are none at all where there is no dashboard to list', () => {
     expect(partsOf([], 'alice')).toEqual([])
+  })
+})
+
+describe('what a reader’s own scope adds to what a widget asks', () => {
+  const scope: Filter = {
+    groups: [{ any: false, conditions: [{ column: 'currency', op: 'eq', value: 'USD' }] }],
+  }
+  const own: Filter = {
+    groups: [{ any: true, conditions: [{ column: 'name', op: 'contains', value: 'x' }] }],
+  }
+  const narrowed: WidgetMetric = { column: 'budget', aggregate: 'sum', filter: own }
+  const measured: Table = {
+    ...objectives,
+    columns: [
+      column('id', { system: true }),
+      column('name'),
+      column('budget', { kind: 'number' }),
+      column('starts_at', { kind: 'moment' }),
+    ],
+  }
+  const stat = widget({
+    kind: 'stat',
+    filter: own,
+    metrics: [narrowed, { aggregate: 'count' }],
+    trend: { column: 'starts_at', period: 'month' },
+    at: { column: 'starts_at' },
+    period: 'month',
+    x: { column: 'budget' },
+    y: { column: 'budget' },
+  })
+  /** What holds the rows of each read: the widget's own filter, and what the metric adds. */
+  const held = (...more: Filter[]) => ({
+    groups: more.flatMap((one) => one.groups),
+  })
+
+  test('is every group the reader holds, asked with every group the widget asks', () => {
+    expect(aggregateOf(stat, scope).filter).toEqual(held(own, scope))
+    // A metric's own rows are narrowed as well, and the reader's scope is asked of both.
+    expect(totalsOf(stat, narrowed, scope).filter).toEqual(held(own, own, scope))
+    expect(trendOf(stat, scope)?.filter).toEqual(held(own, own, scope))
+    expect(changeOf(stat, scope).filter).toEqual(held(own, scope))
+    expect(histogramOf(stat, scope).filter).toEqual(held(own, scope))
+    expect(rowsOf(stat, objectives, scope).asked.filter).toEqual(held(own, scope))
+    expect(pointsOf(stat, measured, scope).asked.filter).toEqual(held(own, scope))
+    expect(recentOf(stat, measured, scope).asked.filter).toEqual(held(own, scope))
+  })
+
+  test('is nothing at all, where the reader has narrowed nothing', () => {
+    expect(aggregateOf(stat).filter).toEqual(held(own))
+    expect(totalsOf(stat).filter).toEqual(held(own))
+    expect(totalsOf(stat, narrowed).filter).toEqual(held(own, own))
+    expect(trendOf(stat)?.filter).toEqual(held(own, own))
+    expect(changeOf(stat).filter).toEqual(held(own))
+    expect(histogramOf(stat).filter).toEqual(held(own))
+    expect(rowsOf(stat, objectives).asked.filter).toEqual(held(own))
+    expect(pointsOf(stat, measured).asked.filter).toEqual(held(own))
+    expect(recentOf(stat, measured).asked.filter).toEqual(held(own))
+    // And what the widget asks is not changed by being read within a scope.
+    expect(totalsOf(stat, narrowed, scope)).toMatchObject({
+      category: null,
+      series: null,
+      metrics: [narrowed],
+      sort: [],
+    })
+  })
+})
+
+describe('the relations a dashboard is drawn from', () => {
+  test('are each named once, in the order they are first drawn from', () => {
+    const drawn = readWidgets({
+      widgets: [
+        widget(),
+        card({ id: 'n1' }),
+        widget({ id: 'e4d2' }),
+        widget({ id: 'e4d3', relation: { schema: 'campaigns', table: 'contracts' } }),
+        { id: 'x', name: 'Odd' },
+        widget({ id: 'e4d4', relation: { schema: '', table: '' } }),
+      ],
+    })!
+    expect(relationsOf(drawn)).toEqual([
+      { schema: 'campaigns', table: 'objectives' },
+      { schema: 'campaigns', table: 'contracts' },
+    ])
+    expect(relationKey({ schema: 'campaigns', table: 'objectives' })).toBe('campaigns.objectives')
+    expect(relationsOf([])).toEqual([])
+  })
+})
+
+describe('a filter a reader keeps with their settings', () => {
+  const filter: Filter = {
+    groups: [{ any: false, conditions: [{ column: 'name', op: 'eq', value: 'x' }] }],
+  }
+
+  test('is read as a widget’s filter is, and is nothing where it is not one', () => {
+    expect(readFilter(filter)).toEqual(filter)
+    expect(readFilter(null)).toBeNull()
+    expect(readFilter({ groups: 'none' })).toBeNull()
+    expect(
+      readFilter({ groups: [{ any: false, conditions: [{ column: 'name', op: 'no' }] }] })
+    ).toBeNull()
+    // A condition follows as many relations as a widget's, and no more.
+    const deep = (hops: number): unknown => ({
+      column: 'tenants',
+      op: 'has_any',
+      value: null,
+      ...(hops > 0 ? { where: deep(hops - 1) } : {}),
+    })
+    expect(readFilter({ groups: [{ any: false, conditions: [deep(3)] }] })).not.toBeNull()
+    // What lies below the last relation is left out, as it is in a widget's filter.
+    const far = readFilter({ groups: [{ any: false, conditions: [deep(4)] }] })
+    expect(far?.groups[0]?.conditions[0]?.where?.where?.where?.where).toBeUndefined()
+  })
+})
+
+describe('what a reader keeps beside a dashboard', () => {
+  const scope: Filter = {
+    groups: [{ any: false, conditions: [{ column: 'name', op: 'eq', value: 'x' }] }],
+  }
+
+  test('is how each widget is drawn and what narrows each relation, as far as they are choices', () => {
+    expect(
+      keptOf({
+        widgets: { e4d1: { legend: false }, e4d2: { legend: 'no' }, e4d3: null },
+        scopes: { 'campaigns.objectives': scope },
+      })
+    ).toEqual({ widgets: { e4d1: { legend: false } }, scopes: { 'campaigns.objectives': scope } })
+  })
+
+  test('is nothing, where nothing was kept or nothing of it is a choice', () => {
+    expect(keptOf(null)).toEqual({})
+    expect(keptOf({})).toEqual({})
+    expect(keptOf({ widgets: [], scopes: 'none' })).toEqual({})
+    // A scope that narrows nothing is no scope.
+    expect(keptOf({ scopes: { 'campaigns.objectives': { groups: [] } } })).toEqual({})
+    expect(keptOf({ scopes: { 'campaigns.objectives': { groups: 'none' } } })).toEqual({})
   })
 })
 

@@ -13,7 +13,6 @@ import {
 } from '@mantine/core'
 import { type Aggregate, aggregates, type Period, periods, type TableColumn } from '@platform/core'
 import { Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
 import { nameOf, schemasOf } from '../app/names.ts'
 import { readable, type Table, useTable } from '../data/table.ts'
 import type { Field } from '../data/records.ts'
@@ -23,7 +22,6 @@ import { DangerButton, DangerIcon, ToolButton } from '../ui/controls.tsx'
 import { DialogActions, Sheet } from '../ui/Overlay.tsx'
 import { Loaded } from '../ui/Page.tsx'
 import {
-  blankWidget,
   metricLabel,
   ownFields,
   problemOfWidget,
@@ -63,23 +61,28 @@ const options = (columns: TableColumn[]) => columns.map((c) => ({ value: c.name,
 
 /**
  * The settings of one widget: what it is called, what it is drawn from, and what it shows.
- * The widget is changed here and nowhere else: what is done with it is the builder's, which
- * holds it until the dashboard is saved.
+ * The widget is changed here and nowhere else: the builder holds what is changed and gives
+ * it back as it is made, so that the card it stands in is drawn as it is made, and what is
+ * done with it is the builder's, which holds it until the dashboard is saved.
  */
 export function WidgetSheet(props: {
-  /** The widget being changed, or nothing where a new one is being made. */
-  widget: Widget | null
+  /** The widget being changed, as it is now. */
+  widget: Widget
+  /** Whether it is a widget that is not in the dashboard yet. */
+  making?: boolean
+  onChange: (widget: Widget) => void
   onDone: (widget: Widget) => void
   onRemove?: () => void
   onClose: () => void
 }) {
-  const [working, setWorking] = useState<Widget>(() => props.widget ?? blankWidget())
-  const set = (patch: Partial<Widget>) => setWorking((was) => ({ ...was, ...patch }))
+  const working = props.widget
+  const change = (next: Widget) => props.onChange(next)
+  const set = (patch: Partial<Widget>) => change({ ...working, ...patch })
   const problem = problemOfWidget(working)
   const limit = kindOf(working.kind)?.limit
   return (
     <Sheet
-      title={props.widget ? 'Widget settings' : 'New widget'}
+      title={props.making ? 'New widget' : 'Widget settings'}
       description="What the widget is called, what it is drawn from, and what it shows. Nothing is saved until the dashboard is."
       onClose={props.onClose}
       size="lg"
@@ -97,7 +100,7 @@ export function WidgetSheet(props: {
           data={kindGroups}
           allowDeselect={false}
           value={kindOf(working.kind) ? working.kind : null}
-          onChange={(kind) => kind && setWorking((was) => turnedTo(was, kind))}
+          onChange={(kind) => kind && change(turnedTo(working, kind))}
         />
         {working.kind === 'text' ? (
           <Words widget={working} onChange={set} />

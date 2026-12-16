@@ -16,9 +16,23 @@ export const Board = ({ children }: { children: ReactNode }) => (
 )
 
 /** A place on the board, as many of the twelve columns wide as it is given. */
-export const BoardCell = ({ span, children }: { span: number; children: ReactNode }) => (
+export const BoardCell = ({
+  span,
+  cell,
+  held,
+  children,
+}: {
+  span: number
+  /** The key of the widget that stands here, where the board is arranged by hand. */
+  cell?: string
+  /** What is being done to the widget here, while it is held. */
+  held?: 'move' | 'span'
+  children: ReactNode
+}) => (
   <div
     className="dashboard-cell"
+    data-cell={cell}
+    data-held={held}
     style={
       {
         '--dashboard-span': span,
