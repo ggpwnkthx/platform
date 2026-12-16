@@ -771,9 +771,14 @@ const sameWidget = (a: Drawn, b: Drawn): boolean =>
 
 /** What saving a draft does, in words: one line for each thing it changes. */
 export function said(saved: Draft | null, next: Draft): string[] {
+  const named = (one: Drawn) => `“${one.name}”`
+  // A dashboard that is not made yet is made with the widgets it holds, and says so: what
+  // is said of a change is what a reader is shown before it runs, and a widget added to a
+  // dashboard that is not there yet is not left out of it.
   if (!saved)
     return [
       `A dashboard named ${next.name.trim()} is made, shared with ${sharedWith(next.shared_with)}.`,
+      ...next.widgets.map((one) => `The widget ${named(one)} is added.`),
     ]
   const lines: string[] = []
   const name = next.name.trim()
@@ -785,7 +790,6 @@ export function said(saved: Draft | null, next: Draft): string[] {
     lines.push(
       `It is shared with ${sharedWith(next.shared_with)}, not ${sharedWith(saved.shared_with)}.`
     )
-  const named = (one: Drawn) => `“${one.name}”`
   const sameId = (a: Drawn, b: Drawn) => !!a.widget && !!b.widget && a.widget.id === b.widget.id
   for (const one of next.widgets) {
     const was = saved.widgets.find((other) => sameId(other, one))

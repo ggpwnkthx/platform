@@ -983,6 +983,21 @@ describe('what saving a draft says', () => {
     ])
   })
 
+  test('is each widget a dashboard that is not saved yet is made with', () => {
+    const made = {
+      ...blankDraft(),
+      name: 'Northwind',
+      widgets: readWidgets({
+        widgets: [widget(), widget({ id: 'e4d3', name: 'New', kind: 'stat' })],
+      })!,
+    }
+    expect(said(null, made)).toEqual([
+      'A dashboard named Northwind is made, shared with nobody.',
+      'The widget “Objectives” is added.',
+      'The widget “New” is added.',
+    ])
+  })
+
   test('is nothing, where nothing is changed', () => {
     expect(said(saved, next())).toEqual([])
     // Nor where only the spaces around what is written are changed.
