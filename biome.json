@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!**/node_modules",
+      "!**/.terraform",
       "!**/.dist*",
       "!.pages",
       "!test-results",

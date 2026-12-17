@@ -507,6 +507,17 @@ service's own, and it names the server as Azure's. Anything else it reports is a
 
 ## Deployment assets
 
+### OpenTofu stacks
+
+[deploy/tofu](../deploy/tofu/README.md) holds the deployment as OpenTofu: one stack per vendor,
+made of the same pieces — the site, the relay, the database and the issuer — with the same
+outputs whichever vendor it is. The Azure stack runs the relay on Container Apps, behind the
+environment's HTTP ingress, as [above](#run-the-relay-behind-a-terminating-edge); its database
+is a flexible server, as [above](#azure-database-for-postgresql-flexible-server), and its
+issuer is Microsoft Entra ID. It has been applied once, in a Development subscription, and
+the relay was signed in to through it; what that found is in the
+[stack's README](../deploy/tofu/README.md#what-the-first-apply-found).
+
 ### Local Compose stack
 
 The [Compose file](../deploy/compose/compose.yaml) runs Campaigns with PostgreSQL,

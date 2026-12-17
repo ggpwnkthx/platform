@@ -10,3 +10,11 @@ deploy/compose/certs/
 .fallow
 
 .pages
+
+# OpenTofu
+deploy/tofu/**/.terraform/
+deploy/tofu/**/terraform.tfvars
+deploy/tofu/**/*.auto.tfvars
+*.tfstate
+*.tfstate.*
+crash.log
