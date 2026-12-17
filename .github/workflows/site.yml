@@ -1,0 +1,40 @@
+name: Site
+on:
+  workflow_dispatch:
+    inputs:
+      settings:
+        description: "The stack's site_build output, as JSON"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      # The site is built with the settings the stack says it is built with, which the
+      # workflow is given as the stack's own site_build output.
+      - name: Build the site
+        run: bun run build
+        env:
+          PLATFORM_ISSUER: ${{ fromJSON(inputs.settings).PLATFORM_ISSUER }}
+          PLATFORM_CLIENT_ID: ${{ fromJSON(inputs.settings).PLATFORM_CLIENT_ID }}
+          PLATFORM_CLAIM: ${{ fromJSON(inputs.settings).PLATFORM_CLAIM }}
+          PLATFORM_SCOPE: ${{ fromJSON(inputs.settings).PLATFORM_SCOPE }}
+          PLATFORM_RELAY_URL: ${{ fromJSON(inputs.settings).PLATFORM_RELAY_URL }}
+          PLATFORM_DATABASE_NAME: ${{ fromJSON(inputs.settings).PLATFORM_DATABASE_NAME }}
+          PLATFORM_STATEMENT_TIMEOUT_MS: ${{ fromJSON(inputs.settings).PLATFORM_STATEMENT_TIMEOUT_MS }}
+      - name: Write the site's configuration
+        run: bun deploy/tofu/stacks/azure/site-config.ts examples/campaigns/.dist
+      - uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: examples/campaigns/.dist
+          skip_app_build: true

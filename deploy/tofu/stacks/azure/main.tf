@@ -25,8 +25,6 @@ locals {
 
   tags = merge({ project = "platform", environment = var.environment }, var.tags)
 
-  dist      = abspath("${path.module}/${var.site_dist}")
-  published = fileexists("${local.dist}/_headers")
 }
 
 resource "azurerm_resource_group" "this" {
@@ -62,11 +60,13 @@ module "registry" {
 # The environment the relay runs in, and the only thing that runs in it. Its default domain
 # names the relay: <app>.<environment default domain>.
 resource "azurerm_container_app_environment" "this" {
-  name                           = "${local.prefix}-${var.environment}"
-  resource_group_name            = azurerm_resource_group.this.name
-  location                       = azurerm_resource_group.this.location
-  infrastructure_subnet_id       = var.network_enabled ? module.network.app_subnet_id : null
-  internal_load_balancer_enabled = false
+  name                     = "${local.prefix}-${var.environment}"
+  resource_group_name      = azurerm_resource_group.this.name
+  location                 = azurerm_resource_group.this.location
+  infrastructure_subnet_id = var.network_enabled ? module.network.app_subnet_id : null
+  # The two are given together or not at all: an environment without a subnet has no load
+  # balancer of its own to say anything about.
+  internal_load_balancer_enabled = var.network_enabled ? false : null
 
   # The environment is consumption only, which the service states as a profile of that name.
   workload_profile {
@@ -113,14 +113,11 @@ module "database" {
 module "site" {
   source = "../../modules/azure/site"
 
-  storage_account_name = "${local.unique}site"
-  resource_group_name  = azurerm_resource_group.this.name
-  location             = azurerm_resource_group.this.location
-  profile_name         = "${local.prefix}-${var.environment}"
-  endpoint_name        = "${local.prefix}-${var.environment}-site"
-  frontdoor_sku        = var.frontdoor_sku
-  dist                 = local.dist
-  tags                 = local.tags
+  name                = "${local.prefix}-${var.environment}-site"
+  resource_group_name = azurerm_resource_group.this.name
+  location            = azurerm_resource_group.this.location
+  sku_tier            = var.static_web_app_sku
+  tags                = local.tags
 }
 
 module "relay" {
@@ -161,13 +158,4 @@ module "issuer" {
   display_name  = "Platform (${var.environment})"
   redirect_uris = ["${module.site.origin}/"]
   tenant_id     = data.azurerm_client_config.current.tenant_id
-}
-
-# The headers are read from the build, which is made once the relay and the issuer have names.
-module "site_headers" {
-  source = "../../modules/azure/site-headers"
-
-  rule_set_id  = module.site.rule_set_id
-  headers_file = "${local.dist}/_headers"
-  enabled      = local.published
 }

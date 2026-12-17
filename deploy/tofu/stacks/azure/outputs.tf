@@ -40,9 +40,10 @@ output "registry_login_server" {
   value       = try(module.registry[0].login_server, null)
 }
 
-output "site_files" {
-  description = "How many files are published. Zero until the site has been built and applied again."
-  value       = module.site.files
+output "site_deployment_token" {
+  description = "Token that uploads the site's files. `bun deploy/tofu/stacks/azure/publish.ts` puts it in the repository's secrets."
+  value       = module.site.deployment_token
+  sensitive   = true
 }
 
 output "entra_application_object_id" {

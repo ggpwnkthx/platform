@@ -1,24 +1,15 @@
 output "origin" {
   description = "The site's HTTPS origin, which the relay and the issuer's redirect URL are told."
-  value       = "https://${azurerm_cdn_frontdoor_endpoint.this.host_name}"
+  value       = "https://${azurerm_static_web_app.this.default_host_name}"
 }
 
 output "host_name" {
   description = "Host the site is served on."
-  value       = azurerm_cdn_frontdoor_endpoint.this.host_name
+  value       = azurerm_static_web_app.this.default_host_name
 }
 
-output "rule_set_id" {
-  description = "Rule set the site's response headers are written into."
-  value       = azurerm_cdn_frontdoor_rule_set.this.id
-}
-
-output "storage_account_name" {
-  description = "Storage account that holds the site's files."
-  value       = azurerm_storage_account.this.name
-}
-
-output "files" {
-  description = "How many files are published. Zero until the site has been built and applied again."
-  value       = length(local.files)
+output "deployment_token" {
+  description = "Token that uploads the site's files. `stacks/azure/publish.ts` puts it in the repository's secrets."
+  value       = azurerm_static_web_app.this.api_key
+  sensitive   = true
 }

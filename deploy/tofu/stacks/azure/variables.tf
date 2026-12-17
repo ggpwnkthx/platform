@@ -55,16 +55,10 @@ variable "address_space" {
   default     = "10.20.0.0/16"
 }
 
-variable "site_dist" {
-  description = "The built site to publish, relative to this directory. Nothing is published until it is there."
+variable "static_web_app_sku" {
+  description = "Free or Standard for the static web app. Standard adds an SLA, private endpoints and IP restrictions."
   type        = string
-  default     = "../../../../examples/campaigns/.dist"
-}
-
-variable "frontdoor_sku" {
-  description = "Front Door SKU. Premium adds private origins and the web application firewall."
-  type        = string
-  default     = "Standard_AzureFrontDoor"
+  default     = "Free"
 }
 
 variable "relay_image" {
