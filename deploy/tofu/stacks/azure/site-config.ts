@@ -3,7 +3,8 @@
  *
  * The build's `_headers` is the one place the response headers are stated. This reads it and
  * writes the `staticwebapp.config.json` that Azure Static Web Apps applies to every response,
- * which is published with the site's files.
+ * which is published with the site's files. Caching is the host's own business: the files
+ * under `assets/` are named by their content, and are told they may be kept.
  */
 import { join } from 'node:path'
 
@@ -28,10 +29,14 @@ for (const line of lines.slice(1)) {
   const at = line.indexOf(': ')
   if (at > 0) globalHeaders[line.slice(0, at).toLowerCase()] = line.slice(at + 2)
 }
-await Bun.write(
-  `${dist}/staticwebapp.config.json`,
-  `${JSON.stringify({ globalHeaders }, null, 2)}\n`
-)
-console.log(
-  `Wrote ${Object.keys(globalHeaders).length} headers to ${dist}/staticwebapp.config.json`
-)
+const kept = { 'cache-control': 'public, max-age=31536000, immutable' }
+const configuration = {
+  globalHeaders,
+  routes: [
+    { route: '/assets/*', headers: kept },
+    { route: '/sign-in/assets/*', headers: kept },
+  ],
+}
+const file = join(dist, 'staticwebapp.config.json')
+await Bun.write(file, `${JSON.stringify(configuration, null, 2)}\n`)
+console.log(`Wrote ${Object.keys(globalHeaders).length} headers to ${file}`)
