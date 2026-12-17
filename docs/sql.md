@@ -2,8 +2,10 @@
 
 A site is a directory with a `platform.json` and a `vite.config.ts`. The `sql`
 array lists the site's SQL files in order. The development build applies the Platform
-installer and these files to PGlite. On a server, the operator applies the files
-explicitly with `psql`. Building the production site leaves the database untouched.
+installer and these files to PGlite, once, and writes the database as a file the page
+loads; a page that finds no such file applies them itself. On a server, the operator
+applies the files explicitly with `psql`. Building the production site leaves the
+database untouched.
 
 ```json
 {

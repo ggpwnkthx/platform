@@ -21,6 +21,11 @@ server is not (`pglite`): a module that gives PGlite the PostgreSQL extensions t
 SQL creates (`extensions`) and SQL applied after the site's (`sql`), such as example
 people. See [the Campaigns example](../../examples/campaigns).
 
+The development build applies the installer and that SQL once, under Node, and writes
+the database as a file beside the page, which loads it in place of applying them again.
+The file is named for the SQL it was made from, so a page never loads one that is not of
+its own; a page that finds none applies the SQL itself.
+
 | Command, in the site's folder   | Result                                                                                                                           |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `vite`                          | Development site: PostgreSQL runs in the page (PGlite) with demo identities.                                                     |

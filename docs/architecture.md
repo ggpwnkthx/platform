@@ -27,8 +27,9 @@ PostgreSQL's validator decides whether the token authorizes the requested role. 
 application uses that role for reads and writes.
 
 The published browser client uses Neon's node-postgres build over WebSockets. The
-development client runs PGlite in the browser, applies the same installer and site SQL,
-and lets the reader select a demo identity. Browser development data is subject to the
+development client runs PGlite in the browser, on a database the development build made
+by applying the same installer and site SQL, and lets the reader select a demo identity.
+Browser development data is subject to the
 [development trust boundary](security.md#browser-development-mode).
 
 ## Interface design

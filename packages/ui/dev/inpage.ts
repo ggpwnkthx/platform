@@ -14,10 +14,18 @@ import { choose, type Person } from './Choose.tsx'
  * every grant, row policy and trigger applies to them as it would on a server. It is never part of a published build: `vite.ts` imports it
  * in the development mode alone, and nothing in `src` may import it (biome.json).
  *
+ * The build installs the same SQL once, under Node, and keeps the database as a file the
+ * page loads: a page that finds none installs the SQL itself, which takes longer.
+ *
  * Starting takes a while the first time, so the page is told what is being done as it goes:
  * `say` is what the sign-in screen shows while it waits.
  */
-export function inPage(files: string[], extensions: Extensions = {}): InPage {
+export function inPage(
+  files: string[],
+  extensions: Extensions = {},
+  /** Where the build keeps the database it installed, as the page addresses that path. */
+  built?: string
+): InPage {
   const prefix = 'platform-dev-'
   const starting = 'Starting PostgreSQL in this page'
   const silent: Say = () => {}
@@ -45,8 +53,35 @@ export function inPage(files: string[], extensions: Extensions = {}): InPage {
         .slice(0, 32)
     // The site's own extensions are PGlite's to load; `CREATE EXTENSION` in its SQL installs them.
     const options = { parsers: pgliteParsers, extensions: { btree_gist, ...extensions } }
-    const pg = await PGlite.create(`idb://${key}`, options).catch(() => PGlite.create(options))
-    for (const { name } of await indexedDB.databases().catch(() => []))
+    /**
+     * The database the build installed, asked for by the name of the key this page made of
+     * its SQL, and kept in this page's own storage. Nothing, where the build left none or
+     * left one that is not what was asked for: a host answers a file it has not with the
+     * page's own document, which is not a database and is not given to PGlite to find out.
+     */
+    const fromBuilt = async () => {
+      if (!built) return null
+      try {
+        const response = await fetch(new URL(`${key}.gz`, new URL(built, location.href)))
+        if (!response.ok) return null
+        const database = await response.blob()
+        const magic = new Uint8Array(await database.slice(0, 2).arrayBuffer())
+        if (magic[0] !== 0x1f || magic[1] !== 0x8b) return null
+        return await PGlite.create(`idb://${key}`, { ...options, loadDataDir: database })
+      } catch (error) {
+        console.warn(`The database the build made was not loaded: ${error}`)
+        return null
+      }
+    }
+    const held = await indexedDB.databases().catch(() => [])
+    const kept = held.some((one) => one.name?.endsWith(`/${key}`))
+    // A database this SQL made before is opened as it is. One that is not there is made from
+    // the file the build left of the same SQL, where the build left one; with no such file
+    // the page installs the SQL itself.
+    const loaded = kept ? null : await fromBuilt()
+    const pg =
+      loaded ?? (await PGlite.create(`idb://${key}`, options).catch(() => PGlite.create(options)))
+    for (const { name } of held)
       if (name?.includes(`/${prefix}`) && !name.endsWith(`/${key}`)) indexedDB.deleteDatabase(name)
     const found = await pg.query<{ found: boolean }>(
       `SELECT to_regclass('platform.installation') IS NOT NULL AS found`

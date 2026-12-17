@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { build, type Plugin, type ServerOptions, type UserConfig } from 'vite'
 import { headersFile, runtimeConfigFrom } from '@platform/core/config'
@@ -72,6 +75,51 @@ function siteBase(env: Record<string, string | undefined>): string {
   return path ? `/${path}/` : '/'
 }
 
+/** What a page of the dev mode installs, in order: the installer, the site's SQL, then its own. */
+const sqlFiles = (folder: SiteFolder) => [
+  installer('platform.sql'),
+  ...(folder.sql ?? []),
+  ...(folder.pglite?.sql ?? []),
+]
+
+/** The name of the file a page asks for: the key it makes of the SQL it was built with. */
+const databaseFile = (key: string) => `platform-dev-${key}.gz`
+
+/**
+ * What a page of the dev mode installs, read from the folder, and the key it makes of it:
+ * the first half of the SHA-256 of the texts joined by a null, as `dev/inpage.ts` makes it.
+ */
+async function sqlOf(folder: SiteFolder) {
+  const texts = await Promise.all(sqlFiles(folder).map((file) => readFile(file, 'utf8')))
+  const key = createHash('sha256').update(texts.join('\0')).digest('hex').slice(0, 32)
+  return { texts, key }
+}
+
+/**
+ * The database a page of the dev mode starts from, made by installing what the page would
+ * install itself: the same SQL, in PGlite under Node. It takes a few seconds, which the
+ * build does once in place of every page load, and a page that finds no database of its own
+ * SQL installs the SQL itself.
+ */
+async function databaseOf(dir: string, folder: SiteFolder, texts: string[]): Promise<Blob> {
+  const [{ PGlite }, { btree_gist }, site] = await Promise.all([
+    import('@electric-sql/pglite'),
+    import('@electric-sql/pglite/contrib/btree_gist'),
+    folder.pglite?.extensions
+      ? (import(pathToFileURL(resolve(dir, folder.pglite.extensions)).href) as Promise<{
+          extensions?: object
+        }>)
+      : Promise.resolve({ extensions: {} }),
+  ])
+  const pg = await PGlite.create({ extensions: { btree_gist, ...site.extensions } })
+  try {
+    await pg.transaction(async (tx) => void (await tx.exec(texts.join('\n'))))
+    return await pg.dumpDataDir()
+  } finally {
+    await pg.close()
+  }
+}
+
 /**
  * The PGlite extensions a site depends on, as packages of their own (`@electric-sql/pglite-postgis`).
  * Each finds its files beside itself, as PGlite does, so none may be pre-bundled.
@@ -88,10 +136,23 @@ function platformSite(dir: string, inPage: boolean): Plugin {
   const folder = readFolder(dir)
   const from = (path: string, query = '') => JSON.stringify(resolve(dir, path) + query)
   const runtime = runtimeConfigFrom(process.env)
+  const base = siteBase(process.env)
+  /** The database of the SQL as it is read: made when the SQL changes, and kept until it does. */
+  let made: { key: string; database: Promise<Blob> } | null = null
+  const installed = async () => {
+    const { texts, key } = await sqlOf(folder)
+    if (made?.key !== key) made = { key, database: databaseOf(dir, folder, texts) }
+    try {
+      return { key, database: await made.database }
+    } catch (error) {
+      made = null
+      throw error
+    }
+  }
   const source = () => {
     const lines = folder.extensions ? [`import ${from(folder.extensions)}`] : []
     if (!inPage) return [...lines, 'export const startInPage = null'].join('\n')
-    const files = [installer('platform.sql'), ...(folder.sql ?? []), ...(folder.pglite?.sql ?? [])]
+    const files = sqlFiles(folder)
     return [
       ...lines,
       `import { inPage } from ${JSON.stringify(join(root, 'dev/inpage.ts'))}`,
@@ -99,7 +160,8 @@ function platformSite(dir: string, inPage: boolean): Plugin {
         ? `import { extensions } from ${from(folder.pglite.extensions)}`
         : 'const extensions = {}',
       ...files.map((file, at) => `import sql${at} from ${from(file, '?raw')}`),
-      `export const startInPage = inPage([${files.map((_, at) => `sql${at}`).join(', ')}], extensions)`,
+      // The page asks for the database under this path, by the name of the key it makes.
+      `export const startInPage = inPage([${files.map((_, at) => `sql${at}`).join(', ')}], extensions, ${JSON.stringify(base)})`,
     ].join('\n')
   }
   return {
@@ -107,18 +169,56 @@ function platformSite(dir: string, inPage: boolean): Plugin {
     resolveId: (id) => (id === 'virtual:platform-site' ? '\0virtual:platform-site' : undefined),
     load: (id) => (id === '\0virtual:platform-site' ? source() : undefined),
     configureServer(server) {
-      server.middlewares.use(`${siteBase(process.env)}config.json`, (_request, response) => {
+      server.middlewares.use(`${base}config.json`, (_request, response) => {
         response.setHeader('content-type', 'application/json')
         response.end(JSON.stringify(runtime))
       })
+      if (!inPage) return
+      // The database of the SQL as it is now, for a page that asks for it by its key: one
+      // the SQL has moved on from is not there, and the page installs the SQL itself.
+      server.middlewares.use(async (request, response, next) => {
+        const asked = /platform-dev-([0-9a-f]{32})\.gz$/.exec(request.url ?? '')
+        if (!asked) return next()
+        try {
+          const { key, database } = await installed()
+          if (key !== asked[1]) {
+            response.statusCode = 404
+            return response.end()
+          }
+          const bytes = Buffer.from(await database.arrayBuffer())
+          response.setHeader('content-type', 'application/gzip')
+          response.setHeader('content-length', bytes.length)
+          response.end(bytes)
+        } catch (error) {
+          server.config.logger.warn(`The dev mode's database was not made: ${error}`)
+          response.statusCode = 503
+          response.end()
+        }
+      })
     },
-    generateBundle() {
+    // Made while the rest of the build is done, and written beside the page.
+    buildStart() {
+      if (inPage) void installed().catch(() => undefined)
+    },
+    async generateBundle() {
       this.emitFile({
         type: 'asset',
         fileName: 'config.json',
         source: JSON.stringify(runtime, null, 2),
       })
       this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(runtime, inPage) })
+      if (!inPage) return
+      try {
+        const { key, database } = await installed()
+        this.emitFile({
+          type: 'asset',
+          fileName: databaseFile(key),
+          source: Buffer.from(await database.arrayBuffer()),
+        })
+      } catch (error) {
+        // A page that finds no database installs the SQL itself, as it did before.
+        this.warn(`The dev mode's database was not made, and the page will install it: ${error}`)
+      }
     },
   }
 }
