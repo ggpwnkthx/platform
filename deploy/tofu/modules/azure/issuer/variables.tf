@@ -4,7 +4,7 @@ variable "display_name" {
 }
 
 variable "redirect_uris" {
-  description = "Where Entra may send a person back to: the site's exact origin, with the trailing slash the interface sends."
+  description = "Where Entra may send a person back to: the site's exact origin, with the trailing slash the interface sends. The browser redeems the code from that origin, so it is registered as a single-page application's."
   type        = set(string)
 }
 

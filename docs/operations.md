@@ -397,8 +397,10 @@ the installer, the site's SQL, the interface, the scheduler — is as it is here
 token as the _password_; the role is the Entra principal name, exactly as it is spelled and
 cased. The platform's own issuer (`packages/auth`) signs tokens the server will not accept, so
 the site's issuer is Entra: a public client with authorization code and PKCE, whose redirect URL
-is the site's own origin. A token lives from five minutes to an hour, which the interface's
-renewal covers when the sign-in asks for `offline_access`.
+is the site's own origin. It is registered as a single-page application, which is the client
+type Entra lets redeem an authorization code from the site's origin; a mobile and desktop
+client is refused with AADSTS9002326. A token lives from five minutes to an hour, which the
+interface's renewal covers when the sign-in asks for `offline_access`.
 
 **What an administrator may change.** There is no superuser, no `pg_hba.conf` and no
 `postgresql.conf`: settings are server parameters, and network access is the firewall or the

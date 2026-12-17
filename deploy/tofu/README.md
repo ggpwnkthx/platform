@@ -18,7 +18,7 @@ found is under [what the first apply found](#what-the-first-apply-found).
 | `site-headers` | The response headers the build's `_headers` asks for               | Front Door rules                                                     |
 | `relay`        | The relay, with the limits it keeps                                | A container app behind the environment's HTTP ingress                |
 | `database`     | PostgreSQL 18 or newer, with the parameters the platform needs     | A flexible server that takes Microsoft Entra tokens                  |
-| `issuer`       | The OpenID Connect issuer the site signs in to                     | An Entra application                                                 |
+| `issuer`       | The OpenID Connect issuer the site signs in to                     | An Entra application, of the single-page kind                        |
 | `network`      | What the relay's environment runs in, and the address it leaves by | A virtual network and a NAT gateway                                  |
 | `registry`     | Where the deployment's images are kept                             | A container registry, unless `relay_image` names the image elsewhere |
 

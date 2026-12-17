@@ -10,7 +10,11 @@ resource "azuread_application" "this" {
   display_name     = var.display_name
   sign_in_audience = "AzureADMyOrg"
 
-  public_client {
+  # A single-page application, which is what the interface is. The browser redeems its
+  # authorization code at Entra's token endpoint from the site's own origin, and Entra allows
+  # that cross-origin exchange for this client type alone: a mobile and desktop client, the
+  # other kind of public client, is refused with AADSTS9002326.
+  single_page_application {
     redirect_uris = var.redirect_uris
   }
 
