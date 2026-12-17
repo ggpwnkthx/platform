@@ -10,4 +10,10 @@ resource "azurerm_static_web_app" "this" {
   location            = var.location
   sku_tier            = var.sku_tier
   tags                = var.tags
+
+  lifecycle {
+    # The deployment action links the app to the repository the Site workflow runs from, each
+    # time it uploads. The stack does not manage that link.
+    ignore_changes = [repository_url, repository_branch]
+  }
 }
