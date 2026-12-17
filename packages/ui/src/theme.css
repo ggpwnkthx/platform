@@ -659,16 +659,18 @@
   opacity: 0.55;
   transition: opacity 120ms ease;
 }
-.workflow-card:hover .workflow-add,
-.workflow-card.chosen .workflow-add,
-.workflow-add:focus-visible {
-  opacity: 1;
-}
 .workflow-add:hover,
 .workflow-add:focus-visible {
   border-color: var(--platform-key);
   background: var(--platform-key);
   color: var(--mantine-color-white);
+}
+.workflow-add:focus-visible {
+  opacity: 1;
+}
+.workflow-card:hover .workflow-add,
+.workflow-card.chosen .workflow-add {
+  opacity: 1;
 }
 /* The legend of a plan: what the marks and the states in it mean, and what the pointer does. */
 .workflow-legend {
