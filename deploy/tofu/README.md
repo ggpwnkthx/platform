@@ -5,25 +5,20 @@ same pieces whichever vendor it is: the site, the relay, the database and the is
 is a module under `modules/<vendor>/`, and every stack says the same things about itself in its
 outputs.
 
-The Azure stack has been applied once, in a Development subscription in Central US, and
-signed in to through the relay by the repository's own live test. A browser sign-in has not
-been made: it needs a person for Entra's consent and multi-factor prompt. What that apply
-found is under [what the first apply found](#what-the-first-apply-found).
+The Azure stack has been applied, in a Development subscription in Central US, and signed in
+to through the relay by the repository's own live test. What applying it found is under
+[what the first apply found](#what-the-first-apply-found).
 
 ## The pieces
 
-| Module         | What it makes                                                      | On Azure                                                             |
-| -------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| `site`         | The built site on an HTTPS origin                                  | A storage account's static website behind Front Door                 |
-| `site-headers` | The response headers the build's `_headers` asks for               | Front Door rules                                                     |
-| `relay`        | The relay, with the limits it keeps                                | A container app behind the environment's HTTP ingress                |
-| `database`     | PostgreSQL 18 or newer, with the parameters the platform needs     | A flexible server that takes Microsoft Entra tokens                  |
-| `issuer`       | The OpenID Connect issuer the site signs in to                     | An Entra application, of the single-page kind                        |
-| `network`      | What the relay's environment runs in, and the address it leaves by | A virtual network and a NAT gateway                                  |
-| `registry`     | Where the deployment's images are kept                             | A container registry, unless `relay_image` names the image elsewhere |
-
-`site-headers` is a piece of its own because of an order: the policy names the issuer and the
-relay, and those exist before the site is built and has headers to serve.
+| Module     | What it makes                                                      | On Azure                                                             |
+| ---------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `site`     | The built site on an HTTPS origin, with the headers it asks for    | An Azure Static Web App, on its Free plan                            |
+| `relay`    | The relay, with the limits it keeps                                | A container app behind the environment's HTTP ingress                |
+| `database` | PostgreSQL 18 or newer, with the parameters the platform needs     | A flexible server that takes Microsoft Entra tokens                  |
+| `issuer`   | The OpenID Connect issuer the site signs in to                     | An Entra application, of the single-page kind                        |
+| `network`  | What the relay's environment runs in, and the address it leaves by | A virtual network and a NAT gateway                                  |
+| `registry` | Where the deployment's images are kept                             | A container registry, unless `relay_image` names the image elsewhere |
 
 ## What a stack says about itself
 
@@ -31,7 +26,9 @@ relay, and those exist before the site is built and has headers to serve.
 | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `platform`   | The site's origin, the relay's URL, the issuer's URL and client, the claim, the scope, and the database's host and name. |
 | `site_build` | The same, as the environment `bun run build` reads. `bun deploy/tofu/build.ts <stack>` builds with it.                   |
-| `site_files` | How many files are published. Zero until a site has been built and applied.                                              |
+
+The Azure stack also gives the token its static web app is published with, as
+`site_deployment_token`.
 
 The SQL is not in OpenTofu. The installer, the site's SQL, the scheduler and the administrator
 bootstrap are run by the database's administrator as [operations](../../docs/operations.md)
@@ -52,12 +49,12 @@ static files with their headers. Two things are not.
   the relay runs with `RELAY_UPSTREAM_AUTH=password`, and the role is named by whatever claim
   the service names its principals by.
 
-|          | Azure                | Google Cloud                           | AWS                            | Any Kubernetes                       |
-| -------- | -------------------- | -------------------------------------- | ------------------------------ | ------------------------------------ |
-| Site     | Storage + Front Door | Cloud Storage + an HTTPS load balancer | S3 + CloudFront                | any static host, or the `site` image |
-| Relay    | Container Apps       | Cloud Run                              | ECS                            | `deploy/k8s`                         |
-| Database | Flexible Server      | Cloud SQL                              | the image, on EKS or EC2       | the `deploy/postgres` image          |
-| Issuer   | Entra ID             | Google                                 | `packages/auth`, on ECS or EKS | `packages/auth`                      |
+|          | Azure           | Google Cloud     | AWS                            | Any Kubernetes                       |
+| -------- | --------------- | ---------------- | ------------------------------ | ------------------------------------ |
+| Site     | Static Web Apps | Firebase Hosting | Amplify Hosting                | the `site` image, or any static host |
+| Relay    | Container Apps  | Cloud Run        | ECS                            | `deploy/k8s`                         |
+| Database | Flexible Server | Cloud SQL        | the image, on EKS or EC2       | the `deploy/postgres` image          |
+| Issuer   | Entra ID        | Google           | `packages/auth`, on ECS or EKS | `packages/auth`                      |
 
 The Cloud SQL column is from its documentation: IAM database authentication takes a Google
 OAuth 2.0 access token as the password. Whether the interface's sign-in can be made to ask for
@@ -77,6 +74,7 @@ asks of a deployment is in
   there unless `subscription_id` says otherwise.
 - Rights to create resources in that subscription, and to register an application in the
   tenant.
+- `gh`, signed in with rights to the repository's secrets and workflows, to publish the site.
 - `cp terraform.tfvars.example terraform.tfvars` in `stacks/azure`, and the two values in it:
   the Entra user who administers the database, and the addresses the database is installed
   from (`curl -4 https://ifconfig.me` says yours). A dynamic address has to be put in again
@@ -102,10 +100,10 @@ only this stack can use.
 
 ### Apply
 
-1. `tofu init`, then `tofu apply`. It makes everything except the site's files, so `site_files`
-   is 0. With `relay_image` unset, make the registry and push the image first — an app whose
-   image is not there fails its first revision. The registry builds the image, so no container
-   engine is needed locally:
+1. `tofu init`, then `tofu apply`. It makes everything except the site's files. With
+   `relay_image` unset, make the registry and push the image first — an app whose image is not
+   there fails its first revision. The registry builds the image, so no container engine is
+   needed locally:
 
    ```bash
    tofu apply -target=azurerm_resource_group.this -target=module.registry.azurerm_container_registry.this
@@ -114,15 +112,19 @@ only this stack can use.
    tofu apply
    ```
 
-2. Build the site from the stack's outputs, from the repository root, and apply again. The
-   second apply publishes the files and writes the headers the build asks for.
+2. Publish the site, from the repository root:
 
    ```bash
-   bun deploy/tofu/build.ts stacks/azure
-   tofu -chdir=deploy/tofu/stacks/azure apply
+   bun deploy/tofu/stacks/azure/publish.ts
    ```
 
-   The edge keeps serving the headers it had for up to twenty minutes after the rules change.
+   It reads the settings the site is built with, and the app's deployment token, from the
+   stack; keeps the token in the repository's `AZURE_STATIC_WEB_APPS_API_TOKEN` secret; starts
+   the `Site` workflow and waits for it. The workflow builds the site with those settings,
+   writes `staticwebapp.config.json` from the build's `_headers`, and uploads the files. The
+   token is made again whenever the static web app is, and the next publish keeps the secret
+   in step. `bun deploy/tofu/build.ts stacks/azure` builds the same site on this machine
+   without publishing it.
 
 3. Install the database, as the administrator the stack named. The server takes an Entra token
    as the password, and the role is the administrator's principal name exactly as Entra spells
@@ -195,21 +197,23 @@ only this stack can use.
 
 **The site.**
 
-- A Front Door rule set and its rules are named with letters and numbers alone, and a rule
-  takes five actions, so the six headers are written by two rules.
-- A route is refused while its origin group still reads as empty, which it does for a moment
-  after the origin is made. The stack waits a minute.
-- A blob's `source` is a path, which is the same string however the file behind it changes, so
-  each blob carries its file's hash: a rebuilt file is uploaded again.
-- A change to a rule reaches the edge fifteen to twenty minutes later.
+- Azure Static Web Apps serves the files over HTTPS with a managed certificate, and applies
+  the headers the build asks for from `staticwebapp.config.json`, on the Free plan. The content
+  types are right for the fonts, styles, scripts and images.
+- The files under `assets/` are named by their content, and the configuration tells the
+  browser to keep them for a year. Everything else is revalidated, as the host has it.
+- The Static Web Apps CLI uploads through a program of its own that needs OpenSSL 3, and did
+  not run on a machine that has only OpenSSL 4. The site is published by the `Site` workflow
+  with Microsoft's deployment action instead.
 
 ### What it costs
 
-About 115 US dollars a month, at the defaults: Front Door Standard and the NAT gateway are
-about 35 each, one relay replica about 20, the registry about 5, the smallest flexible server
-about 15, and the rest storage. Two variables cut most of it for a development stack:
-`network_enabled = false` (no network, no gateway — the database is then open to Azure as a
-whole) and `relay_min_replicas = 0` (the relay stops when nobody is signed in).
+About 97 US dollars a month, at the defaults: the NAT gateway and its address about 36, the
+load balancer and address the environment is given for its network about 22, one relay replica
+about 19, the smallest flexible server and its storage about 19, and nothing for the static web
+app on its Free plan. Two variables cut most of it for a development stack: `network_enabled =
+false` (no network, no gateway — the database is then open to Azure as a whole) and
+`relay_min_replicas = 0` (the relay stops when nobody is signed in). Neither has been applied.
 
 ### State
 
@@ -217,16 +221,12 @@ A stack keeps its state in `terraform.tfstate` beside its configuration, which G
 deployment that is shared or run from more than one machine wants a remote backend; add the
 `backend` block to the stack's `versions.tf` and run `tofu init` again.
 
-### A warning the provider gives
-
-`tofu validate` warns that `storage_container_name` on a blob is deprecated in favour of
-`storage_container_id`. The name form is kept until the provider's v5, which the stack does
-not yet allow.
-
 ## Adding a stack for another vendor
 
 Make `modules/<vendor>/` with a module for each piece, taking the same inputs and giving the
 same outputs as the Azure ones where the vendor's services allow it, and a `stacks/<vendor>/`
-that composes them and has the three outputs above. A piece that a vendor's managed services
+that composes them and has the two outputs above. A piece that a vendor's managed services
 cannot provide — a database a browser can sign in to, on AWS — is made the portable way
-instead: the `deploy/postgres` image, and `packages/auth` as the issuer.
+instead: the `deploy/postgres` image, and `packages/auth` as the issuer. A site is a static
+host that takes its headers as configuration and has an upload of its own, as the Azure one
+is.
