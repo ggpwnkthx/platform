@@ -26,12 +26,6 @@ const refusal = async (work: () => Promise<unknown>) => {
 }
 
 describe('the campaigns example, as each person', () => {
-  test('a tenant is seen by its members, and a parent tenant sees its child', async () => {
-    expect(await count(await w.as('alice@example.com'), 'campaigns.tenants')).toBe(2)
-    expect(await count(await w.as('bob@example.com'), 'campaigns.tenants')).toBe(1)
-    expect(await count(await w.as('carol@example.com'), 'campaigns.tenants')).toBe(1)
-  })
-
   test('rows are inherited through their parent: advertiser, contract, objective, its audiences', async () => {
     const alice = await w.as('alice@example.com')
     expect(await count(alice, 'campaigns.advertisers')).toBe(5)

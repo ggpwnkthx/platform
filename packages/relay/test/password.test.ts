@@ -11,9 +11,11 @@ import {
   auth,
   backendKey,
   cleartext,
+  fed,
   md5,
   message,
   password,
+  read,
   start,
   tokenExpiringAt,
   word,
@@ -21,21 +23,6 @@ import {
 
 /** A frame of a length the protocol allows, over bytes that are not an answer. */
 const notAnswer = (seed: number, length: number) => message('q', Buffer.alloc(length, seed))
-
-/**
- * A peer that holds `bytes` and as much again as the next read of them may ask for: the
- * length declared at `at`, up to the most the protocol allows there, so that no read waits.
- */
-function fed(bytes: Buffer, at: number, most: number): Peer {
-  const peer = new Peer(() => undefined)
-  peer.push(bytes)
-  const declared = bytes.length >= at + 4 ? bytes.readUInt32BE(at) : 0
-  const wanted = declared + (at ? 1 : 0)
-  if (declared <= most && wanted > bytes.length) peer.push(Buffer.alloc(wanted - bytes.length))
-  return peer
-}
-
-const read = async (work: Promise<unknown>) => work.catch((error: unknown) => error)
 
 describe('the answer to a password request', () => {
   /** The database's end, which asks what it is given and then accepts the answer. */

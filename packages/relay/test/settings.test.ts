@@ -16,12 +16,10 @@ function peer(user: string, db: string, extra: string[] = []): Peer {
   return end
 }
 
-test('rejects ambiguous startup fields and enforces a single database', async () => {
-  expect(await startup(peer('reader', 'app'), 'app')).toMatchObject({
-    user: 'reader',
-  })
+test('rejects a repeated or unknown startup field, and a user that is not named', async () => {
+  // What a startup packet names is read in protocol.test.ts; these are the fields it will
+  // not carry.
   for (const input of [
-    peer('reader', 'other'),
     peer('reader', 'app', ['user', 'reader']),
     peer('reader', 'app', ['options', '']),
     peer('', 'app'),

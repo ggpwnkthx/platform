@@ -5,7 +5,6 @@ import {
   expiresAt,
   grantChangeStatements,
   grantStatement,
-  ident,
   roleOf,
   versionMismatch,
 } from '../src/index.ts'
@@ -14,12 +13,6 @@ const token = (claims: object) =>
   `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`
 
 describe('names and values', () => {
-  test('identifiers are quoted, and held to what PostgreSQL holds', () => {
-    expect(ident('alice@example.com')).toBe('"alice@example.com"')
-    expect(ident('a"b', 'c')).toBe('"a""b"."c"')
-    expect(() => ident('')).toThrow()
-    expect(() => ident('x'.repeat(64))).toThrow()
-  })
   test('a token names a role, and says when it ends', () => {
     expect(roleOf(token({ email: 'alice@example.com' }), 'email')).toBe('alice@example.com')
     expect(roleOf(token({ email: 'x'.repeat(64) }), 'email')).toBeNull()

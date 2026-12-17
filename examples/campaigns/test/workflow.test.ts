@@ -57,7 +57,7 @@ test('a declaration is read by one who may see both ends, and by nobody else', a
 })
 
 test('a layout is its maker’s, and holds what it was saved with', async () => {
-  const { db, root } = await world()
+  const { as, root } = await world()
   const admin = await root()
   await admin.query(
     `INSERT INTO platform.workflow_layouts (name, definition) VALUES ('mine', '{"nodes":{}}'::jsonb)`
@@ -65,7 +65,8 @@ test('a layout is its maker’s, and holds what it was saved with', async () => 
   const layouts = await workflowLayouts(admin)
   expect(layouts.map((layout) => layout.name)).toContain('mine')
   expect(layouts.find((layout) => layout.name === 'mine')?.definition).toEqual({ nodes: {} })
-  expect(await workflowLayouts(db)).toEqual(layouts)
+  // Nobody else is shown it.
+  expect(await workflowLayouts(await as('alice@example.com'))).toEqual([])
 })
 
 test('a server without the scheduler says so, rather than showing no jobs', async () => {

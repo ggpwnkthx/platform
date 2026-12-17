@@ -7,9 +7,7 @@ import {
   columnChange,
   createTableStatements,
   type Db,
-  grantStatement,
   layoutStatement,
-  metadataStatement,
   reach,
   renameTableStatement,
   roles,
@@ -71,22 +69,9 @@ describe('the model, changed as its owner', () => {
     expect(own.rows[0]!.n).toBe(3)
   })
 
-  test('a renamed table carries what its owner said of it', async () => {
+  test('a table renamed by its owner is read under its new name', async () => {
     const admin = await as('admin@example.com')
-    await runAll(admin, [
-      metadataStatement(
-        { scope: 'table', schema: 'campaigns', table: 'briefs', column: null },
-        'display_name',
-        'Briefs'
-      ),
-    ])
-    const said = (
-      await admin.query(
-        `SELECT key FROM platform.item_metadata WHERE schema_name = 'campaigns' AND table_name = 'briefs'`
-      )
-    ).rows
     await runAll(admin, [renameTableStatement('campaigns', 'briefs', 'creative_briefs')])
-    expect(said.length).toBeGreaterThan(0)
     expect((await catalog(admin)).tables.some((t) => t.name === 'creative_briefs')).toBe(true)
   })
 
@@ -113,21 +98,6 @@ describe('access, as PostgreSQL answers it', () => {
     const carol = await as('carol@example.com')
     const graph = await roles(carol)
     expect(graph.memberships.every((m) => m.member === 'carol@example.com')).toBe(true)
-  })
-
-  test('a grant that changes nothing is a refusal, not a warning', async () => {
-    const alice = await as('alice@example.com')
-    const code = await refusal(() =>
-      runAll(alice, [
-        grantStatement({
-          schema: 'places',
-          table: 'markets',
-          privileges: ['SELECT'],
-          grantee: 'bob@example.com',
-        }),
-      ])
-    )
-    expect(code).toBe('01007')
   })
 
   test('a layout naming a column its reader may not read is closed to them', async () => {

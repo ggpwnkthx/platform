@@ -1,4 +1,5 @@
-/** PostgreSQL's frames, as the tests write them by hand. */
+/** PostgreSQL's frames, as the tests write them by hand, and the peer that is given them. */
+import { Peer } from '../src/channel.ts'
 
 export function word(n: number): Buffer {
   const b = Buffer.alloc(4)
@@ -57,3 +58,19 @@ export function tokenExpiringAt(seconds: number): string {
   const part = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '')
   return `${part({ alg: 'none' })}.${part({ exp: seconds })}.signature`
 }
+
+/**
+ * A peer that holds `bytes` and as much again as the next read of them may ask for: the
+ * length declared at `at`, up to the most the protocol allows there, so that no read waits.
+ */
+export function fed(bytes: Buffer, at: number, most: number): Peer {
+  const peer = new Peer(() => undefined)
+  peer.push(bytes)
+  const declared = bytes.length >= at + 4 ? bytes.readUInt32BE(at) : 0
+  const wanted = declared + (at ? 1 : 0)
+  if (declared <= most && wanted > bytes.length) peer.push(Buffer.alloc(wanted - bytes.length))
+  return peer
+}
+
+/** What the relay made of them: its refusal, or what it read. */
+export const read = async (work: Promise<unknown>) => work.catch((error: unknown) => error)

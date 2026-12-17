@@ -206,17 +206,6 @@ describe('the site’s own renderers', () => {
     ).toBe('visit_count is at least 2')
   })
 
-  test('a renderer nobody has is drawn as it always was', async () => {
-    const t = await tableAs('alice@example.com', 'audiences', 'audiences')
-    const column = t.columns.find((c) => c.name === 'data_filter')!
-    expect(
-      rendererOf(
-        { ...column, renderers: { list: { renderer: 'nobody has this', options: {} } } },
-        'list'
-      )
-    ).toBeUndefined()
-  })
-
   test('the site draws its own many-to-many picker, and the interface keeps its own', () => {
     expect(siteWidgets().links).toBeDefined()
     expect(siteWidgets().relation).toBeUndefined()

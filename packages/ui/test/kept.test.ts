@@ -63,10 +63,9 @@ test('a sign-in that is kept is forgotten when it is no good', () => {
   for (const [what, token, role] of cases) {
     const store = new Memory()
     keep(store, token, role)
-    expect(remembered(store, config)).toBeNull()
+    expect(remembered(store, config), what).toBeNull()
     // It is gone, so the next page load does not try it again.
-    expect(store.items.size).toBe(0)
-    expect(what).toBeTruthy()
+    expect(store.items.size, what).toBe(0)
   }
 })
 

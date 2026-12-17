@@ -5,19 +5,9 @@
  * one name it is — never as the column of another table.
  */
 import { describe, expect, test } from 'bun:test'
-import type { Db, Result } from '../src/db.ts'
 import { selectRows } from '../src/rows.ts'
 import type { Condition } from '../src/rows/query.ts'
-
-/** A database that answers nothing, and keeps the statements it was given. */
-function recorder(): Db & { said: string[] } {
-  const said: string[] = []
-  const answer = async (text: string): Promise<Result> => {
-    said.push(text)
-    return { rows: [], fields: [], command: 'SELECT', rowCount: 0 }
-  }
-  return { said, query: answer } as unknown as Db & { said: string[] }
-}
+import { recorder } from './recorder.ts'
 
 describe('a column the platform reads', () => {
   test('is one name, though it has a dot in it', async () => {

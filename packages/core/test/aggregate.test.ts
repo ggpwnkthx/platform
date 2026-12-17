@@ -4,7 +4,6 @@
  * asked for, and no further.
  */
 import { describe, expect, test } from 'bun:test'
-import type { Db, Result } from '../src/db.ts'
 import {
   type Metric,
   metricName,
@@ -12,18 +11,7 @@ import {
   readChange,
   readHistogram,
 } from '../src/rows/aggregate.ts'
-
-/** A database that answers nothing, and keeps the statements it was given. */
-function recorder(): Db & { said: string[]; given: unknown[][] } {
-  const said: string[] = []
-  const given: unknown[][] = []
-  const answer = async (text: string, params: unknown[] = []): Promise<Result> => {
-    said.push(text)
-    given.push(params)
-    return { rows: [], fields: [], command: 'SELECT', rowCount: 0 }
-  }
-  return { said, given, query: answer } as unknown as Db & { said: string[]; given: unknown[][] }
-}
+import { recorder } from './recorder.ts'
 
 describe('an aggregate read', () => {
   test('groups by the text of a column, and adds up what it is asked to', async () => {

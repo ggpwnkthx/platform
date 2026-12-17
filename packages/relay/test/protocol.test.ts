@@ -7,7 +7,18 @@ import { describe, expect, test } from 'bun:test'
 import { Peer } from '../src/channel.ts'
 import { MAX_FRAME } from '../src/limits.ts'
 import { authenticate, ClientError, startup } from '../src/protocol.ts'
-import { answer, auth, backendKey, challenge, message, packet, start, word } from './wire.ts'
+import {
+  answer,
+  auth,
+  backendKey,
+  challenge,
+  fed,
+  message,
+  packet,
+  read,
+  start,
+  word,
+} from './wire.ts'
 
 /** The most a startup packet may declare, and the most a frame may. */
 const MOST_STARTUP = 10_000
@@ -38,21 +49,7 @@ function mutated(seed: number): Buffer {
 /** A frame of a length the protocol allows, over bytes that are not the mechanism. */
 const notSasl = (seed: number, length: number) => message('q', sample(seed, length))
 
-/**
- * A peer that holds `bytes` and as much again as the next read of them may ask for: the
- * length declared at `at`, up to the most the protocol allows there, so that no read waits.
- */
-function fed(bytes: Buffer, at: number, most: number): Peer {
-  const peer = new Peer(() => undefined)
-  peer.push(bytes)
-  const declared = bytes.length >= at + 4 ? bytes.readUInt32BE(at) : 0
-  const wanted = declared + (at ? 1 : 0)
-  if (declared <= most && wanted > bytes.length) peer.push(Buffer.alloc(wanted - bytes.length))
-  return peer
-}
-
 /** What the relay made of them: its refusal, or what it read. */
-const read = async (work: Promise<unknown>) => work.catch((error: unknown) => error)
 const startupOf = (bytes: Buffer, database = 'app') =>
   read(startup(fed(bytes, 0, MOST_STARTUP), database))
 const cancel = packet(Buffer.concat([word(80877102), backendKey]))

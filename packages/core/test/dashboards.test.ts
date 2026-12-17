@@ -3,7 +3,6 @@
  * them: what each holds, and that a list is read without what the dashboards hold.
  */
 import { describe, expect, test } from 'bun:test'
-import type { Db, Result } from '../src/db.ts'
 import {
   dashboardOf,
   dashboardRemoveStatement,
@@ -11,18 +10,7 @@ import {
   dashboardStatement,
   dashboardUpdateStatement,
 } from '../src/sql/dashboards.ts'
-
-/** A database that answers nothing, and keeps the statements it was given. */
-function recorder(): Db & { said: string[]; given: unknown[][] } {
-  const said: string[] = []
-  const given: unknown[][] = []
-  const answer = async (text: string, params: unknown[] = []): Promise<Result> => {
-    said.push(text)
-    given.push(params)
-    return { rows: [], fields: [], command: 'SELECT', rowCount: 0 }
-  }
-  return { said, given, query: answer } as unknown as Db & { said: string[]; given: unknown[][] }
-}
+import { recorder } from './recorder.ts'
 
 describe('the statements a dashboard is written with', () => {
   test('a dashboard is saved with its name, its notes, whom it is shared with and its widgets', () => {

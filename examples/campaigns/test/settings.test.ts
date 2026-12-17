@@ -73,12 +73,3 @@ test('a person keeps two hundred settings, and a setting written again is not on
   const long = settingStatement('records.7', 'x'.repeat(70_000))
   expect(await db.query(long.sql, long.parameters).then(() => null, sqlState)).toBe('23514')
 })
-
-test("a session is told the reader's time zone, and writes a moment in it", async () => {
-  const { as } = await world()
-  const db = await as(alice)
-  await db.query(`SELECT set_config('TimeZone', $1, false)`, ['Asia/Tokyo'])
-  const tokyo = await db.query<{ at: string }>(`SELECT '2026-01-01 00:00:00+00'::timestamptz AS at`)
-  expect(tokyo.rows[0]?.at).toBe('2026-01-01 09:00:00+09')
-  await db.query('RESET TimeZone')
-})

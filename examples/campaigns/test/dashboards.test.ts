@@ -15,7 +15,6 @@ import {
   dashboardsOf,
   dashboardStatement,
   dashboardUpdateStatement,
-  metricName,
   readAggregate,
   readChange,
   readHistogram,
@@ -518,10 +517,5 @@ describe('what a widget adds up', () => {
       months.groups.map((group) => `${String(group.category).slice(0, 7)}-01 00:00:00`)
     )
     await superuser(`DROP SCHEMA periods CASCADE`)
-  })
-
-  test('is answered under a name of its own', () => {
-    expect(metricName({ aggregate: 'count' })).toBe('count')
-    expect(metricName({ column: 'budget', aggregate: 'avg' })).toBe('avg_budget')
   })
 })

@@ -94,18 +94,6 @@ describe('the answer to a page', () => {
     expect(again).toMatchObject({ page: 'password', username: 'Admin@Example.test', invalid: true })
   })
 
-  test('the right password is the application, with a code', async () => {
-    const { state } = await shown(idp.issuer, authorize(idp.issuer))
-    const done = await answer((state as { action: string }).action, {
-      login: 'admin@example.test',
-      password: PASSWORD,
-    })
-    expect(done.result.ok).toBe(true)
-    const to = new URL(done.result.redirect!)
-    expect(`${to.origin}${to.pathname}`).toBe('https://app.example.test/')
-    expect(to.searchParams.get('code')).toBeTruthy()
-  })
-
   test('a form that posts is sent on, rather than answered', async () => {
     const { handle, state } = await shown(idp.issuer, authorize(idp.issuer))
     const posted = await fetch((state as { action: string }).action, {

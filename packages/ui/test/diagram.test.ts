@@ -224,12 +224,6 @@ describe('the layout of a diagram', () => {
     expect(end?.x).toBe(to?.x)
   })
 
-  test('the tables of another schema are laid out beside the schema’s own', async () => {
-    const laid = await layoutOf(model())
-    expect(laid.width).toBeGreaterThan(0)
-    expect(laid.height).toBeGreaterThan(0)
-  })
-
   test("a key lands on the row of the column it names, not on the card's middle", async () => {
     const { edges } = model()
     const laid = await layoutOf(model())

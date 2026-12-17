@@ -167,10 +167,6 @@ describe('a relation followed from one table to the next', () => {
   }
   sections.push(parent)
 
-  test('the columns of a ring are the same columns, however far round it is gone', () => {
-    expect(parent.reach!.fields[1]!.reach!.fields[1]).toBe(parent)
-  })
-
   test('a relation of the rows reached is followed in turn', () => {
     const one = turned(parent, begin(parent), way(parent, 'whose:has_any'))
     // The line under it asks of a column of theirs: their own parent, and what it holds.

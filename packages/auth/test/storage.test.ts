@@ -300,7 +300,7 @@ describe('the configuration', () => {
   })
 })
 
-test('healthz answers when storage does', async () => {
+test('healthz answers', async () => {
   const idp = await start()
   try {
     expect(await (await fetch(`${idp.issuer}/healthz`)).text()).toBe('ok')

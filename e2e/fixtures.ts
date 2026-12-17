@@ -63,7 +63,7 @@ export async function signIn(page: Page, person: string, at = '/') {
 export const rowsRead = (grid: Locator) => grid.locator('.rdg-row:not(.blank)')
 
 /** The dialog a change is shown in: the one that holds the statements, over whatever opened it. */
-const shown = (page: Page) =>
+export const review = (page: Page) =>
   page
     .getByRole('dialog')
     .filter({ has: page.getByLabel('Statement') })
@@ -71,7 +71,7 @@ const shown = (page: Page) =>
 
 /** The button of the statement dialog that runs what it shows, whatever the change calls it. */
 export const press = (page: Page) =>
-  shown(page)
+  review(page)
     .getByRole('button', { name: /^(Run|Save|Remove|Add|Make)\b/ })
     .click()
 
@@ -80,7 +80,7 @@ export const press = (page: Page) =>
  * can say in words says them first, and keeps the SQL a click away.
  */
 export async function run(page: Page, expected: RegExp) {
-  const dialog = shown(page)
+  const dialog = review(page)
   const show = dialog.getByRole('button', { name: 'Show the SQL' })
   if (await show.isVisible()) await show.click()
   await expect(dialog.getByLabel('Statement').first()).toContainText(expected)

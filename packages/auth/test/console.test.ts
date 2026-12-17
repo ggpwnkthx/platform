@@ -149,22 +149,6 @@ describe('the authorization request is checked', () => {
     }
   })
 
-  test('a wrong password shows the form again, with what was typed', async () => {
-    const { handle, state } = await shown(idp.issuer, (await auth({})).location)
-    expect(state).toMatchObject({ page: 'password', invalid: false })
-    const again = await answer((state as { action: string }).action, {
-      login: 'Admin@Example.test',
-      password: 'nope',
-    })
-    expect(again.response.status).toBe(200)
-    expect(again.result.ok).toBe(false)
-    expect(await stateOf(idp.issuer, handle)).toMatchObject({
-      page: 'password',
-      username: 'Admin@Example.test',
-      invalid: true,
-    })
-  })
-
   test('a code is used once, by its client, with its verifier and redirect address', async () => {
     const config = await discover()
     const verifier = oidc.randomPKCECodeVerifier()

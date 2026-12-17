@@ -1,12 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, press, signIn, test } from './fixtures.ts'
-
-/** The dialog a change is shown in: the one that holds the statements, over whatever opened it. */
-const review = (page: import('@playwright/test').Page) =>
-  page
-    .getByRole('dialog')
-    .filter({ has: page.getByLabel('Statement') })
-    .last()
+import { expect, press, review, signIn, test } from './fixtures.ts'
 
 test('a file of rows shows its first statements, and names the row the database refuses', async ({
   page,

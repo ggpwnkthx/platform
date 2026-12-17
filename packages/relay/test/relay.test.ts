@@ -20,9 +20,14 @@ test('WSS to verified direct TLS: OAuth, query, cancellation and the driver', {
   expect((await kit.said(ws)).equals(kit.challenge)).toBe(true)
   ws.send(kit.answer())
   await kit.ready(ws)
+  // Everything after the login is carried, not read: the stand-in echoes it, and the bytes
+  // are counted each way.
   const query = kit.message('Q', Buffer.from('SELECT 1\0'))
   ws.send(query)
   expect((await kit.said(ws)).equals(query)).toBe(true)
+  const carried = await kit.scrape(relay)
+  expect(carried).toMatch(/relay_bytes_total\{direction="to_database"\} [1-9]/)
+  expect(carried).toMatch(/relay_bytes_total\{direction="to_client"\} [1-9]/)
 
   // A cancellation that carries the live session's key is carried to PostgreSQL.
   const cancel = kit.packet(Buffer.concat([kit.word(80877102), kit.backendKey]))
@@ -61,7 +66,7 @@ test('the relay keeps a message within 64 KiB', { timeout: 10000 }, async () => 
   // A message over the limit is refused by the server that reads it.
   const big = await kit.connect(relay)
   big.send(new Uint8Array(65537))
-  await kit.closed(big)
+  expect((await kit.closed(big)).code).toBeGreaterThan(1000)
 })
 
 test('WSS to a managed PostgreSQL: the token as the password, behind a gateway', {
