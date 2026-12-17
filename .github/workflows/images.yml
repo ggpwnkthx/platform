@@ -26,11 +26,12 @@ jobs:
       - name: Sign in to the container registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       # The image is named by its commit, which is what a deployment pins; `latest` moves with
-      # main and is for trying the image out.
+      # main and is for trying the image out. GitHub's registry refuses the provenance
+      # attestation a build attaches by default, so the build does not attach one.
       - name: Build the relay's image and push it
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}/relay"
-          docker build --target relay --tag "$image:$GITHUB_SHA" .
+          docker build --provenance=false --target relay --tag "$image:$GITHUB_SHA" .
           docker push "$image:$GITHUB_SHA"
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             docker tag "$image:$GITHUB_SHA" "$image:latest"
