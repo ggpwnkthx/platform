@@ -39,7 +39,7 @@ export function startRelay(cfg: Settings): Relay {
   const server = Bun.serve<SessionData>({
     hostname: cfg.listen,
     port: cfg.listenPort,
-    tls: { cert: cfg.cert, key: cfg.key },
+    tls: cfg.cert && cfg.key ? { cert: cfg.cert, key: cfg.key } : undefined,
     fetch: gate(relay),
     websocket: {
       maxPayloadLength: MAX_MESSAGE,
@@ -60,6 +60,8 @@ export function startRelay(cfg: Settings): Relay {
     metrics: metricsServer ? `${cfg.metricsBind}:${metricsServer.port}` : null,
     upstream: `${cfg.host}:${cfg.port}/${cfg.database}`,
     origins: cfg.origins,
+    tls: cfg.cert ? 'required' : 'off',
+    peer: cfg.peer,
     allowed_roles: cfg.allowedRoles?.length ? cfg.allowedRoles : null,
     max_sessions: cfg.max,
     per_ip: cfg.perIP,

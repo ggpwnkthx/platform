@@ -1,9 +1,11 @@
 import { test as declared } from 'bun:test'
 import { startRelay, type Relay, type Settings } from '../src/server.ts'
 import { AUTH_SECONDS } from '../src/limits.ts'
+import { Socket } from './driver.ts'
 import { certificate } from './upstream.ts'
 import { answer, challenge, start } from './wire.ts'
 
+export * from './driver.ts'
 export * from './upstream.ts'
 export * from './wire.ts'
 
@@ -42,15 +44,15 @@ export const tls = (() => {
 /** The tests that serve TLS, which are skipped where their certificate cannot be made. */
 export const test = declared.skipIf(!tls)
 
+/** A relay a test made, and whether it answers in the clear: behind an edge that ends TLS. */
+export type TestRelay = Relay & Disposable & { readonly plain: boolean }
+
 /**
- * The relay as the tests run it: on ports of its own, trusting the stand-in, and saying
- * nothing. It stops when the test that made it is over.
+ * The relay as the tests run it: on ports of its own, and saying nothing. It stops when the
+ * test that made it is over.
  */
-export function relayFor(overrides: Partial<Settings> = {}): Relay & Disposable {
+function make(overrides: Partial<Settings>): TestRelay {
   const relay = startRelay({
-    cert: certificate(),
-    key: certificate(),
-    ca: certificate(),
     host: 'localhost',
     port: 5432,
     database: 'app',
@@ -66,19 +68,43 @@ export function relayFor(overrides: Partial<Settings> = {}): Relay & Disposable 
     ttl: 15,
     upstreamAuth: 'oauth',
     upstreamAlpn: 'required',
+    peer: 'socket',
     logLevel: 'off',
     metricsBind: '127.0.0.1',
     metricsPort: 0,
     ...overrides,
   })
-  return { ...relay, [Symbol.dispose]: relay.stop }
+  return { ...relay, plain: overrides.cert === undefined, [Symbol.dispose]: relay.stop }
+}
+
+/** The relay holding TLS for the browser itself, and trusting the stand-in for PostgreSQL. */
+export function relayFor(overrides: Partial<Settings> = {}): TestRelay {
+  return make({ cert: certificate(), key: certificate(), ca: certificate(), ...overrides })
+}
+
+/**
+ * The relay behind an edge that terminates TLS: no certificate of its own, PostgreSQL trusted
+ * by the runtime, and a session counted by the address the edge forwards.
+ */
+export function edgeRelayFor(overrides: Partial<Settings> = {}): TestRelay {
+  return make({ peer: 'forwarded', ...overrides })
+}
+
+/** The headers of a request: the origin it is from, and what an edge says it forwarded. */
+function headers(from: string, forwarded?: string): Record<string, string> {
+  return forwarded === undefined ? { origin: from } : { origin: from, 'x-forwarded-for': forwarded }
 }
 
 /** A request to the relay's own listener, from the origin it expects or from another. */
-export function get(relay: Relay, path: string, from = origin): Promise<Response> {
-  return fetch(`https://localhost:${relay.port}${path}`, {
-    headers: { origin: from },
-    tls: { ca: certificate() },
+export function get(
+  relay: TestRelay,
+  path: string,
+  from = origin,
+  forwarded?: string
+): Promise<Response> {
+  return fetch(`${relay.plain ? 'http' : 'https'}://localhost:${relay.port}${path}`, {
+    headers: headers(from, forwarded),
+    ...(relay.plain ? {} : { tls: { ca: certificate() } }),
   })
 }
 
@@ -90,20 +116,15 @@ export async function scrape(relay: Relay): Promise<string> {
 /** Bytes as they arrive: Bun hands them over as buffers, not as arrays. */
 export type Bytes = Buffer
 
-/**
- * Bun's WebSocket: the one that takes a certificate and an origin. The DOM's, which the
- * types say by default, knows neither.
- */
-const Socket = WebSocket as unknown as new (
-  url: string,
-  options?: Bun.WebSocketOptions
-) => Bun.WebSocket
-
 /** Open a socket to the relay, from the origin it expects or from another, and wait for it. */
-export function connect(relay: Relay, from = origin): Promise<Bun.WebSocket> {
-  const ws = new Socket(`wss://localhost:${relay.port}/pg`, {
-    tls: { ca: certificate() },
-    headers: { Origin: from },
+export function connect(
+  relay: TestRelay,
+  from = origin,
+  forwarded?: string
+): Promise<Bun.WebSocket> {
+  const ws = new Socket(`${relay.plain ? 'ws' : 'wss'}://localhost:${relay.port}/pg`, {
+    tls: relay.plain ? undefined : { ca: certificate() },
+    headers: headers(from, forwarded),
   })
   ws.binaryType = 'nodebuffer'
   return new Promise((resolve, reject) => {
@@ -118,8 +139,12 @@ export function connect(relay: Relay, from = origin): Promise<Bun.WebSocket> {
 }
 
 /** Open a socket and log in as the reader: the startup packet, the challenge, the answer. */
-export async function login(relay: Relay, token = 't'): Promise<Bun.WebSocket> {
-  const ws = await connect(relay)
+export async function login(
+  relay: TestRelay,
+  token = 't',
+  forwarded?: string
+): Promise<Bun.WebSocket> {
+  const ws = await connect(relay, origin, forwarded)
   ws.send(start)
   if (!(await said(ws)).equals(challenge)) throw new Error('Expected the challenge')
   ws.send(answer(token))
@@ -154,44 +179,4 @@ export function closed(ws: Bun.WebSocket): Promise<{ code: number; reason: strin
       { once: true }
     )
   })
-}
-
-/**
- * The socket the Neon driver is given: bytes it can read, and the origin the relay wants.
- *
- * The origin is the one the relay is told to expect, unless a test says otherwise: a live
- * relay is told its own.
- */
-export class DriverSocket {
-  readonly #socket: Bun.WebSocket
-  readonly #listeners = new Map<string, ((event: Event) => void)[]>()
-  binaryType = 'arraybuffer'
-
-  constructor(url: string, ca?: Buffer, from: string = origin) {
-    this.#socket = new Socket(url, {
-      tls: ca ? { ca } : undefined,
-      headers: { Origin: from },
-    })
-    this.#socket.binaryType = 'nodebuffer'
-    for (const type of ['open', 'message', 'close', 'error'] as const)
-      this.#socket.addEventListener(type, (event) => {
-        for (const listener of this.#listeners.get(type) ?? []) listener(event)
-      })
-  }
-
-  get readyState(): number {
-    return this.#socket.readyState
-  }
-  close(code?: number, reason?: string): void {
-    this.#socket.close(code, reason)
-  }
-  send(data: unknown): void {
-    this.#socket.send(data as string | Uint8Array | ArrayBuffer | Blob)
-  }
-  addEventListener(
-    type: 'open' | 'message' | 'close' | 'error',
-    listener: (event: Event) => void
-  ): void {
-    this.#listeners.set(type, [...(this.#listeners.get(type) ?? []), listener])
-  }
 }

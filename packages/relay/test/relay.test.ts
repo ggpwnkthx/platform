@@ -41,7 +41,7 @@ test('WSS to verified direct TLS: OAuth, query, cancellation and the driver', {
   neonConfig.pipelineConnect = false
   neonConfig.webSocketConstructor = class extends kit.DriverSocket {
     constructor(url: string) {
-      super(url, kit.certificate())
+      super(url, kit.certificate(), kit.origin)
     }
   }
   const TokenClient = withToken(Client)

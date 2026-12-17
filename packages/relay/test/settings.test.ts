@@ -41,3 +41,25 @@ test('rejects an upstream login or ALPN it does not carry', () => {
       settings({ RELAY_ORIGINS: 'https://app.example', [key as string]: value })
     ).toThrow(`Invalid ${key}`)
 })
+
+test('the relay behind an edge holds no certificate and counts by the address forwarded', () => {
+  const behind = {
+    RELAY_ORIGINS: 'https://app.example',
+    PGDATABASE: 'app',
+    PGHOST: 'db.example',
+    RELAY_TLS: 'off',
+    RELAY_PEER: 'forwarded',
+  }
+  const relay = settings(behind)
+  expect(relay.cert).toBeUndefined()
+  expect(relay.key).toBeUndefined()
+  expect(relay.peer).toBe('forwarded')
+  // A relay that holds TLS for the browser is one a client speaks to, and a client writes that
+  // header as it likes: the two settings go together or not at all.
+  expect(() => settings({ ...behind, RELAY_TLS: 'required' })).toThrow(/needs RELAY_TLS=off/)
+  for (const [key, value] of [
+    ['RELAY_TLS', 'maybe'],
+    ['RELAY_PEER', 'proxy'],
+  ])
+    expect(() => settings({ ...behind, [key as string]: value })).toThrow(`Invalid ${key}`)
+})

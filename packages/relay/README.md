@@ -16,24 +16,57 @@ bun run relay
 
 The relay reads its settings from the environment (`src/settings.ts`):
 
-| Variable                                               | Default                                                                                 |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `RELAY_ORIGINS`                                        | Required. Comma-separated exact HTTPS origins.                                          |
-| `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required. PEM files for the relay's own listener.                                       |
-| `PGHOST`, `PGDATABASE`                                 | Required. `PGPORT` defaults to `5432`; `PGSSLROOTCERT` names a private CA.              |
-| `RELAY_UPSTREAM_AUTH`                                  | `oauth`. The upstream's own challenge; `password` carries a managed server's instead.   |
-| `RELAY_UPSTREAM_ALPN`                                  | `required`. `off` accepts an upstream whose gateway negotiates no ALPN.                 |
-| `RELAY_BIND`, `RELAY_PORT`                             | `127.0.0.1`, `8081`                                                                     |
-| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | `32`, `8`, `4`                                                                          |
-| `RELAY_MAX_LOGGING_IN`                                 | `8`. Sessions that may be logging in at once, before the database has accepted a token. |
-| `RELAY_LOGIN_SECONDS`                                  | `10`. How long a session may take to log in, before it is closed as `auth_timeout`.     |
-| `RELAY_UPGRADES_PER_IP`                                | `32`. Upgrade attempts one address may make in a second.                                |
-| `RELAY_SESSION_SECONDS`                                | `900`. A token that expires sooner ends the session sooner.                             |
-| `RELAY_ALLOWED_ROLES`                                  | Empty: any role PostgreSQL authorizes.                                                  |
-| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT`             | `127.0.0.1`, `9091`. Set the bind to `off` to disable metrics.                          |
-| `RELAY_LOG_LEVEL`                                      | `info`. Set `off` to suppress logs.                                                     |
+| Variable                                               | Default                                                                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `RELAY_ORIGINS`                                        | Required. Comma-separated exact HTTPS origins.                                                         |
+| `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required. PEM files for the relay's own listener.                                                      |
+| `RELAY_TLS`                                            | `required`. `off` serves plain HTTP, for an edge in front that terminates TLS.                         |
+| `RELAY_PEER`                                           | `socket`. `forwarded` counts by the rightmost `X-Forwarded-For` an edge writes; needs `RELAY_TLS=off`. |
+| `PGHOST`, `PGDATABASE`                                 | Required. `PGPORT` defaults to `5432`; `PGSSLROOTCERT` names a private CA.                             |
+| `RELAY_UPSTREAM_AUTH`                                  | `oauth`. The upstream's own challenge; `password` carries a managed server's instead.                  |
+| `RELAY_UPSTREAM_ALPN`                                  | `required`. `off` accepts an upstream whose gateway negotiates no ALPN.                                |
+| `RELAY_BIND`, `RELAY_PORT`                             | `127.0.0.1`, `8081`                                                                                    |
+| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | `32`, `8`, `4`                                                                                         |
+| `RELAY_MAX_LOGGING_IN`                                 | `8`. Sessions that may be logging in at once, before the database has accepted a token.                |
+| `RELAY_LOGIN_SECONDS`                                  | `10`. How long a session may take to log in, before it is closed as `auth_timeout`.                    |
+| `RELAY_UPGRADES_PER_IP`                                | `32`. Upgrade attempts one address may make in a second.                                               |
+| `RELAY_SESSION_SECONDS`                                | `900`. A token that expires sooner ends the session sooner.                                            |
+| `RELAY_ALLOWED_ROLES`                                  | Empty: any role PostgreSQL authorizes.                                                                 |
+| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT`             | `127.0.0.1`, `9091`. Set the bind to `off` to disable metrics.                                         |
+| `RELAY_LOG_LEVEL`                                      | `info`. Set `off` to suppress logs.                                                                    |
 
 See [operations](../../docs/operations.md#run-the-relay) for deployment.
+
+## Behind an edge that terminates TLS
+
+Where the relay runs on a platform whose ingress ends TLS before the container, set
+`RELAY_TLS=off`: the relay serves plain HTTP on its listener and the edge holds the browser's
+certificate. The upstream is what it always is — verified TLS to PostgreSQL, with the
+protocol's ALPN where the upstream speaks it.
+
+With `RELAY_PEER=forwarded` a session is counted and rate-limited by the rightmost
+`X-Forwarded-For` entry, which is the one the edge appended; what a client wrote is to the
+left of it. The setting needs `RELAY_TLS=off`, and it holds only while the edge is the only
+way to the listener: a relay a client can reach directly would count a session by an address
+the client wrote. A request that forwards no address, or one that is not an address, is
+counted as the edge, so an address's limits hold for everyone together.
+
+What such a deployment takes on, and what it gives up:
+
+- **The edge sees the token and the SQL.** The browser's TLS ends at the edge, so the
+  person's access token and every statement and result cross from the edge to the relay in
+  the clear. That is the hop the relay's own TLS kept private. The refresh token does not
+  cross it: it stays between the browser and the issuer.
+- **Nothing else may reach the listener.** The origin check is not a network control — any
+  client that is not a browser can write the header — so the relay's port is reached only
+  through the edge, over a network the deployment trusts: the edge, the relay, and whatever
+  runs beside them.
+- **The edge's timeouts bound a session.** A platform that closes a connection it has held
+  for long, or one left idle, ends a session the relay would have kept for
+  `RELAY_SESSION_SECONDS`.
+- **What it gains:** the certificate the browser sees is the edge's own, issued and rotated
+  by the platform, and per-address limits are per client again — which they are not behind a
+  load balancer that passes TLS through.
 
 ## What the limits bound, and what they do not
 
@@ -43,11 +76,13 @@ See [operations](../../docs/operations.md#run-the-relay) for deployment.
   with backpressure, up to `MAX_PENDING` — so a query may return a row larger than 64 KiB
   while an `INSERT` of one that large is refused. Load such rows with `psql`, or raise the
   limit and consider what a session may then hold.
-- **The address limits are the address the relay sees.** Behind a proxy that terminates TLS
-  or passes it through, every browser is the proxy's address, so `RELAY_PER_IP` and
-  `RELAY_UPGRADES_PER_IP` become limits for the whole relay, and one client can spend what
-  the others might have had. Rate-limit per client at the edge when the edge can see the
-  client, and set the relay's own limits for the total.
+- **The address limits are the address the relay sees.** Behind a proxy that passes TLS
+  through, every browser is the proxy's address, so `RELAY_PER_IP` and `RELAY_UPGRADES_PER_IP`
+  become limits for the whole relay, and one client can spend what the others might have had.
+  An edge that terminates TLS and writes `X-Forwarded-For` gives the browser's own address
+  back with `RELAY_PEER=forwarded`; where it writes none, the limits are the whole relay's.
+  Rate-limit per client at the edge when the edge can see the client, and set the relay's own
+  limits for the total.
 - **The login budget is small on purpose, and anyone may spend it.** A session that opens and
   never signs in holds a login slot for `RELAY_LOGIN_SECONDS`, and `RELAY_MAX_LOGGING_IN`
   slots are all there are: with the defaults, one address making a few upgrades a second

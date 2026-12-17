@@ -31,6 +31,12 @@ The browser and relay are both inside the credential path.
   are drawn at (`frontend.site`). A form posts from any site without a preflight, so the
   origin is what says the answer is the page's own. The issuer's browser allowlist names
   exact origins, and `*` is refused when the configuration is read.
+- Where the relay runs behind an edge that terminates TLS (`RELAY_TLS=off`), the edge is
+  inside the credential path too: the person's access token and their SQL cross from the edge
+  to the relay in the clear, and the relay's listener has to be reached only through that
+  edge, over a network the deployment trusts. The refresh token never reaches the relay, and
+  the relay's own connection to PostgreSQL stays verified TLS. See
+  [operations](operations.md#run-the-relay-behind-a-terminating-edge).
 - The relay negotiates direct TLS to PostgreSQL, with the PostgreSQL ALPN where the
   upstream speaks it, and verifies the upstream certificate. It handles the OAuth exchange
   and forwards the bearer to PostgreSQL, which checks it against the requested role with

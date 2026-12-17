@@ -21,10 +21,13 @@ export interface Settings {
   port: number
   /** The authority that signs PostgreSQL's certificate, when it is not one the system knows. */
   ca?: Buffer
-  /** The relay's own certificate, for the browser. */
-  cert: Buffer
-  /** The relay's own key, for the browser. */
-  key: Buffer
+  /**
+   * The relay's own certificate, for the browser. Not held where an edge terminates TLS in
+   * front of the relay and speaks to it in the clear.
+   */
+  cert?: Buffer
+  /** The relay's own key, for the browser. Not held where an edge terminates TLS in front of it. */
+  key?: Buffer
   /** The address the relay listens on. */
   listen: string
   /** The port the relay listens on. */
@@ -66,6 +69,12 @@ export interface Settings {
    * gateway of its own may negotiate none; there the certificate is still checked.
    */
   upstreamAlpn: 'required' | 'off'
+  /**
+   * Where the address a session is counted by comes from: the peer of the connection, or the
+   * rightmost X-Forwarded-For of an edge that terminates TLS in front of the relay and is the
+   * only way to its listener.
+   */
+  peer: 'socket' | 'forwarded'
   /** Where the metrics are served: an address, or 'off' for nowhere. */
   metricsBind?: string
   /** The port the metrics are served on. */
@@ -111,14 +120,21 @@ export function settings(env: NodeJS.ProcessEnv = process.env): Settings {
   // said as such rather than as a missing file.
   const upstreamAuth = choice('RELAY_UPSTREAM_AUTH', 'oauth', ['oauth', 'password'] as const)
   const upstreamAlpn = choice('RELAY_UPSTREAM_ALPN', 'required', ['required', 'off'] as const)
+  const tls = choice('RELAY_TLS', 'required', ['required', 'off'] as const)
+  const peer = choice('RELAY_PEER', 'socket', ['socket', 'forwarded'] as const)
+  // A client writes that header as it likes. Only a relay that no client speaks to directly —
+  // one behind an edge that terminates TLS, with nothing else able to reach its listener — may
+  // count a session by it; with TLS of its own the relay cannot tell an edge from a client.
+  if (peer === 'forwarded' && tls !== 'off')
+    throw new Error('RELAY_PEER=forwarded needs RELAY_TLS=off')
   return {
     origins,
     database: need('PGDATABASE'),
     host: need('PGHOST'),
     port: number('PGPORT', 5432, 65535),
     ca: env.PGSSLROOTCERT ? readFileSync(env.PGSSLROOTCERT) : undefined,
-    cert: readFileSync(need('RELAY_TLS_CERT')),
-    key: readFileSync(need('RELAY_TLS_KEY')),
+    cert: tls === 'off' ? undefined : readFileSync(need('RELAY_TLS_CERT')),
+    key: tls === 'off' ? undefined : readFileSync(need('RELAY_TLS_KEY')),
     listen: env.RELAY_BIND ?? '127.0.0.1',
     listenPort: number('RELAY_PORT', 8081, 65535),
     max: number('RELAY_MAX_SESSIONS', 32, 4096),
@@ -131,6 +147,7 @@ export function settings(env: NodeJS.ProcessEnv = process.env): Settings {
     allowedRoles,
     upstreamAuth,
     upstreamAlpn,
+    peer,
     metricsBind: env.RELAY_METRICS_BIND ?? '127.0.0.1',
     metricsPort: number('RELAY_METRICS_PORT', 9091, 65535),
     logLevel: logLevel(env.RELAY_LOG_LEVEL),

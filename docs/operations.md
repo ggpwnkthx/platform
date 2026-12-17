@@ -318,24 +318,26 @@ repository root. The Bun process serves TLS itself. If a proxy is involved, conf
 it to carry WebSocket traffic to the relay's TLS listener. The address limit uses
 the IP the relay sees.
 
-| Variable                                               | Purpose                                                                                                                                                                                                                                  |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PGHOST`, `PGDATABASE`                                 | Required upstream host and allowed database.                                                                                                                                                                                             |
-| `PGPORT`                                               | Upstream port. Defaults to `5432`.                                                                                                                                                                                                       |
-| `PGSSLROOTCERT`                                        | Optional CA file for the upstream certificate. Otherwise the runtime trust store applies.                                                                                                                                                |
-| `RELAY_UPSTREAM_AUTH`                                  | How the upstream asks a session to authenticate: `oauth` (the default) for PostgreSQL's own challenge, which the relay answers with the browser's token, or `password` for a managed server that takes the same token as a password.     |
-| `RELAY_UPSTREAM_ALPN`                                  | `required` (the default) refuses an upstream that does not speak the protocol's ALPN; `off` accepts one whose gateway negotiates none. The certificate is checked either way.                                                            |
-| `RELAY_ORIGINS`                                        | Required comma-separated exact HTTPS origins, with no paths or trailing slashes.                                                                                                                                                         |
-| `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required PEM file paths for the relay listener.                                                                                                                                                                                          |
-| `RELAY_BIND`, `RELAY_PORT`                             | Listener address and port. Default to `127.0.0.1` and `8081`.                                                                                                                                                                            |
-| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | Session caps. Default to `32`, `8`, and `4`.                                                                                                                                                                                             |
-| `RELAY_MAX_LOGGING_IN`                                 | Sessions that may be logging in at once, before the database has accepted a token. Defaults to `8`. A session that opens and never answers the challenge holds a slot for as long as it may log in, so these have a budget of their own. |
-| `RELAY_LOGIN_SECONDS`                                  | How long a session may take to log in. Defaults to `10`. A shorter window holds a login slot for less time, which is what keeps a client that opens sessions and never signs them in from keeping everybody else out.                    |
-| `RELAY_UPGRADES_PER_IP`                                | Upgrade attempts one address may make in a second. Defaults to `32`. Each address has its own.                                                                                                                                           |
-| `RELAY_SESSION_SECONDS`                                | Maximum session lifetime. Defaults to `900` seconds. A valid token expiry can shorten it.                                                                                                                                                |
-| `RELAY_ALLOWED_ROLES`                                  | Optional comma-separated list of permitted login roles.                                                                                                                                                                                  |
-| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT`             | Private HTTP listener. Defaults to `127.0.0.1:9091`. Set the bind to `off` to disable it.                                                                                                                                                |
-| `RELAY_LOG_LEVEL`                                      | Set `off` to suppress logs. Defaults to `info`.                                                                                                                                                                                          |
+| Variable                                               | Purpose                                                                                                                                                                                                                                   |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PGHOST`, `PGDATABASE`                                 | Required upstream host and allowed database.                                                                                                                                                                                              |
+| `PGPORT`                                               | Upstream port. Defaults to `5432`.                                                                                                                                                                                                        |
+| `PGSSLROOTCERT`                                        | Optional CA file for the upstream certificate. Otherwise the runtime trust store applies.                                                                                                                                                 |
+| `RELAY_UPSTREAM_AUTH`                                  | How the upstream asks a session to authenticate: `oauth` (the default) for PostgreSQL's own challenge, which the relay answers with the browser's token, or `password` for a managed server that takes the same token as a password.      |
+| `RELAY_UPSTREAM_ALPN`                                  | `required` (the default) refuses an upstream that does not speak the protocol's ALPN; `off` accepts one whose gateway negotiates none. The certificate is checked either way.                                                             |
+| `RELAY_ORIGINS`                                        | Required comma-separated exact HTTPS origins, with no paths or trailing slashes.                                                                                                                                                          |
+| `RELAY_TLS_CERT`, `RELAY_TLS_KEY`                      | Required PEM file paths for the relay listener.                                                                                                                                                                                           |
+| `RELAY_TLS`                                            | `required` (the default) serves TLS itself. `off` serves plain HTTP, for an edge in front that terminates TLS and is the only way to the listener.                                                                                        |
+| `RELAY_PEER`                                           | Where the address a session is counted and rate-limited by comes from: `socket` (the default) for the peer of the connection, or `forwarded` for the rightmost `X-Forwarded-For` entry an edge writes. `forwarded` needs `RELAY_TLS=off`. |
+| `RELAY_BIND`, `RELAY_PORT`                             | Listener address and port. Default to `127.0.0.1` and `8081`.                                                                                                                                                                             |
+| `RELAY_MAX_SESSIONS`, `RELAY_PER_IP`, `RELAY_PER_ROLE` | Session caps. Default to `32`, `8`, and `4`.                                                                                                                                                                                              |
+| `RELAY_MAX_LOGGING_IN`                                 | Sessions that may be logging in at once, before the database has accepted a token. Defaults to `8`. A session that opens and never answers the challenge holds a slot for as long as it may log in, so these have a budget of their own.  |
+| `RELAY_LOGIN_SECONDS`                                  | How long a session may take to log in. Defaults to `10`. A shorter window holds a login slot for less time, which is what keeps a client that opens sessions and never signs them in from keeping everybody else out.                     |
+| `RELAY_UPGRADES_PER_IP`                                | Upgrade attempts one address may make in a second. Defaults to `32`. Each address has its own.                                                                                                                                            |
+| `RELAY_SESSION_SECONDS`                                | Maximum session lifetime. Defaults to `900` seconds. A valid token expiry can shorten it.                                                                                                                                                 |
+| `RELAY_ALLOWED_ROLES`                                  | Optional comma-separated list of permitted login roles.                                                                                                                                                                                   |
+| `RELAY_METRICS_BIND`, `RELAY_METRICS_PORT`             | Private HTTP listener. Defaults to `127.0.0.1:9091`. Set the bind to `off` to disable it.                                                                                                                                                 |
+| `RELAY_LOG_LEVEL`                                      | Set `off` to suppress logs. Defaults to `info`.                                                                                                                                                                                           |
 
 The metrics listener's `/health` reports that the process is serving requests.
 Its `/metrics` endpoint is for Prometheus. Verify upstream connectivity and
@@ -345,6 +347,37 @@ With `RELAY_UPSTREAM_AUTH=password` the relay carries the upstream's own exchang
 reads nothing of it, so it cannot say when the token ends: a session then lasts
 `RELAY_SESSION_SECONDS`, unless the upstream asks for the password in the clear and
 the token in it says otherwise.
+
+### Run the relay behind a terminating edge
+
+A container platform's HTTP ingress ends TLS before the container, so there the relay is run
+with `RELAY_TLS=off` and the edge holds the browser's certificate. Its listener then answers
+plain HTTP; its upstream is what it always is, verified TLS to PostgreSQL. With
+`RELAY_PEER=forwarded` a session is counted and rate-limited by the rightmost
+`X-Forwarded-For` entry the edge appended, which is the client's own address; without it
+every browser is the edge's address, and a request that forwards no address is counted as
+the edge.
+
+What the deployment takes on:
+
+- The browser's TLS ends at the edge, so the person's access token and every statement and
+  result cross from the edge to the relay in the clear. The refresh token does not: it stays
+  between the browser and the issuer. See [identity and transport](security.md#identity-and-transport).
+- The relay's listener is reached only through the edge, over a network the deployment
+  trusts. A peer that reaches it directly writes `Origin` and `X-Forwarded-For` as it likes.
+- The edge's timeouts bound a session. Azure Container Apps' HTTP ingress closes a connection
+  it has not heard on for four minutes: a session left idle was cut at 241 seconds, and one
+  with a query every twenty seconds was not. A relay there sets `RELAY_SESSION_SECONDS` below
+  that, so that it ends a session itself and the browser is told why. The timeout can be
+  changed only in the environment's premium ingress, which runs on a workload profile of its
+  own.
+- Scale on what the edge counts. The same ingress's HTTP scale rule does not count an open
+  WebSocket; its TCP rule counts the connections, one for each session.
+- More than one relay holds more than one set of limits, so set the limits on the database's
+  roles as well.
+
+Health and readiness are on the relay's own listener, at `/health` and `/ready`. The metrics
+stay on their own private listener, which the edge does not reach.
 
 ## Publish the site
 

@@ -1,8 +1,24 @@
 import type { Server } from 'bun'
+import { isIP } from 'node:net'
 import type { Held } from './held.ts'
 import { MAX_TRACKED_ADDRESSES } from './limits.ts'
 import { LoginSlot } from './login.ts'
 import type { SessionData } from './session.ts'
+import type { Settings } from './settings.ts'
+
+/**
+ * The address a session is counted by. It is the peer of the connection, unless the relay is
+ * told that an edge terminates TLS in front of it and is the only way to its listener: then it
+ * is the rightmost X-Forwarded-For, which is the edge's own entry and what a client wrote is
+ * to the left of it. A request that carries no address there is counted as the peer, which is
+ * the edge, so one address's limits hold for everyone together rather than for nobody.
+ */
+function addressOf(settings: Settings, request: Request, bun: Server<SessionData>) {
+  const peer = bun.requestIP(request)?.address
+  if (settings.peer !== 'forwarded') return peer
+  const forwarded = (request.headers.get('x-forwarded-for') ?? '').split(',').pop()?.trim()
+  return forwarded && isIP(forwarded) ? forwarded : peer
+}
 
 /**
  * The admission of a session: the origin, the limits, and the rate.
@@ -39,7 +55,7 @@ export function gate(relay: Held) {
         : new Response('ready')
     if (path !== '/pg') return new Response('not found', { status: 404 })
     const origin = request.headers.get('origin')
-    const ip = bun.requestIP(request)?.address
+    const ip = addressOf(settings, request, bun)
     if (!ip) return denied('no_address', 403)
     if (!origin || !settings.origins.includes(origin)) return denied('origin', 403, ip)
     // The rate is asked before anything else is given out, and it counts what was refused too.

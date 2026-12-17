@@ -53,7 +53,7 @@ visibility, and staged changes. The authorization suite asks the same questions 
 real PostgreSQL 18 over the interface's own pool, for every login at once. Browser tests
 exercise everyday data and modeling actions, sample accessibility checks, and the
 generated policy. Relay tests exercise the
-TLS WebSocket path and a simulated PostgreSQL upstream, including OAuth exchange
-and session limits. The live test covers integration with a real server validator.
+TLS WebSocket path, the plain path behind an edge that terminates TLS, and a simulated
+PostgreSQL upstream, including OAuth exchange and session limits. The live test covers integration with a real server validator.
 Verify production DNS, TLS, issuer settings, and hosting headers in the target
 environment.
