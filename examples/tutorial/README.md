@@ -113,8 +113,9 @@ Steps are in [`coach/steps.tsx`](coach/steps.tsx), in the order they are walked.
 ```
 
 The browser check walks every step as a learner would, so a step that no longer matches what
-the interface draws fails there:
+the interface draws fails there. From the repository root, where its configuration
+(`e2e/playwright.config.ts`) is named:
 
 ```bash
-bunx playwright test --project=tutorial
+bunx playwright test -c e2e/playwright.config.ts --project=tutorial
 ```

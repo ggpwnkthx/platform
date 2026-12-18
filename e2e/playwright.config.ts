@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@playwright/test'
 
 /**
@@ -8,10 +9,15 @@ import { defineConfig } from '@playwright/test'
  */
 const site = 'examples/campaigns'
 const tutorial = 'examples/tutorial'
+/**
+ * The repository root: a server is started in the directory of this configuration unless it
+ * is told otherwise, and every path here is written from the root.
+ */
+export const root = fileURLToPath(new URL('..', import.meta.url))
 const build = (mode: string, dist: string) =>
   `PLATFORM_DIST=${dist} bun --bun x vite build --mode ${mode} --logLevel error`
 export default defineConfig({
-  testDir: 'e2e',
+  testDir: '.',
   // On the runner two workers run at once. Each test boots PostgreSQL inside its own page,
   // which is most of what a test takes, and two of them at once on four cores are slower
   // each: so the time a test and a wait are given are doubled with them.
@@ -29,18 +35,21 @@ export default defineConfig({
   webServer: [
     {
       command: `cd ${site} && ${build('development', '.dist-dev')} && bun ../../deploy/images/site/serve.ts .dist-dev 4173`,
+      cwd: root,
       url: 'http://localhost:4173/config.json',
       timeout: 180_000,
       reuseExistingServer: !process.env.CI,
     },
     {
       command: `cd ${site} && ${build('production', '.dist')} && bun ../../deploy/images/site/serve.ts .dist 4174`,
+      cwd: root,
       url: 'http://localhost:4174/config.json',
       timeout: 180_000,
       reuseExistingServer: !process.env.CI,
     },
     {
       command: `cd ${tutorial} && ${build('development', '.dist-dev')} && bun ../../deploy/images/site/serve.ts .dist-dev 4175`,
+      cwd: root,
       url: 'http://localhost:4175/config.json',
       timeout: 180_000,
       reuseExistingServer: !process.env.CI,

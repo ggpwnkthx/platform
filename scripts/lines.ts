@@ -30,12 +30,7 @@ const areas: Record<string, string[]> = {
     'examples/tutorial/*.{ts,tsx,json}',
     'examples/tutorial/coach/*.{ts,tsx,css}',
   ],
-  Tests: [
-    'packages/*/test/**/*.{ts,tsx}',
-    'examples/*/test/**/*.ts',
-    'e2e/**/*.ts',
-    'playwright.config.ts',
-  ],
+  Tests: ['packages/*/test/**/*.{ts,tsx}', 'examples/*/test/**/*.ts', 'e2e/**/*.ts'],
 }
 /** The largest a file of the issuer's source may be, in lines. */
 const limit = 200

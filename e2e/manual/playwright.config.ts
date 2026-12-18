@@ -1,12 +1,12 @@
 import { defineConfig } from '@playwright/test'
-import base from './playwright.config.ts'
+import base, { root } from '../playwright.config.ts'
 
 /**
- * The manual's screenshots: `e2e/manual/<chapter>.capture.ts`, run against the development
- * site (PostgreSQL in the page, with the Campaigns demo data and people) at the same
- * 1400×900 viewport as the browser checks. The sign-in (`sign-in.capture.ts`) is taken from
- * the published site and the platform's issuer, which serves the sign-in pages the site's
- * build drew (e2e/manual/issuer.ts). `bun run manual:capture` writes every image under
+ * The manual's screenshots: `<chapter>.capture.ts`, beside this configuration, run against
+ * the development site (PostgreSQL in the page, with the Campaigns demo data and people) at
+ * the same 1400×900 viewport as the browser checks. The sign-in (`sign-in.capture.ts`) is
+ * taken from the published site and the platform's issuer, which serves the sign-in pages
+ * the site's build drew (issuer.ts). `bun run manual:capture` writes every image under
  * `docs/manual/images/`.
  */
 const servers = Array.isArray(base.webServer) ? base.webServer : [base.webServer]
@@ -20,6 +20,7 @@ const issuer = {
     'AUTH_HTTP_PORT=5556',
     'bun packages/auth/src/main.ts serve e2e/manual/issuer.ts',
   ].join(' '),
+  cwd: root,
   url: 'http://localhost:5556/healthz',
   timeout: 180_000,
   // An issuer already on this port is used; sign-in.capture.ts fails on one that is not this
@@ -28,7 +29,7 @@ const issuer = {
 }
 export default defineConfig({
   ...base,
-  testDir: 'e2e/manual',
+  testDir: '.',
   testMatch: /\.capture\.ts$/,
   timeout: 120_000,
   webServer: [dev, published, issuer].filter((server) => server !== undefined),
