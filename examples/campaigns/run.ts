@@ -4,7 +4,7 @@
  *
  * The example is the platform's own site, so the run is the platform's: the database is
  * made by the platform's own installer, then the site's SQL, then the deployment's
- * bootstrap (deploy/sql/administrator.sql), which lets the administrator make roles and
+ * bootstrap (deploy/images/postgres/sql/administrator.sql), which lets the administrator make roles and
  * admit them to the platform. The people of the page (`dev/people.sql`) are not given to
  * the server: the administrator makes them.
  *
@@ -52,7 +52,7 @@ const run: Run = {
   sql: [
     { file: join(repository, 'packages/core/install/platform.sql') },
     ...(folder.sql ?? []).map((file) => ({ file: join(dir, file) })),
-    { file: join(repository, 'deploy/sql/administrator.sql') },
+    { file: join(repository, 'deploy/images/postgres/sql/administrator.sql') },
   ],
   admin,
   issuerService: { kind: 'image', pages: '/sign-in.html' },

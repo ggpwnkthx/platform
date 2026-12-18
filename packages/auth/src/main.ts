@@ -2,7 +2,7 @@
 /**
  * platform-auth serve <config>      (or platform-auth <config>)
  *
- * `bun packages/auth/src/main.ts serve <config>` from the repository; the root Dockerfile's
+ * `bun packages/auth/src/main.ts serve <config>` from the repository; deploy/images/Dockerfile's
  * `auth` image runs it with its configuration at /etc/auth/config.ts.
  *
  * The configuration is YAML or JSON, or a TypeScript/JavaScript module whose default export

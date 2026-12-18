@@ -1,6 +1,6 @@
 -- Hides the role catalogs from ordinary connections. Run as the cluster superuser:
 --
---   psql -1 -f deploy/sql/harden.sql -f deploy/sql/guard.sql
+--   psql -1 -f deploy/images/postgres/sql/harden.sql -f deploy/images/postgres/sql/guard.sql
 --
 -- PostgreSQL publishes pg_auth_members, pg_roles, pg_user and pg_group to every connection:
 -- who belongs to which group (pg_group is that graph again, under another name), and which
@@ -8,7 +8,7 @@
 -- platform operator or a superuser; the interface is unchanged, because it reads roles through
 -- platform.visible_roles() and platform.visible_memberships(), which answer about the caller.
 -- pg_auth_members is a shared catalog: the rule reaches every database in this cluster.
--- deploy/sql/restore.sql puts PostgreSQL's default back.
+-- deploy/images/postgres/sql/restore.sql puts PostgreSQL's default back.
 REVOKE SELECT ON pg_auth_members FROM PUBLIC;
 REVOKE SELECT ON pg_roles FROM PUBLIC;
 REVOKE SELECT ON pg_user FROM PUBLIC;

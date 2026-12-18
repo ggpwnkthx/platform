@@ -42,7 +42,7 @@ suite. Live PostgreSQL and issuer setup are covered separately in
 1. Install Platform in a dedicated empty database using the
    [installation procedure](operations.md#install-the-database). The example's places
    are PostGIS geometry: the server must have PostGIS available, as the
-   [PostgreSQL image](../deploy/postgres/Dockerfile) does, and the places file
+   [PostgreSQL image](../deploy/images/postgres/Dockerfile) does, and the places file
    creates it.
 2. As a cluster administrator, point `psql` at that database from the repository root.
    This command creates the groups and the administrator, and installs the example

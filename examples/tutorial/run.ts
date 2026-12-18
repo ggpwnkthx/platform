@@ -48,7 +48,7 @@ const run: Run = {
   sql: [
     { file: join(repository, 'packages/core/install/platform.sql') },
     ...(folder.sql ?? []).map((file) => ({ file: join(dir, file) })),
-    { file: join(repository, 'deploy/sql/administrator.sql') },
+    { file: join(repository, 'deploy/images/postgres/sql/administrator.sql') },
   ],
   admin,
   issuerService: { kind: 'image', pages: '/sign-in.html' },

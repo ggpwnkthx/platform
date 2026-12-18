@@ -22,6 +22,6 @@ files=(-f packages/core/install/platform.sql)
 site_files=$(bun -e 'console.log(require("./examples/campaigns/platform.json").sql.join("\n"))')
 while read -r file; do files+=(-f "examples/campaigns/$file"); done <<< "$site_files"
 run env "PGOPTIONS=-c deployment.admin=admin@example.com -c client_min_messages=warning" "${psql[@]}" -1 \
-  "${files[@]}" -f deploy/sql/administrator.sql >/dev/null
+  "${files[@]}" -f deploy/images/postgres/sql/administrator.sql >/dev/null
 run "${psql[@]}" -1 -f examples/campaigns/dev/people.sql -f examples/campaigns/test/authorization/fixtures.sql >/dev/null
 run /tmp/bun examples/campaigns/test/authorization/suite.ts "$(git rev-parse HEAD)" "$image"

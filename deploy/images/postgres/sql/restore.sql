@@ -1,5 +1,5 @@
 -- Puts PostgreSQL's default back: the role catalogs readable by every connection, and no
--- guard. Run as the cluster superuser: psql -1 -f deploy/sql/restore.sql
+-- guard. Run as the cluster superuser: psql -1 -f deploy/images/postgres/sql/restore.sql
 GRANT SELECT ON pg_auth_members, pg_roles, pg_user, pg_group TO PUBLIC;
 DROP EVENT TRIGGER IF EXISTS platform_guard_start;
 DROP EVENT TRIGGER IF EXISTS platform_guard_end;

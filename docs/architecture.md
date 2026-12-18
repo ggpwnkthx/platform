@@ -80,7 +80,7 @@ is started the same way: every write goes the way every other change goes.
 PostgreSQL runs SQL on a schedule of its own, with pg_cron: a job is kept in the database and run
 by the server as the role that scheduled it, so the same grants, row policies and history apply to
 it as to a session. It is outside the installer: the server preloads the library, and
-`deploy/sql/pg_cron.sql` creates the extension and says who may schedule. The development build,
+`deploy/images/postgres/sql/pg_cron.sql` creates the extension and says who may schedule. The development build,
 which runs PostgreSQL in the page, schedules nothing. See
 [operations](operations.md#schedule-jobs).
 

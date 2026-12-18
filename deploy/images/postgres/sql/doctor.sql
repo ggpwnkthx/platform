@@ -1,7 +1,7 @@
 -- What a deployment has left open: how the server lets people in, and what its tables
 -- lack. Run as whoever is to be told — a superuser is told everything:
 --
---   psql -f deploy/sql/doctor.sql
+--   psql -f deploy/images/postgres/sql/doctor.sql
 --
 -- Each row is a problem, a note, or a check that passed; a check the caller has no right to
 -- make is said as skipped. Nothing is changed.
@@ -45,11 +45,11 @@ BEGIN
     RETURN QUERY SELECT 'note', 'TLS is off on this server: every token reaches it in the clear. That is for a server on the same machine or a network you would trust with a token.';
   END IF;
   IF has_table_privilege('public', 'pg_catalog.pg_auth_members', 'SELECT') THEN
-    RETURN QUERY SELECT 'problem', 'Every connection reads the role catalogs: who belongs to which group. deploy/sql/harden.sql hides them from ordinary connections, where the server lets an administrator change them.';
+    RETURN QUERY SELECT 'problem', 'Every connection reads the role catalogs: who belongs to which group. deploy/images/postgres/sql/harden.sql hides them from ordinary connections, where the server lets an administrator change them.';
   END IF;
   IF (SELECT count(*) FROM pg_event_trigger
        WHERE evtname IN ('platform_guard_start', 'platform_guard_end') AND evtenabled IN ('O','A')) <> 2 THEN
-    RETURN QUERY SELECT 'problem', 'No guard on row security: deploy/sql/guard.sql refuses an ordinary owner whatever would turn a table out of row security, or let writes pass by the triggers that write its history. A server that gives no superuser cannot have it.';
+    RETURN QUERY SELECT 'problem', 'No guard on row security: deploy/images/postgres/sql/guard.sql refuses an ordinary owner whatever would turn a table out of row security, or let writes pass by the triggers that write its history. A server that gives no superuser cannot have it.';
   END IF;
   -- A managed server: its authentication, its network rules and its configuration are its own,
   -- and it has no superuser to give. Azure names itself in the parameter its allowlist is set by.
@@ -86,16 +86,16 @@ BEGIN
       FROM platform.layouts l
      WHERE NOT EXISTS (SELECT FROM pg_class c WHERE c.oid = l.relation);
     IF orphan > 0 THEN
-      RETURN QUERY SELECT 'problem', format('%s layouts are of a table that is gone: they are nobody''s to see, and a dump would write their table as a bare number. deploy/sql/guard.sql clears them when a table is dropped.', orphan);
+      RETURN QUERY SELECT 'problem', format('%s layouts are of a table that is gone: they are nobody''s to see, and a dump would write their table as a bare number. deploy/images/postgres/sql/guard.sql clears them when a table is dropped.', orphan);
     END IF;
   EXCEPTION WHEN insufficient_privilege THEN
     RETURN QUERY SELECT 'skipped', 'Layouts of a table that is gone: reading the layouts needs a right on them.';
   END;
   -- Scheduled jobs: the server preloads pg_cron unless the deployment says otherwise.
   IF coalesce(current_setting('cron.database_name', true), '') = '' THEN
-    RETURN QUERY SELECT 'note', 'No pg_cron: nothing is scheduled on this server. The image preloads it unless PLATFORM_PG_CRON is 0, and deploy/sql/pg_cron.sql makes the extension.';
+    RETURN QUERY SELECT 'note', 'No pg_cron: nothing is scheduled on this server. The image preloads it unless PLATFORM_PG_CRON is 0, and deploy/images/postgres/sql/pg_cron.sql makes the extension.';
   ELSIF to_regclass('cron.job') IS NULL THEN
-    RETURN QUERY SELECT 'note', format('pg_cron keeps its jobs in %s, and its extension is not installed here: no job runs until deploy/sql/pg_cron.sql is applied in that database.',
+    RETURN QUERY SELECT 'note', format('pg_cron keeps its jobs in %s, and its extension is not installed here: no job runs until deploy/images/postgres/sql/pg_cron.sql is applied in that database.',
       current_setting('cron.database_name'));
   ELSE
     IF coalesce(current_setting('cron.enable_superuser_jobs', true), 'on') <> 'off' THEN
@@ -107,7 +107,7 @@ BEGIN
     END IF;
     BEGIN
       IF has_table_privilege('public', 'cron.job', 'SELECT') THEN
-        RETURN QUERY SELECT 'problem', 'Every connection that may use the scheduler''s schema reads its tables. deploy/sql/pg_cron.sql takes that away, where the role that runs it owns them.';
+        RETURN QUERY SELECT 'problem', 'Every connection that may use the scheduler''s schema reads its tables. deploy/images/postgres/sql/pg_cron.sql takes that away, where the role that runs it owns them.';
       END IF;
       SELECT string_agg(format('%s (%s)', coalesce(j.jobname, 'unnamed'), j.username), ', ' ORDER BY 1)
         INTO names
@@ -119,7 +119,7 @@ BEGIN
       IF to_regclass('cron.job_run_details') IS NOT NULL THEN
         SELECT count(*)::int INTO runs FROM cron.job_run_details;
         IF runs > 50000 THEN
-          RETURN QUERY SELECT 'note', format('cron.job_run_details holds %s runs, and grows with every run of every job: a role prunes its own with DELETE, which deploy/sql/pg_cron.sql grants it.', runs);
+          RETURN QUERY SELECT 'note', format('cron.job_run_details holds %s runs, and grows with every run of every job: a role prunes its own with DELETE, which deploy/images/postgres/sql/pg_cron.sql grants it.', runs);
         END IF;
       END IF;
     EXCEPTION WHEN insufficient_privilege THEN

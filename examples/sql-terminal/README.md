@@ -148,9 +148,9 @@ PostgreSQL that trusts the issuer, and the site's own use of it is in
 [`site/terminal.tsx`](site/terminal.tsx) — through the relay's client.
 
 1. **Tell PostgreSQL whom to trust.** The run starts the image of
-   [`deploy/postgres`](../../deploy/postgres), PostgreSQL 18 with `pg_oidc_validator`.
+   [`deploy/images/postgres`](../../deploy/images/postgres), PostgreSQL 18 with `pg_oidc_validator`.
    `PLATFORM_OIDC_ISSUER` names the one issuer whose tokens are logins, exactly as the
-   tokens name it. The image's [entrypoint](../../deploy/postgres/entrypoint.sh) writes
+   tokens name it. The image's [entrypoint](../../deploy/images/postgres/entrypoint.sh) writes
    it into an `oauth` rule of `pg_hba.conf`, and has the validator match the token's
    `email` to the role. PostgreSQL fetches the issuer's keys itself, so the container
    shares the host's network to reach `localhost`. Then the person, in
@@ -196,7 +196,7 @@ deployment's answer (`config.json`), and the headers a CDN is to serve them with
 `web.allowedOrigins` must name it too, so that the site may ask for the discovery
 document, for a token, and for the state of a page. The issuer's `frontend.site` is the
 site's own address, and `frontend.path` is `/sign-in/`, where the sign-in page is served.
-[Static hosting](../../deploy/cdn/README.md) says what a CDN is to be given.
+[Static hosting](../../docs/static-hosting.md) says what a CDN is to be given.
 
 ## When it does not work
 

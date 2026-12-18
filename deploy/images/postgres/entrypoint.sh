@@ -31,7 +31,7 @@
 #                          its own, as it may on any PostgreSQL server. What bounds a session
 #                          whatever it runs is the relay's lifetime and session limits.
 #   PLATFORM_PG_CRON       "1" (the default) preloads pg_cron, the job scheduler, for the database
-#                          named by POSTGRES_DB; deploy/sql/pg_cron.sql makes its extension, and
+#                          named by POSTGRES_DB; deploy/images/postgres/sql/pg_cron.sql makes its extension, and
 #                          the stacks this repository ships apply that. "0" leaves it out: no
 #                          library is loaded and nothing is scheduled. The jobs run as background
 #                          workers, because the network takes tokens alone and no login has a

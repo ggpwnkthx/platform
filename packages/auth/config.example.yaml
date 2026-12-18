@@ -1,5 +1,5 @@
 # The platform's issuer, run on its own: bun src/main.ts serve config.example.yaml
-# The platform's stacks use deploy/auth/config.ts instead. These are the keys there are: an
+# The platform's stacks use deploy/images/auth/config.ts instead. These are the keys there are: an
 # unknown top-level key is reported at start and ignored, and a connector setting the issuer
 # does not honour stops it.
 issuer: http://localhost:5556

@@ -15,7 +15,7 @@ and issuer integration, has to be verified in the target environment. See
 ## Install the database
 
 Use PostgreSQL 18 or newer with `btree_gist` available. A site may need more: the
-Campaigns example creates PostGIS, which the [PostgreSQL image](../deploy/postgres/Dockerfile)
+Campaigns example creates PostGIS, which the [PostgreSQL image](../deploy/images/postgres/Dockerfile)
 carries. Before running the installer,
 confirm the target and server version with a cluster administrator connection. The
 examples assume the dedicated empty database is named `platform`.
@@ -113,11 +113,11 @@ attempts that are kept of what each did.
 - If operators use `psql` with OAuth, configure a separate device-flow client and
   libpq with OAuth support. This connects directly to PostgreSQL.
 
-The [PostgreSQL image source](../deploy/postgres/Dockerfile) adds a pinned OAuth
+The [PostgreSQL image source](../deploy/images/postgres/Dockerfile) adds a pinned OAuth
 validator and, preloaded unless the deployment says otherwise,
 [pg_cron](#schedule-jobs).
-Its [entrypoint](../deploy/postgres/entrypoint.sh) shows the accepted
-configuration variables. The [issuer's configuration](../deploy/auth/config.ts) shows
+Its [entrypoint](../deploy/images/postgres/entrypoint.sh) shows the accepted
+configuration variables. The [issuer's configuration](../deploy/images/auth/config.ts) shows
 the browser and device client definitions. Supply a trusted connector configuration
 for a production issuer: see [the issuer's README](../packages/auth/README.md). If the
 proxy in front of the issuer does not reach it over the loopback, name its address in
@@ -136,7 +136,7 @@ row policies, stamps and row history apply to it as they do to anything else tha
 No part of Platform needs a job, and a site whose SQL schedules one schedules nothing in the
 development build, where PostgreSQL runs in the page.
 
-The [PostgreSQL image](../deploy/postgres/Dockerfile) carries pg_cron and preloads it; the
+The [PostgreSQL image](../deploy/images/postgres/Dockerfile) carries pg_cron and preloads it; the
 Compose stack and `bun run dev` apply [the scheduler script](../deploy/sql/pg_cron.sql) after the
 installer. A deployment made with them schedules jobs from the start. `PLATFORM_PG_CRON=0` starts
 the server without it: no library is loaded, nothing is scheduled, and the script is not applied.
@@ -383,7 +383,7 @@ stay on their own private listener, which the edge does not reach.
 
 Build the site with its issuer, relay, and database settings. Serve the generated
 files and headers together at the root of its HTTPS origin. See
-[static hosting](../deploy/cdn/README.md) for build variables and checks. For a
+[static hosting](../docs/static-hosting.md) for build variables and checks. For a
 hosting rollback, restore the previous matching artifact, runtime configuration,
 and response headers.
 
@@ -407,7 +407,7 @@ interface's renewal covers when the sign-in asks for `offline_access`.
 virtual network. An extension must be allowlisted before it can be created, and `pg_cron` must
 also be loaded at start. What follows from that:
 
-- The [image](../deploy/postgres/Dockerfile) is not used, and neither is its entrypoint: the
+- The [image](../deploy/images/postgres/Dockerfile) is not used, and neither is its entrypoint: the
   token validator, the authentication rules and the server's own settings are the service's.
 - [`guard.sql`](../deploy/sql/guard.sql) cannot be installed: an event trigger needs a superuser.
   [`harden.sql`](../deploy/sql/harden.sql) may not be permitted either. The
@@ -611,7 +611,7 @@ A person's access ends in two places, and both have to be closed.
    their provider again, for as long as that token lives (`AUTH_REFRESH_LIFETIME`, a week by
    default). Taking a person out of their provider therefore does not end their access here
    either — it ends when the refresh token does, or when an administrator ends it. Where the
-   issuer's storage is PostgreSQL, [`deploy/auth/manage.sql`](../deploy/auth/manage.sql)
+   issuer's storage is PostgreSQL, [`deploy/auth/manage.sql`](../deploy/images/auth/manage.sql)
    gives the members of `auth_admins` the means:
 
    ```sql

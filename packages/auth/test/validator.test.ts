@@ -80,7 +80,7 @@ describe.if(process.env.AUTH_TEST_VALIDATOR === '1')('PostgreSQL 18 with pg_oidc
       ],
     })
     other = await start()
-    // The rules deploy/postgres/entrypoint.sh writes: a token from the one issuer, scope="".
+    // The rules deploy/images/postgres/entrypoint.sh writes: a token from the one issuer, scope="".
     const script = `set -e
       export PATH=/usr/pgsql-18/bin:$PATH
       initdb -D /tmp/data -U postgres --auth=trust >/dev/null

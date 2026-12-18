@@ -19,6 +19,6 @@ BEGIN
   END LOOP;
 END $$;
 
--- In the page the administrator makes roles, as `deploy/sql/administrator.sql` lets the
+-- In the page the administrator makes roles, as `deploy/images/postgres/sql/administrator.sql` lets the
 -- administrator of a deployment do: the Roles page offers it, and the tutorial shows it.
 ALTER ROLE "librarian@example.com" CREATEROLE;

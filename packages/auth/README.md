@@ -42,8 +42,8 @@ docker build --target auth -t platform-auth .    # from the repository root
 bun test packages/auth
 ```
 
-The platform's stacks run the root Dockerfile's `auth` image with
-[`deploy/auth/config.ts`](../../deploy/auth/config.ts), which reads the environment. The
+The platform's stacks run deploy/images/Dockerfile's `auth` image with
+[`deploy/images/auth/config.ts`](../../deploy/images/auth/config.ts), which reads the environment. The
 issuer draws no page of its own: the sign-in pages are the site's own, and the issuer sends
 the browser to them. The Compose stack runs on SQLite, `bun run dev` on PostgreSQL.
 
@@ -116,7 +116,7 @@ the role. Bound the first with a shorter lifetime, and close the others delibera
 ## Configuration
 
 YAML or JSON, or a TypeScript/JavaScript module whose default export is the configuration
-(or a function that returns it), as [`deploy/auth/config.ts`](../../deploy/auth/config.ts) is.
+(or a function that returns it), as [`deploy/images/auth/config.ts`](../../deploy/images/auth/config.ts) is.
 See [`config.example.yaml`](config.example.yaml).
 
 | Key                                   |                                                                                                                                                                                                                                                                                                                                         |
@@ -141,7 +141,7 @@ The issuer makes these tables and writes only `signing_keys` and `refresh_tokens
 three are read on every sign-in, so a row an administrator writes is used at once. In
 PostgreSQL the lists are `text[]` and `config` is `jsonb`; in SQLite both are JSON text.
 With PostgreSQL storage,
-[`deploy/auth/manage.sql`](../../deploy/auth/manage.sql) puts views over the last three in an
+[`deploy/images/auth/manage.sql`](../../deploy/images/auth/manage.sql) puts views over the last three in an
 `identity` schema, which the interface shows under Tables → Sign-in. What may write there is
 `auth_admins`, and what it may write is who may sign in as whom: an account for any address,
 or a provider that vouches for any address, is a token for the PostgreSQL role that address

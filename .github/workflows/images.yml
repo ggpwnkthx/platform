@@ -4,7 +4,7 @@ on:
     branches: [main]
     # The relay's image is made of these alone.
     paths:
-      - Dockerfile
+      - deploy/images/**
       - bun.lock
       - bunfig.toml
       - package.json
@@ -31,7 +31,7 @@ jobs:
       - name: Build the relay's image and push it
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}/relay"
-          docker build --provenance=false --target relay --tag "$image:$GITHUB_SHA" .
+          docker build --provenance=false -f deploy/images/Dockerfile --target relay --tag "$image:$GITHUB_SHA" .
           docker push "$image:$GITHUB_SHA"
           if [ "$GITHUB_REF" = refs/heads/main ]; then
             docker tag "$image:$GITHUB_SHA" "$image:latest"

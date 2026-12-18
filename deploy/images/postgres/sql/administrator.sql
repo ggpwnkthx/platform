@@ -2,7 +2,7 @@
 -- deployment.admin may sign in, administers roles, admits people to the platform, and may
 -- make schemas. Run beside the server, as its own superuser:
 --
---   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f deploy/sql/administrator.sql
+--   PGOPTIONS='-c deployment.admin=admin@example.com' psql -1 -f deploy/images/postgres/sql/administrator.sql
 --
 -- A managed server has no superuser, and there the administrator is this role: the script is
 -- then run by the role it names. A role may not alter itself, nor grant back the ADMIN option

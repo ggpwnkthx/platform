@@ -7,7 +7,7 @@
  *
  * The world is one session, so every read and write here names who is asking. The handlers
  * are run by roles of their own, in the group a handler names as its runner — what
- * deploy/sql/handlers.sql makes — and not by the example's people.
+ * deploy/images/postgres/sql/handlers.sql makes — and not by the example's people.
  */
 import { beforeAll, beforeEach, expect, test, setDefaultTimeout } from 'bun:test'
 import {

@@ -24,7 +24,7 @@ RUN curl -fsSL -o validator.tar.gz \
 
 # pg_cron, built the same way as the validator: from a pinned, checksummed release. PostgreSQL 18
 # support is pg_cron 1.6.6 and later. The library is in the image for every deployment, and the
-# entrypoint preloads it unless PLATFORM_PG_CRON is 0; deploy/sql/pg_cron.sql creates the
+# entrypoint preloads it unless PLATFORM_PG_CRON is 0; deploy/images/postgres/sql/pg_cron.sql creates the
 # extension. See docs/operations.md.
 FROM docker.io/library/postgres:${POSTGRES_VERSION}@${POSTGRES_DIGEST} AS cron
 ARG PGCRON_VERSION=v1.6.8

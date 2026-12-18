@@ -1,13 +1,13 @@
 -- External handlers: the group whose members run the work a pipeline hands out. A handler is
 -- a process outside PostgreSQL that connects as a role of its own, claims the jobs of the
 -- handler it is, and finishes them. The jobs themselves are the installer's: this file makes
--- the group a deployment names as a handler's runner, as deploy/sql/pg_cron.sql makes
+-- the group a deployment names as a handler's runner, as deploy/images/postgres/sql/pg_cron.sql makes
 -- platform_jobs for the roles whose work is scheduled.
 --
 -- Run as the cluster superuser, or as the administrator of a managed server, in the database
 -- the platform is installed in:
 --
---   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/sql/handlers.sql
+--   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/images/postgres/sql/handlers.sql
 --
 -- Run it again whenever: it leaves what it finds as it is. To take it away, DROP ROLE
 -- platform_handlers, which leaves every handler that named it with no one to run it.

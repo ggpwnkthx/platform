@@ -2,7 +2,7 @@
 
 services:
   postgres:
-    build: ../postgres
+    build: ../images/postgres
     image: platform-postgres:local
     environment:
       POSTGRES_DB: platform
@@ -13,7 +13,8 @@ services:
       PLATFORM_TLS_CERT: /etc/certs/server.crt
       PLATFORM_TLS_KEY: /etc/certs/server.key
       PLATFORM_HBA_HOST: hostssl
-      # 1 (the default) preloads pg_cron for this database; init.sh applies deploy/sql/pg_cron.sql.
+      # 1 (the default) preloads pg_cron for this database; local-init.sh applies
+      # deploy/images/postgres/sql/pg_cron.sql.
       PLATFORM_PG_CRON: ${PLATFORM_PG_CRON:-1}
     extra_hosts:
       - "${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:127.0.0.1"
@@ -28,9 +29,9 @@ services:
       # mounted inside a read-only folder has nowhere to be made, and the container will not
       # start.
       - ../../packages/core/install:/platform-sql:ro
-      - ../../deploy/sql:/deploy-sql:ro
+      - ../../deploy/images/postgres/sql:/deploy-sql:ro
       - ../../examples/campaigns/sql:/site-sql:ro
-      - ./init.sh:/docker-entrypoint-initdb.d/10-site.sh:ro
+      - ./local-init.sh:/docker-entrypoint-initdb.d/10-site.sh:ro
     healthcheck:
       test:
         - CMD-SHELL
@@ -45,10 +46,11 @@ services:
   auth:
     # The platform's issuer (packages/auth) with the site's sign-in pages
     # (examples/campaigns/auth) and its platform.json, whose `auth` the configuration,
-    # deploy/auth/config.ts, reads: see the Dockerfile's `auth`. Its storage is SQLite, in the
-    # `auth` volume.
+    # deploy/images/auth/config.ts, reads: see deploy/images/Dockerfile's `auth`. Its storage is
+    # SQLite, in the `auth` volume.
     build:
       context: ../..
+      dockerfile: deploy/images/Dockerfile
       target: auth
     image: platform-auth:local
     network_mode: service:postgres
@@ -69,6 +71,7 @@ services:
   site:
     build:
       context: ../..
+      dockerfile: deploy/images/Dockerfile
       target: site
       args:
         PLATFORM_ISSUER: https://${PLATFORM_IDP_HOST:-idp}.${PLATFORM_DOMAIN:-localhost}:${EDGE_TLS_PORT:-4433}
@@ -93,7 +96,7 @@ services:
       AUTH_PORT: ${AUTH_PORT:-5556}
       RELAY_PORT: ${RELAY_PORT:-8081}
     volumes:
-      - ../traefik/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
+      - ../edge/local.yaml:/etc/traefik/dynamic.yaml:ro
       - ${PLATFORM_CERTIFICATES:-./certs}:/etc/certs:ro
     read_only: true
     tmpfs: [/tmp]
@@ -103,6 +106,7 @@ services:
   relay:
     build:
       context: ../..
+      dockerfile: deploy/images/Dockerfile
       target: relay
     image: platform-relay:local
     environment:

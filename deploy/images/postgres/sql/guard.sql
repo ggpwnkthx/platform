@@ -21,7 +21,7 @@
 --
 -- Superusers and members of platform_core and platform_admins administer the deployment.
 -- Run as the cluster
--- superuser, after the installer (psql -1 -f deploy/sql/guard.sql); run again, it leaves the
+-- superuser, after the installer (psql -1 -f deploy/images/postgres/sql/guard.sql); run again, it leaves the
 -- guard as it is. restore.sql takes it away.
 DO $$
 BEGIN

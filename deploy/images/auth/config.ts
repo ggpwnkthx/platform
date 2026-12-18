@@ -5,7 +5,7 @@
  *
  * The issuer reads this module as its configuration (`platform-auth serve config.ts`), and its
  * values come from the environment. The Compose stack's `auth` image carries it at
- * /etc/auth/config.ts, beside the site (see the root Dockerfile's `auth`), and `bun run dev`
+ * /etc/auth/config.ts, beside the site (see deploy/images/Dockerfile's `auth`), and `bun run dev`
  * runs the same image with PostgreSQL storage.
  *
  *   AUTH_ISSUER             The issuer, exactly as tokens carry it. Required.
@@ -97,7 +97,7 @@ export default function configuration() {
     // Upstream sign-in systems. The claim PostgreSQL matches against a role name is the email
     // a connector reports, so only add connectors you trust to vouch for every address they
     // return. With PostgreSQL storage they are rows of the `identity.providers` view
-    // (deploy/auth/manage.sql); here they are written as, for example:
+    // (deploy/images/auth/manage.sql); here they are written as, for example:
     //
     //   connectors: [{
     //     type: 'oidc', id: 'corporate', name: 'Corporate SSO',

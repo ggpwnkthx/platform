@@ -145,11 +145,15 @@ const until = async (what: string, ready: () => Promise<boolean> | boolean) => {
 
 try {
   // The image, from the deployment's own files: the layers are cached, so this is quick after
-  // the first time, and a change to deploy/postgres is picked up.
+  // the first time, and a change to deploy/images/postgres is picked up.
   console.log(`Building ${image} …`)
-  const build = spawnSync(engine, ['build', '-t', image, join(repository, 'deploy/postgres')], {
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
+  const build = spawnSync(
+    engine,
+    ['build', '-t', image, join(repository, 'deploy/images/postgres')],
+    {
+      stdio: ['ignore', 'ignore', 'inherit'],
+    }
+  )
   if (build.status !== 0) throw new Error(`${engine} build failed.`)
   if (example.issuerService.kind === 'image') {
     console.log(`Building ${authImage} …`)
@@ -162,7 +166,7 @@ try {
         '-t',
         authImage,
         '-f',
-        join(repository, 'Dockerfile'),
+        join(repository, 'deploy/images/Dockerfile'),
         repository,
       ],
       { stdio: ['ignore', 'ignore', 'inherit'] }
@@ -284,7 +288,7 @@ try {
   if (cron)
     psql(
       ['-1', '-v', 'ON_ERROR_STOP=1', '-f', '-'],
-      readFileSync(join(repository, 'deploy/sql/pg_cron.sql'), 'utf8')
+      readFileSync(join(repository, 'deploy/images/postgres/sql/pg_cron.sql'), 'utf8')
     )
 
   // The issuer: the image the Compose stack builds, or a service of the example's own.
@@ -292,7 +296,7 @@ try {
   if (example.issuerService.kind === 'image') {
     // The issuer's storage: a schema of its own in this database, which nobody else is
     // granted. Its role's search_path names it, and the issuer makes its tables there when
-    // it starts. What may be managed of it is the `identity` schema (deploy/auth/manage.sql).
+    // it starts. What may be managed of it is the `identity` schema (deploy/images/auth/manage.sql).
     psql(
       ['-v', 'ON_ERROR_STOP=1'],
       `CREATE ROLE auth LOGIN;
@@ -301,7 +305,7 @@ try {
        ALTER ROLE auth SET search_path = auth;`
     )
     // The issuer sends the browser to the site's own sign-in page, which the dev server
-    // serves (deploy/auth/config.ts).
+    // serves (deploy/images/auth/config.ts).
     must([
       'run',
       '--detach',
@@ -316,7 +320,7 @@ try {
       '--volume',
       `${join(repository, 'packages/auth/src')}:/app/src:ro`,
       '--volume',
-      `${join(repository, 'deploy/auth/config.ts')}:/etc/auth/config.ts:ro`,
+      `${join(repository, 'deploy/images/auth/config.ts')}:/etc/auth/config.ts:ro`,
       '--env',
       `AUTH_ISSUER=${example.issuer}`,
       '--env',
@@ -365,7 +369,7 @@ try {
       ['-1', '-v', 'ON_ERROR_STOP=1', ...given, '-f', '-'],
       [
         `SELECT set_config('deployment.admin', :'admin', false) \\g /dev/null`,
-        readFileSync(join(repository, 'deploy/auth/manage.sql'), 'utf8'),
+        readFileSync(join(repository, 'deploy/images/auth/manage.sql'), 'utf8'),
       ].join('\n')
     )
 
@@ -465,7 +469,7 @@ try {
       'The site',
       [
         'bun',
-        join(repository, 'deploy/cdn/serve.ts'),
+        join(repository, 'deploy/images/site/serve.ts'),
         join(example.dir, '.dist'),
         `${example.ports.site}`,
       ],

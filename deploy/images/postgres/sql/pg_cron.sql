@@ -7,7 +7,7 @@
 -- Run as the cluster superuser, or as the administrator of a managed server, in the database the
 -- server names in cron.database_name, which is the image's POSTGRES_DB:
 --
---   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/sql/pg_cron.sql
+--   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/images/postgres/sql/pg_cron.sql
 --
 -- Run it again whenever: it leaves what it finds as it is. To take it away, DROP EXTENSION
 -- pg_cron, which takes the jobs with it, and start the server with PLATFORM_PG_CRON=0.

@@ -1718,7 +1718,7 @@ GRANT EXECUTE ON FUNCTION platform.reads_dashboard(jsonb), platform.may_share_da
 -- the pipelines — so that what a handler was, and what a pipeline was, may be read after.
 --
 -- Nothing here makes a role able to connect, and nothing here names the group whose members
--- run handlers: deploy/sql/handlers.sql makes platform_handlers, and a handler's runner is
+-- run handlers: deploy/images/postgres/sql/handlers.sql makes platform_handlers, and a handler's runner is
 -- any role its maker may name. Where that role does not exist yet, nobody may run the
 -- handler, and that is all.
 

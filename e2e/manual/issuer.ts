@@ -1,8 +1,8 @@
-import configuration from '../../deploy/auth/config.ts'
+import configuration from '../../deploy/images/auth/config.ts'
 
 /**
  * The issuer the manual's sign-in pictures are taken from: the stacks' own configuration
- * (deploy/auth/config.ts, from the environment playwright.manual.config.ts gives it), held in
+ * (deploy/images/auth/config.ts, from the environment playwright.manual.config.ts gives it), held in
  * memory, with two ways to sign in, as an organization would set it up: its own sign-in
  * system (a connector, which the pictures show but never follow) and accounts with a
  * password, of which alice has one. The pages are the published site's own, which the

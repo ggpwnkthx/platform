@@ -33,7 +33,7 @@ the in-browser database and demo data.
 | `PLATFORM_STATEMENT_TIMEOUT_MS` | Statement and idle-in-transaction timeouts, in milliseconds. Defaults to `15000`. |
 
 A site of its own may publish the same way: the
-[SQL terminal example](../../examples/sql-terminal) is built by its own Vite configuration
+[SQL terminal example](../examples/sql-terminal) is built by its own Vite configuration
 (`bun run build:terminal`) and writes the same `config.json` and `_headers` into its own
 `.dist`, from the same environment variables.
 
@@ -54,5 +54,5 @@ A site of its own may publish the same way: the
 4. Include the site's exact HTTPS origin in `RELAY_ORIGINS`. Sign in as an ordinary
    database user and open a table the role can read.
 
-The [operations guide](../../docs/operations.md) describes the issuer, PostgreSQL,
+The [operations guide](operations.md) describes the issuer, PostgreSQL,
 relay, and rollback.

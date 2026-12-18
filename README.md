@@ -33,7 +33,7 @@ every login role is an account with the development password `platform`
 (`PLATFORM_DEV_PASSWORD`): a person made on the Roles page can sign in seconds later.
 The administrator also manages the issuer itself under Tables → Sign-in: its identity
 providers, its applications, and its accounts and their passwords
-([`deploy/auth/manage.sql`](deploy/auth/manage.sql)).
+([`deploy/images/auth/manage.sql`](deploy/images/auth/manage.sql)).
 PostgreSQL itself has no passwords: it accepts the issuer's tokens, and
 the container's socket is the operator's way in,
 `podman exec -it platform-dev-campaigns-postgres psql -U postgres platform`. Ctrl+C or SIGTERM
@@ -78,6 +78,6 @@ using `@platform/auth` and `@platform/relay`.
 - [Architecture](docs/architecture.md) for the browser, relay, database, and code layout.
 - [Privileges](docs/access.md) and [security](docs/security.md) for the access model.
 - [Applying SQL](docs/sql.md), [operations](docs/operations.md),
-  [static hosting](deploy/cdn/README.md), and [OpenTofu stacks](deploy/tofu/README.md) for
+  [static hosting](docs/static-hosting.md), and [OpenTofu stacks](deploy/tofu/README.md) for
   deployment.
 - [Validation](docs/validation.md) for local checks and integration-test scope.
