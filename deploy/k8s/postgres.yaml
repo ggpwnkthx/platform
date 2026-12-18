@@ -49,6 +49,12 @@ spec:
           envFrom:
             - configMapRef: { name: platform-env }
             - secretRef: { name: platform-secrets }
+          env:
+            # platform-env carries the relay's PGHOST, and this container's own psql must not
+            # use it: the cluster's first scripts, and `exec … psql`, go in over its socket,
+            # which is the only way in for the superuser. Without this the cluster is made and
+            # left empty.
+            - { name: PGHOST, value: /var/run/postgresql }
           ports: [{ name: postgres, containerPort: 5432 }]
           volumeMounts:
             - { name: data, mountPath: /var/lib/postgresql }

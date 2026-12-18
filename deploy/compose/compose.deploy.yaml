@@ -25,6 +25,11 @@ services:
   postgres:
     image: ${PLATFORM_POSTGRES_IMAGE}
     env_file: [../platform.env]
+    environment:
+      # `platform.env` carries the relay's PGHOST, and this container's own psql must not use
+      # it: the cluster's first scripts, and `exec … psql`, go in over its socket, which is the
+      # only way in for the superuser. Without this the cluster is made and left empty.
+      PGHOST: /var/run/postgresql
     volumes:
       - data:/var/lib/postgresql
       - ${PLATFORM_CERTIFICATES}:/etc/certs:ro
