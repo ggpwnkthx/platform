@@ -2,15 +2,42 @@ name: Images
 on:
   push:
     branches: [main]
-    # The relay's image is made of these alone.
+    # What the images are made of. A change to one of these may change one of them, and the
+    # `changes` job says which. The site's own sources are not here: the site is built for one
+    # deployment's addresses, so it is made when a deployment asks for it and not for a commit.
+    # The workflow itself is here: a change to the way an image is built is a change to the image.
     paths:
-      - deploy/images/**
+      - .github/workflows/images.yml
+      - .dockerignore
+      - package.json
       - bun.lock
       - bunfig.toml
-      - package.json
+      - deploy/images/Dockerfile
+      - deploy/images/auth/**
+      - deploy/images/postgres/**
+      - packages/*/package.json
+      - packages/auth/**
       - packages/core/**
       - packages/relay/**
+      - examples/campaigns/package.json
   workflow_dispatch:
+    inputs:
+      site_tag:
+        description: "The tag of the site's image, which names the deployment it is built for. No site is published without it."
+        required: false
+        default: ""
+      issuer:
+        description: "PLATFORM_ISSUER: the issuer the site signs in to, as the browser reaches it (https://id.example.com)."
+        required: false
+        default: ""
+      relay_url:
+        description: "PLATFORM_RELAY_URL: the relay's WebSocket address (wss://rx.example.com/pg)."
+        required: false
+        default: ""
+      database_name:
+        description: "PLATFORM_DATABASE_NAME: the database the site opens. Defaults to platform."
+        required: false
+        default: platform
 permissions:
   contents: read
   packages: write
@@ -18,16 +45,65 @@ permissions:
 concurrency:
   group: images-${{ github.ref }}
   cancel-in-progress: true
+# An image is named by its commit, which is what a deployment pins; `latest` moves with main
+# and is for trying an image out. GitHub's registry refuses the provenance attestation a build
+# attaches by default, so no build here attaches one.
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      relay: ${{ steps.changed.outputs.relay }}
+      auth: ${{ steps.changed.outputs.auth }}
+      postgres: ${{ steps.changed.outputs.postgres }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit a push started from, to diff it against the one that was pushed.
+          fetch-depth: 0
+      - id: changed
+        name: Find the images a push changed
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          relay=false auth=false postgres=false
+          # A run that is not a push, and a push whose starting point is gone (the first push to
+          # a branch, a forced one), build every image.
+          if [ "$GITHUB_EVENT_NAME" != push ] || [ -z "$BEFORE" ] \
+            || [ "$BEFORE" = 0000000000000000000000000000000000000000 ] \
+            || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            relay=true auth=true postgres=true
+          else
+            # What each image is made of. The workspace's manifests, the lockfile and the
+            # Dockerfile are in every image built from the repository's root; the database is
+            # built from its own directory, so nothing outside it reaches it.
+            while IFS= read -r file; do
+              case "$file" in
+                .github/workflows/images.yml)
+                  relay=true auth=true postgres=true
+                  ;;
+                .dockerignore | package.json | bun.lock | bunfig.toml | deploy/images/Dockerfile | packages/*/package.json | examples/campaigns/package.json)
+                  relay=true auth=true
+                  ;;
+                packages/core/* | packages/relay/*) relay=true ;;
+                packages/auth/* | deploy/images/auth/*) auth=true ;;
+                deploy/images/postgres/*) postgres=true ;;
+              esac
+            done < <(git diff --name-only --no-renames "$BEFORE" "$GITHUB_SHA")
+          fi
+          {
+            echo "relay=$relay"
+            echo "auth=$auth"
+            echo "postgres=$postgres"
+          } >> "$GITHUB_OUTPUT"
+
   relay:
+    needs: changes
+    if: needs.changes.outputs.relay == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Sign in to the container registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      # The image is named by its commit, which is what a deployment pins; `latest` moves with
-      # main and is for trying the image out. GitHub's registry refuses the provenance
-      # attestation a build attaches by default, so the build does not attach one.
       - name: Build the relay's image and push it
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}/relay"
@@ -37,3 +113,78 @@ jobs:
             docker tag "$image:$GITHUB_SHA" "$image:latest"
             docker push "$image:latest"
           fi
+
+  auth:
+    needs: changes
+    if: needs.changes.outputs.auth == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # The issuer's image carries no account and no key: its configuration reads the
+      # environment it is given, and its storage is a volume the deployment keeps.
+      - name: Build the issuer's image and push it
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/auth"
+          docker build --provenance=false -f deploy/images/Dockerfile --target auth --tag "$image:$GITHUB_SHA" .
+          docker push "$image:$GITHUB_SHA"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            docker tag "$image:$GITHUB_SHA" "$image:latest"
+            docker push "$image:latest"
+          fi
+
+  postgres:
+    needs: changes
+    if: needs.changes.outputs.postgres == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # Built from its own directory, which is the whole context: the validator and the
+      # scheduler are compiled here, from the pinned releases the Dockerfile names.
+      - name: Build the database's image and push it
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/postgres"
+          docker build --provenance=false --tag "$image:$GITHUB_SHA" deploy/images/postgres
+          docker push "$image:$GITHUB_SHA"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            docker tag "$image:$GITHUB_SHA" "$image:latest"
+            docker push "$image:latest"
+          fi
+
+  site:
+    # The site is built for the addresses of one deployment, so it is made when a deployment
+    # asks for it and never for a commit alone: a run that names no tag publishes no site.
+    if: github.event_name == 'workflow_dispatch' && inputs.site_tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to the container registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build the site's image for the deployment's addresses and push it
+        env:
+          SITE_TAG: ${{ inputs.site_tag }}
+          PLATFORM_ISSUER: ${{ inputs.issuer }}
+          PLATFORM_RELAY_URL: ${{ inputs.relay_url }}
+          PLATFORM_DATABASE_NAME: ${{ inputs.database_name }}
+        run: |
+          # The addresses are baked into the pages, so an image built without them is a site
+          # that signs in nowhere: refuse it rather than publish it.
+          for name in PLATFORM_ISSUER PLATFORM_RELAY_URL; do
+            [ -n "${!name}" ] || { echo "::error::$name is the deployment's address, and the site is built for it."; exit 1; }
+          done
+          case "$SITE_TAG" in
+            "" | *[!A-Za-z0-9._-]*)
+              echo "::error::The tag of the site's image is letters, digits, '.', '_' and '-'."
+              exit 1
+              ;;
+          esac
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/site"
+          docker build --provenance=false -f deploy/images/Dockerfile --target site \
+            --build-arg PLATFORM_ISSUER="$PLATFORM_ISSUER" \
+            --build-arg PLATFORM_RELAY_URL="$PLATFORM_RELAY_URL" \
+            --build-arg PLATFORM_DATABASE_NAME="$PLATFORM_DATABASE_NAME" \
+            --tag "$image:$SITE_TAG" .
+          docker push "$image:$SITE_TAG"
