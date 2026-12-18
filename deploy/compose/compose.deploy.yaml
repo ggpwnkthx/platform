@@ -112,7 +112,13 @@ services:
     volumes:
       - ../edge/deploy.yaml:/etc/traefik/dynamic.yaml:ro
       - ${PLATFORM_CERTIFICATES}:/etc/certs:ro
-    networks: [platform]
+    networks:
+      platform:
+        # The name the database reaches the issuer by. It fetches the issuer's discovery
+        # document and its keys at PLATFORM_OIDC_ISSUER, and inside the deployment that name is
+        # the edge, which ends its TLS: nothing outside has to resolve it.
+        aliases:
+          - ${PLATFORM_ID_HOST}.${PLATFORM_DOMAIN}
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

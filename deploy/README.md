@@ -79,6 +79,14 @@ your own, because the relay reaches it by the name `postgres` inside the deploym
 public authority will sign that. `deploy/compose/certs.sh` makes a set for a local stack; a
 deployment's are made however you make certificates (an ACME client, or your own authority).
 
+The database fetches the issuer's discovery document and its keys over TLS at
+`PLATFORM_OIDC_ISSUER`, each time a token is presented, so that name has to reach the issuer
+from inside the deployment. On one host it does: the edge answers `id.<domain>` on the
+deployment's own network. On Kubernetes the name resolves from the cluster to the Gateway. Where
+the edge's certificate is signed by an authority of your own rather than a public one,
+`PLATFORM_OIDC_CA` names that authority's PEM file as the database container sees it — on
+Kubernetes, where the database is given `postgres/` alone, `/etc/certs/postgres/ca.crt`.
+
 ### The edge
 
 The edge is the only part of a deployment that differs between the two targets, and it does
