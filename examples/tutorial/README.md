@@ -30,7 +30,7 @@ bun --bun run --cwd examples/tutorial vite
 Vite prints the address. Choose who to be; the coach is at the right of the page.
 
 `bun run build:pages` writes it, with the campaigns example, to `.pages`, which the `Pages`
-workflow publishes to `https://<owner>.github.io/<repository>/tutorial/`.
+workflow publishes to <https://ggpwnkthx.github.io/platform/tutorial/>.
 
 `bun run dev tutorial` runs it against a real stack — PostgreSQL, the platform's issuer and
 the relay — on ports of its own (`5174`, `5433`, `5557`, `8082`), so that it and the
