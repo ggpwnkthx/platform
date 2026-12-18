@@ -141,6 +141,11 @@ once per commit. Its client, claim and scope default to `platform-console`, `ema
    [`deploy/compose/install.sh`](compose/install.sh) once: the platform's installer, the
    scheduler, and — with `PLATFORM_HARDEN=1` — `harden.sql` and `guard.sql`.
 
+   The edge answers on ports 80 and 443. A rootless Podman cannot publish those unless the host
+   sets `net.ipv4.ip_unprivileged_port_start` to 80 or lower; Podman as root and Docker can.
+   Inside its container the edge keeps `NET_BIND_SERVICE` and no other capability, which is
+   what binding them takes.
+
 3. Sign in at `https://ui.<domain>` as `PLATFORM_ADMIN` with the password
    `AUTH_ADMIN_HASH` is the hash of. Then make a role for each person who signs in, named as
    the issuer names them, and give it the platform's groups:
