@@ -146,18 +146,26 @@ once per commit. Its client, claim and scope default to `platform-console`, `ema
    Inside its container the edge keeps `NET_BIND_SERVICE` and no other capability, which is
    what binding them takes.
 
-3. Sign in at `https://ui.<domain>` as `PLATFORM_ADMIN` with the password
-   `AUTH_ADMIN_HASH` is the hash of. Then make a role for each person who signs in, named as
-   the issuer names them, and give it the platform's groups:
+3. Make a role for each person who signs in, named as the issuer names them, and give it the
+   platform's groups:
 
    ```sql
    CREATE ROLE "alice@example.com" LOGIN;
    GRANT platform_users TO "alice@example.com";
    ```
 
-   An operator reaches the database with `psql` and a token from the issuer's device flow; the
-   container's own socket is the other way in:
+   The administrator does not sign in at the site: the database refuses the administrator's
+   token from the relay's network (`PLATFORM_TOKEN_ONLY_FROM`), which is where the site's
+   sessions come from, so the site is for everyone else. An operator reaches the database with
+   `psql` and a token from the issuer's device flow, from an address `PLATFORM_ADMIN_FROM`
+   names — and not from the deployment's own host, whose connections to the published port the
+   database sees as the relay's network. The container's own socket is the other way in:
    `docker compose -f deploy/compose/compose.deploy.yaml exec postgres psql -U postgres platform`.
+
+   The issuer's configuration ([`deploy/images/auth/config.ts`](images/auth/config.ts)) names
+   the upstream sign-in systems people use, and the one the image ships names none; its storage
+   is SQLite, which no page manages. Until a connector is configured the only account is the
+   administrator's, and nobody signs in at the site.
 
 ## A first deployment on Kubernetes
 
@@ -176,7 +184,7 @@ once per commit. Its client, claim and scope default to `platform-console`, `ema
    manifests, and applies both. Nothing is applied if a certificate is missing.
 
 3. Point `id.`, `ui.` and `rx.` at the Gateway's address and `db.` at the LoadBalancer of
-   `postgres-public`, then sign in as above.
+   `postgres-public`, then make a role for each person who signs in, as above.
 
 The database's volume is a `volumeClaimTemplate` of the StatefulSet, so it is `data-postgres-0`;
 the issuer's is the `auth` claim.
