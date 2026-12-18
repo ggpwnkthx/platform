@@ -19,14 +19,39 @@ if (!existsSync(envFile)) {
   process.exit(1)
 }
 
+/**
+ * A value as Compose and a shell read it, so that one file means the same thing to both
+ * targets: what quotes hold is kept as it is (a `\"` inside double quotes is a quote), and a
+ * `#` after a space ends a value that is not quoted. `platform.env.example` says what four of
+ * its values are for in such a comment.
+ */
+const parseValue = (name: string, raw: string): string => {
+  const text = raw.trim()
+  const quote = text[0]
+  if (quote !== '"' && quote !== "'") return text.replace(/ #.*$/, '').trimEnd()
+  let parsed = ''
+  for (let at = 1; at < text.length; at += 1) {
+    const character = text[at]!
+    if (quote === '"' && character === '\\' && at + 1 < text.length) {
+      at += 1
+      parsed += text[at]
+    } else if (character === quote) {
+      return parsed
+    } else {
+      parsed += character
+    }
+  }
+  console.error(`${envFile}: the value of ${name} has a quote that is not closed.`)
+  process.exit(1)
+}
+
 /** The environment, as a shell reads it: `NAME=value`, with `#` comments and blank lines. */
 const environment = new Map<string, string>()
 for (const line of (await Bun.file(envFile).text()).split('\n')) {
   const at = line.indexOf('=')
   const name = line.slice(0, at).trim()
   if (at < 1 || name.startsWith('#')) continue
-  const value = line.slice(at + 1).trim()
-  environment.set(name, /^".*"$|^'.*'$/.test(value) ? value.slice(1, -1) : value)
+  environment.set(name, parseValue(name, line.slice(at + 1)))
 }
 const value = (name: string): string => {
   const found = environment.get(name)
