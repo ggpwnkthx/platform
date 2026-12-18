@@ -8,10 +8,10 @@
 -- Everything the platform keeps in a database is made here, in the order it depends on
 -- itself: the reserved roles; the platform's own schema, with its marker, the versions every
 -- row keeps and the functions that make a table; the answers it gives about the caller's own
--- roles; metadata, with the rules it is read and written by; the workflow, with the edges a
--- person declares and the layouts of the graph; the settings a person has chosen for
--- themself; the dashboards, the pages a person builds and shares; and the jobs, the work a
--- process outside PostgreSQL claims and does.
+-- roles; the tenants a deployment's rows are held apart in; metadata, with the rules it is
+-- read and written by; the workflow, with the edges a person declares and the layouts of the
+-- graph; the settings a person has chosen for themself; the dashboards, the pages a person
+-- builds and shares; and the jobs, the work a process outside PostgreSQL claims and does.
 --
 -- Nothing here grants a person anything: identity, rights and row security are PostgreSQL's
 -- own, and the platform's functions run with the caller's privileges unless they say why not.
@@ -309,6 +309,198 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp STABLE AS $$
    ORDER BY 1, 2
 $$;
 
+
+-- ---------------------------------------------------------------------------------------
+-- Tenants: the parts a deployment's rows are held apart in.
+--
+-- A tenant is a group role, and a row that names it. The role says who is in the tenant; the
+-- row says where the tenant sits, for a tenant may have a parent, and a reader of a parent
+-- reads its sub-tenants. What a tenant holds is the site's own: its rows are in the site's
+-- schemas, and each of those tables says whose rows it holds in a policy of its own, which
+-- asks the one question this file answers —
+--
+--   CREATE POLICY tenant ON shop.orders
+--     USING (tenant_id IN (SELECT id FROM platform.reader_tenants()))
+--     WITH CHECK (tenant_id IN (SELECT id FROM platform.reader_tenants()));
+--
+-- A table whose rows belong to more than one tenant keeps a link table and asks the same
+-- question of it; a table that holds no tenant of its own is seen through the row it points
+-- at, as any other policy does. So tenancy is said once, here, and asked everywhere.
+--
+-- The rules are PostgreSQL's own:
+--
+--   * a tenant's group must exist, must be a group that cannot sign in, must not be one of
+--     the platform's own groups, and must not be tied to another tenant's group: a grant
+--     between two tenants' groups would carry one tenant's members into the other's rows,
+--     and the row's parent_id says who is under whom without that;
+--   * the tree is a tree: a tenant is neither its own parent nor its own ancestor;
+--   * a reader sees the tenants whose group they are a member of, and the sub-tenants of
+--     those: platform.reader_tenants() walks the memberships PostgreSQL keeps, and then the
+--     tree the rows make. An operator, who may grant any role to anyone, sees them all;
+--   * a tenant is made, changed and taken away by an operator alone. Who is in a tenant is
+--     a GRANT, which PostgreSQL keeps and the Roles page makes.
+--
+-- Row security is forced, so the owner of the table reads and writes by the same rules as
+-- everyone else. The one exception is the owner's own policy, which gives the functions that
+-- answer for a caller — platform.reader_tenants() and the check below — every row, as an
+-- owner that is not held to a policy would be.
+
+CREATE TABLE platform.tenants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title text NOT NULL UNIQUE,
+  role name NOT NULL UNIQUE
+    CONSTRAINT tenants_role_check CHECK (role::text ~ '^[a-z_][a-z0-9_]*$'),
+  parent_id uuid REFERENCES platform.tenants ON DELETE SET NULL,
+  notes text,
+  created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  updated_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  created_by text NOT NULL DEFAULT session_user,
+  updated_by text NOT NULL DEFAULT session_user,
+  version bigint NOT NULL DEFAULT 1,
+  CONSTRAINT tenants_title_check CHECK (octet_length(title) BETWEEN 1 AND 128),
+  CONSTRAINT tenants_notes_check CHECK (notes IS NULL OR octet_length(notes) <= 1024)
+);
+COMMENT ON TABLE platform.tenants IS
+  'The parts a deployment''s rows are held apart in: each names the group whose members hold it, and the tenant above it.';
+COMMENT ON COLUMN platform.tenants.role IS 'The group role whose members belong to the tenant.';
+COMMENT ON COLUMN platform.tenants.parent_id IS 'The tenant above this one: a parent sees its sub-tenants.';
+CREATE INDEX tenants_parent ON platform.tenants (parent_id);
+SELECT platform.keep_versions('platform.tenants');
+ALTER TABLE platform.tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE platform.tenants FORCE ROW LEVEL SECURITY;
+
+-- What a tenant's group may not be. It is asked with the owner's rights, so that a tenant is
+-- checked against every other tenant and not only the ones its writer may see.
+CREATE FUNCTION platform.check_tenant_role() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NEW.parent_id IS NOT NULL AND NEW.parent_id = NEW.id THEN
+    RAISE EXCEPTION 'A tenant cannot be its own parent.' USING ERRCODE = '23514';
+  END IF;
+  IF to_regrole(quote_ident(NEW.role::text)) IS NULL THEN
+    RAISE EXCEPTION 'The tenant needs the group role %.', NEW.role
+      USING ERRCODE = '23514', HINT = 'Create it first: CREATE ROLE ' || NEW.role || ' NOLOGIN.';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = NEW.role::text AND NOT rolcanlogin) THEN
+    RAISE EXCEPTION 'The tenant role % must be a group that cannot sign in.', NEW.role
+      USING ERRCODE = '23514';
+  END IF;
+  IF NEW.role::text IN ('platform_core', 'platform_users', 'platform_admins') THEN
+    RAISE EXCEPTION 'The role % is one of the platform''s own: every member of it would hold this tenant.', NEW.role
+      USING ERRCODE = '23514', HINT = 'Give the tenant a group of its own.';
+  END IF;
+  -- Two tenants' groups may not be tied to one another: a grant between them would carry
+  -- one tenant's members into the other tenant's rows, and the table's parent_id says who
+  -- is under whom without that.
+  IF EXISTS (
+    SELECT 1
+      FROM pg_auth_members m
+      JOIN platform.tenants other ON other.role::text = (SELECT rolname FROM pg_roles WHERE oid = m.member)
+     WHERE m.roleid = to_regrole(quote_ident(NEW.role::text)) AND other.id <> NEW.id
+  ) OR EXISTS (
+    SELECT 1
+      FROM pg_auth_members m
+      JOIN platform.tenants other ON other.role::text = (SELECT rolname FROM pg_roles WHERE oid = m.roleid)
+     WHERE m.member = to_regrole(quote_ident(NEW.role::text)) AND other.id <> NEW.id
+  ) THEN
+    RAISE EXCEPTION 'The group % is tied to another tenant''s group: it would carry one tenant''s members into the other''s rows.', NEW.role
+      USING ERRCODE = '23514', HINT = 'Say who is under whom with parent_id, not with a grant.';
+  END IF;
+  -- The tree is a tree: a tenant may not sit under itself.
+  IF NEW.parent_id IS NOT NULL AND EXISTS (
+    WITH RECURSIVE up AS (
+      SELECT t.id, t.parent_id FROM platform.tenants t WHERE t.id = NEW.parent_id
+      UNION
+      SELECT p.id, p.parent_id FROM platform.tenants p JOIN up ON p.id = up.parent_id
+    ) SELECT 1 FROM up WHERE id = NEW.id) THEN
+    RAISE EXCEPTION 'A tenant cannot be its own ancestor: it already sits under this one.'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER tenant_role BEFORE INSERT OR UPDATE OF role, parent_id ON platform.tenants
+  FOR EACH ROW EXECUTE FUNCTION platform.check_tenant_role();
+
+-- The tenants a reader may see: the ones whose role they are a member of, and the sub-tenants
+-- of those. The tree is the table's own parent_id, so one place says who is under whom, and
+-- every rule asks this one question. A tenant's group belongs to that tenant alone: it is
+-- never a road to another tenant, so a grant between two tenants' groups carries nobody
+-- anywhere.
+CREATE FUNCTION platform.reader_tenants() RETURNS TABLE (id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  WITH RECURSIVE held AS (
+    -- The groups the reader is in, followed through the groups that are not a tenant's own.
+    SELECT r.oid AS role_id
+      FROM pg_roles r
+     WHERE r.rolname = session_user
+    UNION
+    SELECT m.roleid
+      FROM pg_auth_members m
+      JOIN held h ON m.member = h.role_id
+     WHERE NOT EXISTS (SELECT 1 FROM platform.tenants t
+                        WHERE t.role::text = (SELECT rolname FROM pg_roles WHERE oid = h.role_id))
+  ), tree AS (
+    -- The tenants whose group the reader holds, and the sub-tenants of those.
+    SELECT t.id AS tenant_id, t.parent_id
+      FROM platform.tenants t
+     WHERE t.role::text IN (SELECT rolname FROM pg_roles WHERE oid IN (SELECT role_id FROM held))
+    UNION
+    SELECT child.id, child.parent_id
+      FROM platform.tenants child JOIN tree ON child.parent_id = tree.tenant_id
+  )
+  SELECT tree.tenant_id FROM tree
+  UNION
+  -- An operator may grant any role to anyone, and sees them all.
+  SELECT t.id FROM platform.tenants t WHERE platform.is_operator()
+$$;
+COMMENT ON FUNCTION platform.reader_tenants() IS
+  'The tenants a reader may see: the ones whose group they are a member of, and their sub-tenants.';
+
+-- The owner's own policy: the functions that answer for a caller read this table with the
+-- owner's rights, and are given every row.
+CREATE POLICY tenants_owner ON platform.tenants FOR ALL TO platform_core
+  USING (true) WITH CHECK (true);
+CREATE POLICY tenants_read ON platform.tenants FOR SELECT TO platform_users
+  USING (id IN (SELECT id FROM platform.reader_tenants()));
+CREATE POLICY tenants_write ON platform.tenants FOR ALL TO platform_users
+  USING (platform.is_operator())
+  WITH CHECK (platform.is_operator());
+
+-- The way down the tenants: a parent, and the sub-tenants under it.
+--
+-- The walk starts at every tenant the reader may see whose own parent they may not see, and
+-- at every tenant with no parent at all. A reader who may see only a sub-tenant still gets a
+-- path, rooted at what they may see: the parent's title is not disclosed to them, and the
+-- path stops where their sight stops.
+CREATE VIEW platform.tenant_paths WITH (security_invoker) AS
+  WITH RECURSIVE up AS (
+    SELECT t.id, t.title, t.parent_id, t.title::text AS path
+      FROM platform.tenants t
+     WHERE t.parent_id IS NULL
+        OR NOT EXISTS (SELECT 1 FROM platform.tenants p WHERE p.id = t.parent_id)
+    UNION ALL
+    SELECT t.id, t.title, t.parent_id, up.path || ' / ' || t.title
+      FROM platform.tenants t JOIN up ON t.parent_id = up.id)
+  SELECT id, title, path FROM up;
+COMMENT ON VIEW platform.tenant_paths IS
+  'Each tenant the reader may see, under the tenants above it.';
+
+-- Who is in which tenant: the membership PostgreSQL keeps. A reader sees the tenants they
+-- may see and the memberships they may see; an operator sees them all. The membership itself
+-- is PostgreSQL's, not a row here: it is a GRANT.
+CREATE VIEW platform.tenant_members WITH (security_invoker) AS
+  SELECT t.title AS tenant, t.role::text AS group_role, m.member, m.admin_option
+    FROM platform.tenants t
+    JOIN platform.visible_memberships() m ON m.role = t.role::text;
+COMMENT ON VIEW platform.tenant_members IS
+  'The people and groups in each tenant: the memberships PostgreSQL keeps.';
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON platform.tenants TO platform_users;
+-- A site's tables point at this one: REFERENCES lets them name it. It is not a right on the rows.
+GRANT REFERENCES ON platform.tenants TO platform_users;
+GRANT SELECT ON platform.tenant_paths, platform.tenant_members TO platform_users;
+REVOKE ALL ON FUNCTION platform.reader_tenants(), platform.check_tenant_role() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION platform.reader_tenants() TO platform_users;
 
 -- ---------------------------------------------------------------------------------------
 -- Metadata.

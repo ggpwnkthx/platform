@@ -4,7 +4,8 @@ What Platform says to PostgreSQL and reads back, and what it tells a site's page
 the deployment. The package has no interface code: it builds SQL statements, reads the
 catalog, and pages rows, and it holds the vocabulary a browser and a server share. The
 interface and the relay both use it. Its installer makes the platform's side of the
-database: the reserved roles, `platform` schema, and catalog views its queries read.
+database: the reserved roles, `platform` schema, the tenants a deployment's rows are held
+apart in, and catalog views its queries read.
 
 ## Entry points
 

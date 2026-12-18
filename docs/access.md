@@ -16,6 +16,35 @@ Use NOLOGIN groups to grant access to related users. Keep ownership and `BYPASSR
 away from ordinary application roles. Table owners normally bypass row security unless
 it is forced, and an owner still controls the table's policies and triggers.
 
+## Tenants
+
+A tenant is a group role, and a row in `platform.tenants` that names it. The role says who
+is in the tenant; the row says where the tenant sits, for a tenant may have a parent, and
+a reader of a parent reads its sub-tenants. What a tenant holds is a site's own: its rows
+are in the site's schemas, and each of those tables says whose rows it holds in a policy
+of its own, which asks the one question the platform answers.
+
+```sql
+CREATE POLICY tenant ON shop.orders
+  USING (tenant_id IN (SELECT id FROM platform.reader_tenants()))
+  WITH CHECK (tenant_id IN (SELECT id FROM platform.reader_tenants()));
+```
+
+- A tenant's group must exist, must be a group that cannot sign in, must not be one of the
+  platform's own groups, and must not be tied to another tenant's group: a grant between
+  two tenants' groups would carry one tenant's members into the other's rows, and the row's
+  `parent_id` says who is under whom without that. A tenant's group belongs to that tenant
+  alone, so a grant made between two tenants' groups afterwards carries nobody anywhere.
+- The tree is a tree: a tenant is neither its own parent nor its own ancestor.
+- A reader sees the tenants whose group they are a member of, and the sub-tenants of those;
+  an operator sees them all. `platform.tenant_paths` gives each tenant under the ones above
+  it, rooted where the reader's sight starts, and `platform.tenant_members` the memberships
+  of each tenant's group that the reader may see.
+- A tenant is made, changed and taken away by an operator alone. Who is in a tenant is a
+  GRANT, which PostgreSQL keeps and the Roles page makes. A site's table points at
+  `platform.tenants` with a foreign key: `platform_users` holds `REFERENCES` on it, which
+  lets a table name it and is not a right on its rows.
+
 ## Managing access
 
 - **Schema pages** show schema grants, grants on other objects such as routines and
