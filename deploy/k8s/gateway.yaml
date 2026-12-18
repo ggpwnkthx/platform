@@ -1,30 +1,70 @@
-# Requires Gateway API v1.5 or newer and a controller with TLSRoute passthrough.
+# The edge of a Kubernetes deployment: the Gateway that answers on 443 for the four names.
+#
+# Requires Gateway API v1.5 or newer and a controller that passes TLS through for a TLSRoute.
+# `PLATFORM_GATEWAY_CLASS` names the class that controller provides.
+#
+#   id.<domain>  the issuer  — the gateway ends TLS
+#   ui.<domain>  the site    — the gateway ends TLS
+#   rx.<domain>  the relay   — the gateway passes TLS through: the relay ends it, and nothing
+#                              here sees a token or a statement
+#
+# db.<domain> is not here: PostgreSQL is reached through its own LoadBalancer Service
+# (deploy/k8s/postgres.yaml), and ends TLS itself.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
-  name: platform-relay
-  namespace: ${NAMESPACE}
+  name: platform
+  labels: { app: platform }
 spec:
-  gatewayClassName: ${GATEWAY_CLASS}
+  gatewayClassName: ${PLATFORM_GATEWAY_CLASS}
   listeners:
-    - name: relay
-      hostname: "${RELAY_HOST}"
-      protocol: TLS
+    - name: https
       port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - { name: platform-edge-tls }
+      allowedRoutes:
+        namespaces: { from: Same }
+    - name: relay
+      port: 443
+      protocol: TLS
+      hostname: ${PLATFORM_RX_HOST}.${PLATFORM_DOMAIN}
       tls:
         mode: Passthrough
+      allowedRoutes:
+        namespaces: { from: Same }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: id
+  labels: { app: platform }
+spec:
+  parentRefs: [{ name: platform, sectionName: https }]
+  hostnames: ["${PLATFORM_ID_HOST}.${PLATFORM_DOMAIN}"]
+  rules:
+    - backendRefs: [{ name: auth, port: 5556 }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ui
+  labels: { app: platform }
+spec:
+  parentRefs: [{ name: platform, sectionName: https }]
+  hostnames: ["${PLATFORM_UI_HOST}.${PLATFORM_DOMAIN}"]
+  rules:
+    - backendRefs: [{ name: site, port: 8080 }]
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: TLSRoute
 metadata:
-  name: platform-relay
-  namespace: ${NAMESPACE}
+  name: rx
+  labels: { app: platform }
 spec:
-  parentRefs:
-    - name: platform-relay
-      sectionName: relay
-  hostnames: ["${RELAY_HOST}"]
+  parentRefs: [{ name: platform, sectionName: relay }]
+  hostnames: ["${PLATFORM_RX_HOST}.${PLATFORM_DOMAIN}"]
   rules:
-    - backendRefs:
-        - name: platform-relay
-          port: 8081
+    - backendRefs: [{ name: relay, port: 8081 }]

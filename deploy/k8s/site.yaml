@@ -1,0 +1,43 @@
+# The site: the built interface, served as a CDN would serve it — every file with the headers
+# its `_headers` names. It is built for this deployment's addresses, so the image is made once
+# per deployment; the gateway ends TLS for it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: site
+  labels: { app: platform, component: site }
+spec:
+  selector: { app: platform, component: site }
+  ports: [{ name: http, port: 8080, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: site
+  labels: { app: platform, component: site }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: platform, component: site }
+  template:
+    metadata:
+      labels: { app: platform, component: site }
+    spec:
+      containers:
+        - name: site
+          image: ${PLATFORM_SITE_IMAGE}
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities: { drop: [ALL] }

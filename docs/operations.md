@@ -2,10 +2,7 @@
 
 A published deployment needs a static HTTPS site, a Bun relay, a PostgreSQL server
 with TLS, and an OAuth issuer: the platform's own, [`packages/auth`](../packages/auth/README.md),
-or any OpenID Connect issuer PostgreSQL's validator accepts. A managed server that
-authenticates with an identity service of its own, and takes its token as a password,
-is described under
-[Azure Database for PostgreSQL](#azure-database-for-postgresql-flexible-server).
+or any OpenID Connect issuer PostgreSQL's validator accepts.
 For a self-contained local example, use the [quick start](../README.md#try-the-example).
 
 This page describes the deployment contract. The full stack, including networking
@@ -45,13 +42,13 @@ examples assume the dedicated empty database is named `platform`.
    ```
 
    The interface expects `0.10.0`. For a deployment without site SQL, the optional
-   [administrator bootstrap](../deploy/sql/administrator.sql) grants the specified
+   [administrator bootstrap](../deploy/images/postgres/sql/administrator.sql) grants the specified
    login role role-management privileges, Platform administration, and database
    `CREATE`. Review those privileges before applying it as the cluster administrator.
 
    ```bash
    PGOPTIONS='-c deployment.admin=operator@example.com' \
-     psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/sql/administrator.sql
+     psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/images/postgres/sql/administrator.sql
    ```
 
    Substitute your operator's identity. To undo a successful bootstrap, revoke
@@ -137,7 +134,7 @@ No part of Platform needs a job, and a site whose SQL schedules one schedules no
 development build, where PostgreSQL runs in the page.
 
 The [PostgreSQL image](../deploy/images/postgres/Dockerfile) carries pg_cron and preloads it; the
-Compose stack and `bun run dev` apply [the scheduler script](../deploy/sql/pg_cron.sql) after the
+Compose stack and `bun run dev` apply [the scheduler script](../deploy/images/postgres/sql/pg_cron.sql) after the
 installer. A deployment made with them schedules jobs from the start. `PLATFORM_PG_CRON=0` starts
 the server without it: no library is loaded, nothing is scheduled, and the script is not applied.
 
@@ -153,7 +150,7 @@ the server without it: no library is loaded, nothing is scheduled, and the scrip
 2. Make the extension, in that database, as the cluster superuser.
 
    ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/sql/pg_cron.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/images/postgres/sql/pg_cron.sql
    ```
 
    The script creates `platform_jobs`, an unprivileged NOLOGIN group for the roles whose work is
@@ -175,7 +172,7 @@ the server without it: no library is loaded, nothing is scheduled, and the scrip
    the issuer's `auth` — is scheduled by the superuser with `cron.schedule_in_database(…)`, which
    takes the database and the role as arguments.
 
-4. Check it. [The doctor script](../deploy/sql/doctor.sql) reports a server that lets a job run as
+4. Check it. [The doctor script](../deploy/images/postgres/sql/doctor.sql) reports a server that lets a job run as
    a superuser, one whose jobs would open a connection the authentication rules refuse, a job
    owned by a role that row security does not hold, and a `cron.job_run_details` that has grown
    large. A new deployment is tried with a job of its own:
@@ -200,7 +197,7 @@ What bounds a job, and what it does not:
   of what it deletes is kept. A job that prunes on a schedule is what keeps that history from
   growing without end.
 - **`cron.job_run_details` grows.** Every run of every job adds a row. A role may delete its own
-  runs (`deploy/sql/pg_cron.sql` grants it), and nobody's else: a role that schedules a job
+  runs (`deploy/images/postgres/sql/pg_cron.sql` grants it), and nobody's else: a role that schedules a job
   prunes its own, in the same schedule or another.
 - **A standby runs nothing.** pg_cron does not run jobs on a hot standby, and starts when one is
   promoted: a failover may run a job that the old primary ran as well, so a job's command is
@@ -224,11 +221,11 @@ row policies, stamps and row history apply to what it writes as they do to a ses
 installer makes all of it: no extension, and nothing preloaded.
 
 1. Make the group whose members run handlers, as the cluster superuser or the administrator of
-   a managed server. [The script](../deploy/sql/handlers.sql) creates `platform_handlers`, an
+   a managed server. [The script](../deploy/images/postgres/sql/handlers.sql) creates `platform_handlers`, an
    unprivileged NOLOGIN group, and checks that it is one.
 
    ```bash
-   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/sql/handlers.sql
+   psql -d platform -1 -v ON_ERROR_STOP=1 -f deploy/images/postgres/sql/handlers.sql
    ```
 
 2. Make a role for each handler, and give it the rights its work needs. A handler connects to
@@ -365,14 +362,13 @@ What the deployment takes on:
   between the browser and the issuer. See [identity and transport](security.md#identity-and-transport).
 - The relay's listener is reached only through the edge, over a network the deployment
   trusts. A peer that reaches it directly writes `Origin` and `X-Forwarded-For` as it likes.
-- The edge's timeouts bound a session. Azure Container Apps' HTTP ingress closes a connection
-  it has not heard on for four minutes: a session left idle was cut at 241 seconds, and one
-  with a query every twenty seconds was not. A relay there sets `RELAY_SESSION_SECONDS` below
-  that, so that it ends a session itself and the browser is told why. The timeout can be
-  changed only in the environment's premium ingress, which runs on a workload profile of its
-  own.
-- Scale on what the edge counts. The same ingress's HTTP scale rule does not count an open
-  WebSocket; its TCP rule counts the connections, one for each session.
+- The edge's timeouts bound a session. An edge that closes a connection it has not heard on
+  for a while ends a session the relay would have kept: a managed ingress that closes idle
+  connections after four minutes cut a session left idle at 241 seconds, and left one with a
+  query every twenty seconds alone. A relay behind such an edge sets `RELAY_SESSION_SECONDS`
+  below that, so that it ends a session itself and the browser is told why.
+- Scale on what the edge counts. An HTTP scale rule does not count an open WebSocket; a TCP
+  rule counts the connections, one for each session.
 - More than one relay holds more than one set of limits, so set the limits on the database's
   roles as well.
 
@@ -387,139 +383,24 @@ files and headers together at the root of its HTTPS origin. See
 hosting rollback, restore the previous matching artifact, runtime configuration,
 and response headers.
 
-## Azure Database for PostgreSQL flexible server
-
-A flexible server runs the platform, with three things arranged differently: who signs a person
-in, what an administrator may change, and how the relay reaches the database. Everything else —
-the installer, the site's SQL, the interface, the scheduler — is as it is here.
-
-**Who signs in.** The server authenticates with Microsoft Entra ID and takes an Entra access
-token as the _password_; the role is the Entra principal name, exactly as it is spelled and
-cased. The platform's own issuer (`packages/auth`) signs tokens the server will not accept, so
-the site's issuer is Entra: a public client with authorization code and PKCE, whose redirect URL
-is the site's own origin. It is registered as a single-page application, which is the client
-type Entra lets redeem an authorization code from the site's origin; a mobile and desktop
-client is refused with AADSTS9002326. A token lives from five minutes to an hour, which the
-interface's renewal covers when the sign-in asks for `offline_access`.
-
-**What an administrator may change.** There is no superuser, no `pg_hba.conf` and no
-`postgresql.conf`: settings are server parameters, and network access is the firewall or the
-virtual network. An extension must be allowlisted before it can be created, and `pg_cron` must
-also be loaded at start. What follows from that:
-
-- The [image](../deploy/images/postgres/Dockerfile) is not used, and neither is its entrypoint: the
-  token validator, the authentication rules and the server's own settings are the service's.
-- [`guard.sql`](../deploy/sql/guard.sql) cannot be installed: an event trigger needs a superuser.
-  [`harden.sql`](../deploy/sql/harden.sql) may not be permitted either. The
-  [doctor script](../deploy/sql/doctor.sql) says so, and names the managed server.
-- The installer needs PostgreSQL 18 or newer, which the service offers; the administrator who
-  owns the database installs it, and may make roles.
-
-### Configure the server
-
-1. Set the server parameters. Allowlist the extensions the deployment uses, load the scheduler's
-   library, and name the database its jobs are kept in. Changing
-   `shared_preload_libraries` restarts the server.
-
-   ```bash
-   az postgres flexible-server parameter set --resource-group <group> --server-name <server> \
-     --name azure.extensions --value "btree_gist,pg_cron"
-   az postgres flexible-server parameter set --resource-group <group> --server-name <server> \
-     --name shared_preload_libraries --value "pg_cron"
-   az postgres flexible-server parameter set --resource-group <group> --server-name <server> \
-     --name cron.database_name --value "platform"
-   ```
-
-   A site that creates PostGIS or `pgcrypto` allows those as well. The scheduler's own settings —
-   `cron.use_background_workers`, `cron.enable_superuser_jobs` — are set where the service lets
-   them be set; [the doctor script](../deploy/sql/doctor.sql) says which of them a deployment
-   has left open.
-
-2. Make the database and install the platform, as the administrator who owns it: the installer,
-   then the site's SQL, then [the scheduler](../deploy/sql/pg_cron.sql), then the
-   [administrator bootstrap](../deploy/sql/administrator.sql).
-
-   ```bash
-   psql "host=<server>.postgres.database.azure.com dbname=platform user=<admin> sslmode=require" \
-     -1 -v ON_ERROR_STOP=1 -f packages/core/install/platform.sql
-   ```
-
-   On a managed server the scheduler's schema and tables may belong to a role the administrator
-   does not own. The script then says what it could not change, in two warnings: the extension is
-   installed and usable by its owner, and pg_cron's own grants stand until someone who owns them
-   closes them.
-
-3. Make a role for each person, named exactly as Entra names them, and give it the platform's
-   groups. A person signs in as themselves; a group is a role of its own, which
-   `pgaadauth_create_principal` makes and the service's group sync keeps current.
-
-   ```sql
-   CREATE ROLE "alice@contoso.com" LOGIN;
-   GRANT platform_users TO "alice@contoso.com";
-   GRANT platform_jobs TO "alice@contoso.com";  -- where they schedule jobs
-   ```
-
-### Configure the relay and the site
-
-The relay carries the server's own login instead of answering PostgreSQL's OAuth challenge, and
-it accepts an endpoint whose gateway negotiates no ALPN:
-
-```bash
-PGHOST=<server>.postgres.database.azure.com PGDATABASE=platform \
-RELAY_UPSTREAM_AUTH=password RELAY_UPSTREAM_ALPN=off \
-RELAY_ORIGINS=https://app.example.com … bun run relay
-```
-
-The server's certificate is signed by an authority the runtime trusts, so `PGSSLROOTCERT` is
-left unset. Leave `RELAY_UPSTREAM_ALPN` at `required` if the endpoint does speak the protocol's
-ALPN; `off` is what a gateway that terminates TLS itself needs. With a password the relay reads
-nothing of the login, so a session lasts `RELAY_SESSION_SECONDS` unless the server asks for the
-password in the clear.
-
-Build the site against Entra, with the scope that asks for a token for the database and the claim
-that carries the principal's name:
-
-```bash
-PLATFORM_ISSUER=https://login.microsoftonline.com/<tenant>/v2.0 \
-PLATFORM_CLIENT_ID=<application-id> \
-PLATFORM_CLAIM=upn \
-PLATFORM_SCOPE="openid profile offline_access https://ossrdbms-aad.database.windows.net/.default" \
-PLATFORM_RELAY_URL=wss://relay.example.com/pg \
-PLATFORM_DATABASE_NAME=platform \
-bun run build
-```
-
-Register the site's exact origin as the application's redirect URL, and the relay's origin in
-`RELAY_ORIGINS` as everywhere else.
-
-### Verify
-
-Sign in as an ordinary account and read a table the role may read. Schedule a job and see that it
-ran:
-
-```sql
-SELECT cron.schedule('smoke', '10 seconds', 'SELECT 1');
-SELECT jobid, status, start_time, return_message
-  FROM cron.job_run_details ORDER BY start_time DESC LIMIT 5;
-```
-
-Then run [the doctor script](../deploy/sql/doctor.sql) as the administrator. On a managed server
-it reports no token validator, no authentication rules it can read and no guard: those are the
-service's own, and it names the server as Azure's. Anything else it reports is a gap to close.
-
 ## Deployment assets
 
-### OpenTofu stacks
+### A deployment
 
-[deploy/tofu](../deploy/tofu/README.md) holds the deployment as OpenTofu: one stack per vendor,
-made of the same pieces — the site, the relay, the database and the issuer — with the same
-outputs whichever vendor it is. The Azure stack runs the relay on Container Apps, behind the
-environment's HTTP ingress, as [above](#run-the-relay-behind-a-terminating-edge); its database
-is a flexible server, as [above](#azure-database-for-postgresql-flexible-server); its issuer
-is Microsoft Entra ID; and its site is an Azure Static Web App, which serves the built files
-with the headers the build asks for. It has been applied, in a Development subscription, and
-the relay was signed in to through it; what that found is in the
-[stack's README](../deploy/tofu/README.md#what-the-first-apply-found).
+[deploy](../deploy/README.md) is how a deployment is made: four containers — the database, the
+issuer, the relay and the site — reached at `id.`, `rx.`, `ui.` and `db.` under one domain, and
+configured by one file, `deploy/platform.env`. It runs on one host with Docker or Podman
+([`deploy/compose/compose.deploy.yaml`](../deploy/compose/compose.deploy.yaml)) or on a
+Kubernetes cluster ([`deploy/k8s`](../deploy/k8s)), with the same images, the same environment
+and the same certificate paths either way.
+
+### OpenTofu
+
+[tofu](../tofu/README.md) holds the OpenTofu that provisions what a deployment
+runs on — the host or cluster, its storage and its addresses — for whichever platform it is
+made on. The platform itself is deployed to that host or cluster as
+[the Compose stack](#local-compose-stack) or as Kubernetes manifests; OpenTofu makes the
+ground they stand on and nothing else.
 
 ### Local Compose stack
 
@@ -558,7 +439,7 @@ site SQL in one transaction when it initializes the PostgreSQL data directory.
 
 ### Kubernetes relay
 
-Build and publish the root Dockerfile's `relay` target. Render the environment
+Build and publish deploy/images/Dockerfile's `relay` target. Render the environment
 placeholders in [the deployment](../deploy/k8s/deployment.yaml) and
 [the Gateway](../deploy/k8s/gateway.yaml) before applying them. Supply an existing
 namespace, an image reference, and a GatewayClass with Gateway API v1.5 or newer
@@ -571,14 +452,14 @@ counts the gateway as the peer. Use PostgreSQL role limits for caps across pods.
 
 ### Database checks and recovery
 
-The optional [DDL guard](../deploy/sql/guard.sql) protects row security and the
+The optional [DDL guard](../deploy/images/postgres/sql/guard.sql) protects row security and the
 history triggers from changes by ordinary table owners. Install it as cluster
-superuser after the installer. Review [catalog hardening](../deploy/sql/harden.sql)
+superuser after the installer. Review [catalog hardening](../deploy/images/postgres/sql/harden.sql)
 separately because its shared-catalog permissions affect the cluster. The
-[doctor script](../deploy/sql/doctor.sql) checks the deployment. The
-[restore script](../deploy/sql/restore.sql) removes the optional guard and puts
+[doctor script](../deploy/images/postgres/sql/doctor.sql) checks the deployment. The
+[restore script](../deploy/images/postgres/sql/restore.sql) removes the optional guard and puts
 public catalog read permissions back. The
-[scheduler script](../deploy/sql/pg_cron.sql) is described under
+[scheduler script](../deploy/images/postgres/sql/pg_cron.sql) is described under
 [scheduled jobs](#schedule-jobs).
 
 For logical backups, include the application schemas with Platform's schema
@@ -611,7 +492,7 @@ A person's access ends in two places, and both have to be closed.
    their provider again, for as long as that token lives (`AUTH_REFRESH_LIFETIME`, a week by
    default). Taking a person out of their provider therefore does not end their access here
    either — it ends when the refresh token does, or when an administrator ends it. Where the
-   issuer's storage is PostgreSQL, [`deploy/auth/manage.sql`](../deploy/images/auth/manage.sql)
+   issuer's storage is PostgreSQL, [`deploy/images/auth/manage.sql`](../deploy/images/auth/manage.sql)
    gives the members of `auth_admins` the means:
 
    ```sql

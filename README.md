@@ -21,7 +21,7 @@ bun run dev
 ```
 
 `bun run dev` runs the site against a real stack, with Podman (or Docker, with
-`PLATFORM_CONTAINER=docker`): PostgreSQL from `deploy/postgres` on `127.0.0.1:5432`, the
+`PLATFORM_CONTAINER=docker`): PostgreSQL from `deploy/images/postgres` on `127.0.0.1:5432`, the
 platform's OpenID Connect issuer ([`packages/auth`](packages/auth)) on
 `http://localhost:5556`, the relay, and the interface at
 `https://app.localhost:5173/`. Its certificates are made once in `.dev/certs`; trust
@@ -78,6 +78,6 @@ using `@platform/auth` and `@platform/relay`.
 - [Architecture](docs/architecture.md) for the browser, relay, database, and code layout.
 - [Privileges](docs/access.md) and [security](docs/security.md) for the access model.
 - [Applying SQL](docs/sql.md), [operations](docs/operations.md),
-  [static hosting](docs/static-hosting.md), and [OpenTofu stacks](deploy/tofu/README.md) for
-  deployment.
+  [deploying](deploy/README.md), [static hosting](docs/static-hosting.md), and
+  [OpenTofu](tofu/README.md) for deployment.
 - [Validation](docs/validation.md) for local checks and integration-test scope.

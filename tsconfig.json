@@ -28,9 +28,7 @@
     "e2e",
     "deploy/images/site/serve.ts",
     "deploy/images/auth/config.ts",
-    "deploy/tofu/build.ts",
-    "deploy/tofu/stacks/azure/publish.ts",
-    "deploy/tofu/stacks/azure/site-config.ts",
+    "deploy/k8s/render.ts",
     "scripts/dev.ts",
     "scripts/example.ts",
     "scripts/pages.ts"

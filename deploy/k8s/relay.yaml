@@ -1,0 +1,65 @@
+# The relay: the WebSocket in front of PostgreSQL's port. It keeps TLS for the browser, and the
+# gateway passes it through, so nothing between the browser and the relay sees a token or a
+# statement. What that costs is the client's address: the relay counts sessions by the address
+# it sees, which is the gateway's, so RELAY_PER_IP and RELAY_UPGRADES_PER_IP are the limits of
+# the whole relay, and the database's own limits bound a role.
+apiVersion: v1
+kind: Service
+metadata:
+  name: relay
+  labels: { app: platform, component: relay }
+spec:
+  selector: { app: platform, component: relay }
+  ports: [{ name: relay, port: 8081, targetPort: relay }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: relay
+  labels: { app: platform, component: relay }
+spec:
+  # One replica: each holds the limits it is given, so a second multiplies them, and the
+  # sessions of a person are not shared between them.
+  replicas: 1
+  selector:
+    matchLabels: { app: platform, component: relay }
+  template:
+    metadata:
+      labels: { app: platform, component: relay }
+    spec:
+      containers:
+        - name: relay
+          image: ${PLATFORM_RELAY_IMAGE}
+          envFrom:
+            - configMapRef: { name: platform-env }
+            - secretRef: { name: platform-secrets }
+          ports: [{ name: relay, containerPort: 8081 }]
+          volumeMounts:
+            - { name: certs, mountPath: /etc/certs, readOnly: true }
+          # The listener is TLS, so the probes speak it too.
+          readinessProbe:
+            httpGet: { path: /ready, port: relay, scheme: HTTPS }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: relay, scheme: HTTPS }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: certs
+          secret:
+            secretName: platform-certs
+            items:
+              - { key: relay-tls.crt, path: relay/tls.crt }
+              - { key: relay-tls.key, path: relay/tls.key }
+              - { key: postgres-ca.crt, path: postgres/ca.crt }

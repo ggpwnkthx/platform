@@ -18,3 +18,7 @@ deploy/tofu/**/*.auto.tfvars
 *.tfstate
 *.tfstate.*
 crash.log
+
+# A deployment's own settings, certificates and rendered manifests
+deploy/platform.env
+deploy/k8s/generated/

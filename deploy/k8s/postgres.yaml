@@ -1,0 +1,98 @@
+# PostgreSQL, as a StatefulSet of one: the deployment's own image, the deployment's own
+# environment, and a volume of its own. One replica is the whole of it — PostgreSQL is a single
+# writer, and a second pod on the same volume would be two servers on one data directory. It
+# scales by being given more CPU, more memory and a larger volume; the next stage, a
+# CloudNativePG cluster, is what makes it more than one.
+#
+# The environment, the certificates and the SQL come from the manifests `deploy/k8s/render.ts`
+# writes; this file and its neighbours are applied through `deploy/k8s/apply.sh`.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels: { app: platform, component: postgres }
+spec:
+  # The name the relay and the issuer reach it by, and the one its certificate is issued for.
+  clusterIP: None
+  selector: { app: platform, component: postgres }
+  ports: [{ name: postgres, port: 5432, targetPort: postgres }]
+---
+# db.<domain>: PostgreSQL as it is reached from outside. It ends TLS itself, so the address
+# this is given is pointed at by the deployment's DNS.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-public
+  labels: { app: platform, component: postgres }
+spec:
+  type: LoadBalancer
+  selector: { app: platform, component: postgres }
+  ports: [{ name: postgres, port: 5432, targetPort: postgres }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels: { app: platform, component: postgres }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: platform, component: postgres }
+  template:
+    metadata:
+      labels: { app: platform, component: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: ${PLATFORM_POSTGRES_IMAGE}
+          envFrom:
+            - configMapRef: { name: platform-env }
+            - secretRef: { name: platform-secrets }
+          ports: [{ name: postgres, containerPort: 5432 }]
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+            - { name: certs, mountPath: /etc/certs, readOnly: true }
+            # Applied when the cluster is made, and only then. It is mounted as one file, so
+            # that the image's own first script beside it is left where it is.
+            - name: install
+              mountPath: /docker-entrypoint-initdb.d/10-platform.sh
+              subPath: install.sh
+              readOnly: true
+            - { name: platform-sql, mountPath: /platform-sql, readOnly: true }
+            - { name: deploy-sql, mountPath: /deploy-sql, readOnly: true }
+          readinessProbe:
+            tcpSocket: { port: postgres }
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: postgres }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }
+      volumes:
+        - name: certs
+          secret:
+            secretName: platform-certs
+            items:
+              - { key: postgres-ca.crt, path: postgres/ca.crt }
+              - { key: postgres-server.crt, path: postgres/server.crt }
+              - { key: postgres-server.key, path: postgres/server.key }
+        - name: install
+          configMap: { name: platform-install, defaultMode: 420 }
+        - name: platform-sql
+          configMap: { name: platform-sql }
+        - name: deploy-sql
+          configMap: { name: platform-deploy-sql }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels: { app: platform, component: postgres }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: ${PLATFORM_STORAGE_CLASS}
+        resources:
+          requests:
+            storage: ${PLATFORM_STORAGE_SIZE}

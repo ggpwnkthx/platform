@@ -1,0 +1,68 @@
+# The issuer (packages/auth): the sign-in the database trusts. Its storage is SQLite, on a
+# volume of its own; the accounts, connectors and keys it keeps live there.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: auth
+  labels: { app: platform, component: auth }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ${PLATFORM_STORAGE_CLASS}
+  resources:
+    requests: { storage: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+  labels: { app: platform, component: auth }
+spec:
+  selector: { app: platform, component: auth }
+  ports: [{ name: http, port: 5556, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  labels: { app: platform, component: auth }
+spec:
+  # One replica: its SQLite storage is ReadWriteOnce, and the keys it signs tokens with are
+  # kept in it.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: platform, component: auth }
+  template:
+    metadata:
+      labels: { app: platform, component: auth }
+    spec:
+      containers:
+        - name: auth
+          image: ${PLATFORM_AUTH_IMAGE}
+          envFrom:
+            - configMapRef: { name: platform-env }
+            - secretRef: { name: platform-secrets }
+          ports: [{ name: http, containerPort: 5556 }]
+          volumeMounts:
+            - { name: auth, mountPath: /var/lib/auth }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: auth
+          persistentVolumeClaim: { claimName: auth }

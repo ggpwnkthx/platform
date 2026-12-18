@@ -1,0 +1,123 @@
+# A Platform deployment on one host, with Docker or Podman. It runs the same four images the
+# local stack (`compose.yaml`) runs, with the same environment, and differs from it in what a
+# deployment must differ in: it answers on the deployment's own names, keeps its data in named
+# volumes, and restarts what stops.
+#
+#   docker compose --env-file deploy/platform.env -f deploy/compose/compose.deploy.yaml up -d
+#   podman compose --env-file deploy/platform.env -f deploy/compose/compose.deploy.yaml up -d
+#
+# `deploy/platform.env` is both the containers' environment and what this file reads its images
+# and ports from. Nothing here knows what host it is on.
+#
+# What answers on the network:
+#
+#   ui.<domain>  the site,       id.<domain>  the issuer     — the edge ends TLS for both
+#   rx.<domain>  the relay                     — the edge passes TLS through to the relay
+#   db.<domain>  PostgreSQL                   — published as it is; it ends TLS itself
+#
+# The relay keeps TLS for the browser, so the edge never sees a token or a statement; the
+# address it counts sessions by is therefore the edge's, and the relay's per-address limits are
+# the whole relay's.
+
+name: platform
+
+services:
+  postgres:
+    image: ${PLATFORM_POSTGRES_IMAGE}
+    env_file: [../platform.env]
+    volumes:
+      - data:/var/lib/postgresql
+      - ${PLATFORM_CERTIFICATES}:/etc/certs:ro
+      # Applied when the cluster is made, and only then: a volume that already has a cluster
+      # is left as it is.
+      - ./install.sh:/docker-entrypoint-initdb.d/10-platform.sh:ro
+      # The SQL that script applies. A host that deploys has the repository beside it; the
+      # Kubernetes target carries the same files in a ConfigMap.
+      - ../../packages/core/install:/platform-sql:ro
+      - ../images/postgres/sql:/deploy-sql:ro
+    ports:
+      - "5432:5432"
+    networks: [platform]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d platform -h /var/run/postgresql"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  auth:
+    image: ${PLATFORM_AUTH_IMAGE}
+    env_file: [../platform.env]
+    volumes:
+      - auth:/var/lib/auth
+    networks: [platform]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bun -e "fetch('http://127.0.0.1:' + (process.env.AUTH_HTTP_PORT ?? 5556) + '/healthz')
+          .then((answer) => process.exit(answer.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  relay:
+    image: ${PLATFORM_RELAY_IMAGE}
+    env_file: [../platform.env]
+    volumes:
+      - ${PLATFORM_CERTIFICATES}:/etc/certs:ro
+    networks: [platform]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  site:
+    image: ${PLATFORM_SITE_IMAGE}
+    networks: [platform]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+  edge:
+    image: docker.io/library/traefik:v3.5@sha256:16acb89c6db341182970d6fdafece31303b0a380a8ed7aa51682e225229bf1d2
+    command:
+      - --entryPoints.web.address=:80
+      - --entryPoints.web.http.redirections.entryPoint.to=websecure
+      - --entryPoints.web.http.redirections.entryPoint.scheme=https
+      - --entryPoints.websecure.address=:443
+      - --providers.file.filename=/etc/traefik/dynamic.yaml
+    env_file: [../platform.env]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ../edge/deploy.yaml:/etc/traefik/dynamic.yaml:ro
+      - ${PLATFORM_CERTIFICATES}:/etc/certs:ro
+    networks: [platform]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+networks:
+  # A network of its own, so that the addresses the relay and the edge are counted by are the
+  # ones PLATFORM_TOKEN_ONLY_FROM and AUTH_TRUSTED_PROXIES name.
+  platform:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  data: {}
+  auth: {}

@@ -1,0 +1,55 @@
+# The edge of a single-host deployment: the only part of it that answers on the network's usual
+# ports. Everything behind it is reached by the deployment's own names — `auth`, `relay`,
+# `site` — so the addresses the pages and the operator's tools use carry no port, and the
+# ports the services listen on are the edge's business.
+#
+# The names are taken from the environment, so one file serves every deployment. Traefik reads
+# this file as a Go template: `{{ env "NAME" }}` is the way a value is read, and a shell's
+# `${NAME}` is not expanded at all.
+#
+# The relay keeps TLS for the browser, and the edge passes it through: the edge never sees a
+# token or a statement, and its timeouts do not bound a session. What it gives up is the
+# client's address, which the relay cannot see behind a pass-through; the relay's per-address
+# limits are therefore the whole relay's.
+http:
+  routers:
+    id:
+      rule: 'Host(`{{ env "PLATFORM_ID_HOST" }}.{{ env "PLATFORM_DOMAIN" }}`)'
+      service: id
+      entryPoints: [websecure]
+      tls: {}
+    ui:
+      rule: 'Host(`{{ env "PLATFORM_UI_HOST" }}.{{ env "PLATFORM_DOMAIN" }}`)'
+      service: ui
+      entryPoints: [websecure]
+      tls: {}
+  services:
+    id:
+      loadBalancer:
+        servers:
+          - url: 'http://auth:{{ env "AUTH_HTTP_PORT" }}'
+    ui:
+      loadBalancer:
+        servers:
+          - url: "http://site:8080"
+
+tcp:
+  routers:
+    rx:
+      rule: 'HostSNI(`{{ env "PLATFORM_RX_HOST" }}.{{ env "PLATFORM_DOMAIN" }}`)'
+      service: rx
+      entryPoints: [websecure]
+      tls:
+        passthrough: true
+  services:
+    rx:
+      loadBalancer:
+        servers:
+          - address: 'relay:{{ env "RELAY_PORT" }}'
+
+# The certificate the edge answers with for the issuer and the site. The relay's own, which the
+# edge passes through, and the database's, which nothing here touches, are beside it.
+tls:
+  certificates:
+    - certFile: /etc/certs/edge/tls.crt
+      keyFile: /etc/certs/edge/tls.key
