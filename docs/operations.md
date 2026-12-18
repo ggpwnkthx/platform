@@ -440,7 +440,7 @@ site SQL in one transaction when it initializes the PostgreSQL data directory.
 ### Kubernetes relay
 
 Build and publish deploy/images/Dockerfile's `relay` target. Render the environment
-placeholders in [the deployment](../deploy/k8s/deployment.yaml) and
+placeholders in [the deployment](../deploy/k8s/relay.yaml) and
 [the Gateway](../deploy/k8s/gateway.yaml) before applying them. Supply an existing
 namespace, an image reference, and a GatewayClass with Gateway API v1.5 or newer
 and TLSRoute passthrough support. The relay's Secret needs `tls.crt`, `tls.key`,
